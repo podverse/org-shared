@@ -13,27 +13,33 @@ Author a shared rule, skill, or prompt here. Repo-only guidance stays in that re
 - `prompts/` holds flat prompt files.
 - `hooks/` is reserved for a later org hook script. Do not add `hooks.json`.
 
-## How a consumer loads this repo
+## First checkout of Podverse or MetaBoost
 
-Cursor loads this repo through the submodule path `llm-guidance/` and the symlinks
-`link-into-consumer.sh` creates. Run the script from the consumer repo root:
+The consumer repos already commit the symlinks. After a clone, and in each new worktree,
+run this from that repo's root:
+
+```bash
+git submodule update --init --recursive
+```
+
+`llm-guidance/MARKER` should then be readable. Cursor loads the shared files through the
+symlinks. A separate clone of this repo does not wire a consumer.
+
+When a shared file is added or removed, run this from the consumer repo root after the
+marker is readable, then commit the symlink changes there with the submodule pointer:
 
 ```bash
 ./llm-guidance/link-into-consumer.sh
 ```
 
 A body edit is a commit here, then a submodule pointer update in each wired consumer.
-A new or removed file also needs that script run in each wired consumer before the new
-symlinks are committed.
-
-A checkout of a consumer needs `git submodule update --init --recursive` before the
-marker file is present. A worktree does not do that on its own.
 
 Do not put secrets in this repo.
 
 ## Check
 
-From this repo:
+From this repo. The test builds a temporary consumer, checks the linker, and removes that
+directory on exit. Podverse and MetaBoost stay unchanged.
 
 ```bash
 bash test/link-into-consumer.sh
