@@ -25,6 +25,11 @@ git submodule update --init --recursive
 `llm-guidance/MARKER` should then be readable. Cursor loads the shared files through the
 symlinks. A separate clone of this repo does not wire a consumer.
 
+Run that command again after a `git pull` or branch checkout in the consumer that changes
+the recorded commit. The pull updates the record and leaves `llm-guidance/` on the previous
+commit. `git pull --recurse-submodules` updates both. The command checks out the commit the
+consumer records. Leave `--remote` off. `--remote` checks out the tip of `develop`.
+
 When a shared file is added or removed, run this from the consumer repo root after the
 marker is readable, then commit the symlink changes there with the submodule pointer:
 
