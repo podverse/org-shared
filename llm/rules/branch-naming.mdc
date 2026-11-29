@@ -1,0 +1,47 @@
+---
+description: Git branch names are type/kebab-slug. Use when naming a branch, creating a worktree, or telling the operator which branch to push.
+alwaysApply: true
+---
+
+# Branch naming
+
+A branch name is `<type>/<slug>`.
+
+The slug is kebab-case. It starts with a lowercase letter, then uses lowercase letters, digits,
+and hyphens. One segment follows the slash.
+
+Examples: `feature/add-podcast-chapters`, `fix/player-pause`, `llm/branch-naming`.
+
+The GitHub issue number goes in the commit message (`#379`). The slug leaves it out.
+
+The branch starts at `develop`. The pull request merges into `develop`. `develop`, `staging`,
+and `main` stay protected.
+
+## Type
+
+The type is one of these:
+
+| Type | Use |
+| --- | --- |
+| `feature/` | New behavior |
+| `fix/` | A defect |
+| `chore/` | Internal work that is not a feature or a fix |
+| `docs/` | Documentation outside the LLM paths below |
+| `hotfix/` | An urgent production fix |
+| `release/` | A release branch |
+| `llm/` | LLM guidance only |
+
+`llm/<slug>` is for a change that stays inside these paths:
+
+- `.cursor/**`, `.cursorrules`, `.cursorignore`
+- `docs/development/llm/**`, and the LLM sections of `AGENTS.md`
+- `.llm/**`
+
+When a path outside that list changes, use `feature/`, `fix/`, `chore/`, `docs/`, `hotfix/`,
+or `release/`.
+
+In Podverse and MetaBoost, `npm run start-feature` asks for this type and slug.
+
+The local pre-push hook accepts these types. A new branch uses a matching name, so the push does not need the hook's interactive override.
+
+Branches GitHub Dependabot opens keep the `dependabot/` prefix GitHub assigns.
