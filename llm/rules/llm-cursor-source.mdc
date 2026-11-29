@@ -1,0 +1,40 @@
+---
+description: AI guidance source of truth is the repo .cursor tree plus the llm-guidance submodule
+globs:
+  - ".cursor/skills/**"
+  - ".cursor/rules/**"
+  - ".cursor/prompts/**"
+  - ".cursor/hooks/**"
+  - ".cursorrules"
+  - "llm-guidance/**"
+alwaysApply: true
+---
+
+# LLM / Cursor source of truth
+
+Committed repo-only authoring guidance lives only in:
+
+- `.cursor/skills/**`
+- `.cursor/rules/**`
+- `.cursor/prompts/**`
+- `.cursor/hooks/**` and `.cursor/hooks.json` (when present)
+- `.cursorrules`
+- `.cursorignore`
+
+Shared LLM guidance is authored in the `llm-guidance` submodule. This checkout loads it through symlinks. It is not a second copy under `.cursor/`.
+
+## Shared LLM guidance
+
+Shared LLM guidance is the `llm-guidance` submodule. Author those rules, skills, and prompts in that repo.
+
+This checkout loads them through symlinks in `.cursor/rules`, `.cursor/skills`, and `.cursor/prompts` that `llm-guidance/link-into-consumer.sh` creates.
+
+A clone or worktree needs `git submodule update --init --recursive` before `llm-guidance/MARKER` is present. There is no generated copy of the shared files.
+
+A body edit is a commit in llm-guidance and a submodule pointer update here. A new or removed shared file also needs `./llm-guidance/link-into-consumer.sh` from this repo root, and the symlink change committed here.
+
+`.cursor/rules/llm-guidance-load.mdc` stays a normal file in this repo.
+
+When you change repo-only AI guidance, commit and push only the repo-only paths above. When you change shared guidance, commit it in the llm-guidance repo and update this repo's submodule pointer.
+
+Contributor policy: [docs/development/llm/DOCS-DEVELOPMENT-LLM.md](docs/development/llm/DOCS-DEVELOPMENT-LLM.md).

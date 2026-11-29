@@ -1,0 +1,42 @@
+---
+description: User vocabulary abcmemory and abcremember for Cursor guidance files
+alwaysApply: true
+---
+
+# abcmemory / abcremember vocabulary
+
+## abcmemory
+
+**abcmemory** means the committed agent guidance: `.cursor/skills/**`, `.cursor/rules/**`,
+`.cursor/prompts/**`, `.cursor/hooks/**` and `.cursor/hooks.json`, `.cursorrules`, and
+`.cursorignore`. `.llm/` is a planning workspace, not abcmemory; neither are `docs/` or `.github/`
+unless the operator says so.
+
+## abcremember
+
+Create or update the best-fit abcmemory file, preferring an existing one, then follow it. Do not
+write to `.llm/` unless asked. `/abcremember` or `/abcmemory`; process in
+`.cursor/skills/abcmemory/SKILL.md`.
+
+## next
+
+**next** means "what next": answer with the operator's next step in the current task.
+
+## r
+
+A message that is only the character `r` means "do what you recommend." Take the recommendation
+from the previous turn and carry it out. Do not ask again.
+
+## abc* commands
+
+Every abc command is a skill at `.cursor/skills/abc<name>/SKILL.md`. The operator runs it as
+`/abc<name>` from the slash menu, which loads the skill. A plain `abc<name>` in a message,
+resume text, or plan-runner prompt means the same thing: read that skill in full before acting.
+A new command is a new skill whose `name` matches its folder, not a `.cursor/commands/` file.
+
+These hold even before the skill is read:
+
+- **abcdeploysteps** `<repo> <env>` — never guess either word. It writes a checklist and does
+  not deploy.
+- **abcagentoptimize** — during normal work, append ideas to its log; ask mid-turn only when the
+  answer changes the current turn.
