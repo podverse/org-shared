@@ -14,7 +14,8 @@ description: User vocabulary abcmemory and abcremember — where Cursor guidance
 ## When to use
 
 - User says **abcmemory** — they mean the repo's Cursor guidance files (skills, rules, prompts, hooks, etc.).
-- User says **abcremember** — create or update abcmemory with what they told you, then apply it going forward.
+- User says **abcremember** `<repo>` — create or update abcmemory in that tree, then apply it
+  going forward. The repo word is `podverse`, `metaboost`, or `llm-guidance`. Do not infer it.
 - Both also arrive as `/abcmemory` and `/abcremember`; `/abcremember` is a thin skill that points here.
 
 ## Where abcmemory lives
