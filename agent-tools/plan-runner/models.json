@@ -1,0 +1,33 @@
+{
+  "Cursor Grok 4.7": { "id": "grok-4.7" },
+  "Cursor Grok 4.7 · low": {
+    "id": "grok-4.7",
+    "params": [
+      { "id": "reasoning_effort", "value": "low" },
+      { "id": "fast", "value": "false" }
+    ]
+  },
+  "Cursor Grok 4.7 · medium": {
+    "id": "grok-4.7",
+    "params": [
+      { "id": "reasoning_effort", "value": "medium" },
+      { "id": "fast", "value": "false" }
+    ]
+  },
+  "Cursor Grok 4.7 · high": {
+    "id": "grok-4.7",
+    "params": [
+      { "id": "reasoning_effort", "value": "high" },
+      { "id": "fast", "value": "false" }
+    ]
+  },
+  "Cursor Grok 4.7 · extra high": {
+    "id": "grok-4.7",
+    "params": [
+      { "id": "reasoning_effort", "value": "xhigh" },
+      { "id": "fast", "value": "false" }
+    ]
+  },
+  "Opus 5.5": { "id": "claude-opus-5-5" },
+  "Codex 5.3": { "id": "gpt-5.3-codex" }
+}
