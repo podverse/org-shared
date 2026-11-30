@@ -1,0 +1,123 @@
+---
+name: abcwtpr
+description: Requires the repo word (`abcwtpr podverse`). Implement the plan this chat just wrote in a new sibling worktree, run the lint and build gate, commit, and open a pull request to develop. Use when the operator runs /abcwtpr or says abcwtpr.
+---
+
+# `abcwtpr`
+
+
+## Repo
+
+The word immediately after the command is the repo. Do not infer it from the open
+workspace, the open files, or a GitHub URL. If that word is missing, or it is not
+`podverse` or `metaboost`, ask and stop.
+
+`llm-guidance` and `agent-tools` are not this command. Those repos commit on `main` and
+do not open a pull request.
+
+## What the operator is asking
+
+abc worktree PR. The plan in this chat is approved. Finish it in a new sibling worktree,
+run the lint and build gate, commit, push that branch, and open a pull request into
+`develop`.
+
+Do this in the invoking chat. Do not start plan-runner, do not write a new plan set, and
+do not hand the operator prompts to paste. **abcplan** still plans and stops. This command
+is the later permission to implement.
+
+## What this command allows
+
+Invoking `abcwtpr <repo>` authorizes, on the new branch only:
+
+- `git worktree add -b <branch> … develop`, then the submodule init and env setup below
+- `git add` and `git commit` of this plan's changes
+- `git push -u origin <branch>` with the real branch name, no force
+- `gh pr create` with base `develop`
+- `gh issue create` when **plan-github-issue** already requires it, before the first product
+  edit. Comment and close stay with the operator.
+
+**operator-only-git-operations** still blocks every other git write. Do not end with a paste
+of the commit and pull-request commands. Run them, then return the pull request URL.
+
+Still forbidden:
+
+- Merge, including `gh pr merge`
+- A commit or push onto `develop`, `staging`, or `main`
+- Force push, tags, releases, and publish scripts
+- Deleting a branch or a worktree
+- Product edits in the primary checkout
+
+## Which plan
+
+Implement the plan this conversation just produced. That is the Cursor plan from the
+planning turn, or the plan set under `.llm/plans/active/` this chat just wrote. Do not
+re-plan it, and do not ask for approval again.
+
+When this chat has no plan, ask which plan and stop.
+
+## Worktree
+
+Follow **git-worktree-sibling**. The agent runs the commands.
+
+1. Name the branch from the plan, per **branch-naming** (`feature/`, `fix/`, `chore/`,
+   `docs/`, `hotfix/`, or `llm/`). One kebab-case slug. Do not ask the operator to name it.
+2. The directory is `<repo>_<branch_slug>` beside the primary checkout. Replace each `/`
+   and each `-` in the branch name with `_`.
+3. From the primary checkout, create the worktree from `develop`. Leave the primary
+   checkout on its current branch.
+
+```bash
+git fetch origin develop
+git worktree add -b <type>/<slug> ../<repo>_<type>_<slug_underscored> develop
+```
+
+When that branch or directory already exists, stop and name the collision. Do not invent a
+second slug.
+
+4. From the worktree root, `git submodule update --init --recursive`.
+   `llm-guidance/MARKER` must be readable before edits.
+5. Set up the worktree the way **git-worktree-sibling** sets up a fresh worktree, so the
+   gate can run:
+   - **podverse:** `direnv allow` on the worktree from the creating shell, then in the
+     worktree `make local_env_worktree_setup` and `npm run deps:init`.
+   - **metaboost:** `make local_env_setup`, then `./scripts/nix/with-env npm install`.
+     There is no `make local_env_worktree_setup`.
+6. Edit, run the gate, commit, and open the pull request in the worktree. Use absolute
+   paths under that directory when this chat's workspace is still the primary checkout.
+7. Leave the primary checkout's other uncommitted work where it is. When this chat wrote
+   an uncommitted plan folder the worktree needs, move only that folder, the same way
+   **git-worktree-sibling** moves one plan set.
+
+## Implement
+
+Do the plan. A Podverse behavior change still follows **plan-github-issue**: search open
+issues, and file one before the first product edit when none covers the work. The commit
+subject includes `#<number>`.
+
+Do not run the test suite. The gate below is the check this command requires. The pull
+request test plan lists the verification commands the plan already named, for the operator.
+
+A change to shipped behavior still gets its release-notes scratchpad entry in the same
+commit. That rule is unchanged.
+
+## Gate
+
+Load the worktree's Nix env, then run the gate from the worktree root. When it fails, fix
+the failure and run it again until it exits 0. Do not commit or open the pull request
+while it is failing.
+
+- **podverse:** `npm run lint:build:fix`
+- **metaboost:** there is no `lint:build:fix`. Run `npm run build`, then `npm run lint:fix`.
+
+## Commit and pull request
+
+After the gate exits 0:
+
+1. Read `git status`, `git diff`, and recent `git log` in the worktree. Leave secrets out
+   of the commit.
+2. Commit on the new branch. The agent runs the commit.
+3. `git push -u origin <branch>` with the real branch name in the command.
+4. `gh pr create` with base `develop`. Title and body follow **github**. Return the pull
+   request URL.
+5. Stop there. Do not merge. Say what to wait for after merge when this repo's pipeline
+   has a next step (CI, image publish).

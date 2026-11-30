@@ -56,3 +56,6 @@ These hold even before the skill is read:
   that same message asked for a change.
 - **abcagentoptimize** — during normal work, append ideas to its log; ask mid-turn only when the
   answer changes the current turn.
+- **abcwtpr** `<repo>` — implement the plan this chat just wrote in a new sibling worktree. It
+  authorizes the commit, a non-force push of that branch, and a pull request into `develop`.
+  It does not merge.
