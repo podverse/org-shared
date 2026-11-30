@@ -7,9 +7,9 @@ alwaysApply: true
 
 ## Trunk repos
 
-The llm-guidance repo commits on `develop`. The push is `git push origin develop`. The
-agent-tools repo commits on `main`. That repo has no `develop`. The push is
-`git push origin main`. Those two repos do not use a `<type>/<slug>` branch or a pull request.
+The llm-guidance repo and the agent-tools repo commit on `main`. The push is
+`git push origin main`. Neither repo has a `develop` branch. Those two repos do not use a
+`<type>/<slug>` branch or a pull request.
 
 Every other repo uses the rules below.
 
@@ -48,7 +48,7 @@ to `fix/<slug>` before the push and keep the slug. `hotfix/` is the urgent produ
 - `docs/development/llm/**`, and the LLM sections of `AGENTS.md`
 - `.llm/**`
 
-The llm-guidance repo itself commits on `develop` and does not use this type.
+The llm-guidance repo itself commits on `main` and does not use this type.
 
 When a path outside that list changes, use `feature/`, `fix/`, `chore/`, `docs/`, `hotfix/`,
 or `release/`.

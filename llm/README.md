@@ -28,7 +28,7 @@ symlinks. A separate clone of this repo does not wire a consumer.
 Run that command again after a `git pull` or branch checkout in the consumer that changes
 the recorded commit. The pull updates the record and leaves `llm-guidance/` on the previous
 commit. `git pull --recurse-submodules` updates both. The command checks out the commit the
-consumer records. Leave `--remote` off. `--remote` checks out the tip of `develop`.
+consumer records. Leave `--remote` off. `--remote` checks out the tip of `main`.
 
 When a shared file is added or removed, run this from the consumer repo root after the
 marker is readable, then commit the symlink changes there with the submodule pointer:
@@ -37,9 +37,9 @@ marker is readable, then commit the symlink changes there with the submodule poi
 ./llm-guidance/link-into-consumer.sh
 ```
 
-A body edit is a commit on `develop` here. The push is `git push origin develop`. This repo does
-not use a feature branch or a pull request. Then update the submodule pointer in each wired
-consumer, on a `<type>/<slug>` branch in that consumer.
+A body edit is a commit on `main` here. The push is `git push origin main`. This repo has no
+`develop` branch, no feature branch, and no pull request. Then update the submodule pointer in
+each wired consumer, on a `<type>/<slug>` branch in that consumer.
 
 Do not put secrets in this repo.
 
