@@ -43,13 +43,20 @@ Also prohibited without explicit user request: admin merges to protected branche
 
 ## Merge conflicts
 
-Asking to resolve merge conflicts is not a request to commit. Edit the files, `git add` the
-resolved paths so Git no longer lists them as unmerged, and stop. Do not run `git commit`.
-Give the operator the commit command and wait for them to run it. Use the merge message Git
-prepared (`Merge remote-tracking branch 'origin/<branch>' into <branch>`), as a one-line
+Asking to resolve merge conflicts is not a request to commit. **abcmcfix** and **abcwtpr**
+are the exceptions below. Otherwise, edit the files, `git add` the resolved paths so Git no
+longer lists them as unmerged, and stop. Do not run `git commit`. Give the operator the
+commit command and wait for them to run it. Use the merge message Git prepared
+(`Merge remote-tracking branch 'origin/<branch>' into <branch>`), as a one-line
 `git commit -m '...'`.
 
-**abcwtpr** is the exception. While that command is the active mode, the same request
+**abcmcfix** `<pull-request-url>` is the explicit request to fix merge conflicts on that
+pull request's head branch. The URL identifies the checkout. It authorizes merging the pull
+request's base into that branch, the merge commit, and `git push origin <branch>` with no
+force. That branch is not `develop`, `staging`, `main`, or the repository's default branch.
+Do not merge the pull request, and do not push any other branch.
+
+**abcwtpr** is the exception while that command is the active mode. The same request
 authorizes merging `origin/develop` into the feature branch, the merge commit, and
 `git push origin <branch>` with no force. That branch is not protected. Do not push
 `develop`, `staging`, or `main`, and do not merge the pull request.
