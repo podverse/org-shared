@@ -14,19 +14,27 @@ workspace, the open files, or a GitHub URL. If that word is missing, or it is no
 
 ## metaboost
 
-Do not file a GitHub issue. MetaBoost has no **plan-github-issue** exception.
+The invocation is `abcplan metaboost`. Follow the rest of this skill in the MetaBoost repo.
+`./scripts/abcplan/run.sh` is the entrypoint.
 
-Do not run `./scripts/abcplan/run.sh`. That script is Podverse-only. Write the set under
-`.llm/plans/active/<slug>/` and give the operator the prompts to paste, one agent per prompt.
+Do not file a GitHub issue. Do not run `gh issue create`. MetaBoost has no
+**plan-github-issue** exception. Skip that step in § When the operator invokes it. Do not add
+an Issue section or a Ticket reply section. Planning steps do not run `gh issue create`. Each
+area prompt includes "Do not file a GitHub issue." The implementation run does not create an
+issue before the product edit, and does not recommend a comment or a close.
 
-A fresh worktree is still required. The directory is `metaboost_<branch_slug>` beside the
-primary checkout. Block 2 is `make local_env_setup`, then `./scripts/nix/with-env npm install`,
-from **git-worktree-sibling**. There is no `make local_env_worktree_setup` and no
-`npm run deps:init`.
+The worktree directory is `metaboost_<branch_slug>`. Block 2 is `git submodule update --init
+--recursive`, then `make local_env_setup`, then `./scripts/nix/with-env npm install`. There is
+no `make local_env_worktree_setup` and no `npm run deps:init`.
 
-Follow **plan-creation** and **plan-execution-completion-tracking**. Where the sections below
-say **plan-github-issue**, `./scripts/abcplan/run.sh`, `podverse_<branch_slug>`, or plan-runner,
-use this section instead.
+Where the sections below say `abcresume podverse`, the words are `abcresume metaboost`.
+Parallel worktrees share the test infrastructure; see **git-worktree-sibling** § Across
+parallel worktrees.
+
+In an area plan, `## Tests` has no Maestro flow. `## Release scratchpad` is `none`.
+User-visible notes are drafted at ship time (**release-notes-suggest**).
+
+Follow **plan-creation** and **plan-execution-completion-tracking**.
 
 ## podverse
 

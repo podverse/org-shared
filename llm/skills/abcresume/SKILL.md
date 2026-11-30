@@ -12,14 +12,14 @@ The word immediately after the command is the repo. Do not infer it from the ope
 workspace, the open files, or a GitHub URL. If that word is missing, or it is not
 `podverse` or `metaboost`, ask and stop.
 
-`abcresume metaboost` stops. MetaBoost has no `scripts/abcresume/find-stops.mjs` and no
-plan-runner. Tell the operator to paste the next prompt in that chat. Do not invent a resume
-script.
+Follow the rest of this skill in the named repo. MetaBoost has
+`scripts/abcresume/find-stops.mjs` and plan-runner. Its runs are abcplan, abctest, or a plain
+plan set. Podverse runs also include abcbranchesmerge.
 
-`abcresume podverse` follows the rest of this skill. When you tell the operator to run this
-command again, the words are `abcresume podverse`.
+When you tell the operator to run this command again, the words are `abcresume` plus the repo
+word (`abcresume podverse` or `abcresume metaboost`).
 
-A plan-runner run (abcplan, abctest, abcbranchesmerge, or a plain plan set) stops when a step
+A plan-runner run stops when a step
 reports
 `RUNNER-STATUS: BLOCKED`. Nothing else starts until the operator continues that same agent with
 `--resume`. **abcresume** turns the stop into one ready-to-paste resume command per reasonable
@@ -34,7 +34,7 @@ answer. Do not run the commands. The operator picks one.
    The script reads only the checkout it runs in. A run in a sibling worktree is answered from a
    chat in that worktree's Cursor window (**git-worktree-sibling** § Plan sets in a worktree).
    When it finds no waiting run here but `git worktree list` shows sibling worktrees, or attached
-   output shows a run in one, name that worktree and ask the operator to run `abcresume podverse` in its
+   output shows a run in one, name that worktree and ask the operator to run `abcresume` with this repo's word in its
    window.
 2. Attached terminal output only picks which run is meant when the script lists more than one.
 3. Read each blocked step's final message in full. It holds the question, the options, the

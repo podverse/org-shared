@@ -12,9 +12,8 @@ The word immediately after the command is the repo. Do not infer it from the ope
 workspace, the open files, or a GitHub URL. If that word is missing, or it is not
 `podverse` or `metaboost`, ask and stop.
 
-Look at the named repo's plans and session. Podverse may have plan-runner state under
-`.artifacts/plan-runner/`. MetaBoost has no plan-runner, so skip that discovery and use the
-open questions in the session and `.llm/plans/`.
+Look at the named repo's plans, session, and plan-runner state under
+`.artifacts/plan-runner/` when that directory exists.
 
 The operator wants the session's remaining decisions settled one at a time, not as a wall of
 questions. Ask one, wait for an answer, then ask the next. Finish the work only after every item is
