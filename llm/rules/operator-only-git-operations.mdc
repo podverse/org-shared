@@ -49,6 +49,11 @@ Give the operator the commit command and wait for them to run it. Use the merge 
 prepared (`Merge remote-tracking branch 'origin/<branch>' into <branch>`), as a one-line
 `git commit -m '...'`.
 
+**abcwtpr** is the exception. While that command is the active mode, the same request
+authorizes merging `origin/develop` into the feature branch, the merge commit, and
+`git push origin <branch>` with no force. That branch is not protected. Do not push
+`develop`, `staging`, or `main`, and do not merge the pull request.
+
 ## Why
 
 Protected branches and publish pipelines are operator-controlled. Agent-driven pushes and merges bypass review and can trigger unintended releases.

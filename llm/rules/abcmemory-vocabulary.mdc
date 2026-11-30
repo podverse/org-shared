@@ -58,4 +58,6 @@ These hold even before the skill is read:
   answer changes the current turn.
 - **abcwtpr** `<repo>` — implement the plan this chat just wrote in a new sibling worktree. It
   authorizes the commit, a non-force push of that branch, and a pull request into `develop`.
-  It does not merge.
+  When the operator asks to fix merge conflicts, it also authorizes merging `origin/develop`
+  into that branch, the merge commit, and a non-force push of that same branch. It does not
+  merge the pull request.

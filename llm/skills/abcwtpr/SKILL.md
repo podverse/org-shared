@@ -35,13 +35,16 @@ Invoking `abcwtpr <repo>` authorizes, on the new branch only:
 - `gh pr create` with base `develop`
 - `gh issue create` when **plan-github-issue** already requires it, before the first product
   edit. Comment and close stay with the operator.
+- When the operator asks to fix merge conflicts: merge `origin/develop` into this branch,
+  commit that merge, and `git push origin <branch>` with no force. The branch this command
+  created is not protected.
 
 **operator-only-git-operations** still blocks every other git write. Do not end with a paste
 of the commit and pull-request commands. Run them, then return the pull request URL.
 
 Still forbidden:
 
-- Merge, including `gh pr merge`
+- Merging the pull request (`gh pr merge`)
 - A commit or push onto `develop`, `staging`, or `main`
 - Force push, tags, releases, and publish scripts
 - Deleting a branch or a worktree
