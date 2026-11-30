@@ -54,6 +54,8 @@ this checkout unchanged.
 
 `.cursor/rules/llm-guidance-load.mdc` stays a normal file in this repo.
 
-When you change repo-only AI guidance, commit and push only the repo-only paths above. When you change shared guidance, commit it in the llm-guidance repo and update this repo's submodule pointer.
+When you change repo-only AI guidance, commit and push only the repo-only paths above. When you
+change shared guidance, commit it on `develop` in the llm-guidance repo and push
+`git push origin develop`. Then update this repo's submodule pointer on a `<type>/<slug>` branch.
 
 Contributor policy: [docs/development/llm/DOCS-DEVELOPMENT-LLM.md](docs/development/llm/DOCS-DEVELOPMENT-LLM.md).

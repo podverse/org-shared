@@ -37,7 +37,9 @@ marker is readable, then commit the symlink changes there with the submodule poi
 ./llm-guidance/link-into-consumer.sh
 ```
 
-A body edit is a commit here, then a submodule pointer update in each wired consumer.
+A body edit is a commit on `develop` here. The push is `git push origin develop`. This repo does
+not use a feature branch or a pull request. Then update the submodule pointer in each wired
+consumer, on a `<type>/<slug>` branch in that consumer.
 
 Do not put secrets in this repo.
 

@@ -68,7 +68,7 @@ It already holds what earlier cuts shipped. Add to it; do not start a new file f
 ```bash
 git add release-notes
 git commit -m 'Write release notes for X.Y.Z from the release scratchpad.'
-git push
+git push origin develop
 ```
 
 The commit belongs on the branch the release is cut from (`develop` for a staging sync). The

@@ -431,7 +431,7 @@ letter. When the tag was written as a literal, use that literal inside single qu
 ```bash
 git add apps/podverse-alpha
 git commit -m "Pin podverse-alpha to $new_tag."
-git push
+git push origin main
 ```
 
 Auto-sync follows sync waves: `common` (-3), `db` / `keyvaldb` / `mq` (-2), `ops` (-1),
@@ -871,7 +871,7 @@ Operator commit and push of `main` (Argo auto-sync tracks `main`):
 ```bash
 git add apps/metaboost-alpha
 git commit -m 'Pin metaboost-alpha to X.Y.Z-staging.N.'
-git push
+git push origin main
 ```
 
 Sync waves: `common` (-3), `db` / `keyvaldb` (-2), `ops` (-1), `api` / `management-api` (0),

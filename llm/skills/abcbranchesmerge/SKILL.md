@@ -52,7 +52,8 @@ Allowed, on the merge branch only, after `git status` shows that branch and no o
 - `git merge --no-ff` of each named branch, then the merge commit Git prepared (`git commit
 --no-edit` after a conflict resolution)
 - A follow-up commit for lint, type-check, or smoke fixes
-- `git push -u origin HEAD` the first time, then `git push` with no refspec. No force.
+- `git push -u origin feature/merge-YYYY-MM-DD` with the real date in the name, on the first
+  push and every later push. No force.
 
 Forbidden, even during this command:
 

@@ -5,6 +5,14 @@ alwaysApply: true
 
 # Branch naming
 
+## Trunk repos
+
+The llm-guidance repo commits on `develop`. The push is `git push origin develop`. The
+agent-tools repo commits on `main`. That repo has no `develop`. The push is
+`git push origin main`. Those two repos do not use a `<type>/<slug>` branch or a pull request.
+
+Every other repo uses the rules below.
+
 A branch name is `<type>/<slug>`.
 
 The slug is kebab-case. It starts with a lowercase letter, then uses lowercase letters, digits,
@@ -14,8 +22,8 @@ Examples: `feature/add-podcast-chapters`, `fix/player-pause`, `llm/branch-naming
 
 The GitHub issue number goes in the commit message (`#379`). The slug leaves it out.
 
-The branch starts at `develop`. The pull request merges into `develop`. `develop`, `staging`,
-and `main` stay protected.
+In every repo except llm-guidance and agent-tools, the branch starts at `develop`. The pull
+request merges into `develop`. `develop`, `staging`, and `main` stay protected.
 
 ## Type
 
@@ -31,11 +39,16 @@ The type is one of these:
 | `release/` | A release branch |
 | `llm/` | LLM guidance only |
 
-`llm/<slug>` is for a change that stays inside these paths:
+A defect uses `fix/`. `bug/` is not a type. When the current branch is `bug/<slug>`, rename it
+to `fix/<slug>` before the push and keep the slug. `hotfix/` is the urgent production path.
+
+`llm/<slug>` is for a change in a product repo that stays inside these paths:
 
 - `.cursor/**`, `.cursorrules`, `.cursorignore`
 - `docs/development/llm/**`, and the LLM sections of `AGENTS.md`
 - `.llm/**`
+
+The llm-guidance repo itself commits on `develop` and does not use this type.
 
 When a path outside that list changes, use `feature/`, `fix/`, `chore/`, `docs/`, `hotfix/`,
 or `release/`.

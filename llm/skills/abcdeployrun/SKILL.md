@@ -108,7 +108,7 @@ Only these writes, and only after preflight passes:
    `staging` and waits until **Publish (staging)** finishes. Do not pass `--dry-run` on a real
    run. Do not push `staging` any other way.
 3. `k.podcastdj.com`, on `main` only: one commit whose only change is the alpha pin described
-   under **Env and pin**, then `git push` with no force and no refspec. Stop if `main` is not
+   under **Env and pin**, then `git push origin main` with no force. Stop if `main` is not
    a fast-forward of `origin/main`.
 4. The kubectl reads, waits, and `create job --from=cronjob/...` commands in the GitOps section
    of `abcdeploysteps`. Create each manual job once. Manual `argocd app sync` only when an
