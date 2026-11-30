@@ -167,4 +167,6 @@ describes.
 - **git-worktree-sibling** — the two command blocks, only after the operator asks for a worktree
 - **github** — issue shape. The operator posts the reply and closes the issue after the change
   is on `develop`
-- **plan-github-issue** — plans that did not start from a pasted issue
+- **plan-github-issue** — product work that did not start from a pasted issue. Commit
+  messages include its number. The operator comments and closes after the change is on
+  `develop`

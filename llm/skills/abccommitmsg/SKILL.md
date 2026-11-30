@@ -48,11 +48,15 @@ Match this repo's history: a sentence-case imperative subject, with no `feat:` /
 
 ## GitHub issue reference
 
-When a known GitHub issue corresponds to the pending work (from the conversation, a plan
-summary, or an issue URL), put `#<number>` in the commit message so GitHub links the commit
-to that issue. Prefer the end of the subject
-(`… (#379).`) when it still reads cleanly; otherwise put `#379` on its own line at the end of
-the body. Do not invent an issue number. Leave `#N` out when no issue is known.
+Podverse behavior changes follow **plan-github-issue**: the work has an issue before the
+commit. Put `#<number>` in the message so GitHub links the commit to that issue. Prefer the
+end of the subject (`… (#379).`) when it still reads cleanly; otherwise put `#379` on its own
+line at the end of the body.
+
+Do not invent an issue number. When the pending work changes Podverse behavior and no issue
+is known, do not draft a message that omits `#N`. Say that the issue is missing.
+Guidance-only, dependency, and behavior-neutral refactor commits leave `#N` out. MetaBoost
+leaves `#N` out unless the operator named an issue.
 
 ## What to show
 
