@@ -3,6 +3,9 @@
 Operator programs shared by Podverse and MetaBoost. This is not guidance text. Rules, skills,
 and prompts stay in `llm-guidance`. Product apps and MCP servers stay in their own repos.
 
+Commit on `main` and push with `git push origin main`. This repo has no `develop` branch, no
+feature branch, and no pull request.
+
 Clone this repo as a sibling of those checkouts:
 
 ```text
