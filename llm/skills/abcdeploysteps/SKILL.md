@@ -20,6 +20,89 @@ The second word is the repo. The third word is the environment.
 
 If the repo word or the environment word is missing, ask for both and stop. Do not infer the
 repo from the open workspace. Do not assume alpha. Then follow only that repo's section below.
+Both sections use **Dirty llm-guidance** when that submodule is why the worktree is dirty.
+
+## Dirty llm-guidance
+
+Podverse and MetaBoost record `llm-guidance` as a submodule. `git status --porcelain` prints
+` M llm-guidance` when files inside that checkout differ, including when its commit already
+matches the gitlink. A Podverse store build counts that line and refuses. Publish (staging)
+does not. It publishes `origin/develop` from a temporary worktree.
+
+A stash, `git restore llm-guidance`, or `git checkout -- llm-guidance` at the product repo
+root does not clear those files. `git submodule update` does nothing when the commits already
+match. `git submodule update --remote` checks out the remote branch tip instead of the
+recorded commit. Do not give those commands for this path.
+
+The shared checkout, the gitlink, and the `.cursor` symlinks stay. These commands do not
+remove the submodule.
+
+Run the comparison from the product repo root. Then give the operator the matching **Root**
+command, in its own fence. The next command waits until that one exits 0. Never put one in
+the same fence as `make mobile_eas_*_build` or `make mobile_eas_*_submit`.
+
+```bash
+git rev-parse HEAD:llm-guidance
+git -C llm-guidance rev-parse HEAD
+git -C llm-guidance status --porcelain
+git -C llm-guidance status -sb
+```
+
+If `HEAD:llm-guidance` fails, the path is not the recorded submodule. Treat it like any other
+dirty path.
+
+The two SHAs match and porcelain prints paths. The recorded guidance is checked out, and the
+dirt is uncommitted files. Show `git -C llm-guidance diff --stat`. This keeps the edits and
+clears the parent:
+
+```bash
+git -C llm-guidance stash push -u -m 'llm-guidance before deploy'
+```
+
+After the deploy, `git -C llm-guidance stash pop` brings the edits back. When they want those
+edits discarded, and porcelain shows only tracked files:
+
+```bash
+git -C llm-guidance restore .
+```
+
+`restore` leaves untracked files in place. Do not `git clean` inside `llm-guidance`.
+
+The two SHAs differ and porcelain prints paths. Give the stash first. The stash does not
+change the submodule HEAD. Then use the clean-mismatch case below.
+
+The two SHAs differ and porcelain is empty. `git merge-base --is-ancestor A B` exits 0 when A
+is an ancestor of B, including when A and B are equal.
+
+The submodule HEAD is an ancestor of the recorded SHA. The checkout is behind the product
+repo. This moves it to the recorded commit:
+
+```bash
+git submodule update --init --recursive
+```
+
+The recorded SHA is an ancestor of the submodule HEAD. The checkout has commits this product
+repo has not recorded. Do not update the gitlink as a cleanup. When `status -sb` shows
+`## HEAD`, those commits are only on a detached HEAD. Keep them on a branch, then return this
+checkout to the recorded commit. If `keep-llm-guidance` already exists, pick another name:
+
+```bash
+git -C llm-guidance switch -c keep-llm-guidance
+```
+
+```bash
+git submodule update --init --recursive
+```
+
+When `status -sb` shows a branch, the commits are already on it. Give only the submodule
+update. The newer guidance remains on that branch. This checkout loads the recorded commit
+until they switch back, which makes the parent dirty again.
+
+Neither SHA is an ancestor of the other. Stop. Show the two SHAs and
+`git -C llm-guidance log --oneline -5`. Do not pick a commit to check out.
+
+Do not set `submodule.llm-guidance.ignore`. A normal `git status` in the product repo should
+keep showing this path.
 
 ## podverse
 
@@ -81,9 +164,11 @@ its last deploy. Otherwise say why and stop. Do not write a partial file that sk
 - Environment is `beta` or `production`. Say those environments are not stood up. Do not draft a
   promote-to-`main` or `PROFILE=production` run from this keyword.
 - Nothing to ship (see **What changed**).
-- Dirty worktree on Podverse (`git status --porcelain`). The staging sync and store builds refuse
-  or prompt. List the paths. Commit or stash is the operator's step. Stop so the checklist is not
-  written against unknown files.
+- Dirty worktree on Podverse (`git status --porcelain`). A store build refuses any line,
+  including ` M llm-guidance`. List every path. Commit or stash paths other than
+  `llm-guidance`. When that submodule is dirty, follow **Dirty llm-guidance** and give that
+  command. A root stash does not clear it. Stop so the checklist is not written against
+  unknown files. Publish (staging) does not read this worktree.
 - `release-notes/scratchpad.md` is missing or not empty. Tell the operator to run
   **abcreleasenotes**, commit that on `develop`, then say `abcdeploysteps podverse alpha` again.
 - `release-notes/<X.Y.Z>.md` is missing or empty for the root `package.json` version. The staging
@@ -567,6 +652,10 @@ Answers that stay the same: start the build with `y`; encryption `Y` when asked;
 `expo-updates`; do not log in to Apple when remote credentials are already in use; do not
 generate a new certificate, profile, or keystore.
 
+Store `build` counts `git status --porcelain` at the repo root. When a build refuses and the
+only line is `llm-guidance`, give the command from **Dirty llm-guidance** on **Root** in its
+own fence. The operator finishes it before the build command is pasted again.
+
 **Mobile:**
 
 ```bash
@@ -680,8 +769,10 @@ the tag pinned in `metaboost.cc`. Otherwise say why and stop.
 - Environment is `beta` or `production`. Say those environments are not stood up. Do not draft a
   `sync-staging-to-main.sh` run from this keyword.
 - Nothing to ship. Docs-only, test-only, and `.cursor/`-only diffs do not ship.
-- Dirty worktree (`git status --porcelain`). The staging sync refuses or prompts. List the paths
-  and stop.
+- Dirty worktree (`git status --porcelain`). List every path. Commit or stash paths other
+  than `llm-guidance`. When that submodule is dirty, follow **Dirty llm-guidance** and give
+  that command. A root stash does not clear it. Stop until porcelain is empty. Publish
+  (staging) does not read this worktree.
 - `staging` is not a fast-forward ancestor of `develop`. Do not suggest a force push.
 - The commits need a database wipe or a PVC delete. Say so and wait. Do not put those commands
   in the file unless the operator confirms that wipe in this conversation.

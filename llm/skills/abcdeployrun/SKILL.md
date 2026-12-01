@@ -83,7 +83,11 @@ phase. Do not start a second publish for a SHA that already has a staging tag or
 
 Stop before any push when any of these is true:
 
-- Podverse worktree is dirty (`git status --porcelain`). List the paths.
+- Podverse worktree is dirty (`git status --porcelain`). List the paths. A path other than
+  `llm-guidance` stops the run. When that submodule is a dirty path, stop and give the
+  commands from **Dirty llm-guidance** in `abcdeploysteps`, in that order. Do not stash,
+  restore, or update the submodule yourself. Do not tell them to stash the Podverse root
+  for that path.
 - `release-notes/scratchpad.md` is missing or not empty. The next human step is
   **abcreleasenotes**, committed on `develop`. Do not run that command yourself.
 - `release-notes/<X.Y.Z>.md` is missing or empty for the root `package.json` version.
