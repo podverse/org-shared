@@ -1,0 +1,33 @@
+---
+description: A repo that vendors a submodule keeps Prettier and other whole-tree formatters out of that checkout
+alwaysApply: true
+---
+
+# Keep formatters out of submodule checkouts
+
+A submodule checkout is another repository. Its files follow that repository's formatting, not the
+consumer's.
+
+## Do
+
+- List every submodule path in the consumer's root `.prettierignore`. `llm-guidance/` is one.
+  Prettier reads only the root `.gitignore` and `.prettierignore`. It does not read the
+  submodule's own ignore files, and it does not follow the `.cursor/*` symlinks that point into it.
+- Add the ignore in the same change as the gitlink for a new submodule.
+- Keep the gitlink tracked. Do not gitignore the submodule path.
+- Format that repository from its own checkout, with its own config.
+
+## Why
+
+`prettier --write .` and globs such as `**/*.sh` walk into the submodule and rewrite its files.
+The parent then reports the submodule as modified, and anything that requires a clean
+`llm-guidance` (such as a store build) refuses until the edits are discarded.
+
+## Check
+
+```bash
+git submodule status
+git -C llm-guidance status --short
+```
+
+The second command prints nothing after a lint or format run.
