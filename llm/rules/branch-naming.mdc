@@ -57,4 +57,8 @@ In Podverse and MetaBoost, `npm run start-feature` asks for this type and slug.
 
 The local pre-push hook accepts these types. A new branch uses a matching name, so the push does not need the hook's interactive override.
 
-Branches GitHub Dependabot opens keep the `dependabot/` prefix GitHub assigns.
+Branches GitHub Dependabot opens keep the `dependabot/` prefix GitHub assigns. Branches Renovate
+opens keep the `renovate/` prefix Renovate assigns, including its `renovate/configure` onboarding
+branch. The local pre-push hook checks only a branch you push yourself. To update a Renovate
+branch from a local checkout, name the local branch with a type above and push it to the
+`renovate/` ref: `git push origin chore/renovate-config:renovate/configure`.

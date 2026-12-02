@@ -1,0 +1,36 @@
+---
+description: Dependency updates use stable releases only, Node on even LTS majors, Renovate pull requests, and no automerge. Use when editing renovate.json, a dependabot.yml, Node version pins, or the shared Renovate preset.
+alwaysApply: false
+globs: renovate.json,.github/dependabot.yml,.nvmrc,**/Dockerfile*
+---
+
+# Dependency updates
+
+Every Podverse and MetaBoost repository takes stable releases only.
+
+## Do
+
+- Keep the rules in the shared preset `podverse/renovate-config` (`default.json`). A repository's
+  `renovate.json` extends `github>podverse/renovate-config` and adds only what is specific to
+  that repository. A rule every repository needs goes into the preset.
+- Move Node on even LTS majors only (24, 26, 28). Odd majors are Current releases that never
+  become LTS. The preset enforces this for `node` and `@types/node`.
+- Leave prereleases out (`ignoreUnstable`).
+- Leave a major update on the Dependency Dashboard until a person approves it.
+- Leave `podverse/**` image tags alone. The publish and deploy flow owns them.
+- Turn on Issues in a repository that uses Renovate. The Dependency Dashboard is an issue.
+
+## Don't
+
+- Do not turn on `automerge` or `platformAutomerge`. Renovate opens pull requests and a person
+  reviews and merges each one.
+- Do not run Dependabot version updates next to Renovate in the same repository. Dependabot
+  alerts stay on, because Renovate reads them for security fixes.
+- Do not copy preset rules into a repository's `renovate.json`.
+- Do not bump a Node pin by hand in one file. `.nvmrc`, Dockerfiles, CI, and manifests move in
+  one pull request.
+
+## Related
+
+- **branch-naming** — Renovate branches keep the `renovate/` prefix
+- **operator-only-git-operations** — the operator merges every pull request
