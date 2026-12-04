@@ -1,19 +1,16 @@
 ---
 name: abconeatatime
-description: Requires the repo word (`abconeatatime podverse`). Walk the operator through every open question left in the session, one at a time, then confirm before finishing the work. Use when the operator runs /abconeatatime or says abconeatatime.
+description: Walk the operator through every open question left in the session, one at a time, then confirm before finishing the work. Use when the operator runs /abconeatatime or says abconeatatime.
 ---
 
 # `abconeatatime`
 
 
-## Repo
+## Checkout
 
-The word immediately after the command is the repo. Do not infer it from the open
-workspace, the open files, or a GitHub URL. If that word is missing, or it is not
-`podverse` or `metaboost`, ask and stop.
-
-Look at the named repo's plans, session, and plan-runner state under
-`.artifacts/plan-runner/` when that directory exists.
+There is no repo word. The open items are in this chat. Read a checkout's plans and
+`.artifacts/plan-runner/` only when the open items point at that checkout. If two checkouts
+both have state for those items, ask.
 
 The operator wants the session's remaining decisions settled one at a time, not as a wall of
 questions. Ask one, wait for an answer, then ask the next. Finish the work only after every item is

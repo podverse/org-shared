@@ -27,7 +27,6 @@ The worktree directory is `metaboost_<branch_slug>`. Block 2 is `git submodule u
 --recursive`, then `make local_env_setup`, then `./scripts/nix/with-env npm run deps:init`.
 There is no `make local_env_worktree_setup`.
 
-Where the sections below say `abcresume podverse`, the words are `abcresume metaboost`.
 Parallel worktrees share the test infrastructure; see **git-worktree-sibling** § Across
 parallel worktrees.
 
@@ -103,7 +102,7 @@ Tell the operator, briefly:
   `node ../agent-tools/plan-runner/run-plan-set.mjs --login`.
 - When a step stops with a question, answer by continuing that same agent:
   `./scripts/abcplan/run.sh plan <slug> --resume 'Your answer.'` (or `run` for the
-  implementation run). Running `abcresume podverse` then gives the ready-made commands, each with its
+  implementation run). Running `abcresume` then gives the ready-made commands, each with its
   message also written out as readable prose (**abcresume** skill). Ask in a chat of the
   worktree's window, and run the resume there.
 - Plan sets running in parallel worktrees collide on migration numbers and share the test

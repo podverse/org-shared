@@ -76,7 +76,7 @@ narrowest one that covers it. The agent runs that command. Use the same service 
 operator-owned process.
 
 Read a Playwright failure from that make command's output and from `.artifacts/e2e-reports/`
-when the command wrote a report. Do not use **abce2etestdebug**. Do not raise timeouts, add
+when the command wrote a report. Do not raise timeouts, add
 retries, weaken assertions, or accept several outcomes as the first response.
 
 Fix the product code or the test, whichever the evidence supports. Say which you chose and why.
@@ -178,9 +178,9 @@ narrowest one that covers it. The agent runs that command and starts any require
 its own background shells. Use the same service rules as **abctestall** § Services and § iOS
 Maestro: inspect listeners first, and do not kill an unidentified or operator-owned process.
 
-Follow **abce2etestdebug** for how to read one E2E failure, and **mobile-test-economics** for
-the two-hypothesis limit on a device assertion. Do not raise timeouts, add retries, weaken
-assertions, or accept several outcomes as the first response.
+Follow **mobile-test-economics** for the two-hypothesis limit on a device assertion. Do not
+raise timeouts, add retries, weaken assertions, or accept several outcomes as the first
+response.
 
 Fix the product code or the test, whichever the evidence supports. Say which you chose and why.
 A passing sibling does not clear an entry that was not rerun.

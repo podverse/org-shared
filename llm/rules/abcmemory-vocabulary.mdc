@@ -14,8 +14,10 @@ unless the operator says so.
 
 ## abcremember
 
-`abcremember <repo>` creates or updates the best-fit abcmemory file, preferring an existing one,
-then follows it. The repo word is `podverse`, `metaboost`, or `llm-guidance`. Do not infer it.
+`abcremember` creates or updates the best-fit abcmemory file, preferring an existing one, then
+follows it. Choose the tree from the instruction. Write `llm-guidance` when it is about how
+agents work or should stay the same across the monorepos. Write `podverse` or `metaboost` when
+it is about that product's behavior, files, or domain. Ask when the destination is not clear.
 Do not write to `.llm/` unless asked. Process in `.cursor/skills/abcmemory/SKILL.md`.
 
 ## next
@@ -34,22 +36,29 @@ Every abc command is a skill at `.cursor/skills/abc<name>/SKILL.md`. The operato
 resume text, or plan-runner prompt means the same thing: read that skill in full before acting.
 A new command is a new skill whose `name` matches its folder, not a `.cursor/commands/` file.
 
-The word immediately after the command is the repo: `podverse` or `metaboost`. Do not infer it
-from the workspace, the open files, or a GitHub URL. If that word is missing, ask and stop.
-`abcremember` also allows `llm-guidance`. `abcagentoptimize` and `abcmcfix` have no repo word.
-`abcmcfix` takes a pull request URL instead, and that URL identifies the checkout.
+These commands require the repo word `podverse` or `metaboost` immediately after the command.
+Do not infer it. If that word is missing, or it is not one of those two, ask and stop.
 
-`abcdeploysteps` and `abcdeployrun` take the environment as the third word. Never guess the
-repo or the environment.
+- **abcplan**
+- **abctestall**
+- **abctestdeferred**
+- **abcreleasenotes**
+- **abcdeploysteps** — the next word is the environment (`alpha`, `beta`, or `production`).
+  Never guess the repo or the environment.
+- **abcdeployrun** — the next word is the environment. Never guess the repo or the environment.
+
+`abcmcfix` has no repo word. It takes a pull request URL, and that URL identifies the checkout.
+`abcagentoptimize` has no repo word.
+
+The other commands infer the checkout from the chat, the issue URL, the plan, the pasted
+output, or which checkout has the work. Ask when more than one checkout fits, or none does.
 
 These hold even before the skill is read:
 
 - **abcplan** `<repo>` — never implement in that chat.
-- **abcissue** `<repo>` — do not implement, and do not post or close the issue.
-- **abcresume** `<repo>` — never run the resume commands. The operator picks one.
-- **abccommitmsg** `<repo>` — draft a message. Do not commit.
-- **abcbranchesmerge** `<repo> <branch>…` — the agent names `feature/merge-YYYY-MM-DD` from
-  `develop`. It authorizes merge commits and a non-force push of that branch only.
+- **abcissue** — do not implement, and do not post or close the issue.
+- **abcresume** — never run the resume commands. The operator picks one.
+- **abccommitmsg** — draft a message. Do not commit.
 - **abcmcfix** `<pull-request-url>` — no repo word. Fix merge conflicts on that pull request's
   head branch. The URL identifies the checkout. It authorizes merging the pull request's base
   into that branch, the merge commit, and a non-force push of that branch only. The branch is
@@ -58,11 +67,9 @@ These hold even before the skill is read:
 - **abcdeploysteps** `<repo> <env>` — writes a checklist and does not deploy.
 - **abcdeployrun** `<repo> <env>` — read the skill before acting. Stop before any destructive
   action the operator did not ask for.
-- **abctriagereply** `<repo>` — the reply is text to paste. Do not change the cluster unless
-  that same message asked for a change.
 - **abcagentoptimize** — during normal work, append ideas to its log; ask mid-turn only when the
   answer changes the current turn.
-- **abcwtpr** `<repo>` — implement the plan this chat just wrote in a new sibling worktree. It
+- **abcwtpr** — implement the plan this chat just wrote in a new sibling worktree. It
   authorizes the commit, a non-force push of that branch, and a pull request into `develop`.
   When the operator asks to fix merge conflicts, it also authorizes merging `origin/develop`
   into that branch, the merge commit, and a non-force push of that same branch. It does not

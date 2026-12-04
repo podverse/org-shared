@@ -22,8 +22,7 @@ For the fast tiers plus only the home startup specs, the operator runs
 skill.
 
 A failing Playwright spec is reread from the make command that ran it. Step screenshots land
-under `.artifacts/e2e-reports/`. Do not use **abce2etestdebug** or **abce2efulltestdebug**. Those
-skills assume Podverse report paths and Maestro.
+under `.artifacts/e2e-reports/`.
 
 ### When the operator invokes it
 
@@ -126,7 +125,8 @@ after a passing rerun, and deletes the file when none remain.
 
 `abctestall podverse` follows the rest of this skill.
 
-For the fast tiers plus only a web and iOS startup-and-player check, use **abcsmoketest**.
+For the fast tiers plus only a web and iOS startup-and-player check, the operator runs
+`./scripts/abctest/run.sh smoke`. Those steps follow § Runner steps.
 
 ## When the operator invokes it
 
@@ -244,8 +244,7 @@ Maestro YAML. Read the failure before editing. Fix the test or the product code 
 is clear, then rerun the narrowest command that covers that unit.
 
 Do not raise timeouts, add retries, weaken assertions, or accept several outcomes as the first
-response. Follow **abce2etestdebug** for how to read one E2E failure, and **mobile-test-economics**
-for the two-hypothesis limit on a device assertion.
+response. Follow **mobile-test-economics** for the two-hypothesis limit on a device assertion.
 
 When the failure is one of the checks in **e2e-problematic-assertions**, delete that assertion if
 it is still present and do not defer it. Do not add it back.

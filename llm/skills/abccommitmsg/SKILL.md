@@ -1,20 +1,21 @@
 ---
 name: abccommitmsg
-description: Requires the repo word (`abccommitmsg podverse`). Draft a commit message for the current pending work. Use when the operator runs /abccommitmsg or says abccommitmsg. Staged files only when the index is non-empty; otherwise every unstaged change.
+description: Draft a commit message for the current pending work. Use when the operator runs /abccommitmsg or says abccommitmsg. Staged files only when the index is non-empty; otherwise every unstaged change.
 ---
 
 # `abccommitmsg`
 
 
-## Repo
+## Checkout
 
-The word immediately after the command is the repo. Do not infer it from the open
-workspace, the open files, or a GitHub URL. If that word is missing, or it is not
-`podverse` or `metaboost`, ask and stop.
+There is no repo word. Draft for the checkout the pending work belongs to. Use the chat and
+which checkouts have pending changes. If more than one checkout has changes the chat did not
+identify, ask.
 
-Run the status and diff commands in that repo's root, even when this chat has other folders open.
+Run the status and diff commands in that checkout's root, even when this chat has other
+folders open.
 
-Both repos use the same draft. Match the recent commit subjects in the named repo.
+Both products use the same draft. Match the recent commit subjects in that checkout.
 Do not commit.
 
 Draft one commit message for the pending work, then stop. Do not stage, commit, push, or amend.

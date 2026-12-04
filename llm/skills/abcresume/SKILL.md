@@ -1,23 +1,21 @@
 ---
 name: abcresume
-description: Requires the repo word (`abcresume podverse`). Give the operator copy-paste resume commands for a plan-runner run that stopped for an answer. Use when the operator runs /abcresume or says abcresume, usually with the stopped run's terminal output attached.
+description: Give the operator copy-paste resume commands for a plan-runner run that stopped for an answer. Use when the operator runs /abcresume or says abcresume, usually with the stopped run's terminal output attached.
 ---
 
 # `abcresume`
 
 
-## Repo
+## Checkout
 
-The word immediately after the command is the repo. Do not infer it from the open
-workspace, the open files, or a GitHub URL. If that word is missing, or it is not
-`podverse` or `metaboost`, ask and stop.
+There is no repo word. Use the checkout named in the pasted output. If none was pasted, use
+the only checkout with a stopped run. If several checkouts have a stopped run, ask.
 
-Follow the rest of this skill in the named repo. MetaBoost has
+Follow the rest of this skill in that checkout. MetaBoost has
 `scripts/abcresume/find-stops.mjs` and plan-runner. Its runs are abcplan, abctest, or a plain
-plan set. Podverse runs also include abcbranchesmerge.
+plan set.
 
-When you tell the operator to run this command again, the words are `abcresume` plus the repo
-word (`abcresume podverse` or `abcresume metaboost`).
+When you tell the operator to run this command again, the word is `abcresume`.
 
 A plan-runner run stops when a step
 reports
@@ -34,7 +32,7 @@ answer. Do not run the commands. The operator picks one.
    The script reads only the checkout it runs in. A run in a sibling worktree is answered from a
    chat in that worktree's Cursor window (**git-worktree-sibling** § Plan sets in a worktree).
    When it finds no waiting run here but `git worktree list` shows sibling worktrees, or attached
-   output shows a run in one, name that worktree and ask the operator to run `abcresume` with this repo's word in its
+   output shows a run in one, name that worktree and ask the operator to run `abcresume` in its
    window.
 2. Attached terminal output only picks which run is meant when the script lists more than one.
 3. Read each blocked step's final message in full. It holds the question, the options, the

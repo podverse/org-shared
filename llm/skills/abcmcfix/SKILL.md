@@ -134,8 +134,7 @@ When there are unmerged paths, resolve them, then commit.
 ## Conflicts
 
 Resolve without asking when both sides can stay, or the conflict is mechanical:
-imports, formatting, or two additions that do not change the same behavior. The bar
-is the same as **abcbranchesmerge** § Conflicts.
+imports, formatting, or two additions that do not change the same behavior.
 
 A generated lockfile is regenerated before the merge commit. Do not hand-merge its
 hunks. Resolve `package.json` first when that file conflicts too. When

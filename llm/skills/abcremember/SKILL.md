@@ -1,21 +1,24 @@
 ---
 name: abcremember
-description: Requires the repo word (`abcremember podverse`, `abcremember metaboost`, or `abcremember llm-guidance`). Save what the operator just said as standing agent guidance, then follow it. Use when the operator runs /abcremember or says abcremember.
+description: Save what the operator just said as standing agent guidance, then follow it. Use when the operator runs /abcremember or says abcremember.
 ---
 
 # `abcremember`
 
-## Repo
+## Where it is written
 
-The word immediately after the command is where the guidance is written. Do not infer it
-from the open workspace. If that word is missing, or it is not `podverse`, `metaboost`, or
-`llm-guidance`, ask and stop.
+There is no repo word. Choose the tree from the instruction.
 
-- `podverse` and `metaboost` write that repo's `.cursor/`, `.cursorrules`, or `.cursorignore`.
-- `llm-guidance` writes the shared store. Use it when both products should follow the instruction.
-  A body edit there still needs a submodule pointer update in each consumer. A new or removed
-  file also needs `./llm-guidance/link-into-consumer.sh` in each consumer.
+- Write `llm-guidance` when the instruction is about how agents work, or should stay the same
+  across the monorepos. A body edit there still needs a submodule pointer update in each
+  consumer. A new or removed file also needs `./llm-guidance/link-into-consumer.sh` in each
+  consumer.
+- Write `podverse` or `metaboost` when the instruction is about that product's behavior, files,
+  or domain. Those write that repo's `.cursor/`, `.cursorrules`, or `.cursorignore`.
+
+Ask when the destination is not clear. Do not guess a product repo for guidance that should
+apply to both.
 
 Read [abcmemory](/.cursor/skills/abcmemory/SKILL.md) and follow its § abcremember workflow and
-§ How to abcremember (placement guide). Search and edit only the tree the repo word names.
+§ How to abcremember (placement guide). Search and edit only the tree you chose.
 That skill is the only copy of the process.

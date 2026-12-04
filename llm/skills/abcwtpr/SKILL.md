@@ -1,16 +1,15 @@
 ---
 name: abcwtpr
-description: Requires the repo word (`abcwtpr podverse`). Implement the plan this chat just wrote in a new sibling worktree, run the lint and build gate, commit, and open a pull request to develop. Use when the operator runs /abcwtpr or says abcwtpr.
+description: Implement the plan this chat just wrote in a new sibling worktree, run the lint and build gate, commit, and open a pull request to develop. Use when the operator runs /abcwtpr or says abcwtpr.
 ---
 
 # `abcwtpr`
 
 
-## Repo
+## Checkout
 
-The word immediately after the command is the repo. Do not infer it from the open
-workspace, the open files, or a GitHub URL. If that word is missing, or it is not
-`podverse` or `metaboost`, ask and stop.
+There is no repo word. The plan this chat wrote identifies the checkout. If this chat has no
+single plan in one checkout, ask.
 
 `llm-guidance` and `agent-tools` are not this command. Those repos commit on `main` and
 do not open a pull request.
@@ -27,7 +26,7 @@ is the later permission to implement.
 
 ## What this command allows
 
-Invoking `abcwtpr <repo>` authorizes, on the new branch only:
+Invoking `abcwtpr` authorizes, on the new branch only:
 
 - `git worktree add -b <branch> … develop`, then the submodule init and env setup below
 - `git add` and `git commit` of this plan's changes

@@ -1,18 +1,15 @@
 ---
 name: abcissue
-description: Requires the repo word (`abcissue podverse`). Plan work from a pasted issue URL or path (GitHub or another tracker). Use when the operator runs /abcissue, says abcissue, or pastes an issue to be planned. Asks before guessing, then writes a small plan set or an abcplan request on the current branch.
+description: Plan work from a pasted issue URL or path (GitHub or another tracker). Use when the operator runs /abcissue, says abcissue, or pastes an issue to be planned. Asks before guessing, then writes a small plan set or an abcplan request on the current branch.
 ---
 
 # `abcissue`
 
 
-## Repo
+## Checkout
 
-The word immediately after the command is the repo. Do not infer it from the open
-workspace, the open files, or a GitHub URL. If that word is missing, or it is not
-`podverse` or `metaboost`, ask and stop.
-
-The issue URL or path comes after the repo word. A URL alone is not the repo word.
+There is no repo word. The issue URL or path identifies the checkout. A GitHub URL's owner
+and repository name are the identifier. If the path does not name one checkout, ask.
 
 ## metaboost
 
@@ -26,14 +23,13 @@ asked for a worktree in that message. A worktree uses `metaboost_<branch_slug>`,
 ## podverse
 
 Follow the rest of this skill. Create an issue only when **plan-github-issue** says so.
-The invocation is `abcissue podverse`.
 
 An issue paste becomes a plan and a short reply for the thread. This chat does not implement
 the issue and does not post the reply.
 
 ## When it applies
 
-- The operator says **abcissue podverse** or runs `/abcissue` with the repo word `podverse`.
+- The operator says **abcissue** or runs `/abcissue`.
 - They paste an issue URL or a path to an issue, and the message is to plan or fix it. A paste
   with no other instruction means this skill.
 - A paste that only asks for an explanation, a status check, or a reply with no code stays that
