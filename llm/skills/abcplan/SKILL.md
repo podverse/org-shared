@@ -24,8 +24,8 @@ area prompt includes "Do not file a GitHub issue." The implementation run does n
 issue before the product edit, and does not recommend a comment or a close.
 
 The worktree directory is `metaboost_<branch_slug>`. Block 2 is `git submodule update --init
---recursive`, then `make local_env_setup`, then `./scripts/nix/with-env npm install`. There is
-no `make local_env_worktree_setup` and no `npm run deps:init`.
+--recursive`, then `make local_env_setup`, then `./scripts/nix/with-env npm run deps:init`.
+There is no `make local_env_worktree_setup`.
 
 Where the sections below say `abcresume podverse`, the words are `abcresume metaboost`.
 Parallel worktrees share the test infrastructure; see **git-worktree-sibling** § Across

@@ -19,9 +19,9 @@ The issue URL or path comes after the repo word. A URL alone is not the repo wor
 Read the issue. Do not post it, close it, or create a second issue.
 
 Plan it with **abcplan**'s metaboost section. Stay on the current branch unless the operator
-asked for a worktree in that message. A worktree uses `metaboost_<branch_slug>` and
-`make local_env_setup`, not `podverse_<branch_slug>`, `make local_env_worktree_setup`, or
-`npm run deps:init`.
+asked for a worktree in that message. A worktree uses `metaboost_<branch_slug>`,
+`make local_env_setup`, and `npm run deps:init`. Podverse's worktree path and
+`make local_env_worktree_setup` stay in the podverse section.
 
 ## podverse
 

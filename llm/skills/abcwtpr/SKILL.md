@@ -83,7 +83,7 @@ second slug.
    gate can run:
    - **podverse:** `direnv allow` on the worktree from the creating shell, then in the
      worktree `make local_env_worktree_setup` and `npm run deps:init`.
-   - **metaboost:** `make local_env_setup`, then `./scripts/nix/with-env npm install`.
+   - **metaboost:** `make local_env_setup`, then `./scripts/nix/with-env npm run deps:init`.
      There is no `make local_env_worktree_setup`.
 6. Edit, run the gate, commit, and open the pull request in the worktree. Use absolute
    paths under that directory when this chat's workspace is still the primary checkout.
@@ -109,8 +109,7 @@ Load the worktree's Nix env, then run the gate from the worktree root. When it f
 the failure and run it again until it exits 0. Do not commit or open the pull request
 while it is failing.
 
-- **podverse:** `npm run lint:build:fix`
-- **metaboost:** there is no `lint:build:fix`. Run `npm run build`, then `npm run lint:fix`.
+- **podverse** and **metaboost:** `npm run lint:build:fix`
 
 ## Commit and pull request
 
