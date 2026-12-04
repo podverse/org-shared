@@ -203,9 +203,9 @@ The last step:
   source worktree and the merge worktree. A checkout cannot remove itself, so the paste is
   not for the merge worktree. Use `../llm-guidance/scripts/remove-worktree.sh` with
   `--delete-branch`. That script removes worktrees that have a submodule checked out, prunes
-  worktree registrations, and deletes each local branch with `git branch -d`. Omit `develop`
-  and any unrelated worktree. Omit remote deletes. The commands are fish-safe, in one `bash`
-  fence. Do not run them.
+  worktree registrations, and deletes each local branch with `git branch -d`. Do not paste
+  `git worktree remove` or `git worktree prune`. Omit `develop` and any unrelated worktree.
+  Omit remote deletes. The commands are fish-safe, in one `bash` fence. Do not run them.
 
 ```bash
 ../llm-guidance/scripts/remove-worktree.sh --delete-branch ../podverse_feature_example

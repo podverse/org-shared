@@ -178,7 +178,8 @@ Leave the worktree in place. Do not remove it, and do not delete the branch. The
 pull request still uses that branch. Give the operator a worktree-remove command for
 that directory only, from the primary checkout, and do not run it. Do not pass
 `--delete-branch`. Use `../llm-guidance/scripts/remove-worktree.sh`, which removes a
-worktree that has a submodule checked out.
+worktree that has a submodule checked out. Do not paste `git worktree remove` or
+`git worktree prune`.
 
 ```bash
 ../llm-guidance/scripts/remove-worktree.sh ../podverse_feature_example

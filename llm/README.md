@@ -12,7 +12,9 @@ Author a shared rule, skill, or prompt here. Repo-only guidance stays in that re
 - `skills/<name>/SKILL.md` is one folder per skill.
 - `prompts/` holds flat prompt files.
 - `hooks/` is reserved for a later org hook script. Do not add `hooks.json`.
-- `scripts/` holds shell scripts the skills tell the operator to run.
+- `scripts/` holds shell scripts the skills tell the operator to run. Worktree removal is
+  `scripts/remove-worktree.sh`. The worktree-remove-script rule tells every agent to give
+  that script. A pasted `git worktree remove` or `git worktree prune` is not the command.
 
 ## First checkout of Podverse or MetaBoost
 
