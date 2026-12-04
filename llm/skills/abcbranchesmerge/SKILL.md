@@ -201,12 +201,12 @@ The last step:
 - Gives cleanup commands for the operator to run later, from the primary checkout on
   `develop` (**git-worktree-sibling** § Remove a worktree). One paste removes every merged
   source worktree and the merge worktree. A checkout cannot remove itself, so the paste is
-  not for the merge worktree. Then `git worktree prune`, then `git branch -d` for each of
-  those branches. Omit `develop` and any unrelated worktree. Omit remote deletes. The
-  commands are fish-safe, in one `bash` fence. Do not run them.
+  not for the merge worktree. Use `../llm-guidance/scripts/remove-worktree.sh` with
+  `--delete-branch`. That script removes worktrees that have a submodule checked out, prunes
+  worktree registrations, and deletes each local branch with `git branch -d`. Omit `develop`
+  and any unrelated worktree. Omit remote deletes. The commands are fish-safe, in one `bash`
+  fence. Do not run them.
 
 ```bash
-git worktree remove ../podverse_feature_example
-git worktree prune
-git branch -d feature/example
+../llm-guidance/scripts/remove-worktree.sh --delete-branch ../podverse_feature_example
 ```

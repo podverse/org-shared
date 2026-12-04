@@ -12,6 +12,7 @@ Author a shared rule, skill, or prompt here. Repo-only guidance stays in that re
 - `skills/<name>/SKILL.md` is one folder per skill.
 - `prompts/` holds flat prompt files.
 - `hooks/` is reserved for a later org hook script. Do not add `hooks.json`.
+- `scripts/` holds shell scripts the skills tell the operator to run.
 
 ## First checkout of Podverse or MetaBoost
 
@@ -45,9 +46,11 @@ Do not put secrets in this repo.
 
 ## Check
 
-From this repo. The test builds a temporary consumer, checks the linker, and removes that
-directory on exit. Podverse and MetaBoost stay unchanged.
+From this repo. The linker test builds a temporary consumer and removes that directory
+on exit. The worktree test builds temporary repos with a submodule. Podverse and
+MetaBoost stay unchanged.
 
 ```bash
 bash test/link-into-consumer.sh
+bash test/remove-worktree.sh
 ```
