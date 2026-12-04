@@ -9,6 +9,11 @@ Each job gets its own bot, its own routine, and its own directory under `/worksp
 triage bot only triages alerts. The alpha sim bot only runs the simulated listeners. Do not
 add one job's routine to another bot.
 
+When the reply tells the operator to create a bot, give the name. Do not say "create a bot"
+and leave the name open. The name is `<Product> <env> <job>`, matching the existing bots:
+`Podverse alpha triage` and `Podverse alpha sim`. The product's default bot stays named
+`Grok Bot`. The job's doc uses that same name.
+
 Grok Bot runs every bot on one Cursor account on one cloud computer. A separate bot does not
 get a separate machine. Keep each job's files and secrets in that job's directory, and do not
 tell a bot to read another job's directory. A production job that must be isolated from other
