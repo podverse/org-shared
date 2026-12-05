@@ -15,9 +15,14 @@ needs a matching parser change here:
 - `- [ ] **NN — Title**` starts a prompt; `[x]` means done.
 - `**Cursor model:** <name> · **Reasoning:** <level>` names the model.
 - `**Worktree:** <branch>` is the branch for `--worktrees`. The directory is
-  `<repoBasename>_<branch>` with `/` and `-` turned into `_`, beside the launch repo.
+  `<repoBasename>_<branch>` with `/` and `-` turned into `_`, beside the launch repo. When the
+  branch exists only on `origin`, the runner checks it out with tracking. An existing clean
+  worktree is fast-forwarded; a dirty one is an error.
 - `**Setup:** <command>` runs in that worktree once before its first agent. Repeat the line for
   another command.
+- `**Git:** push` means that prompt may commit and push its worktree branch without force, and
+  may use `gh pr view`, `pr diff`, `pr checks`, and `pr comment` on the pull request named in
+  the prompt. It still may not merge, approve, close, edit, push another branch, or publish.
 - `**Runner:** pause` directly under a heading means do not start that heading.
 - The next fenced block is the prompt. `Read and execute .llm/plans/active/...md` inside it lets
   the runner skip a prompt whose plan already moved to `completed/`.

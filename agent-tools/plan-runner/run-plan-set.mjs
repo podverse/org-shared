@@ -106,6 +106,7 @@ function parseCopyPasta(text) {
         reasoning: null,
         worktree: null,
         setup: [],
+        gitPush: false,
         prompt: null,
       };
       prompts.push(current);
@@ -126,6 +127,12 @@ function parseCopyPasta(text) {
       continue;
     }
 
+    if (/^\*\*Git:\*\*\s+push\s*$/.test(line)) {
+      if (!current) throw new Error('**Git:** push must follow a prompt checkbox');
+      current.gitPush = true;
+      continue;
+    }
+
     const modelLine = line.match(
       /\*\*Cursor model:\*\*\s*(.+?)\s*·\s*\*\*Reasoning:\*\*\s*(.+?)\s*$/,
     );
@@ -135,7 +142,13 @@ function parseCopyPasta(text) {
     }
   }
 
-  return { prompts: prompts.filter((p) => p.prompt !== null), pauseGroups };
+  const withPrompt = prompts.filter((p) => p.prompt !== null);
+  for (const prompt of withPrompt) {
+    if (prompt.gitPush && !prompt.worktree) {
+      throw new Error(`**Git:** push on "${prompt.title}" also needs **Worktree:**`);
+    }
+  }
+  return { prompts: withPrompt, pauseGroups };
 }
 
 function readCopyPasta(paths) {
@@ -264,6 +277,10 @@ function gitRun(args, cwd) {
   return result.stdout ?? '';
 }
 
+function worktreeIsClean(dir) {
+  return gitRun(['status', '--porcelain'], dir).trim() === '';
+}
+
 function ensureWorktree(branch) {
   const dir = worktreeDirectory(branch);
   if (readyWorktrees.has(dir)) return dir;
@@ -282,15 +299,25 @@ function ensureWorktree(branch) {
     if (existingBranch !== branch) {
       throw new Error(`${dir} is a worktree for ${existingBranch}, not ${branch}`);
     }
+    if (!worktreeIsClean(dir)) {
+      throw new Error(`${dir} has uncommitted changes; leave it clean before the run`);
+    }
+    gitRun(['pull', '--ff-only'], dir);
   } else if (existsSync(dir)) {
     throw new Error(`${dir} exists and is not a git worktree`);
   } else {
-    const hasBranch =
+    const hasLocal =
       spawnSync('git', ['show-ref', '--verify', '--quiet', `refs/heads/${branch}`], {
         cwd: REPO_ROOT,
       }).status === 0;
-    if (hasBranch) gitRun(['worktree', 'add', dir, branch], REPO_ROOT);
-    else gitRun(['worktree', 'add', '-b', branch, dir, 'develop'], REPO_ROOT);
+    const hasRemote =
+      spawnSync('git', ['show-ref', '--verify', '--quiet', `refs/remotes/origin/${branch}`], {
+        cwd: REPO_ROOT,
+      }).status === 0;
+    if (hasLocal) gitRun(['worktree', 'add', dir, branch], REPO_ROOT);
+    else if (hasRemote) {
+      gitRun(['worktree', 'add', '--track', '-b', branch, dir, `origin/${branch}`], REPO_ROOT);
+    } else gitRun(['worktree', 'add', '-b', branch, dir, 'develop'], REPO_ROOT);
   }
 
   gitRun(['submodule', 'update', '--init', '--recursive'], dir);
@@ -339,6 +366,9 @@ function blockedRecord(step, agentId, reason) {
 
 function runnerInstructions(step) {
   const runsRel = path.relative(step.cwd, step.artifactDir);
+  const gitBullet = step.gitPush
+    ? `- This prompt has **Git:** push. You may commit and run \`git push origin ${step.worktree}\` with no force. \`gh\` is limited to \`pr view\`, \`pr diff\`, \`pr checks\`, and \`pr comment\` on the pull request named in the prompt. Do not merge, approve, close, or edit the pull request. Do not push any other branch. Do not publish.`
+    : '- Never run git commit, git push, gh, npm publish, or release scripts.';
   return `
 
 ---
@@ -347,7 +377,7 @@ for confirmation.
 - Final messages from earlier prompts in this set are saved as ${runsRel}/<NN>.md. Read one when
   this prompt tells you to read an earlier prompt's final message.
 - Do not tick this prompt's checkbox in COPY-PASTA.md; the runner does that.
-- Never run git commit, git push, gh, npm publish, or release scripts.
+${gitBullet}
 - Stop and report instead of guessing when you reach a design question the plan leaves open, a
   step that needs a person, a self-check failure you could not fix in two rounds, or work outside
   this prompt's scope.
