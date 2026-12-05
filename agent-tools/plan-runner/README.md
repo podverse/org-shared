@@ -96,10 +96,11 @@ The worktree directory is a sibling of the launch repo: `<repoBasename>_<branch>
 `../metaboost_chore_refresh_nix_flake`. The runner uses a local branch when it exists, otherwise
 checks out `origin/<branch>` with tracking when that remote ref exists, otherwise creates the
 branch from `develop`. An existing clean worktree is fast-forwarded; a dirty one stops the run.
+A moved submodule pointer does not count as dirty.
 Then it runs `git submodule update --init --recursive`. `**Setup:**` commands run once in that
 directory before its first agent. `**Git:** push` on a prompt lets that agent commit and push
 its worktree branch without force, and use a small set of `gh pr` read and comment commands on
-the named pull request. `**Runner:** pause` under a heading stops the run before that heading
+the named pull request, plus `gh run view` for its checks. `**Runner:** pause` under a heading stops the run before that heading
 starts.
 
 ```bash

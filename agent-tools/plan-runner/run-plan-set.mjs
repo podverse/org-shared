@@ -277,8 +277,9 @@ function gitRun(args, cwd) {
   return result.stdout ?? '';
 }
 
+// Setup may move a submodule to another commit; that is not a product edit.
 function worktreeIsClean(dir) {
-  return gitRun(['status', '--porcelain'], dir).trim() === '';
+  return gitRun(['status', '--porcelain', '--ignore-submodules=all'], dir).trim() === '';
 }
 
 function ensureWorktree(branch) {
@@ -367,7 +368,7 @@ function blockedRecord(step, agentId, reason) {
 function runnerInstructions(step) {
   const runsRel = path.relative(step.cwd, step.artifactDir);
   const gitBullet = step.gitPush
-    ? `- This prompt has **Git:** push. You may commit and run \`git push origin ${step.worktree}\` with no force. \`gh\` is limited to \`pr view\`, \`pr diff\`, \`pr checks\`, and \`pr comment\` on the pull request named in the prompt. Do not merge, approve, close, or edit the pull request. Do not push any other branch. Do not publish.`
+    ? `- This prompt has **Git:** push. You may commit and run \`git push origin ${step.worktree}\` with no force. \`gh\` is limited to \`pr view\`, \`pr diff\`, \`pr checks\`, and \`pr comment\` on the pull request named in the prompt, and \`run view\` (including \`--log-failed\`) for that pull request's checks. Do not merge, approve, close, or edit the pull request. Do not push any other branch. Do not publish.`
     : '- Never run git commit, git push, gh, npm publish, or release scripts.';
   return `
 
