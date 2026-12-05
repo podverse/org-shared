@@ -218,8 +218,8 @@ free-form.
 - `## Files` — every file it creates or edits, one path per line.
 - `## Tests` — unit, API integration, Playwright spec, or Maestro flow it adds or updates, per
   **feature-implementation-testing** and **mobile-test-economics**. No operator command block.
-- `## Release scratchpad` — the `release-notes/scratchpad.md` entry to append when it changes a
-  shipped surface, or `none`.
+- `## Release scratchpad` — the entry to append to this branch's
+  `release-notes/scratchpad/<type>-<slug>.md` when it changes a shipped surface, or `none`.
 
 Record `## Issue` with the open issue URL and number, or `none` when **plan-github-issue**
 does not apply. Search again before writing the plan. Create the issue when none is open and
@@ -280,7 +280,8 @@ the set, per **parallel-plan-execution** and **copy-pasta-recommend-model**:
   are disjoint, counting the shared files in **parallel-plan-execution** § Shared files. Under
   each phase with several prompts, name the files each prompt owns.
 - In a phase with several prompts, each prompt puts its release-notes entry in its final message
-  (**release-notes-scratchpad**); the set's last prompt runs alone and appends them.
+  (**release-notes-scratchpad**); the set's last prompt runs alone and appends them into this
+  branch's `release-notes/scratchpad/<type>-<slug>.md`, not into `scratchpad.md`.
 - Each prompt fence starts with `Read and execute .llm/plans/active/<slug>/<NN-plan>.md`. Its
   model line copies the plan's.
 - Include the plan-runner line under "How to use", naming `./scripts/abcplan/run.sh run <slug>`.

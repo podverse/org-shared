@@ -100,7 +100,9 @@ Do not run the test suite. The gate below is the check this command requires. Th
 request test plan lists the verification commands the plan already named, for the operator.
 
 A change to shipped behavior still gets its release-notes scratchpad entry in the same
-commit. That rule is unchanged.
+commit. Write only `release-notes/scratchpad/<type>-<slug>.md` from this branch name
+(`feature/play-start-spinner` → `feature-play-start-spinner.md`). Do not edit
+`release-notes/scratchpad.md` or another branch's file.
 
 ## Gate
 

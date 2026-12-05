@@ -88,8 +88,10 @@ Stop before any push when any of these is true:
   commands from **Dirty llm-guidance** in `abcdeploysteps`, in that order. Do not stash,
   restore, or update the submodule yourself. Do not tell them to stash the Podverse root
   for that path.
-- `release-notes/scratchpad.md` is missing or not empty. The next human step is
-  **abcreleasenotes**, committed on `develop`. Do not run that command yourself.
+- The release scratchpad is not empty: any file other than `README.md` under
+  `release-notes/scratchpad/`, or a leftover `release-notes/scratchpad.md` that still has
+  entries. The next human step is **abcreleasenotes**, committed on `develop`. Do not run
+  that command yourself.
 - `release-notes/<X.Y.Z>.md` is missing or empty for the root `package.json` version.
 - `origin/staging` is not a fast-forward ancestor of `origin/develop`.
 - Local `develop` has diverged from `origin/develop` (not a fast-forward).

@@ -169,8 +169,10 @@ its last deploy. Otherwise say why and stop. Do not write a partial file that sk
   `llm-guidance`. When that submodule is dirty, follow **Dirty llm-guidance** and give that
   command. A root stash does not clear it. Stop so the checklist is not written against
   unknown files. Publish (staging) does not read this worktree.
-- `release-notes/scratchpad.md` is missing or not empty. Tell the operator to run
-  **abcreleasenotes**, commit that on `develop`, then say `abcdeploysteps podverse alpha` again.
+- The release scratchpad is not empty: any file other than `README.md` under
+  `release-notes/scratchpad/`, or a leftover `release-notes/scratchpad.md` that still has
+  entries. Tell the operator to run **abcreleasenotes**, commit that on `develop`, then say
+  `abcdeploysteps podverse alpha` again.
 - `release-notes/<X.Y.Z>.md` is missing or empty for the root `package.json` version. The staging
   sync refuses. Same for `release-notes/mobile/<X.Y.Z>.md` when mobile will build.
 - `staging` is not a fast-forward ancestor of `develop`. Do not suggest a force push.
@@ -777,9 +779,12 @@ the tag pinned in `metaboost.cc`. Otherwise say why and stop.
 - The commits need a database wipe or a PVC delete. Say so and wait. Do not put those commands
   in the file unless the operator confirms that wipe in this conversation.
 - `gh auth status` is not logged in.
-
-Metaboost has no release scratchpad and no `release-notes/` gate. Do not invent an
-**abcreleasenotes** step.
+- The release scratchpad is not empty: any file other than `README.md` under
+  `release-notes/scratchpad/`, or a leftover `release-notes/scratchpad.md` that still has
+  entries. Tell the operator to run **abcreleasenotes**, commit that on `develop`, then say
+  `abcdeploysteps metaboost alpha` again.
+- `release-notes/<X.Y.Z>.md` is missing or empty for the root `package.json` version. The
+  staging sync refuses.
 
 ### Warn, and leave the step out until they agree
 

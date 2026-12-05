@@ -141,7 +141,11 @@ hunks. Resolve `package.json` first when that file conflicts too. When
 `./scripts/development/update-lockfile-linux.sh` exists, use it. Otherwise regenerate
 the lockfile the way that repo already does.
 
-When `release-notes/scratchpad.md` conflicts, keep both entries.
+When a `release-notes/scratchpad/<branch>.md` conflicts because `develop` deleted it
+(after **abcreleasenotes**) and the branch still has text, keep the branch file when that
+text is not already covered by the version notes. Do not recreate a deleted file that is
+empty of entries. Parallel branches use different files, so they do not conflict with each
+other.
 
 When the `llm-guidance` submodule pointer conflicts, keep the descendant when one
 recorded commit is an ancestor of the other. When the two commits have diverged, stop

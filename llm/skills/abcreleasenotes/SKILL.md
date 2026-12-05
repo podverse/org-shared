@@ -1,6 +1,6 @@
 ---
 name: abcreleasenotes
-description: Requires the repo word (`abcreleasenotes podverse`). Turn release-notes/scratchpad.md entries into the GitHub, store, and web release notes for the current version, then empty the scratchpad. Use when the operator runs /abcreleasenotes or says abcreleasenotes, or before a staging sync or a mobile store build when the scratchpad has entries.
+description: Requires the repo word (`abcreleasenotes podverse`). Turn release-notes/scratchpad entry files into the GitHub, store, and web release notes for the current version, then delete those files. Use when the operator runs /abcreleasenotes or says abcreleasenotes, or before a staging sync or a mobile store build when the scratchpad has entries.
 ---
 
 # `abcreleasenotes`
@@ -12,26 +12,42 @@ The word immediately after the command is the repo. Do not infer it from the ope
 workspace, the open files, or a GitHub URL. If that word is missing, or it is not
 `podverse` or `metaboost`, ask and stop.
 
+## Scratchpad layout
+
+Each branch writes one file under `release-notes/scratchpad/`. The file name is the
+branch name with `/` replaced by `-`, plus `.md`
+(`feature/play-start-spinner` → `release-notes/scratchpad/feature-play-start-spinner.md`).
+Later commits on that branch append to the same file. Do not edit another branch's file.
+
+`release-notes/scratchpad/README.md` stays in git and is never an entry file. Feature work
+does not edit it. When nothing is unreleased, that README is the only file in the
+directory.
+
+A leftover `release-notes/scratchpad.md` from the old single-file layout may still hold
+entries. Read it when it exists and has non-whitespace (Podverse) or has more than the
+MetaBoost description line. After those entries are in the notes, delete that file.
+
+How entries get into a branch file: **release-notes-scratchpad**.
+
 ## metaboost
 
 `abcreleasenotes metaboost` follows this section. Do not follow ## podverse. MetaBoost has no
-mobile app. This command writes `release-notes/X.Y.Z.md` and clears the scratchpad entries. Do
-not publish.
+mobile app. This command writes `release-notes/X.Y.Z.md` and deletes the scratchpad entry
+files it consumed. Do not publish.
 
 The scratchpad is the raw record. Release notes are what a reader of each audience gets. This
 skill decides, for every scratchpad entry, which audience it belongs to, writes
-`release-notes/X.Y.Z.md`, and clears the entries in the same change.
-
-How entries get into the scratchpad: **release-notes-scratchpad**.
+`release-notes/X.Y.Z.md`, and deletes the consumed entry files in the same change.
 
 ### Files
 
 The formal version is the root `package.json` version with any `-suffix` removed (`0.1.16`).
 
-| File                          | Audience       | Limits                         | Required by                                             |
-| ----------------------------- | -------------- | ------------------------------ | ------------------------------------------------------- |
-| `release-notes/scratchpad.md` | Agents         | Description line, then entries | Staging sync refuses while entries remain               |
-| `release-notes/X.Y.Z.md`      | GitHub release | At most six bullets            | Staging validate, both sync scripts, and main promotion |
+| File                                   | Audience       | Limits              | Required by                                             |
+| -------------------------------------- | -------------- | ------------------- | ------------------------------------------------------- |
+| `release-notes/scratchpad/<branch>.md` | Agents         | Entry text only     | Staging sync refuses while any entry file remains       |
+| `release-notes/scratchpad/README.md`   | Agents         | Stable; not entries | Must stay; never deleted by this command                |
+| `release-notes/X.Y.Z.md`               | GitHub release | At most six bullets | Staging validate, both sync scripts, and main promotion |
 
 Audiences inside the GitHub file:
 
@@ -47,8 +63,12 @@ holds what earlier cuts shipped. Add to it. Do not start a new file for a stagin
 
 ### Steps
 
-1. **Read the scratchpad.** The description line is not an entry. If there are no entries and
-   the operator did not ask for a draft, report that there is nothing to convert and stop.
+1. **Read every scratchpad entry source.** Collect entries from:
+   - every `release-notes/scratchpad/*.md` except `README.md`
+   - `release-notes/scratchpad.md` when it still exists and has more than the description line
+     `Unreleased change entries. abcreleasenotes moves them into release notes and removes them.`
+   If there are no entries and the operator did not ask for a draft, report that there is
+   nothing to convert and stop.
 2. **Check each entry against the code** when an entry is vague. Read the diff or the commit it
    names. Never write a note the change does not support.
 3. **Sort each entry** into the GitHub file, or drop it:
@@ -61,12 +81,9 @@ holds what earlier cuts shipped. Add to it. Do not start a new file for a stagin
    user-facing bullets first, then technical ones. Combine related bullets. Stay at six or
    fewer. When the file would go over that, drop the least important bullet. Remove a bullet an
    entry now contradicts.
-5. **Clear the entries.** Leave only this line, and no heading, comment, or extra placeholder:
-
-```text
-Unreleased change entries. abcreleasenotes moves them into release notes and removes them.
-```
-
+5. **Delete every entry file that was read.** Remove each `release-notes/scratchpad/*.md` that
+   is not `README.md`, and remove `release-notes/scratchpad.md` when it was present. Leave
+   `release-notes/scratchpad/README.md` in place. Do not recreate an empty `scratchpad.md`.
 6. **Report** in one short list: each entry and that it went into the GitHub file, or that it
    was dropped and why. Then give the operator the commit (fish-safe;
    **operator-only-git-operations**):
@@ -99,6 +116,7 @@ Treat each commit as a scratchpad entry and run steps 2 to 6.
 - Don't put internals, ticket numbers, or plan names in web or management-web bullets.
 - Don't write store notes.
 - Don't run the staging sync or `git commit` yourself.
+- Don't delete `release-notes/scratchpad/README.md`.
 
 ## podverse
 
@@ -106,20 +124,21 @@ Follow the rest of this skill. The scratchpad, store notes, and web notes are Po
 
 The scratchpad is the raw record; release notes are what a reader of each audience gets. This
 skill decides, for every scratchpad entry, which notes it belongs in, writes those notes, and
-empties the scratchpad in the same change.
+deletes the consumed entry files in the same change.
 
-How entries get into the scratchpad: **release-notes-scratchpad** rule.
+How entries get into a branch file: **release-notes-scratchpad** rule.
 
 ## Files
 
 The formal version is the root `package.json` version with any `-suffix` removed (`5.5.3`).
 
-| File                            | Audience                                             | Limits                               | Required by                                                   |
-| ------------------------------- | ---------------------------------------------------- | ------------------------------------ | ------------------------------------------------------------- |
-| `release-notes/scratchpad.md`   | Agents                                               | —                                    | Must exist and be blank for the staging sync and store builds |
-| `release-notes/X.Y.Z.md`        | GitHub release (developers, self-hosters, operators) | At most six bullets                  | Staging sync, preflight, main sync                            |
-| `release-notes/mobile/X.Y.Z.md` | App Store and Play (regular users)                   | At most four bullets, 500 characters | Store build and submit                                        |
-| `release-notes/web/X.Y.Z.md`    | Web users                                            | At most six bullets                  | Nothing yet; the web app does not display it                  |
+| File                                   | Audience                                             | Limits                               | Required by                                                   |
+| -------------------------------------- | ---------------------------------------------------- | ------------------------------------ | ------------------------------------------------------------- |
+| `release-notes/scratchpad/<branch>.md` | Agents                                               | Entry text only                      | Staging sync and store builds refuse while any entry remains  |
+| `release-notes/scratchpad/README.md`   | Agents                                               | Stable; not entries                  | Must stay; never deleted by this command                      |
+| `release-notes/X.Y.Z.md`               | GitHub release (developers, self-hosters, operators) | At most six bullets                  | Staging sync, preflight, main sync                            |
+| `release-notes/mobile/X.Y.Z.md`        | App Store and Play (regular users)                   | At most four bullets, 500 characters | Store build and submit                                        |
+| `release-notes/web/X.Y.Z.md`           | Web users                                            | At most six bullets                  | Nothing yet; the web app does not display it                  |
 
 Optional store overrides `release-notes/mobile/X.Y.Z.ios.md` and `.android.md` follow
 **release-notes-suggest**.
@@ -129,8 +148,11 @@ It already holds what earlier cuts shipped. Add to it; do not start a new file f
 
 ## Steps
 
-1. **Read the scratchpad.** If it is blank and the operator did not ask for a draft, report that
-   there is nothing to convert and stop.
+1. **Read every scratchpad entry source.** Collect entries from:
+   - every `release-notes/scratchpad/*.md` except `README.md`
+   - `release-notes/scratchpad.md` when it still exists and has non-whitespace
+   If there are no entries and the operator did not ask for a draft, report that there is
+   nothing to convert and stop.
 2. **Check each entry against the code** when an entry is vague. Read the diff or the commit it
    names. Never write a note the change does not support.
 3. **Sort each entry** into one or more destinations, or none:
@@ -144,7 +166,9 @@ It already holds what earlier cuts shipped. Add to it; do not start a new file f
    bullets, lead with what that audience cares about most, and stay inside the limits above.
    When a file would go over its limit, drop the least important bullet rather than cramming.
    Remove a bullet an entry now contradicts (a later fix replaced it).
-5. **Empty the scratchpad** to zero bytes. Do not leave a heading, a comment, or a placeholder.
+5. **Delete every entry file that was read.** Remove each `release-notes/scratchpad/*.md` that
+   is not `README.md`, and remove `release-notes/scratchpad.md` when it was present. Leave
+   `release-notes/scratchpad/README.md` in place. Do not recreate an empty `scratchpad.md`.
 6. **Report** in one short list: each entry and where it went, or that it was dropped and why.
    Then give the operator the commit (fish-safe; **operator-only-git-operations**):
 
@@ -159,7 +183,7 @@ staging sync checks the scratchpad on `develop`, not on a feature branch.
 
 ## Drafting without a scratchpad
 
-When the scratchpad is blank but the operator asks for notes (or work landed before the
+When the scratchpad has no entries but the operator asks for notes (or work landed before the
 scratchpad existed), draft from the commits since the last staging tag of this version, or since
 the last formal tag when there is none:
 
@@ -177,3 +201,4 @@ Treat each commit as a scratchpad entry and run steps 2 to 6.
 - Don't put the GitHub file into a store, or the store file into GitHub, unless they are
   intentionally the same.
 - Don't run the staging sync, a store build, or `git commit` yourself.
+- Don't delete `release-notes/scratchpad/README.md`.
