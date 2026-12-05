@@ -14,11 +14,14 @@ workspace, the open files, or a GitHub URL. If that word is missing, or it is no
 
 ## What this command does
 
-Finish Renovate upgrades the operator already opened. The Dependency Dashboard stays
-untouched. Open Renovate pull requests are the input. For each unfinished one, a headless
-agent checks out that `renovate/*` branch in a sibling worktree, finishes any code or
-config the upgrade needs, passes the gate, pushes that branch without force, and leaves a
-ready-to-merge comment. Nothing is merged. There is no `/test` comment.
+Finish Renovate upgrades the operator already opened, and keep them merge-ready. The
+Dependency Dashboard stays untouched. Open Renovate pull requests are the input. Each run
+checks every one again. For each that is not green (§ Selecting pull requests), a headless
+agent checks out that `renovate/*` branch in a sibling worktree. It fixes what the run found
+(an unfinished upgrade, a failing check, or a merge conflict), passes the gate, pushes that
+branch without force, and leaves a ready-to-merge comment. Green pull requests cost no agent.
+Run it again whenever a check fails or `develop` moves. Nothing is merged. There is no
+`/test` comment.
 
 ## metaboost
 
@@ -68,10 +71,11 @@ Tell the operator, briefly:
 
 ## Submodule pointer
 
-Plan-runner worktrees check out the `llm-guidance` commit the `renovate/*` branch records.
-A newer `main` in the llm-guidance repo is invisible until two things are true: `develop`
-records that commit, and the worktree merges `origin/develop` before the agent reads the
-skill.
+A `renovate/*` branch records an older `llm-guidance` commit, and often has no
+`.cursor/skills/abcrenovate` link. Worktree setup therefore checks out the `llm-guidance`
+commit `develop` records, without committing it, and the prompt reads
+`llm-guidance/skills/abcrenovate/SKILL.md`. A newer `main` in the llm-guidance repo is
+invisible until `develop` records that commit.
 
 From the product repo root, when `git rev-parse HEAD:llm-guidance` is not
 `git -C llm-guidance rev-parse origin/main`:
@@ -89,32 +93,44 @@ git push -u origin chore/llm-guidance-abcrenovate
 
 Leave local edits in `llm-guidance/` in place when they are not already on `origin/main`.
 The `checkout -- .` and `clean` lines drop only a duplicate of that commit. Merge the
-pointer pull request into `develop` before `./scripts/abcrenovate/run.sh`. The script then
-merges that `develop` into each `renovate/*` worktree and runs
-`git submodule update --init --recursive` there.
+pointer pull request into `develop` before `./scripts/abcrenovate/run.sh`.
 
 ## Selecting pull requests
 
-The script, not the chat, selects. It:
+The script, not the chat, selects. It reads GitHub, not earlier run output, so a rerun
+always judges the current state. It:
 
 1. Fetches `origin`.
-2. Lists open pull requests whose author is Renovate (`app/renovate`).
-3. Skips a pull request when its newest comment that contains
-   `<!-- abcrenovate head=<sha> -->` names the current head SHA. A later Renovate rebase
-   changes the head, so that pull request is selected again.
-4. Writes `.llm/plans/active/abcrenovate-<timestamp>/COPY-PASTA.md` with one
-   `## Renovate pull requests` heading and one prompt per selected pull request.
-5. Prints "nothing to do" and exits when the list is empty.
+2. Lists open pull requests whose author is Renovate, with `mergeable` and the head
+   commit's checks.
+3. Calls a pull request **green** and skips it when all of these hold:
+   - its newest `<!-- abcrenovate head=<sha> -->` comment names the current head SHA
+   - GitHub does not report `CONFLICTING`
+   - no check on the head commit failed
+   A green pull request whose checks are still running is also skipped. Run again after
+   they finish.
+4. Queues every other pull request, with the reasons: merge conflict with develop, failing
+   checks (name and URL), no abcrenovate comment yet, or a head that differs from the
+   last comment's (Renovate rebased, someone pushed, or the last run named the wrong
+   commit).
+5. Prints "nothing to do" and exits when nothing is queued. `--dry-run` stops after the
+   list.
+6. Resets each queued pull request's leftover worktree to `origin/<branch>`, printing any
+   unpushed commits it drops. A finished step leaves nothing unpushed, so those commits are
+   leftovers. A worktree with uncommitted changes stops the run instead.
+7. Writes `.llm/plans/active/abcrenovate-<timestamp>/COPY-PASTA.md` with one
+   `## Renovate pull requests` heading and one prompt per queued pull request.
 
 Each prompt carries:
 
 - `**Worktree:** <headRefName>`
-- `**Setup:**` merge `origin/develop`, then `git submodule update --init --recursive`, then
-  `npm run deps:init`
+- `**Setup:**` check out the `llm-guidance` commit `origin/develop` records (§ Submodule
+  pointer), then `npm run deps:init`
 - `**Git:** push`
 - `**Cursor model:**` Cursor Grok 4.7 · extra high for every pull request, including majors.
   Fast stays off. Plan-runner's `Cursor Grok 4.7 · extra high` pin sets `fast=false`.
-- A fence with the pull request number, URL, branch, head SHA, title, and labels
+- A fence with the pull request number, URL, branch, head SHA, title, labels, the reasons
+  (`Why this run`), and the failing checks
 
 The script continues an open `abcrenovate-*` set instead of starting a second one. It
 passes `--worktrees` to plan-runner.
@@ -129,14 +145,23 @@ overrides the usual "do not run tests during agent work" rule for the gate below
 prompt's `**Git:** push` line authorizes the commit, the non-force push of this branch,
 and the `gh pr comment` on this pull request only.
 
-1. Merge `origin/develop` when the script has not already, then
-   `git submodule update --init --recursive`, so this skill is the copy `develop` records.
-   Read the pull request with `gh pr view <n>` (body has release notes) and
-   `git diff origin/develop...HEAD`.
+1. Start from `Why this run` in the prompt. Read the pull request with `gh pr view <n>`
+   (body has release notes) and `git diff origin/develop...HEAD`.
+   - **Merge conflict with develop:** run `git submodule update --init`, merge
+     `origin/develop`, resolve, and commit the merge. No rebase and no force push. Then
+     `git submodule update --init --recursive`.
+   - **Failing checks:** read each failure with `gh run view <run-id> --log-failed`. Find the
+     cause and reproduce the failing step locally when the repo has a script for it. Fix
+     what this branch caused. When the same failure is on `develop`, say so in the comment
+     and do not fix it here.
+   - **No abcrenovate comment yet:** do the full upgrade below.
+   - **Head differs from the last comment:** read the commits since that SHA. When they are
+     only Renovate's own rebase or version bump, check that bump, then go to the gate. When
+     the last comment named a commit that was never pushed, treat the pull request as having
+     no comment.
+   Do not repeat research for a reason the prompt does not name.
 2. Research breaking changes: the upstream changelog and migration guide, plus a search
-   of the repo for affected APIs, config, and types. When `mergeable` is `CONFLICTING`,
-   merge `origin/develop` into this branch first. Commit that merge. No rebase and no
-   force push.
+   of the repo for affected APIs, config, and types.
 3. Make the changes the upgrade needs. A Node major moves `.nvmrc`, the Dockerfiles, CI
    `node-version`, the k8s jobs, `flake.nix`, `engines`, and `@types/node` together
    (**dependency-updates**). When dependencies change, refresh the lockfile with
@@ -175,7 +200,11 @@ and the `gh pr comment` on this pull request only.
    files.
 6. When there are changes, commit them as `chore(deps): complete <dep> upgrade` and run
    `git push origin <branch>` with no force. The commit contains only files this upgrade
-   needs, including regenerated baselines from the step above. Add a release-scratchpad
+   needs, including regenerated baselines from the step above. Never stage `llm-guidance`:
+   setup moved it to `develop`'s commit and that move is not part of the upgrade. Only a
+   merge of `origin/develop` changes that pointer. Before the comment, nothing may stay
+   unpushed: `git status -sb` shows no `ahead`. With no changes, `git reset --hard
+   origin/<branch>` drops any local commit. Add a release-scratchpad
    entry only when someone running the software would notice (Node runtime, a database
    image, env).
 7. Comment with `gh pr comment <n> --body-file <tmp>`:
@@ -187,10 +216,14 @@ and the `gh pr comment` on this pull request only.
    - Critical notes when they matter: GitOps follow-ups (for example in
      `k.podcastdj.com`), data migrations (for example `pg_upgrade` for a Postgres major),
      env or operator steps, and that Renovate stops rebasing a branch after human
-     commits (use **abcmcfix** when `develop` moves).
-   - The hidden marker on its own line, using the head SHA after the push:
+     commits (run abcrenovate again when it conflicts with `develop`).
+   - The hidden marker on its own line, using the pushed head. Read it with
+     `git fetch origin <branch>` then `git rev-parse origin/<branch>`, never from local
+     `HEAD`:
 
      `<!-- abcrenovate head=<full-sha> -->`
+
+   A rerun posts a new comment. The newest marker is the one that counts.
 
    The comment is public (**public-repo-no-secrets**). No secrets, internal hostnames not
    already in the repo, env values, logs that contain env, or user data.
