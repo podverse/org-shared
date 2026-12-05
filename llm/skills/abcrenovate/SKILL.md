@@ -112,8 +112,8 @@ Each prompt carries:
 - `**Setup:**` merge `origin/develop`, then `git submodule update --init --recursive`, then
   `npm run deps:init`
 - `**Git:** push`
-- `**Cursor model:**` Opus 5.5 · high when the pull request has the `major` label;
-  otherwise Cursor Grok 4.7 · medium
+- `**Cursor model:**` Cursor Grok 4.7 · extra high for every pull request, including majors.
+  Fast stays off. Plan-runner's `Cursor Grok 4.7 · extra high` pin sets `fast=false`.
 - A fence with the pull request number, URL, branch, head SHA, title, and labels
 
 The script continues an open `abcrenovate-*` set instead of starting a second one. It
