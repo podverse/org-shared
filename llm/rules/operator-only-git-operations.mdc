@@ -34,9 +34,9 @@ Also prohibited without explicit user request: admin merges to protected branche
 3. Name the branch in every push. The first push of a new branch is `git push -u origin <branch>`.
    A later push is `git push origin <branch>`. `<branch>` is the real name. The refspec is that
    name, never `HEAD`, and the command always includes it.
-4. In the llm-guidance, agent-tools, and pv-dev-env repos, commit on `main` and the push is
-   `git push origin main`. Those three repos do not get a `<type>/<slug>` branch or a pull
-   request. None of them has a `develop` branch.
+4. In the llm-guidance, agent-tools, pv-dev-env, and org-shared repos, commit on `main` and the
+   push is `git push origin main`. Those four repos do not get a `<type>/<slug>` branch or a
+   pull request. None of them has a `develop` branch.
 5. In every other repo, name the working branch per **branch-naming**. The pull request targets
    `develop`. Say what to wait for after merge (CI, image publish). A push of `develop` in those
    repos is only a ship step that already names that branch.
