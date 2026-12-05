@@ -141,7 +141,7 @@ and the `gh pr comment` on this pull request only.
    `node-version`, the k8s jobs, `flake.nix`, `engines`, and `@types/node` together
    (**dependency-updates**). When dependencies change, refresh the lockfile with
    `./scripts/development/update-lockfile-linux.sh`.
-4. Gate, from the worktree root, fixed until it passes:
+4. Gate, from the worktree root. Fix failures this upgrade caused until they are gone:
 
    ```bash
    npm run lint:build:fix
@@ -154,16 +154,36 @@ and the `gh pr comment` on this pull request only.
    On podverse, when the diff touches `apps/mobile/**`, also run
    `npm --prefix apps/mobile run test`.
 
-   Report `RUNNER-STATUS: BLOCKED` only when the same failure also happens on `develop`,
+   `lint:build:fix` rewrites the whole tree. Before committing, restore every file whose
+   content before that rewrite matches `origin/develop`
+   (`git checkout origin/develop -- <path>`). That failure is already on `develop`. Do not
+   commit it on this branch, and do not block the pull request for it. A fix for that file
+   belongs on `develop` by itself. Re-run the command after the restore. When the only
+   remaining failure is the restored file, the upgrade is clean. In the ready comment, name
+   the command and the file, and say this branch does not include that fix. Do not write
+   that the command passed.
+
+   Report `RUNNER-STATUS: BLOCKED` when a failure this upgrade caused cannot be fixed here,
    or the fix needs a product decision. A blocked pull request gets no ready comment.
-5. When there are changes, commit them as `chore(deps): complete <dep> upgrade` and run
-   `git push origin <branch>` with no force. Add a release-scratchpad entry only when
-   someone running the software would notice (Node runtime, a database image, env).
-6. Comment with `gh pr comment <n> --body-file <tmp>`:
+5. When the diff changes `scripts/database/generate-linear-baseline.sh`, including its
+   Postgres image tag, regenerate the committed baseline archives in this same commit and
+   run the repo's verify before pushing. `pg_dump` writes the server version into the
+   archive header, so an image pin change fails CI when the SQL did not change. The gate
+   above does not run that verify. Podverse: `make db_regen_linear_baseline`, then
+   `make db_verify_linear_baseline`. MetaBoost: `bash scripts/database/generate-linear-baseline.sh`,
+   then `bash scripts/database/verify-linear-baseline.sh`. Do not hand-edit the `.sql.gz`
+   files.
+6. When there are changes, commit them as `chore(deps): complete <dep> upgrade` and run
+   `git push origin <branch>` with no force. The commit contains only files this upgrade
+   needs, including regenerated baselines from the step above. Add a release-scratchpad
+   entry only when someone running the software would notice (Node runtime, a database
+   image, env).
+7. Comment with `gh pr comment <n> --body-file <tmp>`:
 
    - One of two outcomes: no further changes were needed, or a short summary of what
      changed.
-   - The gate commands that passed.
+   - The gate commands that passed, and any pre-existing `develop` failure this branch
+     left in place.
    - Critical notes when they matter: GitOps follow-ups (for example in
      `k.podcastdj.com`), data migrations (for example `pg_upgrade` for a Postgres major),
      env or operator steps, and that Renovate stops rebasing a branch after human
@@ -174,12 +194,17 @@ and the `gh pr comment` on this pull request only.
 
    The comment is public (**public-repo-no-secrets**). No secrets, internal hostnames not
    already in the repo, env values, logs that contain env, or user data.
-7. End with `RUNNER-STATUS: DONE`, or `RUNNER-STATUS: BLOCKED — <reason>`.
+
+   The comment body must not contain the character sequence `/test`. CI treats that
+   substring as a request to run, including inside a path such as `src/test/file.ts`.
+   Name the file without that sequence (`notification-webpush.test.ts`). The gate line
+   `npm run test:unit` does not contain it.
+8. End with `RUNNER-STATUS: DONE`, or `RUNNER-STATUS: BLOCKED — <reason>`.
 
 ## Still forbidden
 
 - Editing the Dependency Dashboard issue
 - Merging, approving, closing, or editing the pull request
-- Commenting `/test`
+- A comment body that contains `/test`, including a file path
 - Pushing any branch other than this prompt's `renovate/*` branch
 - Force push, tags, releases, and publish scripts
