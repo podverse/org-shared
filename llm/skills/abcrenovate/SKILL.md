@@ -16,12 +16,15 @@ workspace, the open files, or a GitHub URL. If that word is missing, or it is no
 
 Finish Renovate upgrades the operator already opened, and keep them merge-ready. The
 Dependency Dashboard stays untouched. Open Renovate pull requests are the input. Each run
-checks every one again. For each that is not green (§ Selecting pull requests), a headless
-agent checks out that `renovate/*` branch in a sibling worktree. It fixes what the run found
-(an unfinished upgrade, a failing check, or a merge conflict), passes the gate, pushes that
-branch without force, and leaves a ready-to-merge comment. Green pull requests cost no agent.
-Run it again whenever a check fails or `develop` moves. Nothing is merged. There is no
-`/test` comment.
+checks every one again. Non-green pull requests are candidates (§ Selecting pull requests).
+When more than one Renovate pull request is open, a read-only ordering pass (§ Order of
+upgrades) decides which candidates must wait for another open pull request, or for a
+dashboard approval, before they can proceed. Only the ready ones get a headless upgrade
+agent in a sibling worktree. That agent fixes what the run found (an unfinished upgrade, a
+failing check, or a merge conflict), passes the gate, pushes that branch without force, and
+leaves a ready-to-merge comment. Green pull requests cost no agent. Waiting ones get no
+comment. Merge the ready ones, then run again for the next batch. Nothing is merged by this
+command. There is no `/test` comment.
 
 ## metaboost
 
@@ -114,14 +117,19 @@ always judges the current state. It:
    last comment's (Renovate rebased, someone pushed, or the last run named the wrong
    commit).
 5. Prints "nothing to do" and exits when nothing is queued. `--dry-run` stops after the
-   list.
-6. Resets each queued pull request's leftover worktree to `origin/<branch>`, printing any
+   list, and says when an ordering pass would run.
+6. When more than one Renovate pull request is open (green ones count), runs the ordering
+   pass (§ Order of upgrades). Only pull requests the pass marks `ready` get an upgrade
+   agent. `waits` and `needs-dashboard` are printed and left for a later run. When only
+   one Renovate pull request is open, the ordering pass is skipped and that queued pull
+   request is ready.
+7. Resets each ready pull request's leftover worktree to `origin/<branch>`, printing any
    unpushed commits it drops. A finished step leaves nothing unpushed, so those commits are
    leftovers. A worktree with uncommitted changes stops the run instead.
-7. Writes `.llm/plans/active/abcrenovate-<timestamp>/COPY-PASTA.md` with one
-   `## Renovate pull requests` heading and one prompt per queued pull request.
+8. Writes `.llm/plans/active/abcrenovate-<timestamp>/COPY-PASTA.md` with one
+   `## Renovate pull requests` heading and one prompt per ready pull request.
 
-Each prompt carries:
+Each upgrade prompt carries:
 
 - `**Worktree:** <headRefName>`
 - `**Setup:**` check out the `llm-guidance` commit `origin/develop` records (§ Submodule
@@ -130,13 +138,89 @@ Each prompt carries:
 - `**Cursor model:**` Cursor Grok 4.7 · extra high for every pull request, including majors.
   Fast stays off. Plan-runner's `Cursor Grok 4.7 · extra high` pin sets `fast=false`.
 - A fence with the pull request number, URL, branch, head SHA, title, labels, the reasons
-  (`Why this run`), and the failing checks
+  (`Why this run`), the failing checks, and the other open Renovate pull requests
+  (number, title, branch)
 
-The script continues an open `abcrenovate-*` set instead of starting a second one. It
-passes `--worktrees` to plan-runner.
+The script continues an open `abcrenovate-*` upgrade set instead of starting a second one.
+It ignores `abcrenovate-order-*` sets. Upgrade sets pass `--worktrees` to plan-runner.
 
 Do not check Dependency Dashboard boxes. Do not create a Renovate pull request. Do not
 approve a major. Those stay with the operator.
+
+## Order of upgrades
+
+Follow this section when you are the plan-runner prompt from an `abcrenovate-order-*` set.
+That prompt is read-only. It has no `**Git:** push` and no worktree.
+
+The script writes `.artifacts/abcrenovate/<timestamp>/prs.json` before this prompt starts.
+That file lists every open Renovate pull request (number, title, branch, head, labels,
+queued or green, reasons, failing checks, changed files, body) and the Dependency
+Dashboard issue body when one exists. The prompt names the path and the queued numbers.
+
+### Rules
+
+A pull request waits only on a **requirement** that one of these declares:
+
+- `engines`
+- a peer dependency
+- an `@types/*` or toolchain floor
+- the Node version in `.nvmrc`, Docker images, `package.json` `engines`, or CI
+- a documented migration that names another package's version
+
+The requirement must be met by another open pull request, or by an update that has not
+been opened yet (still pending or awaiting approval on the Dependency Dashboard).
+
+Touching the same files, or the lockfile, is not a reason to wait. A later conflict is
+fixed by a rerun after the first pull request merges.
+
+Default order when a requirement exists: runtime (Node, Postgres images) first, then the
+TypeScript and `@types/node` toolchain, then lint and build tooling, then libraries.
+
+Use `needs-dashboard` when the required version has no open pull request. Tell the
+operator which dashboard box to approve. Never check the box yourself.
+
+Every queued pull request gets exactly one decision. Green pull requests do not need a
+decision; a queued pull request may still list a green one's number in `on`.
+
+### Output
+
+Write only this file: `.artifacts/abcrenovate/<timestamp>/order.json` (the path in the
+prompt). Shape:
+
+```json
+{
+  "decisions": [
+    { "number": 91, "state": "ready" },
+    {
+      "number": 93,
+      "state": "waits",
+      "on": [92],
+      "reason": "typescript 6 engines needs node >=26 (#92)"
+    },
+    {
+      "number": 94,
+      "state": "needs-dashboard",
+      "reason": "needs eslint 10; not opened yet, awaiting approval on the dashboard"
+    }
+  ]
+}
+```
+
+- `ready`: no open requirement; an upgrade agent may run this pass.
+- `waits`: `on` is a non-empty array of open Renovate pull request numbers; `reason` is
+  required. Stay waiting even when those pull requests are green but unmerged.
+- `needs-dashboard`: required update is not open; `reason` is required.
+
+Allowed commands: `gh pr view`, `gh pr diff`, `npm view <pkg>@<version> engines
+peerDependencies`, and reading files. Do not commit, push, merge, edit product files, or
+edit the Dependency Dashboard.
+
+When the file is written, end with `RUNNER-STATUS: DONE`. When you cannot decide, end with
+`RUNNER-STATUS: BLOCKED — <reason>` and do not write a partial `order.json`.
+
+The script validates the file before any upgrade agent starts: every queued number appears
+exactly once, every `on` number is an open Renovate pull request, there is no self-wait,
+and there is no cycle among queued waits. On a validation failure the run stops.
 
 ## Runner step
 
@@ -162,11 +246,20 @@ and the `gh pr comment` on this pull request only.
    Do not repeat research for a reason the prompt does not name.
 2. Research breaking changes: the upstream changelog and migration guide, plus a search
    of the repo for affected APIs, config, and types.
-3. Make the changes the upgrade needs. A Node major moves `.nvmrc`, the Dockerfiles, CI
+3. **Unmerged requirement backstop.** The ordering pass may have missed a requirement.
+   After research, if this upgrade needs a version that another open Renovate pull request
+   brings in (see `Other open Renovate pull requests` in the prompt), or a version that is
+   not released or not opened yet:
+   - Do not commit, push, or comment.
+   - `git reset --hard origin/<branch>` so the worktree matches the remote.
+   - End with `RUNNER-STATUS: BLOCKED — waits on #N: <reason>` (or name the missing
+     dashboard update). That pull request stays queued for the next run after the
+     requirement merges or is opened.
+4. Make the changes the upgrade needs. A Node major moves `.nvmrc`, the Dockerfiles, CI
    `node-version`, the k8s jobs, `flake.nix`, `engines`, and `@types/node` together
    (**dependency-updates**). When dependencies change, refresh the lockfile with
    `./scripts/development/update-lockfile-linux.sh`.
-4. Gate, from the worktree root. Fix failures this upgrade caused until they are gone:
+5. Gate, from the worktree root. Fix failures this upgrade caused until they are gone:
 
    ```bash
    npm run lint:build:fix
@@ -190,7 +283,7 @@ and the `gh pr comment` on this pull request only.
 
    Report `RUNNER-STATUS: BLOCKED` when a failure this upgrade caused cannot be fixed here,
    or the fix needs a product decision. A blocked pull request gets no ready comment.
-5. When the diff changes `scripts/database/generate-linear-baseline.sh`, including its
+6. When the diff changes `scripts/database/generate-linear-baseline.sh`, including its
    Postgres image tag, regenerate the committed baseline archives in this same commit and
    run the repo's verify before pushing. `pg_dump` writes the server version into the
    archive header, so an image pin change fails CI when the SQL did not change. The gate
@@ -198,7 +291,7 @@ and the `gh pr comment` on this pull request only.
    `make db_verify_linear_baseline`. MetaBoost: `bash scripts/database/generate-linear-baseline.sh`,
    then `bash scripts/database/verify-linear-baseline.sh`. Do not hand-edit the `.sql.gz`
    files.
-6. When there are changes, commit them as `chore(deps): complete <dep> upgrade` and run
+7. When there are changes, commit them as `chore(deps): complete <dep> upgrade` and run
    `git push origin <branch>` with no force. The commit contains only files this upgrade
    needs, including regenerated baselines from the step above. Never stage `llm-guidance`:
    setup moved it to `develop`'s commit and that move is not part of the upgrade. Only a
@@ -207,7 +300,7 @@ and the `gh pr comment` on this pull request only.
    origin/<branch>` drops any local commit. Add a release-scratchpad
    entry only when someone running the software would notice (Node runtime, a database
    image, env).
-7. Comment with `gh pr comment <n> --body-file <tmp>`:
+8. Comment with `gh pr comment <n> --body-file <tmp>`:
 
    - One of two outcomes: no further changes were needed, or a short summary of what
      changed.
@@ -232,7 +325,7 @@ and the `gh pr comment` on this pull request only.
    substring as a request to run, including inside a path such as `src/test/file.ts`.
    Name the file without that sequence (`notification-webpush.test.ts`). The gate line
    `npm run test:unit` does not contain it.
-8. End with `RUNNER-STATUS: DONE`, or `RUNNER-STATUS: BLOCKED — <reason>`.
+9. End with `RUNNER-STATUS: DONE`, or `RUNNER-STATUS: BLOCKED — <reason>`.
 
 ## Still forbidden
 
