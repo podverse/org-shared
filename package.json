@@ -1,0 +1,9 @@
+{
+  "name": "org-shared",
+  "private": true,
+  "license": "AGPL-3.0-only",
+  "workspaces": ["packages/*"],
+  "engines": {
+    "node": ">=24"
+  }
+}
