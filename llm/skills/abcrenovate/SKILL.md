@@ -115,7 +115,13 @@ always judges the current state. It:
 4. Queues every other pull request, with the reasons: merge conflict with develop, failing
    checks (name and URL), no abcrenovate comment yet, or a head that differs from the
    last comment's (Renovate rebased, someone pushed, or the last run named the wrong
-   commit).
+   commit). A pull request whose branch is a `##` heading in
+   `scripts/abcrenovate/deferred.md` is not queued: the script prints `Deferred #N
+   (branch): …` from that heading's body, and leaves the pull request open with no agent,
+   no comment, and no close. The open pull request is the tracking. A missing deferred
+   file skips nothing. Delete the heading when the blocker is gone so a later run can
+   pick the pull request up again. When every remaining open pull request is deferred,
+   the script says so; it does not call those pull requests green.
 5. Prints "nothing to do" and exits when nothing is queued. `--dry-run` stops after the
    list, and says when an ordering pass would run.
 6. When more than one Renovate pull request is open (green ones count), runs the ordering
