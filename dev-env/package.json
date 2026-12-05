@@ -1,0 +1,16 @@
+{
+  "name": "pv-dev-env",
+  "version": "0.1.0",
+  "description": "Shared local Podverse + MetaBoost environment: generated feed corpus, stand-in directory API, and bring-up Makefile",
+  "private": true,
+  "type": "module",
+  "license": "AGPL-3.0-only",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "corpus": "node src/corpus/generate.mjs",
+    "serve": "node src/server/serve.mjs",
+    "test": "node --test"
+  }
+}
