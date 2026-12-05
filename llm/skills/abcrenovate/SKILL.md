@@ -51,6 +51,10 @@ A dry list of which pull requests would run:
 
 Tell the operator, briefly:
 
+- The run is not ready until `develop` records an `llm-guidance` commit that contains this
+  skill. Pushing `llm-guidance` `main` does not do that. `git submodule update` checks out
+  the commit the branch already records, so it will not pick up the new `main`. Move the
+  pointer, get that commit onto `develop`, then run. See § Submodule pointer.
 - First time on a computer: `npm --prefix ../agent-tools/plan-runner install`, then
   `node ../agent-tools/plan-runner/run-plan-set.mjs --login`.
 - When a step stops, continue that same agent:
@@ -61,6 +65,33 @@ Tell the operator, briefly:
 - Remove finished worktrees with `../llm-guidance/scripts/remove-worktree.sh`.
 - The operator reviews and merges each pull request. Comment `/test` before merge when
   CI needs it.
+
+## Submodule pointer
+
+Plan-runner worktrees check out the `llm-guidance` commit the `renovate/*` branch records.
+A newer `main` in the llm-guidance repo is invisible until two things are true: `develop`
+records that commit, and the worktree merges `origin/develop` before the agent reads the
+skill.
+
+From the product repo root, when `git rev-parse HEAD:llm-guidance` is not
+`git -C llm-guidance rev-parse origin/main`:
+
+```bash
+git -C llm-guidance fetch origin
+git -C llm-guidance checkout -- .
+git -C llm-guidance clean -fd -- skills/abcrenovate
+git -C llm-guidance checkout origin/main
+git checkout -b chore/llm-guidance-abcrenovate
+git add llm-guidance
+git commit -m 'Bump llm-guidance for the abcrenovate skill.'
+git push -u origin chore/llm-guidance-abcrenovate
+```
+
+Leave local edits in `llm-guidance/` in place when they are not already on `origin/main`.
+The `checkout -- .` and `clean` lines drop only a duplicate of that commit. Merge the
+pointer pull request into `develop` before `./scripts/abcrenovate/run.sh`. The script then
+merges that `develop` into each `renovate/*` worktree and runs
+`git submodule update --init --recursive` there.
 
 ## Selecting pull requests
 
@@ -78,7 +109,8 @@ The script, not the chat, selects. It:
 Each prompt carries:
 
 - `**Worktree:** <headRefName>`
-- `**Setup:** npm run deps:init`
+- `**Setup:**` merge `origin/develop`, then `git submodule update --init --recursive`, then
+  `npm run deps:init`
 - `**Git:** push`
 - `**Cursor model:**` Opus 5.5 · high when the pull request has the `major` label;
   otherwise Cursor Grok 4.7 · medium
@@ -97,7 +129,9 @@ overrides the usual "do not run tests during agent work" rule for the gate below
 prompt's `**Git:** push` line authorizes the commit, the non-force push of this branch,
 and the `gh pr comment` on this pull request only.
 
-1. Read the pull request with `gh pr view <n>` (body has release notes) and
+1. Merge `origin/develop` when the script has not already, then
+   `git submodule update --init --recursive`, so this skill is the copy `develop` records.
+   Read the pull request with `gh pr view <n>` (body has release notes) and
    `git diff origin/develop...HEAD`.
 2. Research breaking changes: the upstream changelog and migration guide, plus a search
    of the repo for affected APIs, config, and types. When `mergeable` is `CONFLICTING`,
