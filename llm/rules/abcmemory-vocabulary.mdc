@@ -40,6 +40,7 @@ These commands require the repo word `podverse` or `metaboost` immediately after
 Do not infer it. If that word is missing, or it is not one of those two, ask and stop.
 
 - **abcplan**
+- **abcrenovate**
 - **abctestall**
 - **abctestdeferred**
 - **abcreleasenotes**
@@ -74,3 +75,6 @@ These hold even before the skill is read:
   When the operator asks to fix merge conflicts, it also authorizes merging `origin/develop`
   into that branch, the merge commit, and a non-force push of that same branch. It does not
   merge the pull request.
+- **abcrenovate** `<repo>` — finish open Renovate pull requests. It authorizes a non-force
+  push of each `renovate/*` branch and a `gh pr comment` on that pull request only. It does
+  not merge, does not comment `/test`, and does not edit the Dependency Dashboard.

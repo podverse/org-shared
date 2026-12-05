@@ -61,6 +61,13 @@ authorizes merging `origin/develop` into the feature branch, the merge commit, a
 `git push origin <branch>` with no force. That branch is not protected. Do not push
 `develop`, `staging`, or `main`, and do not merge the pull request.
 
+**abcrenovate** `<repo>` is the exception while that command is the active mode. It
+authorizes, for each Renovate pull request in the run: merging `origin/develop` into that
+`renovate/*` branch when it conflicts, the merge commit, any upgrade-completion commit,
+`git push origin <branch>` with no force, and `gh pr comment` on that pull request. It does
+not merge, approve, close, or edit the pull request. It does not push any other branch. It
+does not edit the Dependency Dashboard.
+
 ## Why
 
 Protected branches and publish pipelines are operator-controlled. Agent-driven pushes and merges bypass review and can trigger unintended releases.

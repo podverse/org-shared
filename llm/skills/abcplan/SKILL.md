@@ -286,7 +286,20 @@ the set, per **parallel-plan-execution** and **copy-pasta-recommend-model**:
   model line copies the plan's.
 - Include the plan-runner line under "How to use", naming `./scripts/abcplan/run.sh run <slug>`.
 - The last prompt archives the set and carries the cumulative verification for the whole set
-  (**response-ending-make-verify** § Plan sets).
+  (**response-ending-make-verify** § Plan sets). Before it archives, it runs the lint, type-check,
+  build, and unit gate from the repo root and fixes until it passes:
+
+  ```bash
+  npm run lint:build:fix
+  npm run lint
+  npm run type-check
+  npm run build
+  npm run test:unit
+  ```
+
+  That last prompt overrides the usual "do not run tests during agent work" rule for those
+  commands only. The cumulative verification it hands the operator then lists only API, E2E, and
+  Maestro (when the repo has them).
 - When the request has a Ticket reply section, that last prompt also writes `proposed-reply.md`
   in the set and repeats it in a fenced `text` block. It does not post the comment, and it does
   not recommend posting or closing yet. That recommendation waits until the change is merged
@@ -320,8 +333,9 @@ the first planning pass, and so on.
 `./scripts/abcplan/run.sh run <slug>` runs the set's `COPY-PASTA.md` with plan-runner, in
 parallel by phase. Its prompts are ordinary plan-set prompts: they follow the plans, do not run
 tests, and append release-note entries, except in a phase with several prompts (§ Assemble).
-The first action of a bug fix, feature, or other behavior-change prompt is
-**plan-github-issue**: search again, and create the issue when the plan has none, before
-product edits. Commit messages for that work include the issue number. Do not recommend a
-comment or a close. That recommendation waits until the change is merged into `develop`.
-The script refuses while the planning run still has unticked steps.
+The last prompt is the exception: it runs the lint, type-check, build, and unit gate (§ Assemble)
+and fixes until it passes before it archives. The first action of a bug fix, feature, or other
+behavior-change prompt is **plan-github-issue**: search again, and create the issue when the
+plan has none, before product edits. Commit messages for that work include the issue number. Do
+not recommend a comment or a close. That recommendation waits until the change is merged into
+`develop`. The script refuses while the planning run still has unticked steps.
