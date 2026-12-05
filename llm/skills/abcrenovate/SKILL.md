@@ -104,8 +104,11 @@ The script, not the chat, selects. It reads GitHub, not earlier run output, so a
 always judges the current state. It:
 
 1. Fetches `origin`.
-2. Lists open pull requests whose author is Renovate, with `mergeable` and the head
-   commit's checks.
+2. Lists open pull requests whose author login contains `renovate`, then keeps one only
+   when the REST user is the official Renovate app in **operator-only-git-operations**
+   (Renovate account): login `renovate[bot]`, id `29139614`, type `Bot`. `gh pr list`
+   shows that app as `app/renovate`. Any other author is printed and skipped. The list
+   includes `mergeable` and the head commit's checks.
 3. Calls a pull request **green** and skips it when all of these hold:
    - its newest `<!-- abcrenovate head=<sha> -->` comment names the current head SHA
    - GitHub does not report `CONFLICTING`
@@ -235,7 +238,12 @@ overrides the usual "do not run tests during agent work" rule for the gate below
 prompt's `**Git:** push` line authorizes the commit, the non-force push of this branch,
 and the `gh pr comment` on this pull request only.
 
-1. Start from `Why this run` in the prompt. Read the pull request with `gh pr view <n>`
+1. Confirm the pull request author is the official Renovate app
+   (**operator-only-git-operations**, Renovate account) before any git write or comment.
+   Stop with `RUNNER-STATUS: BLOCKED` when the REST user is not login `renovate[bot]`,
+   id `29139614`, and type `Bot`. Report the login, id, and type. A `renovate/*` branch
+   name is not that check.
+2. Start from `Why this run` in the prompt. Read the pull request with `gh pr view <n>`
    (body has release notes) and `git diff origin/develop...HEAD`.
    - **Merge conflict with develop:** run `git submodule update --init`, merge
      `origin/develop`, resolve, and commit the merge. No rebase and no force push. Then
@@ -250,9 +258,9 @@ and the `gh pr comment` on this pull request only.
      the last comment named a commit that was never pushed, treat the pull request as having
      no comment.
    Do not repeat research for a reason the prompt does not name.
-2. Research breaking changes: the upstream changelog and migration guide, plus a search
+3. Research breaking changes: the upstream changelog and migration guide, plus a search
    of the repo for affected APIs, config, and types.
-3. **Unmerged requirement backstop.** The ordering pass may have missed a requirement.
+4. **Unmerged requirement backstop.** The ordering pass may have missed a requirement.
    After research, if this upgrade needs a version that another open Renovate pull request
    brings in (see `Other open Renovate pull requests` in the prompt), or a version that is
    not released or not opened yet:
@@ -261,11 +269,11 @@ and the `gh pr comment` on this pull request only.
    - End with `RUNNER-STATUS: BLOCKED — waits on #N: <reason>` (or name the missing
      dashboard update). That pull request stays queued for the next run after the
      requirement merges or is opened.
-4. Make the changes the upgrade needs. A Node major moves `.nvmrc`, the Dockerfiles, CI
+5. Make the changes the upgrade needs. A Node major moves `.nvmrc`, the Dockerfiles, CI
    `node-version`, the k8s jobs, `flake.nix`, `engines`, and `@types/node` together
    (**dependency-updates**). When dependencies change, refresh the lockfile with
    `./scripts/development/update-lockfile-linux.sh`.
-5. Gate, from the worktree root. Fix failures this upgrade caused until they are gone:
+6. Gate, from the worktree root. Fix failures this upgrade caused until they are gone:
 
    ```bash
    npm run lint:build:fix
@@ -289,7 +297,7 @@ and the `gh pr comment` on this pull request only.
 
    Report `RUNNER-STATUS: BLOCKED` when a failure this upgrade caused cannot be fixed here,
    or the fix needs a product decision. A blocked pull request gets no ready comment.
-6. When the diff changes `scripts/database/generate-linear-baseline.sh`, including its
+7. When the diff changes `scripts/database/generate-linear-baseline.sh`, including its
    Postgres image tag, regenerate the committed baseline archives in this same commit and
    run the repo's verify before pushing. `pg_dump` writes the server version into the
    archive header, so an image pin change fails CI when the SQL did not change. The gate
@@ -297,7 +305,7 @@ and the `gh pr comment` on this pull request only.
    `make db_verify_linear_baseline`. MetaBoost: `bash scripts/database/generate-linear-baseline.sh`,
    then `bash scripts/database/verify-linear-baseline.sh`. Do not hand-edit the `.sql.gz`
    files.
-7. When there are changes, commit them as `chore(deps): complete <dep> upgrade` and run
+8. When there are changes, commit them as `chore(deps): complete <dep> upgrade` and run
    `git push origin <branch>` with no force. The commit contains only files this upgrade
    needs, including regenerated baselines from the step above. Never stage `llm-guidance`:
    setup moved it to `develop`'s commit and that move is not part of the upgrade. Only a
@@ -306,7 +314,7 @@ and the `gh pr comment` on this pull request only.
    origin/<branch>` drops any local commit. Add a release-scratchpad
    entry only when someone running the software would notice (Node runtime, a database
    image, env).
-8. Comment with `gh pr comment <n> --body-file <tmp>`:
+9. Comment with `gh pr comment <n> --body-file <tmp>`:
 
    - One of two outcomes: no further changes were needed, or a short summary of what
      changed.
@@ -331,12 +339,14 @@ and the `gh pr comment` on this pull request only.
    substring as a request to run, including inside a path such as `src/test/file.ts`.
    Name the file without that sequence (`notification-webpush.test.ts`). The gate line
    `npm run test:unit` does not contain it.
-9. End with `RUNNER-STATUS: DONE`, or `RUNNER-STATUS: BLOCKED — <reason>`.
+10. End with `RUNNER-STATUS: DONE`, or `RUNNER-STATUS: BLOCKED — <reason>`.
 
 ## Still forbidden
 
 - Editing the Dependency Dashboard issue
 - Merging, approving, closing, or editing the pull request
+- Pushing, commenting, or merging `origin/develop` into a pull request whose author is not
+  the official Renovate app (**operator-only-git-operations**, Renovate account)
 - A comment body that contains `/test`, including a file path
 - Pushing any branch other than this prompt's `renovate/*` branch
 - Force push, tags, releases, and publish scripts

@@ -66,7 +66,31 @@ authorizes, for each Renovate pull request in the run: merging `origin/develop` 
 `renovate/*` branch when it conflicts, the merge commit, any upgrade-completion commit,
 `git push origin <branch>` with no force, and `gh pr comment` on that pull request. It does
 not merge, approve, close, or edit the pull request. It does not push any other branch. It
-does not edit the Dependency Dashboard.
+does not edit the Dependency Dashboard. That authorization applies only after the Renovate
+account check below.
+
+## Renovate account
+
+A pull request is Renovate's only when its author is the Mend Renovate GitHub App
+([apps/renovate](https://github.com/apps/renovate)). Confirm that on every pull request
+before merging it, pushing to its branch, commenting on it, or merging another branch into
+it. Do this whenever the operator asks to merge Renovate pull requests, and on every
+**abcrenovate** step.
+
+`gh pr list` and `gh pr view` show this app as author login `app/renovate` with `is_bot`
+true. That string is the app slug. Acceptance is the REST user, which `gh` does not put in
+`author`:
+
+```bash
+gh api repos/{owner}/{repo}/pulls/<number> --jq '{login: .user.login, id: .user.id, type: .user.type}'
+```
+
+Continue only when login is `renovate[bot]`, id is `29139614`, and type is `Bot`.
+
+A `renovate/*` branch, a title, a label, or a display name that says Renovate is not this
+account. A login that contains `renovate` is not either (`renovate`, `renovate-bot`,
+`app/renovate-bot`). Stop on that pull request and tell the operator the login, id, and
+type you saw. Do not merge it and do not push to its branch.
 
 ## Why
 
