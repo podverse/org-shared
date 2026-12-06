@@ -1,46 +1,109 @@
-# 06 (future): Shared React Native, `@podverse/org-react-native`
+# 06 — Shared React Native
 
-Read `00-INDEX.md` first. This is a future plan. When you are given it, write a detailed plan
-(or a small set) in its place. That plan follows **Clean branches**, including its git rule:
-the implementing agent commits, pushes, and merges each pull request into `develop`. Commit
-the detailed plan on org-shared `main` and push `origin main`. Do not implement the package or
-the adoption.
+Detailed plan for `@podverse/org-react-native`. Writing this file is the whole of prompt 06.
+Do not implement it in the same turn.
 
-## Start when
+## Gate
 
-- Plan 03 is merged, so Podverse mobile reads `@podverse/org-tokens`.
-- A second mobile app is planned (MetaBoost mobile is the likely first), or the operator asks to
-  prepare for one.
+Do not start `06-shared-react-native/01` until the operator says a second mobile app is
+planned, or asks to prepare this package for one. On the day this plan was written only
+Podverse has a mobile app. MetaBoost has no `apps/mobile`. This set does not create that
+app and does not edit MetaBoost.
 
-## Why it is worth doing
+`01` publishes the package. `02` waits until `@podverse/org-react-native@0.1.0` is on the
+npm registry. Do not republish a version that is already there.
 
-Only Podverse has a mobile app today. A second app would otherwise copy Podverse's theme
-plumbing and drift the way the two web UI packages did. The theme layer is small and has no
-Podverse domain logic, so it is the natural first piece to share.
+## What this set changes
 
-The detailed plan follows **Clean branches** in `00-INDEX.md` for every repo it edits: a new
-worktree from `origin/develop`, and a pull request into `develop`. It does not edit the
-primary checkout.
+The theme runtime moves into org-shared. Podverse keeps a thin wrapper. Screens keep
+importing `apps/mobile/src/theme/*`. Those files re-export the package.
 
-## Pieces, in order
+The package has no native module, no Expo module, and no Maven dependency. It does not
+import Firebase, `expo-iap`, `@react-navigation/native`, or `@podverse/ui`.
 
-1. **Theme runtime** from `PV_ROOT/podverse/apps/mobile/src/theme/`: `ThemeProvider`,
-   `useTheme`, `createStyles`, `useThemedStyles`, `typography`, `spacing`, and responsive
-   helpers. Podverse-only layout rules (the dark screen background rule in `createStyles.ts`)
-   stay in Podverse as overrides through `extendTheme`.
-2. **Primitives** with no app logic: text, pressable rows, dividers, spinners, icons wrapper.
-   Same promotion criteria as plan 05.
-3. **App starter guide** in `org-shared/docs/`: how a new Expo app wires org tokens, the theme
-   runtime, i18n layering, and the E2E setup. It links Podverse's `apps/mobile/APPS-MOBILE.md`
-   for patterns rather than copying them.
+## What stays in Podverse
 
-## Risks the detailed plan must address
+These files are product layout. Do not move them:
 
-- **Peer versions:** Expo SDK, React Native, and React must match across apps. Peer ranges stay
-  narrow, and each app bumps them together with its Expo SDK.
-- **Free-software builds:** Podverse ships an F-Droid flavor. The package must not pull in a
-  dependency that breaks that build (see Podverse's `mobile-fdroid-drift` rule).
-- **Standalone install:** Podverse mobile sits outside the root npm workspaces. Consume the
-  package from npm, not a workspace link.
-- **Metro and package exports:** confirm Metro resolves the package's `exports` without extra
-  config.
+- `apps/mobile/src/theme/screenLayout.ts` (artwork sizes, page gutters, form button height)
+- `bottomChromeStrip.ts`, `bottomChromeOverlay.ts`, `bottomChromeOverlayInset.tsx`
+- `useNavigationTheme.ts`, `useThemedNativeStackScreenOptions.ts`
+- `useFeedListColumns.ts`
+- `resolveGridColumns`, `resolveGridCellWidth`, and `resolveFeedListColumns` in
+  `resolveColumns.ts`
+- `apps/mobile/src/prefs/uiTheme.ts` (the `uit` pref)
+
+The dark full-bleed screen and the dark pane sheet stay here too. `createStyles` in the
+package uses `background.primary` for `screen` and `background.secondary` for `paneSheet`
+on every theme, including `dark`. Podverse passes an `extendStyles` callback that applies
+today's dark exception through `extendTheme` from `@podverse/org-tokens`:
+
+- `dark` screen background is `tokens.background.secondary`
+- `dark` pane sheet background is `tokens.background.primary`
+- every other theme keeps the package values
+
+`apps/mobile/src/theme/createStyles.test.ts` keeps those two dark assertions against the
+wrapper. A package test asserts the unextended `dark` screen is `background.primary`.
+
+## Primitives
+
+Do not add text, rows, dividers, spinners, or an icon wrapper in this set. There is no
+second app to agree on props. Podverse `ListRow` and `Button` import `screenLayout`.
+Spinners are `ActivityIndicator` at each call site. A later plan inventories those
+controls after a second app has its own copies, using the same rule as plan 05: both
+apps need it, it uses only org tokens, and it has no product imports.
+
+## Order
+
+| File | Repo | Branch |
+| --- | --- | --- |
+| [01-package.md](06-shared-react-native/01-package.md) | org-shared | `main` |
+| [02-podverse-adopt.md](06-shared-react-native/02-podverse-adopt.md) | podverse | `feature/org-react-native` |
+
+## Clean branches
+
+org-shared commits on `main` and the push is `git push origin main`. No pull request.
+
+Podverse gets one worktree from `origin/develop` and one pull request into `develop`.
+Do not edit the primary Podverse checkout. The implementing agent commits, pushes, and
+merges that pull request with a merge commit. No force push. No `--admin` while a
+required check is failing. `validate` runs only after a maintainer comments `/test`.
+When that check is absent, merge with `--admin`. Do not comment `/test`. Do not squash.
+
+This adoption does not change what a person sees. Do not file a GitHub issue. Do not
+add a release scratchpad entry. If the dark screen or pane sheet colors cannot stay
+the same, stop. That is a behavior change, and it needs an issue before any product edit.
+
+Do not run Podverse tests. End plan 02 with the operator commands in that file. The
+terminal tab is **Mobile**.
+
+## Theme runtime
+
+Re-read these files on `origin/develop` before editing. The comparison below is from
+2026-12-06.
+
+`ThemeProvider` today reads and writes `../prefs/uiTheme` and builds styles with
+`createStyles`. The package provider takes those as props:
+
+- `readTheme: () => Promise<UITheme | null>`
+- `writeTheme: (theme: UITheme) => Promise<void>`
+- `extendStyles?: (theme: UITheme, styles: MobileThemeStyles) => MobileThemeStyles`
+
+Unset `uit` stays `dark`. The OS color scheme does not pick a theme. Status bar style
+is `dark` when `isLightUiTheme` is true, otherwise `light`. Light themes are `light`,
+`dawn`, and `graphite-light`.
+
+Also move, unchanged except for import paths:
+
+- `useTheme`, `useThemedStyles`, `resolveThemedStyles`
+- `typography`
+- `spacing` and `radii` (still `getThemeTokens('dark')`, because the scale does not
+  vary by theme)
+- `resolveColumns`, `resolveIsTablet`, `useResponsive`
+
+`useResponsive` keeps reading `breakpoints` from `@podverse/org-tokens`.
+
+## Done when
+
+The two files in `06-shared-react-native/` are on org-shared `main`, this index
+replaces the stub, and nothing in `packages/react-native` exists yet.

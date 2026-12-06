@@ -17,8 +17,8 @@ is in `.llm/plans/completed/org-shared-now/00-INDEX.md`.
 
 Podverse adopts `@podverse/org-tokens`. Consumers swap the `llm-guidance` submodule for
 `org-shared` and point their plan-runner scripts at `org-shared/agent-tools`. `pv-dev-env` is
-renamed `org-dev-env`. Three future plans stay descriptions until their own start conditions
-are true.
+renamed `org-dev-env`. Plans 05 and 06 are written and wait on their gates. Plan 07 stays
+a description until its start condition is true.
 
 ## Phase order
 
@@ -29,14 +29,13 @@ are true.
 | 03   | `03-podverse-adopt-tokens.md` (completed/) | gate open, 01 merged, package on npm            |
 | 04   | `04-rename-pv-dev-env.md`               | 01 merged, integration branch merged, 03 clean  |
 | 05   | `05-shared-web-components.md`           | Detailed plan written. Implement only after its gate opens |
-| 06   | `06-shared-react-native.md`             | 03 merged                                       |
+| 06   | `06-shared-react-native.md`             | Detailed plan written. Implement only after its gate opens |
 | 07   | `07-org-constants.md`                   | `@podverse/org-tokens` published                |
 
 Plan 01 is first so later Podverse edits land on the `org-shared` submodule. The history import
 already happened in `org-shared-now` plan 06. Plan 03 rewrites Podverse manifests and both
-lockfiles, so it stays behind the gate even though plan 01 does not touch those files. Plan 05's
-detailed plan is written. Do not implement it until the gate in that file is open. Plans 06
-and 07 are future: an agent given one writes a detailed plan and stops.
+lockfiles, so it stays behind the gate even though plan 01 does not touch those files. Plans 05 and 06 have detailed plans. Do not implement either until the gate in that
+file is open. Plan 07 is future: an agent given it writes a detailed plan and stops.
 
 ## Clean branches
 
@@ -97,10 +96,11 @@ gh pr merge --repo podverse/<repo> --merge <number>
 
 Trunk repos use `git push origin main` and no pull request. The agent runs that push.
 
-Plans 06 and 07 are future. The detailed plan they write names the branch, the worktree
-path, and the pull request for each repo, and it follows this section, including the git rule:
-the implementing agent commits, pushes, and merges. Plan 05 already does that. Its files stay
-in `active/` until an operator opens the gate and a later prompt implements them.
+Plan 07 is future. The detailed plan it writes names the branch, the worktree path, and
+the pull request for each repo, and it follows this section, including the git rule: the
+implementing agent commits, pushes, and merges. Plans 05 and 06 already do that. Their
+files stay in `active/` until an operator opens the gate and a later prompt implements
+them.
 
 ## Rules for every plan in this set
 
