@@ -1,0 +1,189 @@
+---
+name: abcmcfix
+description: Takes a pull request URL and no repo word (`abcmcfix https://github.com/org/repo/pull/123`). Fix that pull request's merge conflicts, commit the merge, and push the head branch. Use when the operator runs /abcmcfix or says abcmcfix.
+---
+
+# `abcmcfix`
+
+
+## Pull request URL
+
+There is no repo word. Do not ask which repo. The operator gives the keyword and the
+pull request URL:
+
+```text
+abcmcfix https://github.com/org/repo/pull/123
+```
+
+The URL is the next word. One pull request. If it is missing, or more than one URL was
+given, ask for the URL and stop. A bare number is not enough. Do not guess which open
+pull request.
+
+The URL path is `https://github.com/<owner>/<name>/pull/<number>`. That `owner/name` is
+the repository. Find the local checkout whose `origin` remote is that repository: look
+through the open workspace folders and their sibling checkouts, and compare
+`git remote get-url origin` (ignore a trailing `.git`, and treat `https://` and `git@`
+as the same host). Prefer the primary checkout, the one whose `.git` is a directory,
+over a linked worktree. When none match, stop and name `owner/name`. Do not clone.
+
+## What the operator is asking
+
+Merge conflict fix. The operator points at a pull request that does not merge
+cleanly. Fix those conflicts on its head branch, commit the merge, and push that
+branch so review can continue. The operator decides whether to merge the pull
+request.
+
+Do this in the invoking chat. Do not hand the operator the commit and the push to
+paste. Run them.
+
+## What this command allows
+
+Invoking `abcmcfix <pull-request-url>` is the explicit request to commit and push.
+**operator-only-git-operations** still blocks every other git write.
+
+Allowed, on that pull request's head branch only, after `git status` shows that
+branch and no other:
+
+- Fetch `origin` for the head branch and the base branch
+- Check that branch out in a sibling worktree (**git-worktree-sibling**), or use the
+  checkout that already has it when that checkout is clean
+- Fast-forward that local branch to `origin/<head>` when it is behind and the
+  fast-forward is possible
+- `git merge --no-commit --no-ff origin/<base>`
+- `git add` of the resolved paths
+- The merge commit Git prepared (`git commit --no-edit`)
+- `git push origin <branch>` with the real branch name, no force
+
+The head branch is not `develop`, `staging`, `main`, or the repository's default branch.
+
+Still forbidden:
+
+- Merging the pull request (`gh pr merge`)
+- `gh pr comment`, `gh pr edit`, `gh pr close`, and issue comments
+- A commit or push onto `develop`, `staging`, `main`, or the repository's default branch
+- A push of any other branch
+- Force push, tags, releases, and publish scripts
+- Deleting a branch or a worktree
+- `git merge -X ours`, `git merge -X theirs`, squash, or rebase
+- Stashing the operator's other work
+
+## Pull request
+
+From the matching primary checkout, read the pull request:
+
+```bash
+gh pr view <url> --json number,url,state,isCrossRepository,headRefName,baseRefName
+```
+
+Stop when any of these is true:
+
+- `gh` cannot read the pull request
+- `state` is not `OPEN`
+- `isCrossRepository` is true (the head branch is on a fork)
+- The head repository is not this checkout's `origin`
+- `headRefName` is `develop`, `staging`, `main`, or the repository's default branch
+
+Merge the pull request's base branch into the head. Record the head name, the base
+name, and the pull request URL. Use those names exactly in the merge and the push.
+
+## Worktree
+
+Do not switch the primary checkout. Follow **git-worktree-sibling** for the
+directory: the checkout's directory name, then `_`, then the branch name with each
+`/` and each `-` replaced by `_`. The directory is a sibling of the primary checkout.
+
+1. `git fetch origin <head> <base>` from the primary checkout.
+2. `git worktree list`.
+3. When a worktree already has the head branch, use it. When it has uncommitted work
+   that is not an in-progress merge of this same base, stop. Do not stash. When it is
+   clean and behind `origin/<head>`, `git merge --ff-only origin/<head>`. When that
+   fast-forward fails, stop.
+4. When the branch is not checked out, add a worktree at the sibling path. When the
+   sibling directory exists and is not this branch, stop and name the collision.
+   When the local branch does not exist, track the remote tip:
+
+```bash
+git worktree add --track -b <head> ../<checkout>_<slug> origin/<head>
+```
+
+   When the local branch exists and is not checked out, add a worktree for that
+   branch, then fast-forward it the same way.
+5. When the checkout has `.gitmodules`, run `git submodule update --init --recursive`
+   from the worktree root. When that checkout uses `llm-guidance`, `llm-guidance/MARKER`
+   must be readable before edits.
+6. Do not run `deps:init` or the test suite. Load the Nix env only when a lockfile
+   has to be regenerated.
+7. When this chat's workspace is still the primary checkout, edit with absolute paths
+   under the worktree.
+
+## Merge
+
+From the worktree, on the head branch. When a merge of this same base is already in
+progress, continue at Conflicts. Do not start a second merge.
+
+```bash
+git merge --no-commit --no-ff origin/<base>
+```
+
+When Git reports already up to date, stop. When the merge just started and it has no
+unmerged paths, run `git merge --abort` and stop. Tell the operator the pull request
+has no conflicts to fix. Do not commit. Do not push.
+
+When there are unmerged paths, resolve them, then commit.
+
+## Conflicts
+
+Resolve without asking when both sides can stay, or the conflict is mechanical:
+imports, formatting, or two additions that do not change the same behavior.
+
+A generated lockfile is regenerated before the merge commit. Do not hand-merge its
+hunks. Resolve `package.json` first when that file conflicts too. When
+`./scripts/development/update-lockfile-linux.sh` exists, use it. Otherwise regenerate
+the lockfile the way that repo already does.
+
+When a `release-notes/scratchpad/<branch>.md` conflicts because `develop` deleted it
+(after **abcreleasenotes**) and the branch still has text, keep the branch file when that
+text is not already covered by the version notes. Do not recreate a deleted file that is
+empty of entries. Parallel branches use different files, so they do not conflict with each
+other.
+
+When the `llm-guidance` submodule pointer conflicts, keep the descendant when one
+recorded commit is an ancestor of the other. When the two commits have diverged, stop
+and ask. Do not pick a side to finish the push.
+
+Stop and ask when both sides change the same behavior and either reading is
+plausible, when two migrations want the same number or the choice could drop or
+duplicate data, or when keeping one side would remove the other side's change. Show
+both sides, the files, and what each choice changes. Do not pick a side to get
+unblocked. Leave the merge in progress in the worktree. Do not commit. Do not push.
+
+A later message in this chat that answers the question continues this command,
+including the commit and the push. Do not ask for `abcmcfix` again.
+
+The merge commit contains the resolution only. Do not add unrelated edits.
+
+## Commit and push
+
+After every conflict is resolved and `git status` shows no unmerged paths:
+
+1. Confirm HEAD is the pull request's head branch, and that branch is not `develop`,
+   `staging`, `main`, or the repository's default branch.
+2. `git commit --no-edit`. That uses the merge message Git prepared. Do not amend.
+3. `git push origin <branch>` with the real branch name in the command. No force.
+   When the push is rejected, stop. Do not force-push.
+
+Do not merge, comment on, or edit the pull request.
+
+Reply with the pull request URL. Say the conflicts are fixed and pushed, and the
+operator can keep reviewing. The operator decides whether to merge.
+
+Leave the worktree in place. Do not remove it, and do not delete the branch. The
+pull request still uses that branch. Give the operator a worktree-remove command for
+that directory only, from the primary checkout, and do not run it. Do not pass
+`--delete-branch`. Use `../llm-guidance/scripts/remove-worktree.sh`, which removes a
+worktree that has a submodule checked out. Do not paste `git worktree remove` or
+`git worktree prune`.
+
+```bash
+../llm-guidance/scripts/remove-worktree.sh ../podverse_feature_example
+```

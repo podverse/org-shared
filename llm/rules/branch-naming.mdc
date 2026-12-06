@@ -1,0 +1,65 @@
+---
+description: Git branch names are type/kebab-slug. Use when naming a branch, creating a worktree, or telling the operator which branch to push.
+alwaysApply: true
+---
+
+# Branch naming
+
+## Trunk repos
+
+The llm-guidance, agent-tools, pv-dev-env, and org-shared repos commit on `main`. The push is
+`git push origin main`. None of them has a `develop` branch. Those four repos do not use a
+`<type>/<slug>` branch or a pull request. pv-dev-env's `main` is expected to work with the
+`develop` branches of podverse and metaboost.
+
+Every other repo uses the rules below.
+
+A branch name is `<type>/<slug>`.
+
+The slug is kebab-case. It starts with a lowercase letter, then uses lowercase letters, digits,
+and hyphens. One segment follows the slash.
+
+Examples: `feature/add-podcast-chapters`, `fix/player-pause`, `llm/branch-naming`.
+
+The GitHub issue number goes in the commit message (`#379`). The slug leaves it out.
+
+In every repo except llm-guidance, agent-tools, pv-dev-env, and org-shared, the branch starts at
+`develop`. The pull request merges into `develop`. `develop`, `staging`, and `main` stay protected.
+
+## Type
+
+The type is one of these:
+
+| Type | Use |
+| --- | --- |
+| `feature/` | New behavior |
+| `fix/` | A defect |
+| `chore/` | Internal work that is not a feature or a fix |
+| `docs/` | Documentation outside the LLM paths below |
+| `hotfix/` | An urgent production fix |
+| `release/` | A release branch |
+| `llm/` | LLM guidance only |
+
+A defect uses `fix/`. `bug/` is not a type. When the current branch is `bug/<slug>`, rename it
+to `fix/<slug>` before the push and keep the slug. `hotfix/` is the urgent production path.
+
+`llm/<slug>` is for a change in a product repo that stays inside these paths:
+
+- `.cursor/**`, `.cursorrules`, `.cursorignore`
+- `docs/development/llm/**`, and the LLM sections of `AGENTS.md`
+- `.llm/**`
+
+The llm-guidance repo itself commits on `main` and does not use this type.
+
+When a path outside that list changes, use `feature/`, `fix/`, `chore/`, `docs/`, `hotfix/`,
+or `release/`.
+
+In Podverse and MetaBoost, `npm run start-feature` asks for this type and slug.
+
+The local pre-push hook accepts these types. A new branch uses a matching name, so the push does not need the hook's interactive override.
+
+Branches GitHub Dependabot opens keep the `dependabot/` prefix GitHub assigns. Branches Renovate
+opens keep the `renovate/` prefix Renovate assigns, including its `renovate/configure` onboarding
+branch. The local pre-push hook checks only a branch you push yourself. To update a Renovate
+branch from a local checkout, name the local branch with a type above and push it to the
+`renovate/` ref: `git push origin chore/renovate-config:renovate/configure`.

@@ -1,0 +1,31 @@
+---
+description: Remove a linked worktree with remove-worktree.sh. Never paste git worktree remove or git worktree prune.
+alwaysApply: true
+---
+
+# Remove a worktree with the script
+
+A linked worktree in these repos has the `llm-guidance` submodule checked out.
+`git worktree remove` stops on that submodule. `git worktree prune` only drops stale
+registrations. It does not remove the worktree.
+
+## Do
+
+When a linked worktree should be removed, the operator command is
+`../llm-guidance/scripts/remove-worktree.sh`. That path is the llm-guidance repo beside
+the checkout, and the command runs from the primary checkout. A checkout cannot remove
+itself. The script checks the worktree, removes one that has a submodule checked out, and
+prunes registrations. It leaves the primary checkout and that checkout's submodules in place.
+
+- Put every worktree path on that one command.
+- Pass `--delete-branch` only when the local branch should be deleted. The script uses
+  `git branch -d` and leaves a branch that is not in the current tip.
+- Pass `--force` only after saying what it discards: uncommitted files, a locked worktree,
+  or a submodule commit that exists only in that worktree.
+- Give the command for the operator to run. Do not run it unless that message asked for
+  the removal.
+
+## Do not
+
+- Paste `git worktree remove`, with or without `--force`.
+- Paste `git worktree prune`.
