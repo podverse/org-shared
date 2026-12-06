@@ -71,7 +71,7 @@ Read and execute .llm/plans/active/org-shared-now/04-org-tokens-package.md from 
 Edit org-shared on main only when that checkout is clean. Do not create a branch. The six Podverse themes must match today's SCSS exactly. Run the package build and tests and fix until they pass. Do not publish, commit, or push.
 ```
 
-- [ ] **Prompt 05** complete
+- [x] **Prompt 05** complete
 
 Before pasting: `@podverse/org-tokens` is on npm.
 
