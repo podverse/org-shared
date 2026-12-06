@@ -25,7 +25,7 @@ are true.
 | Plan | File                                    | Depends on                                      |
 | ---- | --------------------------------------- | ----------------------------------------------- |
 | 01   | `01-swap-llm-guidance-submodule.md` (completed/) | gate open, `org-shared-now` plan 06 on `main`   |
-| 02   | `02-point-consumers-at-agent-tools.md`  | 01 merged, `org-shared-now` plan 07 on `main`   |
+| 02   | `02-point-consumers-at-agent-tools.md` (completed/) | 01 merged, `org-shared-now` plan 07 on `main`   |
 | 03   | `03-podverse-adopt-tokens.md`           | gate open, 01 merged, package on npm            |
 | 04   | `04-rename-pv-dev-env.md`               | 01 merged, integration branch merged, 03 clean  |
 | 05   | `05-shared-web-components.md`           | 03 and `org-shared-now` plan 05 merged          |

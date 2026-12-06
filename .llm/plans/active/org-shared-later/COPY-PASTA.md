@@ -34,7 +34,7 @@ Read and execute .llm/plans/active/org-shared-later/01-swap-llm-guidance-submodu
 Follow Clean branches. Create worktrees podverse_llm_org_shared_submodule and metaboost_llm_org_shared_submodule from origin/develop before stopping. The history import is already done. Stop before the submodule swap and wait for the operator to reply. The swap runs in those worktrees, not in the primary checkouts. Each repo gets a pull request into develop. Commit, push, and merge each pull request into develop. No force push.
 ```
 
-- [ ] **Prompt 02** complete
+- [x] **Prompt 02** complete
 
 Before pasting: plan 01 is merged in both monorepos, and `org-shared-now` plan 07 is on `main`.
 
