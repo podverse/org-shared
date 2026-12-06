@@ -55,11 +55,16 @@ In each worktree from **Checkout** (scripts change, so the branch is `chore/`, n
 Add a moved notice to `PV_ROOT/agent-tools/README.md`. Archive the GitHub repo only after both
 consumer pull requests have merged.
 
+## Git
+
+The agent does this. Do not hand it back as operator commands.
+
+1. From each worktree, commit, push with `-u`, open a pull request into `develop`, and merge it
+   with a merge commit, using the block in **Clean branches**. One pull request per repo.
+2. Commit the agent-tools notice on `main` and push `origin main`.
+
 ## Operator steps (end of your response)
 
-1. From each worktree, commit, push with `-u`, and open a pull request into `develop`, using
-   the pull-request block in **Clean branches**. One pull request per repo. Merge both.
-2. Commit the agent-tools notice on `main` and push.
 3. Smoke test: start any small plan set with `./scripts/abcplan/run.sh` in Podverse and confirm
    it finds the runner at `../org-shared/agent-tools/plan-runner`.
 4. `gh repo archive podverse/agent-tools --yes`.

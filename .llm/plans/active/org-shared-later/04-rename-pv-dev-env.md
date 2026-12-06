@@ -56,13 +56,18 @@ in org-dev-env, podverse, metaboost, and org-shared.
   tabs from the `rg` above. Add a release scratchpad entry only if a shipped surface reads one
   of the renamed variables (local-only dev tooling does not count).
 
+## Git (after Part B)
+
+The agent does this. Commit and push org-dev-env `main` and org-shared `main` (no pull
+requests). From each monorepo worktree, commit, push, open a pull request into `develop`, and
+merge it with a merge commit, using the block in **Clean branches**. One pull request per
+repo. No force push.
+
 ## Operator steps (end of your response)
 
-Commit and push org-dev-env `main` and org-shared `main` (no pull requests). From each
-monorepo worktree, commit and open a pull request into `develop`, using the pull-request
-block in **Clean branches**. One pull request per repo. Then from org-dev-env run `make link`,
-and in each monorepo worktree run
-`make local_env_setup` and the normal local dev start to confirm the corpus still loads.
+Part A stays with the operator. After the agent merges, from org-dev-env run `make link`, and
+in each monorepo worktree run `make local_env_setup` and the normal local dev start to confirm
+the corpus still loads.
 
 ## Done when
 

@@ -97,12 +97,15 @@ operator to run `./scripts/development/update-lockfile-linux.sh`.
 Add a release scratchpad entry (web, management-web, mobile: two new theme options; shared
 token package).
 
+## Git
+
+The agent does this. From `PV_ROOT/podverse_feature_org_tokens`, commit with the issue number,
+push `feature/org-tokens`, open a pull request into `develop`, and merge it with a merge
+commit, using the block in **Clean branches**. No force push.
+
 ## Operator steps (end of your response)
 
-From `PV_ROOT/podverse_feature_org_tokens`, commit with the issue number, push
-`feature/org-tokens`, and open a pull request into `develop`, using the pull-request block in
-**Clean branches**. Then
-the verification block: `npm run build:packages`, `npm run test:unit`, the theme E2E spec via
+The verification block: `npm run build:packages`, `npm run test:unit`, the theme E2E spec via
 `make e2e_test_web_report_spec SPEC=...`, `npm --prefix apps/mobile run test`, and the Maestro
 area. Name the terminal tab for each block (`vscode-terminals-commands`).
 

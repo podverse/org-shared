@@ -1,7 +1,10 @@
 # 06 (future): Shared React Native, `@podverse/org-react-native`
 
 Read `00-INDEX.md` first. This is a future plan. When you are given it, write a detailed plan
-(or a small set) in its place, then stop for the operator. Do not implement.
+(or a small set) in its place. That plan follows **Clean branches**, including its git rule:
+the implementing agent commits, pushes, and merges each pull request into `develop`. Commit
+the detailed plan on org-shared `main` and push `origin main`. Do not implement the package or
+the adoption.
 
 ## Start when
 
