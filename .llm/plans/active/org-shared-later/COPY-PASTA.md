@@ -16,7 +16,7 @@ procedure is **Clean branches** in `00-INDEX.md`. Do not edit a primary checkout
 | 02     | 02   | Cursor Grok 4.7 | extra high | Plan-runner paths in both monorepos      |
 | 03     | 03   | Cursor Grok 4.7 | extra high | Web, mobile, i18n, and package removal   |
 | 04     | 04   | Cursor Grok 4.7 | extra high | Repo rename and env names                |
-| 05     | 05   | Cursor Grok 4.7 | extra high | Future: writes a detailed plan only      |
+| 05     | 05   | Cursor Grok 4.7 | extra high | Detailed plan written; implementation gated |
 | 06     | 06   | Cursor Grok 4.7 | extra high | Future: writes a detailed plan only      |
 | 07     | 07   | Cursor Grok 4.7 | extra high | Future: writes a detailed plan only      |
 
@@ -70,7 +70,7 @@ Read and execute .llm/plans/active/org-shared-later/04-rename-pv-dev-env.md from
 Follow Clean branches. Podverse and MetaBoost edits go in new worktrees from origin/develop (chore/org-dev-env in each), each with its own pull request into develop. Do not edit the primary checkouts. Stop after Part A and wait for the operator. After Part B, commit, push, and merge each pull request into develop. Trunk repos commit on main and push origin main. No force push.
 ```
 
-- [ ] **Prompt 05** complete
+- [x] **Prompt 05** complete
 
 Before pasting: plan 03 and `org-shared-now` plan 05 are merged.
 
