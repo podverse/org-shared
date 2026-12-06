@@ -1,12 +1,14 @@
 # org-dev-env: one local Podverse + MetaBoost environment that shares one generated feed corpus.
-# Sibling checkouts are required: ../podverse and ../metaboost (override with PODVERSE_DIR /
-# METABOOST_DIR). Each sibling command runs through `direnv exec <repo>` so it gets that repo's
-# own Nix environment (Podverse and MetaBoost pin different Node versions).
+# Run from the standalone org-shared checkout (pv/org-shared/dev-env), not from a product
+# repo's org-shared submodule. Sibling checkouts default to ../../podverse and ../../metaboost
+# (override with PODVERSE_DIR / METABOOST_DIR). Each sibling command runs through
+# `direnv exec <repo>` so it gets that repo's own Nix environment (Podverse and MetaBoost pin
+# different Node versions).
 
 SHELL := /bin/bash
 
-PODVERSE_DIR ?= ../podverse
-METABOOST_DIR ?= ../metaboost
+PODVERSE_DIR ?= ../../podverse
+METABOOST_DIR ?= ../../metaboost
 SIZE ?= small
 SEED ?= 42
 DEV_ENV_PORT ?= 4300
@@ -26,7 +28,7 @@ SUBMAKE := env -u MAKEFLAGS -u MFLAGS -u MAKELEVEL make
 
 .PHONY: help
 help:
-	@echo 'org-dev-env (run from this repo root)'
+	@echo 'org-dev-env (run from org-shared/dev-env)'
 	@echo ''
 	@echo 'Zero to running:'
 	@echo '  make check        Sibling checkouts, direnv, Docker, and Node are present'
@@ -44,16 +46,16 @@ help:
 	@echo '  make unlink       Clear dev-env.env, then make env (back to the public directory)'
 	@echo '  make down         Stop both repos'"'"' Docker infra (data kept)'
 	@echo '  make wipe CONFIRM=1  Remove both repos'"'"' Docker volumes (local data deleted)'
-	@echo '  make test         Unit tests for this repo'
+	@echo '  make test         Unit tests for this directory'
 	@echo ''
 	@echo 'Current: SIZE=$(SIZE) SEED=$(SEED) PODVERSE_DIR=$(PODVERSE_DIR) METABOOST_DIR=$(METABOOST_DIR)'
 
 .PHONY: check
 check:
-	@test -d $(PODVERSE_PATH) || (echo "Missing $(PODVERSE_DIR). Clone podverse beside org-dev-env." && exit 1)
-	@test -d $(METABOOST_PATH) || (echo "Missing $(METABOOST_DIR). Clone metaboost beside org-dev-env." && exit 1)
+	@test -d $(PODVERSE_PATH) || (echo "Missing $(PODVERSE_DIR). Clone podverse beside org-shared." && exit 1)
+	@test -d $(METABOOST_PATH) || (echo "Missing $(METABOOST_DIR). Clone metaboost beside org-shared." && exit 1)
 	@command -v direnv >/dev/null || (echo "direnv is required." && exit 1)
-	@command -v node >/dev/null || (echo "node is required (run direnv allow in org-dev-env)." && exit 1)
+	@command -v node >/dev/null || (echo "node is required (run direnv allow in the org-shared checkout)." && exit 1)
 	@docker info >/dev/null 2>&1 || (echo "Docker is not running." && exit 1)
 	@$(IN_PODVERSE) node --version >/dev/null || (echo "Run: direnv allow $(PODVERSE_DIR)" && exit 1)
 	@$(IN_METABOOST) node --version >/dev/null || (echo "Run: direnv allow $(METABOOST_DIR)" && exit 1)

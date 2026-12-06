@@ -22,6 +22,12 @@ One set is active:
 
 - `org-shared-later` — present, and not to be run until its gate is open
 
+## Local dev stack
+
+`dev-env/` is the local-only corpus, stand-in directory, and bring-up Makefile for Podverse and
+MetaBoost. Run it from this checkout, which sits beside those two repos. It is not an npm
+package and it does not publish. Its checks are `make -C dev-env test`.
+
 ## Packages
 
 Packages under `packages/` publish to npm as `@podverse/org-*` from a git tag. When an agent

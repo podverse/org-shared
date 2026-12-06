@@ -1,22 +1,27 @@
 # AGENTS.md
 
-Guidance for coding agents in org-dev-env.
+Guidance for coding agents in `org-shared/dev-env`.
 
-## What this repo is
+## What this directory is
 
 Local-only tooling that runs Podverse and MetaBoost together: a generated feed corpus, one Node
 server (feeds plus a stand-in Podcast Index API on port 4300), and a Makefile that calls each
 sibling repo's own make targets. Nothing here ships to a deployed environment.
 
-## Branches
+It is part of org-shared. Commits land on org-shared `main` (`git push origin main`). There is
+no `develop` branch and no pull request. `main` is expected to work with the `develop` branches
+of podverse and metaboost.
 
-This repo commits on `main` and pushes `git push origin main`. It has no `develop` branch and no
-pull requests. `main` is expected to work with the `develop` branches of podverse and metaboost.
+Run it from the standalone org-shared checkout (`pv/org-shared/dev-env`), which sits beside
+podverse and metaboost. The copy inside a product repo's `org-shared` submodule is pinned, and
+the Makefile defaults do not point at the product checkouts from there.
+
+This directory depends on those two products. They do not import it.
 
 ## Code
 
 - Plain Node 24 ESM (`.mjs`), no dependencies. Keep it that way unless a dependency removes real
-  work.
+  work. Node comes from the org-shared flake.
 - The corpus is deterministic: the same `--size` and `--seed` give the same manifest. Anything
   random goes through `src/lib/random.mjs`. Ids and GUIDs must not depend on the anchor date.
 - `manifest.json` is the contract with both repos. MetaBoost's `tools/generate-data --manifest`
@@ -33,5 +38,5 @@ pull requests. `main` is expected to work with the `develop` branches of podvers
 
 ## Secrets
 
-Treat this repo as public. No keys, tokens, or real user data. The corpus uses generated names and
+Treat org-shared as public. No keys, tokens, or real user data. The corpus uses generated names and
 fake node addresses only.

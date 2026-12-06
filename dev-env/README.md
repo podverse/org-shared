@@ -19,24 +19,29 @@ own E2E fixtures and seeds.
 
 ## Layout
 
-Clone the three repos side by side:
+This directory is `dev-env/` in the [org-shared](https://github.com/podverse/org-shared) repo.
+Clone the checkouts side by side and run the commands from `org-shared/dev-env`:
 
 ```text
 pv/
   podverse/
   metaboost/
-  org-dev-env/
+  org-shared/
+    dev-env/
 ```
 
-Other locations work with `PODVERSE_DIR=...` and `METABOOST_DIR=...` on any make command.
+The product repos' `org-shared` submodule is a pinned copy. Run this Makefile from the
+standalone org-shared checkout. `PODVERSE_DIR` and `METABOOST_DIR` default to `../../podverse`
+and `../../metaboost` from here. Other locations work with `PODVERSE_DIR=...` and
+`METABOOST_DIR=...` on any make command.
 
-Requirements: Nix with direnv (`direnv allow` in all three repos) and Docker. Podverse runs on
-Node 24 and MetaBoost on Node 26; the Makefile runs each repo's commands through that repo's own
-direnv environment.
+Requirements: Nix with direnv (`direnv allow` in org-shared, podverse, and metaboost) and
+Docker. This directory uses the org-shared flake. Podverse runs on Node 24 and MetaBoost on
+Node 26; the Makefile runs each repo's commands through that repo's own direnv environment.
 
 ## Zero to running
 
-From this repo, one time:
+From `org-shared/dev-env`, one time:
 
 ```bash
 make check
@@ -54,11 +59,11 @@ make serve
 ```
 
 ```bash
-cd ../podverse && npm run dev:all:watch
+cd ../../podverse && npm run dev:all:watch
 ```
 
 ```bash
-cd ../metaboost && npm run dev:all
+cd ../../metaboost && npm run dev:all
 ```
 
 With all three up, seed both databases from the corpus:
@@ -96,7 +101,7 @@ Addresses:
 | `make unlink`              | Empties `dev-env.env` and reapplies, back to the public directory    |
 | `make down`                | Stops both repos' Docker infra; data stays                           |
 | `make wipe CONFIRM=1`      | Deletes both repos' local Docker volumes and the corpus              |
-| `make test`                | This repo's unit tests                                               |
+| `make test`                | This directory's unit tests                                          |
 
 The corpus defaults to `SIZE=small` (30 feeds) and `SEED=42`. The same size and seed always give
 the same ids, GUIDs, and bucket ids. `make corpus` is enough after changing either; the server

@@ -17,7 +17,7 @@ is in `.llm/plans/completed/org-shared-now/00-INDEX.md`.
 
 Podverse adopts `@podverse/org-tokens`. Consumers swap the `llm-guidance` submodule for
 `org-shared` and point their plan-runner scripts at `org-shared/agent-tools`. The shared
-dev stack repo is `org-dev-env`. Plans 05, 06, and 07 are written and wait on their gates.
+dev stack lives in this repo at `dev-env/`. Plans 05, 06, and 07 are written and wait on their gates.
 
 ## Phase order
 
@@ -76,7 +76,7 @@ out in the primary checkout, stop. Do not switch the primary checkout.
 Every edit for that repo happens in its worktree. Do not copy `node_modules` or other
 untracked files from the primary checkout.
 
-`org-shared` and org-dev-env commit on `main` and do not
+`org-shared` commits on `main` and does not
 get a pull request. The archive notices in llm-guidance and agent-tools also commit on `main`.
 Before editing one, `git status --short` must be empty and the branch must be `main`. If
 either check fails, stop. Do not stash, reset, or switch it.
@@ -106,7 +106,7 @@ the gate and a later prompt implements them.
   `develop`. Trunk repos commit on `main` and the push is `git push origin main`. No force
   push. Do not squash. Do not pass `--admin` while a required check is failing. Verification
   commands stay with the operator.
-- Follow **Clean branches**. `org-shared` and org-dev-env commit on `main`. Podverse and
+- Follow **Clean branches**. `org-shared` commits on `main`. Podverse and
   MetaBoost use a `<type>/<slug>` branch from `origin/develop` and a pull request into
   `develop`.
 - A plan that changes Podverse behavior files a GitHub issue first (`plan-github-issue`). Plans

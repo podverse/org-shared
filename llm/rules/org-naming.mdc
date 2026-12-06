@@ -8,7 +8,7 @@ alwaysApply: true
 The organization and one of its apps are both called Podverse. To keep them apart, a name says
 which one it means.
 
-- **Org-wide** things are named `org-*`: repos (`org-shared`, `org-dev-env`), packages, docs,
+- **Org-wide** things are named `org-*`: repos (`org-shared`), packages, docs,
   plan sets, and terminal tabs that serve more than one product.
 - **Podverse** or **PV** means only the Podverse monorepo and its apps. Use it for things that
   belong to that product.

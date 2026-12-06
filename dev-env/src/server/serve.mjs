@@ -87,7 +87,7 @@ async function handle(req, res) {
 
   const manifest = loadManifest();
   if (manifest === null) {
-    sendJson(res, 503, { error: 'No corpus yet. Run `make corpus` in org-dev-env.' });
+    sendJson(res, 503, { error: 'No corpus yet. Run `make corpus` in org-shared/dev-env.' });
     return;
   }
 
