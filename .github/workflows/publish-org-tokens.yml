@@ -1,0 +1,60 @@
+# Publish packages/tokens to the public npm registry.
+# Versioning: bump package.json, then tag org-tokens-vX.Y.Z and push.
+
+name: Publish org-tokens
+
+on:
+  push:
+    tags:
+      - "org-tokens-v*"
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: "24"
+          cache: "npm"
+          registry-url: "https://registry.npmjs.org"
+
+      - name: Install dependencies
+        run: |
+          set -euo pipefail
+          for attempt in 1 2 3 4 5; do
+            if npm ci; then
+              break
+            fi
+            echo "npm ci failed (attempt $attempt/5); retrying in 15s..." >&2
+            sleep 15
+            if [ "$attempt" -eq 5 ]; then
+              exit 1
+            fi
+          done
+
+      - name: Verify tag matches package version
+        env:
+          REF: ${{ github.ref }}
+        run: |
+          TAG_VER="${REF#refs/tags/org-tokens-v}"
+          PKG_VER=$(node -p "require('./packages/tokens/package.json').version")
+          if [ "$TAG_VER" != "$PKG_VER" ]; then
+            echo "Tag version ($TAG_VER) must equal packages/tokens/package.json version ($PKG_VER)."
+            exit 1
+          fi
+
+      - name: Build and test package
+        run: |
+          npm run build -w @podverse/org-tokens
+          npm run test -w @podverse/org-tokens
+
+      - name: Publish to npm
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: npm publish -w @podverse/org-tokens --access public

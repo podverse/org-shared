@@ -61,7 +61,7 @@ Read and execute .llm/plans/active/org-shared-now/03-org-terminals-workspace.md 
 Follow Clean branches. Podverse and MetaBoost edits go in new worktrees from origin/develop (chore/org-terminals in each), each with its own pull request into develop. Do not edit the primary checkouts. Confirm how the terminals extension loads files from multiple workspace folders before moving tabs, and report it. Do not commit or push.
 ```
 
-- [ ] **Prompt 04** complete
+- [x] **Prompt 04** complete
 
 **Cursor model:** Cursor Grok 4.7 · **Reasoning:** extra high
 
