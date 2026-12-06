@@ -41,7 +41,7 @@ Read and execute .llm/plans/active/org-shared-now/01-create-org-shared.md.
 Read 00-INDEX.md in the same directory first. Follow Clean branches. Do not edit the Podverse checkout you were started in, and do not switch its branch. The deletion goes in worktree podverse_llm_org_shared_plans_move on llm/org-shared-plans-move from origin/develop, with a pull request into develop. Ask the license question, then build the org-shared skeleton and move both plan sets (org-shared-now and org-shared-later). Do not commit or push. Do not run anything in org-shared-later.
 ```
 
-- [ ] **Prompt 02** complete
+- [x] **Prompt 02** complete
 
 **Cursor model:** Cursor Grok 4.7 · **Reasoning:** extra high
 

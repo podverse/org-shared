@@ -10,10 +10,10 @@ Licensed under the GNU Affero General Public License v3.0. See [LICENSE](LICENSE
 - Nix flake (Node 24), a private npm workspace root, and Renovate config
 - Cursor rules for naming, operator commands, secrets, and the `next` shorthand
 - Both plan sets under `.llm/plans/`
+- Org label list (`labels/`, [docs/LABELS.md](docs/LABELS.md))
 
 ## Arrives later
 
-- Org label list (`labels/`, `docs/LABELS.md`)
 - Shared terminal tabs and the workspace file
 - `@podverse/org-tokens` under `packages/`
 - LLM guidance under `llm/`

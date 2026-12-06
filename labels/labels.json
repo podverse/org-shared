@@ -1,0 +1,183 @@
+{
+  "profiles": {
+    "core": [
+      {
+        "name": "bug",
+        "color": "990000",
+        "description": "Something isn't working"
+      },
+      {
+        "name": "duplicate",
+        "color": "888888",
+        "description": "This issue or pull request already exists"
+      },
+      {
+        "name": "enhancement",
+        "color": "00FF99",
+        "description": "New feature or request"
+      },
+      {
+        "name": "invalid",
+        "color": "999999",
+        "description": "This issue is invalid"
+      },
+      {
+        "name": "question",
+        "color": "9900FF",
+        "description": "A question for the maintainers or community"
+      },
+      {
+        "name": "wontfix",
+        "color": "999999",
+        "description": "This will not be worked on"
+      },
+      {
+        "name": "technical-improvement",
+        "color": "0075ca",
+        "description": "Code quality, refactoring, optimization, and architecture improvements"
+      },
+      {
+        "name": "accessibility",
+        "color": "0d9488",
+        "description": "Accessibility (a11y) improvements"
+      },
+      {
+        "name": "documentation",
+        "color": "bfd4f2",
+        "description": "Documentation improvements or requests"
+      },
+      {
+        "name": "task",
+        "color": "7f8c8d",
+        "description": "Task or chore"
+      },
+      {
+        "name": "more info needed",
+        "color": "fbcb04",
+        "description": "Needs more information from the author"
+      },
+      {
+        "name": "translations",
+        "color": "d4c5f9",
+        "description": "Translations and localization"
+      },
+      {
+        "name": "blocked",
+        "color": "990099",
+        "description": "The work on this issue is blocked by another issue"
+      },
+      {
+        "name": "published: awaiting verification",
+        "color": "2da44e",
+        "description": "Published to production; awaiting operator verification"
+      },
+      {
+        "name": "security",
+        "color": "550000",
+        "description": "Security vulnerabilities"
+      },
+      {
+        "name": "dependencies",
+        "color": "0366d6",
+        "description": "Dependency updates and security issues"
+      },
+      {
+        "name": "docker",
+        "color": "384d54",
+        "description": "Docker image and container updates"
+      },
+      {
+        "name": "major",
+        "color": "ededed",
+        "description": ""
+      },
+      {
+        "name": "priority:critical",
+        "color": "e11d21",
+        "description": "Critical priority issues requiring immediate attention"
+      },
+      {
+        "name": "priority:high",
+        "color": "eb6420",
+        "description": "High priority issues"
+      },
+      {
+        "name": "priority:medium",
+        "color": "d4c5f9",
+        "description": "Medium priority issues"
+      },
+      {
+        "name": "priority:low",
+        "color": "1f8b84",
+        "description": "Low priority issues"
+      }
+    ],
+    "monorepo": [
+      {
+        "name": "apps",
+        "color": "0e8a16",
+        "description": "Changes to apps/"
+      },
+      {
+        "name": "packages",
+        "color": "1d76db",
+        "description": "Changes to packages/"
+      },
+      {
+        "name": "docs",
+        "color": "fef2c0",
+        "description": "Changes to docs/"
+      },
+      {
+        "name": "infra",
+        "color": "d93f0b",
+        "description": "Changes to infra/"
+      },
+      {
+        "name": "ci",
+        "color": "fbca04",
+        "description": "Changes to .github/"
+      },
+      {
+        "name": "llm",
+        "color": "6e5499",
+        "description": "Changes to .cursor skills, rules, or .cursorrules—non-Cursor: re-run LLM alignment on pull"
+      },
+      {
+        "name": "scripts",
+        "color": "5319e7",
+        "description": "Changes to scripts/"
+      },
+      {
+        "name": "tools",
+        "color": "e99695",
+        "description": "Changes to tools/"
+      },
+      {
+        "name": "i18n",
+        "color": "c5def5",
+        "description": "Changes to internationalization files"
+      },
+      {
+        "name": "triage-bot",
+        "color": "57534E",
+        "description": "Opened or updated by the alert triage app."
+      },
+      {
+        "name": "env:alpha",
+        "color": "818CF8",
+        "description": "Affects the alpha environment."
+      },
+      {
+        "name": "env:beta",
+        "color": "4338CA",
+        "description": "Affects the beta environment."
+      },
+      {
+        "name": "env:prod",
+        "color": "1E1B4B",
+        "description": "Affects the production environment."
+      }
+    ]
+  }
+}
