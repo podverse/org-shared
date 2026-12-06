@@ -23,6 +23,7 @@
             curl
             gh
             git
+            git-filter-repo
             gnumake
             jq
             nodejs_24
