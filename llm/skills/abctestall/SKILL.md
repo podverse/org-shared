@@ -191,7 +191,7 @@ next step starts.
    signup, web custom-themes native, remote, and combo, management-web, management-web
    Cloudflare, management-web storage-enabled. Each variant needs `make test_deps` and the
    matching seed. Build packages before the first variant.
-5. **iOS Maestro**, one flow file at a time (§ iOS Maestro). Do not run Android.
+5. **iOS Maestro**, one comma-list invocation per step (§ iOS Maestro). Do not run Android.
 
 Static checks (`lint`, `type-check`, `openapi:check`, `i18n:validate`, `build`), workers broker
 integration, and Android are not part of this sweep.
@@ -203,32 +203,47 @@ Do not use `mobile:e2e:test:all`. Do not run Android: never pass `--platform and
 
 Before the first flow of a step:
 
-- Mobile E2E Metro must already serve `:8081`. `./scripts/abctest/run.sh` checks that before any
-  step starts. Confirm the listener's process tree includes `scripts/mobile/dev-e2e.sh`;
-  environment variables do not show in `ps`. When `:8081` is free or held by the plain
-  `npm run mobile:dev`, report BLOCKED and ask the operator to stop **Mobile Metro** and start
-  `npm run mobile:dev:e2e` in **Mobile E2E Metro**. Do not stop an operator-owned Metro, and do
-  not start Metro from the step; it would not outlive the agent.
+- Run `npm run mobile:e2e:preflight` (or rely on `./scripts/abctest/run.sh`, which runs it before
+  the set). It exits **78** when Metro is not the E2E bundle, the API on `:4230` is missing /
+  unmanaged / without fixtures, test-assets on `:2111` is down, Docker is down, free disk is
+  under 30 GB, or the installed native stamp does not match this checkout's Worklets / Expo
+  versions. Fix those Error lines before running flows.
+- Mobile E2E Metro must already serve `:8081`. Confirm the listener's process tree includes
+  `scripts/mobile/dev-e2e.sh`; environment variables do not show in `ps`. When `:8081` is free
+  or held by the plain `npm run mobile:dev`, report BLOCKED and ask the operator to stop
+  **Mobile Metro** and start `npm run mobile:dev:e2e` in **Mobile E2E Metro**. Do not stop an
+  operator-owned Metro, and do not start Metro from the step; it would not outlive the agent.
 - Run `make mobile_e2e_deps` once per run. Start **Mobile E2E API** with
   `npm run mobile:e2e:api:bg` and **Mobile E2E test-assets** with
   `npm run mobile:e2e:test-assets:bg` when they are not healthy. Both detach and survive the step.
-- Install with `npm run mobile:e2e:ios` when the E2E binary is missing.
+- Install with `npm run mobile:e2e:ios` when the E2E binary is missing or the stamp check fails.
+  That install writes the native stamp preflight compares.
 
-Run each flow with:
+One invocation per step (not one per area). Build a comma-separated list of every area in the
+step's letter range and run:
 
 ```bash
-npm run mobile:e2e:test -- --platform ios <area>
+npm run mobile:e2e:test -- --platform ios area-a,area-b,area-c
 ```
 
-Areas come from the iOS list in [HOW-TO-RUN.md](/apps/mobile/e2e/HOW-TO-RUN.md) § Complete area
-list; each step names its letter range. The last iOS step also runs every other
-`apps/mobile/e2e/*.yaml` phone flow the list does not name. `tablet` stays opt-in and last, only
-when the E2E iPad is already available: `npm run mobile:e2e:ios:tablet` then
-`npm run mobile:e2e:test -- --platform ios tablet`. If the tablet device or binary is missing,
-defer that one flow and do not block on it.
+The runner still executes the flows one after another; the comma list produces **one** report
+hub for the step. Areas come from the iOS list in [HOW-TO-RUN.md](/apps/mobile/e2e/HOW-TO-RUN.md)
+§ Complete area list; each step names its letter range. The last iOS step also runs every other
+`apps/mobile/e2e/*.yaml` phone flow the list does not name (still one comma-list invocation).
+`tablet` stays opt-in and last, only when the E2E iPad is already available:
+`npm run mobile:e2e:ios:tablet` then `npm run mobile:e2e:test -- --platform ios tablet`. If the
+tablet device or binary is missing, defer that one flow and do not block on it.
 
-A Maestro exit **78** invalidates that flow's result. Record it as an environment block in the
-deferred file and report BLOCKED. Do not start the next flow on a device that failed to recover.
+### Exit codes and report hubs
+
+- Exit **1** is a flow failure (assertion or Maestro error). Fix or defer that flow.
+- Exit **78** is the environment (wedged device, missing/stale/unmanaged API, preflight). Fix
+  the environment and rerun the step. Record it as an environment block in the deferred file
+  and report BLOCKED. Do not start the next flow on a device that failed to recover.
+- A hub that says **0 passed, 0 failed** or **No flow logs recognized** means the report parser
+  did not read any Maestro command log. It is not a pass and not "nothing ran." Trust the
+  terminal `[Passed]`/`[Failed]` lines and the screenshots, then check that the slot has
+  `commands-(Title).json` or `<run>/<Flow Title>/commands.json`.
 
 ## Services
 
