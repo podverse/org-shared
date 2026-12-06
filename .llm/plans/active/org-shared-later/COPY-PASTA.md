@@ -46,7 +46,7 @@ Read and execute .llm/plans/active/org-shared-later/02-point-consumers-at-agent-
 Follow Clean branches. Edit Podverse and MetaBoost only in new worktrees from origin/develop (chore/org-shared-agent-tools in each), each with its own pull request into develop. Do not edit the primary checkouts. Scripts use the sibling ../org-shared checkout, not the submodule. Commit, push, and merge each pull request into develop. Trunk repos commit on main and push origin main. No force push.
 ```
 
-- [ ] **Prompt 03** complete
+- [x] **Prompt 03** complete
 
 Before pasting: `@podverse/org-tokens` is on npm, and plan 01 is merged in Podverse.
 
