@@ -94,5 +94,6 @@ issue, no scratchpad entry.
 
 ## Done when
 
-- Opening `org.code-workspace` shows every needed tab once.
-- Opening Podverse or MetaBoost alone shows only that repo's tabs.
+- Opening `org.code-workspace` shows every tab once, from `org-shared/.vscode/terminals.json`.
+- Podverse and MetaBoost have no `terminals.json`. The extension loads one from every workspace
+  folder, so a second file would show up beside this one.
