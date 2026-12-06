@@ -18,7 +18,7 @@ procedure is **Clean branches** in `00-INDEX.md`. Do not edit a primary checkout
 | 04     | 04   | Cursor Grok 4.7 | extra high | Repo rename and env names                |
 | 05     | 05   | Cursor Grok 4.7 | extra high | Detailed plan written; implementation gated |
 | 06     | 06   | Cursor Grok 4.7 | extra high | Detailed plan written; implementation gated |
-| 07     | 07   | Cursor Grok 4.7 | extra high | Future: writes a detailed plan only      |
+| 07     | 07   | Cursor Grok 4.7 | extra high | Detailed plan written; implementation gated |
 
 ---
 
@@ -94,7 +94,7 @@ Read .llm/plans/active/org-shared-later/06-shared-react-native.md from the org-s
 This is a future plan. Write the detailed plan it describes in its place. That plan follows Clean branches: one worktree from origin/develop and one pull request into develop per repo, and the implementing agent commits, pushes, and merges. Commit the detailed plan on org-shared main and push origin main. Do not implement the work it describes.
 ```
 
-- [ ] **Prompt 07** complete
+- [x] **Prompt 07** complete
 
 **Cursor model:** Cursor Grok 4.7 · **Reasoning:** extra high
 
