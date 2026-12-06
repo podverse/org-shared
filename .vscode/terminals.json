@@ -1,0 +1,47 @@
+{
+  "autorun": false,
+  "terminals": [
+    {
+      "name": "Org Shared",
+      "description": "Org-shared repo: git, docs, and packages",
+      "cwd": ".",
+      "open": true,
+      "command": "clear"
+    },
+    {
+      "name": "partytime",
+      "description": "Partytime parser library",
+      "cwd": "../partytime",
+      "open": true,
+      "command": "clear"
+    },
+    {
+      "name": "Dev Env",
+      "description": "pv-dev-env (../pv-dev-env): shared Podverse + MetaBoost corpus. Leave running: make serve. One-shots in another tab: make check, make up, make seed, make status, make down.",
+      "cwd": "../pv-dev-env",
+      "open": true,
+      "command": "clear"
+    },
+    {
+      "name": "Metaboost Registry",
+      "description": "Metaboost registry development",
+      "cwd": "../metaboost-registry",
+      "open": true,
+      "command": "clear"
+    },
+    {
+      "name": "LLM Guidance",
+      "description": "LLM guidance development",
+      "cwd": "../llm-guidance",
+      "open": true,
+      "command": "clear"
+    },
+    {
+      "name": "Agent Tools",
+      "description": "Agent tools development",
+      "cwd": "../agent-tools",
+      "open": true,
+      "command": "clear"
+    }
+  ]
+}

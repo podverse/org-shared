@@ -1,0 +1,71 @@
+{
+	"folders": [
+		{
+			"name": "org-shared",
+			"path": "."
+		},
+		{
+			"name": "llm-guidance",
+			"path": "../llm-guidance"
+		},
+		{
+			"name": "agent-tools",
+			"path": "../agent-tools"
+		},
+		{
+			"name": "podverse-ansible",
+			"path": "../podverse-ansible"
+		},
+		{
+			"name": "partytime",
+			"path": "../partytime"
+		},
+		{
+			"name": "podverse",
+			"path": "../podverse"
+		},
+		{
+			"name": "metaboost",
+			"path": "../metaboost"
+		},
+		{
+			"name": "metaboost-registry",
+			"path": "../metaboost-registry"
+		},
+		{
+			"name": "pv-nixos-flake",
+			"path": "../pv-nixos-flake"
+		},
+		{
+			"name": "k.podcastdj.com",
+			"path": "../k.podcastdj.com"
+		},
+		{
+			"name": "metaboost.cc",
+			"path": "../metaboost.cc"
+		},
+		{
+			"name": "pv-dev-env",
+			"path": "../pv-dev-env"
+		},
+		{
+			"name": "renovate-config",
+			"path": "../renovate-config"
+		}
+	],
+	"settings": {
+		"typescript.tsdk": "node_modules/typescript/lib",
+		"git.confirmSync": false,
+		"terminal.integrated.defaultProfile.osx": "fish",
+		"terminal.integrated.profiles.osx": {
+			"fish": {
+				"path": "/run/current-system/sw/bin/fish",
+				"args": []
+			},
+			"zsh": {
+				"path": "/run/current-system/sw/bin/zsh",
+				"args": []
+			}
+		}
+	}
+}
