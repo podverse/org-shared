@@ -11,8 +11,7 @@ lockfiles, and the guidance checkout those worktrees use.
 that checkout after the move. The relative path stays `.llm/plans/active/org-shared-later/`.
 
 Background that does not change (naming, which repos are in scope, label and token decisions)
-is in `../org-shared-now/00-INDEX.md` until that set is finished, then in
-`.llm/plans/completed/org-shared-now/`.
+is in `.llm/plans/completed/org-shared-now/00-INDEX.md`.
 
 ## What this set does
 

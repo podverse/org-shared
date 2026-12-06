@@ -3,7 +3,7 @@
 Do not paste any prompt from this file yet.
 
 Start only when `podverse/.llm/plans/active/renovate-pr-order.md` is gone, or its Order section
-has no items. Until then, run `org-shared-now` only.
+has no items. `org-shared-now` is finished.
 
 These prompts run from the org-shared checkout. `org-shared-now` plan 01 moves this directory
 there. The path `.llm/plans/active/org-shared-later/` stays the same. Podverse and MetaBoost

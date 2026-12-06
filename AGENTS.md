@@ -16,9 +16,10 @@ means only the Podverse monorepo. npm packages are `@podverse/org-*`.
 
 Plans live in `.llm/plans/active/` and move to `.llm/plans/completed/` when done.
 
-Two sets are active:
+`org-shared-now` is finished. It is in `.llm/plans/completed/org-shared-now/`.
 
-- `org-shared-now` — run this set
+One set is active:
+
 - `org-shared-later` — present, and not to be run until its gate is open
 
 ## Packages

@@ -18,5 +18,5 @@ Licensed under the GNU Affero General Public License v3.0. See [LICENSE](LICENSE
 
 ## Plans
 
-- [org-shared-now](.llm/plans/active/org-shared-now/00-INDEX.md) — run this set
+- [org-shared-now](.llm/plans/completed/org-shared-now/00-INDEX.md) — finished
 - [org-shared-later](.llm/plans/active/org-shared-later/00-INDEX.md) — do not run until its gate is open
