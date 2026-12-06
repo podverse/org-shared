@@ -3,7 +3,7 @@
   "terminals": [
     {
       "name": "Org Shared",
-      "description": "Org-shared repo: git, docs, and packages",
+      "description": "Org-shared repo: git, docs, packages, and LLM guidance",
       "cwd": ".",
       "open": true,
       "command": "clear"
@@ -190,13 +190,6 @@
       "name": "Metaboost Registry",
       "description": "Metaboost registry development",
       "cwd": "../metaboost-registry",
-      "open": true,
-      "command": "clear"
-    },
-    {
-      "name": "LLM Guidance",
-      "description": "LLM guidance development",
-      "cwd": "../llm-guidance",
       "open": true,
       "command": "clear"
     },

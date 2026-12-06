@@ -15,9 +15,9 @@ description: User vocabulary abcmemory and abcremember — where Cursor guidance
 
 - User says **abcmemory** — they mean the repo's Cursor guidance files (skills, rules, prompts, hooks, etc.).
 - User says **abcremember** — create or update abcmemory, then apply it going forward. Write
-  `llm-guidance` when the instruction is about how agents work or should stay the same across
-  the monorepos. Write `podverse` or `metaboost` when it is about that product's behavior,
-  files, or domain. Ask when the destination is not clear.
+  `org-shared` when the instruction is about how agents work or should stay the same across
+  the monorepos. Those files live under `llm/`. Write `podverse` or `metaboost` when it is
+  about that product's behavior, files, or domain. Ask when the destination is not clear.
 - Both also arrive as `/abcmemory` and `/abcremember`; `/abcremember` is a thin skill that points here.
 
 ## Where abcmemory lives

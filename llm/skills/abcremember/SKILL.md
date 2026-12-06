@@ -9,10 +9,10 @@ description: Save what the operator just said as standing agent guidance, then f
 
 There is no repo word. Choose the tree from the instruction.
 
-- Write `llm-guidance` when the instruction is about how agents work, or should stay the same
-  across the monorepos. A body edit there still needs a submodule pointer update in each
-  consumer. A new or removed file also needs `./llm-guidance/link-into-consumer.sh` in each
-  consumer.
+- Write `org-shared` when the instruction is about how agents work, or should stay the same
+  across the monorepos. Those files live under `llm/`. A body edit there still needs a
+  submodule pointer update in each consumer. A new or removed file also needs
+  `./org-shared/llm/link-into-consumer.sh` in each consumer.
 - Write `podverse` or `metaboost` when the instruction is about that product's behavior, files,
   or domain. Those write that repo's `.cursor/`, `.cursorrules`, or `.cursorignore`.
 

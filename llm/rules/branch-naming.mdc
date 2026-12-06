@@ -7,8 +7,8 @@ alwaysApply: true
 
 ## Trunk repos
 
-The llm-guidance, agent-tools, pv-dev-env, and org-shared repos commit on `main`. The push is
-`git push origin main`. None of them has a `develop` branch. Those four repos do not use a
+The agent-tools, pv-dev-env, and org-shared repos commit on `main`. The push is
+`git push origin main`. None of them has a `develop` branch. Those three repos do not use a
 `<type>/<slug>` branch or a pull request. pv-dev-env's `main` is expected to work with the
 `develop` branches of podverse and metaboost.
 
@@ -23,7 +23,7 @@ Examples: `feature/add-podcast-chapters`, `fix/player-pause`, `llm/branch-naming
 
 The GitHub issue number goes in the commit message (`#379`). The slug leaves it out.
 
-In every repo except llm-guidance, agent-tools, pv-dev-env, and org-shared, the branch starts at
+In every repo except agent-tools, pv-dev-env, and org-shared, the branch starts at
 `develop`. The pull request merges into `develop`. `develop`, `staging`, and `main` stay protected.
 
 ## Type
@@ -49,7 +49,7 @@ to `fix/<slug>` before the push and keep the slug. `hotfix/` is the urgent produ
 - `docs/development/llm/**`, and the LLM sections of `AGENTS.md`
 - `.llm/**`
 
-The llm-guidance repo itself commits on `main` and does not use this type.
+Shared guidance is committed on org-shared `main` and does not use this type.
 
 When a path outside that list changes, use `feature/`, `fix/`, `chore/`, `docs/`, `hotfix/`,
 or `release/`.

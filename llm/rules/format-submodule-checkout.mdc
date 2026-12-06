@@ -10,7 +10,7 @@ consumer's.
 
 ## Do
 
-- List every submodule path in the consumer's root `.prettierignore`. `llm-guidance/` is one.
+- List every submodule path in the consumer's root `.prettierignore`. `org-shared/` is one.
   Prettier reads only the root `.gitignore` and `.prettierignore`. It does not read the
   submodule's own ignore files, and it does not follow the `.cursor/*` symlinks that point into it.
 - Add the ignore in the same change as the gitlink for a new submodule.
@@ -21,13 +21,13 @@ consumer's.
 
 `prettier --write .` and globs such as `**/*.sh` walk into the submodule and rewrite its files.
 The parent then reports the submodule as modified, and anything that requires a clean
-`llm-guidance` (such as a store build) refuses until the edits are discarded.
+`org-shared` (such as a store build) refuses until the edits are discarded.
 
 ## Check
 
 ```bash
 git submodule status
-git -C llm-guidance status --short
+git -C org-shared status --short
 ```
 
 The second command prints nothing after a lint or format run.

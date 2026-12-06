@@ -13,10 +13,10 @@ Licensed under the GNU Affero General Public License v3.0. See [LICENSE](LICENSE
 - Org label list (`labels/`, [docs/LABELS.md](docs/LABELS.md))
 - Shared terminal tabs and the workspace file
 - [`@podverse/org-tokens`](packages/tokens/README.md) under `packages/`
+- [LLM guidance](llm/README.md) under `llm/`
 
 ## Arrives later
 
-- LLM guidance under `llm/`
 - Agent tools under `agent-tools/`
 
 ## Plans

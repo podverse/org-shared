@@ -9,8 +9,9 @@
 # contains SKILL.md, and each regular file in prompts/ except .gitkeep. A destination
 # that already exists and is not a symlink is left unchanged and reported as a conflict.
 # A symlink under .cursor/rules, .cursor/skills, or .cursor/prompts whose target contains
-# llm-guidance is removed when this run did not link it or keep it as a conflict. Other
-# files stay in place. Does not edit hooks.json, .cursorrules, or .cursorignore.
+# llm-guidance or this store's path is removed when this run did not link it or keep it
+# as a conflict. Other files stay in place. Does not edit hooks.json, .cursorrules, or
+# .cursorignore.
 # Exits 1 when a requirement is missing or any conflict was recorded. Exits 0 otherwise.
 set -euo pipefail
 
@@ -25,14 +26,14 @@ if [[ ! -d "${CONSUMER}/.cursor" ]]; then
 fi
 
 if [[ ! -f "${STORE}/MARKER" ]]; then
-  printf '%s\n' 'The llm-guidance marker is missing.' >&2
+  printf '%s\n' 'The guidance marker is missing.' >&2
   exit 1
 fi
 
 case "${STORE}" in
   "${CONSUMER}"/*) ;;
   *)
-    printf '%s\n' 'llm-guidance must be inside this checkout.' >&2
+    printf '%s\n' 'The guidance store must be inside this checkout.' >&2
     exit 1
     ;;
 esac
@@ -100,7 +101,7 @@ for dir in .cursor/rules .cursor/skills .cursor/prompts; do
     fi
     target="$(readlink "${entry}")"
     case "${target}" in
-      *llm-guidance*) ;;
+      *llm-guidance*|*/"${store_rel}"/*|*/"${store_rel}") ;;
       *) continue ;;
     esac
     case "${remembered}" in

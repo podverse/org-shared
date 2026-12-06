@@ -15,9 +15,10 @@ unless the operator says so.
 ## abcremember
 
 `abcremember` creates or updates the best-fit abcmemory file, preferring an existing one, then
-follows it. Choose the tree from the instruction. Write `llm-guidance` when it is about how
-agents work or should stay the same across the monorepos. Write `podverse` or `metaboost` when
-it is about that product's behavior, files, or domain. Ask when the destination is not clear.
+follows it. Choose the tree from the instruction. Write `org-shared` when it is about how
+agents work or should stay the same across the monorepos. Those files live under `llm/`.
+Write `podverse` or `metaboost` when it is about that product's behavior, files, or domain.
+Ask when the destination is not clear.
 Do not write to `.llm/` unless asked. Process in `.cursor/skills/abcmemory/SKILL.md`.
 
 ## next

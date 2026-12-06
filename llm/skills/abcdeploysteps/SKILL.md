@@ -20,16 +20,16 @@ The second word is the repo. The third word is the environment.
 
 If the repo word or the environment word is missing, ask for both and stop. Do not infer the
 repo from the open workspace. Do not assume alpha. Then follow only that repo's section below.
-Both sections use **Dirty llm-guidance** when that submodule is why the worktree is dirty.
+Both sections use **Dirty org-shared** when that submodule is why the worktree is dirty.
 
-## Dirty llm-guidance
+## Dirty org-shared
 
-Podverse and MetaBoost record `llm-guidance` as a submodule. `git status --porcelain` prints
-` M llm-guidance` when files inside that checkout differ, including when its commit already
+Podverse and MetaBoost record `org-shared` as a submodule. `git status --porcelain` prints
+` M org-shared` when files inside that checkout differ, including when its commit already
 matches the gitlink. A Podverse store build counts that line and refuses. Publish (staging)
 does not. It publishes `origin/develop` from a temporary worktree.
 
-A stash, `git restore llm-guidance`, or `git checkout -- llm-guidance` at the product repo
+A stash, `git restore org-shared`, or `git checkout -- org-shared` at the product repo
 root does not clear those files. `git submodule update` does nothing when the commits already
 match. `git submodule update --remote` checks out the remote branch tip instead of the
 recorded commit. Do not give those commands for this path.
@@ -42,31 +42,31 @@ command, in its own fence. The next command waits until that one exits 0. Never 
 the same fence as `make mobile_eas_*_build` or `make mobile_eas_*_submit`.
 
 ```bash
-git rev-parse HEAD:llm-guidance
-git -C llm-guidance rev-parse HEAD
-git -C llm-guidance status --porcelain
-git -C llm-guidance status -sb
+git rev-parse HEAD:org-shared
+git -C org-shared rev-parse HEAD
+git -C org-shared status --porcelain
+git -C org-shared status -sb
 ```
 
-If `HEAD:llm-guidance` fails, the path is not the recorded submodule. Treat it like any other
+If `HEAD:org-shared` fails, the path is not the recorded submodule. Treat it like any other
 dirty path.
 
 The two SHAs match and porcelain prints paths. The recorded guidance is checked out, and the
-dirt is uncommitted files. Show `git -C llm-guidance diff --stat`. This keeps the edits and
+dirt is uncommitted files. Show `git -C org-shared diff --stat`. This keeps the edits and
 clears the parent:
 
 ```bash
-git -C llm-guidance stash push -u -m 'llm-guidance before deploy'
+git -C org-shared stash push -u -m 'org-shared before deploy'
 ```
 
-After the deploy, `git -C llm-guidance stash pop` brings the edits back. When they want those
+After the deploy, `git -C org-shared stash pop` brings the edits back. When they want those
 edits discarded, and porcelain shows only tracked files:
 
 ```bash
-git -C llm-guidance restore .
+git -C org-shared restore .
 ```
 
-`restore` leaves untracked files in place. Do not `git clean` inside `llm-guidance`.
+`restore` leaves untracked files in place. Do not `git clean` inside `org-shared`.
 
 The two SHAs differ and porcelain prints paths. Give the stash first. The stash does not
 change the submodule HEAD. Then use the clean-mismatch case below.
@@ -84,10 +84,10 @@ git submodule update --init --recursive
 The recorded SHA is an ancestor of the submodule HEAD. The checkout has commits this product
 repo has not recorded. Do not update the gitlink as a cleanup. When `status -sb` shows
 `## HEAD`, those commits are only on a detached HEAD. Keep them on a branch, then return this
-checkout to the recorded commit. If `keep-llm-guidance` already exists, pick another name:
+checkout to the recorded commit. If `keep-org-shared` already exists, pick another name:
 
 ```bash
-git -C llm-guidance switch -c keep-llm-guidance
+git -C org-shared switch -c keep-org-shared
 ```
 
 ```bash
@@ -99,9 +99,9 @@ update. The newer guidance remains on that branch. This checkout loads the recor
 until they switch back, which makes the parent dirty again.
 
 Neither SHA is an ancestor of the other. Stop. Show the two SHAs and
-`git -C llm-guidance log --oneline -5`. Do not pick a commit to check out.
+`git -C org-shared log --oneline -5`. Do not pick a commit to check out.
 
-Do not set `submodule.llm-guidance.ignore`. A normal `git status` in the product repo should
+Do not set `submodule.org-shared.ignore`. A normal `git status` in the product repo should
 keep showing this path.
 
 ## podverse
@@ -165,8 +165,8 @@ its last deploy. Otherwise say why and stop. Do not write a partial file that sk
   promote-to-`main` or `PROFILE=production` run from this keyword.
 - Nothing to ship (see **What changed**).
 - Dirty worktree on Podverse (`git status --porcelain`). A store build refuses any line,
-  including ` M llm-guidance`. List every path. Commit or stash paths other than
-  `llm-guidance`. When that submodule is dirty, follow **Dirty llm-guidance** and give that
+  including ` M org-shared`. List every path. Commit or stash paths other than
+  `org-shared`. When that submodule is dirty, follow **Dirty org-shared** and give that
   command. A root stash does not clear it. Stop so the checklist is not written against
   unknown files. Publish (staging) does not read this worktree.
 - The release scratchpad is not empty: any file other than `README.md` under
@@ -655,7 +655,7 @@ Answers that stay the same: start the build with `y`; encryption `Y` when asked;
 generate a new certificate, profile, or keystore.
 
 Store `build` counts `git status --porcelain` at the repo root. When a build refuses and the
-only line is `llm-guidance`, give the command from **Dirty llm-guidance** on **Root** in its
+only line is `org-shared`, give the command from **Dirty org-shared** on **Root** in its
 own fence. The operator finishes it before the build command is pasted again.
 
 **Mobile:**
@@ -772,7 +772,7 @@ the tag pinned in `metaboost.cc`. Otherwise say why and stop.
   `sync-staging-to-main.sh` run from this keyword.
 - Nothing to ship. Docs-only, test-only, and `.cursor/`-only diffs do not ship.
 - Dirty worktree (`git status --porcelain`). List every path. Commit or stash paths other
-  than `llm-guidance`. When that submodule is dirty, follow **Dirty llm-guidance** and give
+  than `org-shared`. When that submodule is dirty, follow **Dirty org-shared** and give
   that command. A root stash does not clear it. Stop until porcelain is empty. Publish
   (staging) does not read this worktree.
 - `staging` is not a fast-forward ancestor of `develop`. Do not suggest a force push.

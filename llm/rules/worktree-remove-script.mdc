@@ -5,15 +5,15 @@ alwaysApply: true
 
 # Remove a worktree with the script
 
-A linked worktree in these repos has the `llm-guidance` submodule checked out.
+A linked worktree in these repos has the `org-shared` submodule checked out.
 `git worktree remove` stops on that submodule. `git worktree prune` only drops stale
 registrations. It does not remove the worktree.
 
 ## Do
 
 When a linked worktree should be removed, the operator command is
-`../llm-guidance/scripts/remove-worktree.sh`. That path is the llm-guidance repo beside
-the checkout, and the command runs from the primary checkout. A checkout cannot remove
+`../org-shared/llm/scripts/remove-worktree.sh`. That path is the org-shared checkout beside
+the primary checkout, and the command runs from there. A checkout cannot remove
 itself. The script checks the worktree, removes one that has a submodule checked out, and
 prunes registrations. It leaves the primary checkout and that checkout's submodules in place.
 

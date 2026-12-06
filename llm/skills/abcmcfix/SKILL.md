@@ -109,7 +109,7 @@ git worktree add --track -b <head> ../<checkout>_<slug> origin/<head>
    When the local branch exists and is not checked out, add a worktree for that
    branch, then fast-forward it the same way.
 5. When the checkout has `.gitmodules`, run `git submodule update --init --recursive`
-   from the worktree root. When that checkout uses `llm-guidance`, `llm-guidance/MARKER`
+   from the worktree root. When that checkout uses `org-shared`, `org-shared/llm/MARKER`
    must be readable before edits.
 6. Do not run `deps:init` or the test suite. Load the Nix env only when a lockfile
    has to be regenerated.
@@ -147,7 +147,7 @@ text is not already covered by the version notes. Do not recreate a deleted file
 empty of entries. Parallel branches use different files, so they do not conflict with each
 other.
 
-When the `llm-guidance` submodule pointer conflicts, keep the descendant when one
+When the `org-shared` submodule pointer conflicts, keep the descendant when one
 recorded commit is an ancestor of the other. When the two commits have diverged, stop
 and ask. Do not pick a side to finish the push.
 
@@ -180,10 +180,10 @@ operator can keep reviewing. The operator decides whether to merge.
 Leave the worktree in place. Do not remove it, and do not delete the branch. The
 pull request still uses that branch. Give the operator a worktree-remove command for
 that directory only, from the primary checkout, and do not run it. Do not pass
-`--delete-branch`. Use `../llm-guidance/scripts/remove-worktree.sh`, which removes a
+`--delete-branch`. Use `../org-shared/llm/scripts/remove-worktree.sh`, which removes a
 worktree that has a submodule checked out. Do not paste `git worktree remove` or
 `git worktree prune`.
 
 ```bash
-../llm-guidance/scripts/remove-worktree.sh ../podverse_feature_example
+../org-shared/llm/scripts/remove-worktree.sh ../podverse_feature_example
 ```

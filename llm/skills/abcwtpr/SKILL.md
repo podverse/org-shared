@@ -11,7 +11,7 @@ description: Implement the plan this chat just wrote in a new sibling worktree, 
 There is no repo word. The plan this chat wrote identifies the checkout. If this chat has no
 single plan in one checkout, ask.
 
-`llm-guidance`, `agent-tools`, `pv-dev-env`, and `org-shared` are not this command. Those repos
+`agent-tools`, `pv-dev-env`, and `org-shared` are not this command. Those repos
 commit on `main` and do not open a pull request.
 
 ## What the operator is asking
@@ -77,7 +77,7 @@ When that branch or directory already exists, stop and name the collision. Do no
 second slug.
 
 4. From the worktree root, `git submodule update --init --recursive`.
-   `llm-guidance/MARKER` must be readable before edits.
+   `org-shared/llm/MARKER` must be readable before edits.
 5. Set up the worktree the way **git-worktree-sibling** sets up a fresh worktree, so the
    gate can run:
    - **podverse:** `direnv allow` on the worktree from the creating shell, then in the

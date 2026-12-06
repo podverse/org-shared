@@ -83,7 +83,7 @@ Read and execute .llm/plans/active/org-shared-now/05-metaboost-adopt-tokens.md.
 Follow Clean branches. Edit MetaBoost only in a new worktree, feature/org-tokens from origin/develop (../metaboost_feature_org_tokens from org-shared). Do not edit the primary MetaBoost checkout. Open a pull request into develop. Start your final message with the old-to-new property mapping table. Saved dark and light cookies must map to graphite and graphite-light. Do not run tests.
 ```
 
-- [ ] **Prompt 06** complete
+- [x] **Prompt 06** complete
 
 Before pasting: prompts 02, 03, and 05 are committed, including any llm-guidance edits.
 

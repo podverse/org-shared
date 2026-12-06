@@ -57,8 +57,8 @@ A dry list of which pull requests would run:
 
 Tell the operator, briefly:
 
-- The run is not ready until `develop` records an `llm-guidance` commit that contains this
-  skill. Pushing `llm-guidance` `main` does not do that. `git submodule update` checks out
+- The run is not ready until `develop` records an `org-shared` commit that contains this
+  skill. Pushing `org-shared` `main` does not do that. `git submodule update` checks out
   the commit the branch already records, so it will not pick up the new `main`. Move the
   pointer, get that commit onto `develop`, then run. See § Submodule pointer.
 - First time on a computer: `npm --prefix ../agent-tools/plan-runner install`, then
@@ -68,33 +68,33 @@ Tell the operator, briefly:
 - Progress prints in the terminal. Each step's final message is in
   `.artifacts/plan-runner/<set>/` inside that pull request's worktree. The launch
   checkout keeps `state.json` and the COPY-PASTA ticks.
-- Remove finished worktrees with `../llm-guidance/scripts/remove-worktree.sh`.
+- Remove finished worktrees with `../org-shared/llm/scripts/remove-worktree.sh`.
 - The operator reviews and merges each pull request. Comment `/test` before merge when
   CI needs it.
 
 ## Submodule pointer
 
-A `renovate/*` branch records an older `llm-guidance` commit, and often has no
-`.cursor/skills/abcrenovate` link. Worktree setup therefore checks out the `llm-guidance`
+A `renovate/*` branch records an older `org-shared` commit, and often has no
+`.cursor/skills/abcrenovate` link. Worktree setup therefore checks out the `org-shared`
 commit `develop` records, without committing it, and the prompt reads
-`llm-guidance/skills/abcrenovate/SKILL.md`. A newer `main` in the llm-guidance repo is
+`org-shared/llm/skills/abcrenovate/SKILL.md`. A newer `main` in the org-shared repo is
 invisible until `develop` records that commit.
 
-From the product repo root, when `git rev-parse HEAD:llm-guidance` is not
-`git -C llm-guidance rev-parse origin/main`:
+From the product repo root, when `git rev-parse HEAD:org-shared` is not
+`git -C org-shared rev-parse origin/main`:
 
 ```bash
-git -C llm-guidance fetch origin
-git -C llm-guidance checkout -- .
-git -C llm-guidance clean -fd -- skills/abcrenovate
-git -C llm-guidance checkout origin/main
-git checkout -b chore/llm-guidance-abcrenovate
-git add llm-guidance
-git commit -m 'Bump llm-guidance for the abcrenovate skill.'
-git push -u origin chore/llm-guidance-abcrenovate
+git -C org-shared fetch origin
+git -C org-shared checkout -- .
+git -C org-shared clean -fd -- llm/skills/abcrenovate
+git -C org-shared checkout origin/main
+git checkout -b chore/org-shared-abcrenovate
+git add org-shared
+git commit -m 'Bump org-shared for the abcrenovate skill.'
+git push -u origin chore/org-shared-abcrenovate
 ```
 
-Leave local edits in `llm-guidance/` in place when they are not already on `origin/main`.
+Leave local edits in `org-shared/` in place when they are not already on `origin/main`.
 The `checkout -- .` and `clean` lines drop only a duplicate of that commit. Merge the
 pointer pull request into `develop` before `./scripts/abcrenovate/run.sh`.
 
@@ -141,7 +141,7 @@ always judges the current state. It:
 Each upgrade prompt carries:
 
 - `**Worktree:** <headRefName>`
-- `**Setup:**` check out the `llm-guidance` commit `origin/develop` records (§ Submodule
+- `**Setup:**` check out the `org-shared` commit `origin/develop` records (§ Submodule
   pointer), then `npm run deps:init`
 - `**Git:** push`
 - `**Cursor model:**` Cursor Grok 4.7 · extra high for every pull request, including majors.
@@ -307,7 +307,7 @@ and the `gh pr comment` on this pull request only.
    files.
 8. When there are changes, commit them as `chore(deps): complete <dep> upgrade` and run
    `git push origin <branch>` with no force. The commit contains only files this upgrade
-   needs, including regenerated baselines from the step above. Never stage `llm-guidance`:
+   needs, including regenerated baselines from the step above. Never stage `org-shared`:
    setup moved it to `develop`'s commit and that move is not part of the upgrade. Only a
    merge of `origin/develop` changes that pointer. Before the comment, nothing may stay
    unpushed: `git status -sb` shows no `ahead`. With no changes, `git reset --hard

@@ -1,6 +1,7 @@
-# llm-guidance
+# LLM guidance
 
-Shared Cursor guidance for Podverse and MetaBoost. Those are the wired consumers.
+Shared Cursor guidance for Podverse and MetaBoost. Those consumers load this directory
+through the `org-shared` submodule, at `org-shared/llm/`.
 
 Author a shared rule, skill, or prompt here. Repo-only guidance stays in that repo's
 `.cursor/`.
@@ -18,18 +19,18 @@ Author a shared rule, skill, or prompt here. Repo-only guidance stays in that re
 
 ## First checkout of Podverse or MetaBoost
 
-The consumer repos already commit the symlinks. After a clone, and in each new worktree,
+The consumer repos commit the symlinks. After a clone, and in each new worktree,
 run this from that repo's root:
 
 ```bash
 git submodule update --init --recursive
 ```
 
-`llm-guidance/MARKER` should then be readable. Cursor loads the shared files through the
-symlinks. A separate clone of this repo does not wire a consumer.
+`org-shared/llm/MARKER` should then be readable. Cursor loads the shared files through the
+symlinks. A separate clone of org-shared does not wire a consumer.
 
 Run that command again after a `git pull` or branch checkout in the consumer that changes
-the recorded commit. The pull updates the record and leaves `llm-guidance/` on the previous
+the recorded commit. The pull updates the record and leaves `org-shared/` on the previous
 commit. `git pull --recurse-submodules` updates both. The command checks out the commit the
 consumer records. Leave `--remote` off. `--remote` checks out the tip of `main`.
 
@@ -37,22 +38,22 @@ When a shared file is added or removed, run this from the consumer repo root aft
 marker is readable, then commit the symlink changes there with the submodule pointer:
 
 ```bash
-./llm-guidance/link-into-consumer.sh
+./org-shared/llm/link-into-consumer.sh
 ```
 
-A body edit is a commit on `main` here. The push is `git push origin main`. This repo has no
-`develop` branch, no feature branch, and no pull request. Then update the submodule pointer in
-each wired consumer, on a `<type>/<slug>` branch in that consumer.
+A body edit is a commit on `main` in org-shared. The push is `git push origin main`. This repo
+has no `develop` branch, no feature branch, and no pull request. Then update the submodule
+pointer in each wired consumer, on a `<type>/<slug>` branch in that consumer.
 
 Do not put secrets in this repo.
 
 ## Check
 
-From this repo. The linker test builds a temporary consumer and removes that directory
-on exit. The worktree test builds temporary repos with a submodule. Podverse and
+From the org-shared root. The linker test builds a temporary consumer and removes that
+directory on exit. The worktree test builds temporary repos with a submodule. Podverse and
 MetaBoost stay unchanged.
 
 ```bash
-bash test/link-into-consumer.sh
-bash test/remove-worktree.sh
+bash llm/test/link-into-consumer.sh
+bash llm/test/remove-worktree.sh
 ```
