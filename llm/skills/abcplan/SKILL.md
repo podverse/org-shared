@@ -98,8 +98,8 @@ A small request's block 2 ends with that `run` line instead.
 
 Tell the operator, briefly:
 
-- First time on a computer: `npm --prefix ../agent-tools/plan-runner install`, then
-  `node ../agent-tools/plan-runner/run-plan-set.mjs --login`.
+- First time on a computer: `npm --prefix ../org-shared/agent-tools/plan-runner install`, then
+  `node ../org-shared/agent-tools/plan-runner/run-plan-set.mjs --login`.
 - When a step stops with a question, answer by continuing that same agent:
   `./scripts/abcplan/run.sh plan <slug> --resume 'Your answer.'` (or `run` for the
   implementation run). Running `abcresume` then gives the ready-made commands, each with its

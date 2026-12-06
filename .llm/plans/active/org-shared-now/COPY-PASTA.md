@@ -95,7 +95,7 @@ Read and execute .llm/plans/active/org-shared-now/06-import-llm-guidance.md from
 Edit org-shared on main only when that checkout is clean. Do not create a branch. Stop after Part A and wait for the operator to reply. Do not swap the submodule in Podverse or MetaBoost. Do not archive llm-guidance. Do not commit or push.
 ```
 
-- [ ] **Prompt 07** complete
+- [x] **Prompt 07** complete
 
 Before pasting: plan 06 is on org-shared `main`.
 

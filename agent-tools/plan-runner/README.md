@@ -5,15 +5,16 @@ one fresh Cursor agent per prompt, each on the model and reasoning level written
 It stops at the first blocker, and nothing after that prompt starts until you clear it.
 
 It works in any repo that keeps plan sets in `.llm/plans/active/<set>/` with a `COPY-PASTA.md`
-(podverse, metaboost). It lives in the sibling `agent-tools` repo, at `plan-runner/`. Run it from
-the root of the repo that owns the set. The commands below assume that layout and paste into fish.
+(podverse, metaboost). It lives in the sibling org-shared checkout, at
+`agent-tools/plan-runner/`. Run it from the root of the repo that owns the set. The commands
+below assume that layout and paste into fish.
 
 ## 1. Install (once per computer)
 
 From podverse or metaboost, so the repo's Nix shell provides Node (22.13 or later):
 
 ```bash
-npm --prefix ../agent-tools/plan-runner install
+npm --prefix ../org-shared/agent-tools/plan-runner install
 ```
 
 ## 2. Log in (once every 90 days)
@@ -21,7 +22,7 @@ npm --prefix ../agent-tools/plan-runner install
 Opens the browser and saves a key to `~/.cursor/sdk/auth.json`. Nothing goes into any repo.
 
 ```bash
-node ../agent-tools/plan-runner/run-plan-set.mjs --login
+node ../org-shared/agent-tools/plan-runner/run-plan-set.mjs --login
 ```
 
 ## 3. Check the models before spending anything
@@ -29,21 +30,21 @@ node ../agent-tools/plan-runner/run-plan-set.mjs --login
 Lists every model id your account can use and its parameters:
 
 ```bash
-node ../agent-tools/plan-runner/run-plan-set.mjs --models
+node ../org-shared/agent-tools/plan-runner/run-plan-set.mjs --models
 ```
 
 Shows each prompt in a set and the model it will use. It starts no agents.
 
 ```bash
-node ../agent-tools/plan-runner/run-plan-set.mjs add-by-rss-cross-device --dry-run
+node ../org-shared/agent-tools/plan-runner/run-plan-set.mjs add-by-rss-cross-device --dry-run
 ```
 
 `[x]` is ticked. `[~]` means the plan file is already in `completed/`; the runner ticks it and
 skips it. `[ ]` will run. A note in brackets means the reasoning level could not be set.
 
 The runner matches the COPY-PASTA model name ("Opus 5.5", "Cursor Grok 4.7") against your model
-catalog. When it picks the wrong id, pin it in `models.json` in this repo and commit it, so every
-computer uses the same picks. Keys are the model name or `"<model> · <reasoning>"`; copy ids and
+catalog. When it picks the wrong id, pin it in `models.json` in this directory and commit it,
+so every computer uses the same picks. Keys are the model name or `"<model> · <reasoning>"`; copy ids and
 values from `--models`.
 
 The committed `models.json` pins all three eligible models. Cursor Grok 4.7 has one entry per
@@ -69,7 +70,7 @@ selection entirely, so every pin with `params` must list `fast=false` itself. Ch
 ## 4. Run a set
 
 ```bash
-node ../agent-tools/plan-runner/run-plan-set.mjs add-by-rss-cross-device
+node ../org-shared/agent-tools/plan-runner/run-plan-set.mjs add-by-rss-cross-device
 ```
 
 What happens:
@@ -104,7 +105,7 @@ the named pull request, plus `gh run view` for its checks. `**Runner:** pause` u
 starts.
 
 ```bash
-node ../agent-tools/plan-runner/run-plan-set.mjs metaboost-refresh --worktrees
+node ../org-shared/agent-tools/plan-runner/run-plan-set.mjs metaboost-refresh --worktrees
 ```
 
 Checkbox ticks stay in the launch checkout. Each prompt's final message is written in its
@@ -122,13 +123,13 @@ Fix the cause, then continue **that same agent** with a note about what you chan
 whole conversation, and the set continues after it finishes:
 
 ```bash
-node ../agent-tools/plan-runner/run-plan-set.mjs add-by-rss-cross-device --resume 'Metro is switched to E2E. Continue.'
+node ../org-shared/agent-tools/plan-runner/run-plan-set.mjs add-by-rss-cross-device --resume 'Metro is switched to E2E. Continue.'
 ```
 
 If you finished that prompt yourself in a normal chat, tick its box in `COPY-PASTA.md` and run:
 
 ```bash
-node ../agent-tools/plan-runner/run-plan-set.mjs add-by-rss-cross-device --clear
+node ../org-shared/agent-tools/plan-runner/run-plan-set.mjs add-by-rss-cross-device --clear
 ```
 
 Ctrl-C cancels the running agent and records it as blocked ("interrupted"), so `--resume` picks

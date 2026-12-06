@@ -5,10 +5,6 @@
 			"path": "."
 		},
 		{
-			"name": "agent-tools",
-			"path": "../agent-tools"
-		},
-		{
 			"name": "podverse-ansible",
 			"path": "../podverse-ansible"
 		},

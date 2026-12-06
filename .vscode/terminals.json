@@ -195,8 +195,8 @@
     },
     {
       "name": "Agent Tools",
-      "description": "Agent tools development",
-      "cwd": "../agent-tools",
+      "description": "Plan runner in this repo (agent-tools/plan-runner). One-shots: npm install, then node run-plan-set.mjs.",
+      "cwd": "agent-tools/plan-runner",
       "open": true,
       "command": "clear"
     }

@@ -37,5 +37,5 @@ that instruction to every prompt.
 - Format with Prettier (`.prettierrc.json`: single quotes, 100 columns).
 - Pin `@cursor/sdk` to an exact version and update it deliberately; the SDK is in beta.
 - Do not run `git push` or create releases unless the operator asks in that message. Give
-  commands that paste into fish. A push of this repo is `git push origin main`. There is no
+  commands that paste into fish. A push of org-shared is `git push origin main`. There is no
   feature branch and no pull request.

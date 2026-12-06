@@ -36,8 +36,8 @@ Reply with the command, labeled **Root**:
 
 Tell the operator, briefly:
 
-- First time on a computer: `npm --prefix ../agent-tools/plan-runner install`, then
-  `node ../agent-tools/plan-runner/run-plan-set.mjs --login`.
+- First time on a computer: `npm --prefix ../org-shared/agent-tools/plan-runner install`, then
+  `node ../org-shared/agent-tools/plan-runner/run-plan-set.mjs --login`.
 - When the run pauses, fix the cause and continue the same agent:
   `./scripts/abctest/run.sh all --resume 'What you changed.'`
 - Progress prints in the terminal. Each step's final message is saved in
@@ -140,8 +140,8 @@ Reply with the command, labeled **Root**:
 
 Tell the operator, briefly:
 
-- First time on a computer: `npm --prefix ../agent-tools/plan-runner install`, then
-  `node ../agent-tools/plan-runner/run-plan-set.mjs --login`.
+- First time on a computer: `npm --prefix ../org-shared/agent-tools/plan-runner install`, then
+  `node ../org-shared/agent-tools/plan-runner/run-plan-set.mjs --login`.
 - In **Mobile E2E Metro**, leave `npm run mobile:dev:e2e` running before the command. The command
   exits until port 8081 is that E2E bundle. It does not reach a later step while Metro is down.
 - When the run pauses, fix the cause and continue the same agent:

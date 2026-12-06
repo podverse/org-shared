@@ -61,8 +61,8 @@ Tell the operator, briefly:
   skill. Pushing `org-shared` `main` does not do that. `git submodule update` checks out
   the commit the branch already records, so it will not pick up the new `main`. Move the
   pointer, get that commit onto `develop`, then run. See § Submodule pointer.
-- First time on a computer: `npm --prefix ../agent-tools/plan-runner install`, then
-  `node ../agent-tools/plan-runner/run-plan-set.mjs --login`.
+- First time on a computer: `npm --prefix ../org-shared/agent-tools/plan-runner install`, then
+  `node ../org-shared/agent-tools/plan-runner/run-plan-set.mjs --login`.
 - When a step stops, continue that same agent:
   `./scripts/abcrenovate/run.sh --resume 'What you changed.'`
 - Progress prints in the terminal. Each step's final message is in

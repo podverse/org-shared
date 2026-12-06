@@ -14,10 +14,7 @@ Licensed under the GNU Affero General Public License v3.0. See [LICENSE](LICENSE
 - Shared terminal tabs and the workspace file
 - [`@podverse/org-tokens`](packages/tokens/README.md) under `packages/`
 - [LLM guidance](llm/README.md) under `llm/`
-
-## Arrives later
-
-- Agent tools under `agent-tools/`
+- [Agent tools](agent-tools/README.md) under `agent-tools/`
 
 ## Plans
 

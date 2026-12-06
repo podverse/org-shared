@@ -11,7 +11,7 @@ description: Implement the plan this chat just wrote in a new sibling worktree, 
 There is no repo word. The plan this chat wrote identifies the checkout. If this chat has no
 single plan in one checkout, ask.
 
-`agent-tools`, `pv-dev-env`, and `org-shared` are not this command. Those repos
+`pv-dev-env` and `org-shared` are not this command. Those repos
 commit on `main` and do not open a pull request.
 
 ## What the operator is asking
