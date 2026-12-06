@@ -1,5 +1,5 @@
 {
-  description = "pv-dev-env: shared local Podverse + MetaBoost environment";
+  description = "org-dev-env: shared local Podverse + MetaBoost environment";
 
   inputs = {
     nixpkgs.url = "github:nixos/nixpkgs/nixos-unstable";

@@ -1,6 +1,6 @@
 # AGENTS.md
 
-Guidance for coding agents in pv-dev-env.
+Guidance for coding agents in org-dev-env.
 
 ## What this repo is
 

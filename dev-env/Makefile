@@ -1,4 +1,4 @@
-# pv-dev-env: one local Podverse + MetaBoost environment that shares one generated feed corpus.
+# org-dev-env: one local Podverse + MetaBoost environment that shares one generated feed corpus.
 # Sibling checkouts are required: ../podverse and ../metaboost (override with PODVERSE_DIR /
 # METABOOST_DIR). Each sibling command runs through `direnv exec <repo>` so it gets that repo's
 # own Nix environment (Podverse and MetaBoost pin different Node versions).
@@ -26,7 +26,7 @@ SUBMAKE := env -u MAKEFLAGS -u MFLAGS -u MAKELEVEL make
 
 .PHONY: help
 help:
-	@echo 'pv-dev-env (run from this repo root)'
+	@echo 'org-dev-env (run from this repo root)'
 	@echo ''
 	@echo 'Zero to running:'
 	@echo '  make check        Sibling checkouts, direnv, Docker, and Node are present'
@@ -39,7 +39,7 @@ help:
 	@echo '  make corpus       Regenerate the feed corpus only (SIZE=tiny|small|large SEED=N)'
 	@echo '  make seed-metaboost-bulk  Add MetaBoost faker users and buckets (new rows each run)'
 	@echo '  make status       Server health and the dev-env override files'
-	@echo '  make link         Point both repos at pv-dev-env (writes dev-env.env overrides)'
+	@echo '  make link         Point both repos at org-dev-env (writes dev-env.env overrides)'
 	@echo '  make env          Rerun each repo'"'"'s local_env_link + local_env_setup (after make link)'
 	@echo '  make unlink       Clear dev-env.env, then make env (back to the public directory)'
 	@echo '  make down         Stop both repos'"'"' Docker infra (data kept)'
@@ -50,14 +50,14 @@ help:
 
 .PHONY: check
 check:
-	@test -d $(PODVERSE_PATH) || (echo "Missing $(PODVERSE_DIR). Clone podverse beside pv-dev-env." && exit 1)
-	@test -d $(METABOOST_PATH) || (echo "Missing $(METABOOST_DIR). Clone metaboost beside pv-dev-env." && exit 1)
+	@test -d $(PODVERSE_PATH) || (echo "Missing $(PODVERSE_DIR). Clone podverse beside org-dev-env." && exit 1)
+	@test -d $(METABOOST_PATH) || (echo "Missing $(METABOOST_DIR). Clone metaboost beside org-dev-env." && exit 1)
 	@command -v direnv >/dev/null || (echo "direnv is required." && exit 1)
-	@command -v node >/dev/null || (echo "node is required (run direnv allow in pv-dev-env)." && exit 1)
+	@command -v node >/dev/null || (echo "node is required (run direnv allow in org-dev-env)." && exit 1)
 	@docker info >/dev/null 2>&1 || (echo "Docker is not running." && exit 1)
 	@$(IN_PODVERSE) node --version >/dev/null || (echo "Run: direnv allow $(PODVERSE_DIR)" && exit 1)
 	@$(IN_METABOOST) node --version >/dev/null || (echo "Run: direnv allow $(METABOOST_DIR)" && exit 1)
-	@echo "OK: podverse node $$($(IN_PODVERSE) node --version 2>/dev/null), metaboost node $$($(IN_METABOOST) node --version 2>/dev/null), pv-dev-env node $$(node --version)"
+	@echo "OK: podverse node $$($(IN_PODVERSE) node --version 2>/dev/null), metaboost node $$($(IN_METABOOST) node --version 2>/dev/null), org-dev-env node $$(node --version)"
 
 .PHONY: install
 install: check
@@ -90,7 +90,7 @@ up: check link
 	cd $(METABOOST_PATH) && $(IN_METABOOST) $(SUBMAKE) local_env_prepare local_env_link local_setup
 	@echo ''
 	@echo 'Infra is up. Leave these running, one terminal each:'
-	@echo '  pv-dev-env:  make serve'
+	@echo '  org-dev-env:  make serve'
 	@echo '  podverse:    npm run dev:all:watch'
 	@echo '  metaboost:   npm run dev:all'
 	@echo 'Then run: make seed'
@@ -106,7 +106,7 @@ serve:
 
 .PHONY: require-server
 require-server:
-	@curl -fsS $(BASE_URL)/health >/dev/null || (echo "pv-dev-env is not serving on $(BASE_URL). Run make serve in another terminal." && exit 1)
+	@curl -fsS $(BASE_URL)/health >/dev/null || (echo "org-dev-env is not serving on $(BASE_URL). Run make serve in another terminal." && exit 1)
 
 .PHONY: seed
 seed: corpus require-server seed-metaboost seed-podverse
@@ -114,7 +114,7 @@ seed: corpus require-server seed-metaboost seed-podverse
 
 .PHONY: seed-metaboost
 seed-metaboost: require-server
-	cd $(METABOOST_PATH) && $(IN_METABOOST) $(SUBMAKE) local_generate_data ARGS='main --manifest $(MANIFEST) --manifestOnly --namespace pv-dev-env'
+	cd $(METABOOST_PATH) && $(IN_METABOOST) $(SUBMAKE) local_generate_data ARGS='main --manifest $(MANIFEST) --manifestOnly --namespace org-dev-env'
 
 # Optional: MetaBoost's faker data (users, bucket trees, admins, invitations) on top of the corpus.
 # Each run adds a new namespace of rows.
@@ -132,7 +132,7 @@ seed-podverse: require-server
 
 .PHONY: status
 status:
-	@echo "== pv-dev-env server ($(BASE_URL))"
+	@echo "== org-dev-env server ($(BASE_URL))"
 	@curl -fsS $(BASE_URL)/health || echo 'not running (make serve)'
 	@echo ''
 	@node src/env/overrides.mjs show

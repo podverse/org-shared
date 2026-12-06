@@ -1,5 +1,5 @@
 {
-  "name": "pv-dev-env",
+  "name": "org-dev-env",
   "version": "0.1.0",
   "description": "Shared local Podverse + MetaBoost environment: generated feed corpus, stand-in directory API, and bring-up Makefile",
   "private": true,

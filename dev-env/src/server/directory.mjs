@@ -4,7 +4,7 @@
  * routes without either product changing.
  */
 
-const DESCRIPTION = 'pv-dev-env stand-in directory';
+const DESCRIPTION = 'org-dev-env stand-in directory';
 
 function unixSeconds(iso) {
   return Math.floor(Date.parse(iso) / 1000);
@@ -45,7 +45,7 @@ export function feedResource(feed) {
     contentType: 'application/rss+xml',
     itunesId: null,
     itunesType: 'episodic',
-    generator: 'pv-dev-env',
+    generator: 'org-dev-env',
     language: feed.language,
     explicit: feed.explicit,
     type: 0,
@@ -281,6 +281,6 @@ export function handleDirectoryRequest(manifest, method, pathname, query, body) 
       return ok(feedsResponse(matches, { query: term }));
     }
     default:
-      return notFound(`pv-dev-env does not serve ${pathname}.`);
+      return notFound(`org-dev-env does not serve ${pathname}.`);
   }
 }

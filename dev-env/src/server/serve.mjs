@@ -87,7 +87,7 @@ async function handle(req, res) {
 
   const manifest = loadManifest();
   if (manifest === null) {
-    sendJson(res, 503, { error: 'No corpus yet. Run `make corpus` in pv-dev-env.' });
+    sendJson(res, 503, { error: 'No corpus yet. Run `make corpus` in org-dev-env.' });
     return;
   }
 
@@ -141,7 +141,7 @@ const server = http.createServer((req, res) => {
 server.listen(port, () => {
   const baseUrl = resolveBaseUrl(port);
   process.stdout.write(
-    `pv-dev-env serving on ${baseUrl}\n` +
+    `org-dev-env serving on ${baseUrl}\n` +
       `  feeds:     ${baseUrl}/feeds/<slug>.xml\n` +
       `  directory: ${baseUrl}${DIRECTORY_PREFIX}\n` +
       `  manifest:  ${baseUrl}/manifest.json\n`

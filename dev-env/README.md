@@ -1,4 +1,4 @@
-# pv-dev-env
+# org-dev-env
 
 Local environment that runs [Podverse](https://github.com/podverse/podverse) and
 [MetaBoost](https://github.com/podverse/metaboost) together, from zero to two running stacks that
@@ -25,7 +25,7 @@ Clone the three repos side by side:
 pv/
   podverse/
   metaboost/
-  pv-dev-env/
+  org-dev-env/
 ```
 
 Other locations work with `PODVERSE_DIR=...` and `METABOOST_DIR=...` on any make command.
@@ -78,7 +78,7 @@ Addresses:
 | Podverse API        | http://localhost:3000   |
 | MetaBoost web       | http://localhost:4002   |
 | MetaBoost API       | http://localhost:4000   |
-| pv-dev-env server   | http://localhost:4300   |
+| org-dev-env server   | http://localhost:4300   |
 
 ## Make targets
 
@@ -104,11 +104,11 @@ reloads the manifest when it changes. Run `make seed` again afterwards.
 
 ## What `dev-env.env` changes
 
-pv-dev-env writes only `dev-env.env` in each home overrides directory
+org-dev-env writes only `dev-env.env` in each home overrides directory
 (`~/.config/podverse/local-env-overrides/` and `~/.config/metaboost/local-env-overrides/`). Your
 other override files and any real keys in them are left alone.
 
-- **Podverse** (`PV_DEV_ENV_DIRECTORY_URL`): the host API and workers use the stand-in directory,
+- **Podverse** (`ORG_DEV_ENV_DIRECTORY_URL`): the host API and workers use the stand-in directory,
   empty Podcast Index keys get placeholders the stand-in ignores, outbound fetches may reach
   loopback (`OUTBOUND_ALLOW_LOOPBACK`), and `http://localhost` MetaBoost tags are kept
   (`PARSER_ALLOW_INSECURE_HTTP_METABOOST`).
@@ -131,7 +131,7 @@ Directory ids start at 2,000,000,001, below the range Podverse reserves for its 
 
 - **`make seed` says the server is not running.** Start `make serve` in its own terminal first.
 - **Podverse parses nothing.** Run `make status` and confirm the Podverse `dev-env.env` has
-  `PV_DEV_ENV_DIRECTORY_URL`. Then `make env` and restart `npm run dev:all:watch`.
+  `ORG_DEV_ENV_DIRECTORY_URL`. Then `make env` and restart `npm run dev:all:watch`.
 - **A MetaBoost boost says the feed could not be fetched.** The MetaBoost `dev-env.env` needs
   `API_RSS_ALLOW_LOOPBACK="true"`; run `make env` and restart `npm run dev:all`.
 - **Port 4300 is taken.** `DEV_ENV_PORT=4310 make serve`, then the same variable on `make link`

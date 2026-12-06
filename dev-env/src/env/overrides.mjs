@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * Writes `dev-env.env` into the Podverse and MetaBoost home override directories. Each repo's
- * `make local_env_link` links that file and `make local_env_setup` applies it. pv-dev-env owns
+ * `make local_env_link` links that file and `make local_env_setup` applies it. org-dev-env owns
  * only this file, so the operator's other override files (and their real keys) stay untouched.
  */
 import fs from 'node:fs';
@@ -28,16 +28,16 @@ function targets(enabled) {
       product: 'podverse',
       dir: homeOverridesDir('PODVERSE_HOME_OVERRIDES_DIR', 'podverse'),
       header: [
-        '# Written by pv-dev-env (`make link` / `make unlink`). Edit there, not here.',
+        '# Written by org-dev-env (`make link` / `make unlink`). Edit there, not here.',
         '# Applied by `make local_env_setup` to the host API and workers env files.',
       ],
-      values: { PV_DEV_ENV_DIRECTORY_URL: enabled ? `${baseUrl}${DIRECTORY_PREFIX}` : '' },
+      values: { ORG_DEV_ENV_DIRECTORY_URL: enabled ? `${baseUrl}${DIRECTORY_PREFIX}` : '' },
     },
     {
       product: 'metaboost',
       dir: homeOverridesDir('METABOOST_HOME_OVERRIDES_DIR', 'metaboost'),
       header: [
-        '# Written by pv-dev-env (`make link` / `make unlink`). Edit there, not here.',
+        '# Written by org-dev-env (`make link` / `make unlink`). Edit there, not here.',
         '# Applied by `make local_env_setup` to apps/api/.env (host dev only).',
       ],
       values: { API_RSS_ALLOW_LOOPBACK: enabled ? 'true' : '' },
