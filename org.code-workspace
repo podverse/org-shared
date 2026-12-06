@@ -37,8 +37,8 @@
 			"path": "../metaboost.cc"
 		},
 		{
-			"name": "pv-dev-env",
-			"path": "../pv-dev-env"
+			"name": "org-dev-env",
+			"path": "../org-dev-env"
 		},
 		{
 			"name": "renovate-config",

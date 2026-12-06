@@ -58,14 +58,14 @@ Read and execute .llm/plans/active/org-shared-later/03-podverse-adopt-tokens.md.
 Follow Clean branches. Edit Podverse only in a new worktree, feature/org-tokens from origin/develop (../podverse_feature_org_tokens from org-shared). Do not edit the primary Podverse checkout. File the GitHub issue first. Commit, push, and merge the pull request into develop. No force push. Do not run tests; end with the operator's verification commands and terminal tab names.
 ```
 
-- [ ] **Prompt 04** complete
+- [x] **Prompt 04** complete
 
-Before pasting: `chore/pv-dev-env-integration` is merged in both monorepos, and plan 03 has no uncommitted work.
+Before pasting: the integration branches are merged in both monorepos, and plan 03 has no uncommitted work.
 
 **Cursor model:** Cursor Grok 4.7 · **Reasoning:** extra high
 
 ```text
-Read and execute .llm/plans/active/org-shared-later/04-rename-pv-dev-env.md from the org-shared checkout.
+Read and execute plan 04 from the org-shared checkout. It now lives under .llm/plans/completed/org-shared-later/.
 
 Follow Clean branches. Podverse and MetaBoost edits go in new worktrees from origin/develop (chore/org-dev-env in each), each with its own pull request into develop. Do not edit the primary checkouts. Stop after Part A and wait for the operator. After Part B, commit, push, and merge each pull request into develop. Trunk repos commit on main and push origin main. No force push.
 ```

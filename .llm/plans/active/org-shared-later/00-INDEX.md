@@ -16,8 +16,8 @@ is in `.llm/plans/completed/org-shared-now/00-INDEX.md`.
 ## What this set does
 
 Podverse adopts `@podverse/org-tokens`. Consumers swap the `llm-guidance` submodule for
-`org-shared` and point their plan-runner scripts at `org-shared/agent-tools`. `pv-dev-env` is
-renamed `org-dev-env`. Plans 05, 06, and 07 are written and wait on their gates.
+`org-shared` and point their plan-runner scripts at `org-shared/agent-tools`. The shared
+dev stack repo is `org-dev-env`. Plans 05, 06, and 07 are written and wait on their gates.
 
 ## Phase order
 
@@ -26,7 +26,7 @@ renamed `org-dev-env`. Plans 05, 06, and 07 are written and wait on their gates.
 | 01   | `01-swap-llm-guidance-submodule.md` (completed/) | gate open, `org-shared-now` plan 06 on `main`   |
 | 02   | `02-point-consumers-at-agent-tools.md` (completed/) | 01 merged, `org-shared-now` plan 07 on `main`   |
 | 03   | `03-podverse-adopt-tokens.md` (completed/) | gate open, 01 merged, package on npm            |
-| 04   | `04-rename-pv-dev-env.md`               | 01 merged, integration branch merged, 03 clean  |
+| 04   | completed                               | 01 merged, integration branch merged, 03 clean  |
 | 05   | `05-shared-web-components.md`           | Detailed plan written. Implement only after its gate opens |
 | 06   | `06-shared-react-native.md`             | Detailed plan written. Implement only after its gate opens |
 | 07   | `07-org-constants.md`                   | Detailed plan written. Implement only after its gate opens |
@@ -76,7 +76,7 @@ out in the primary checkout, stop. Do not switch the primary checkout.
 Every edit for that repo happens in its worktree. Do not copy `node_modules` or other
 untracked files from the primary checkout.
 
-`org-shared` and org-dev-env (still `pv-dev-env` until plan 04) commit on `main` and do not
+`org-shared` and org-dev-env commit on `main` and do not
 get a pull request. The archive notices in llm-guidance and agent-tools also commit on `main`.
 Before editing one, `git status --short` must be empty and the branch must be `main`. If
 either check fails, stop. Do not stash, reset, or switch it.

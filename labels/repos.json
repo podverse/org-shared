@@ -3,7 +3,7 @@
   { "repo": "podverse/metaboost", "profiles": ["core", "monorepo"] },
   { "repo": "podverse/partytime", "profiles": ["core"] },
   { "repo": "podverse/pv-nixos-flake", "profiles": ["core"] },
-  { "repo": "podverse/pv-dev-env", "profiles": ["core"] },
+  { "repo": "podverse/org-dev-env", "profiles": ["core"] },
   { "repo": "podverse/renovate-config", "profiles": ["core"] },
   { "repo": "podverse/llm-guidance", "profiles": ["core"] },
   { "repo": "podverse/agent-tools", "profiles": ["core"] },
