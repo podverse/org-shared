@@ -22,7 +22,7 @@ procedure is **Clean branches** in `00-INDEX.md`. Do not edit a primary checkout
 
 ---
 
-- [ ] **Prompt 01** complete
+- [x] **Prompt 01** complete
 
 Before pasting: the Renovate queue gate is open, and `org-shared-now` plan 06 is on `main`.
 

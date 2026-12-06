@@ -5,13 +5,13 @@
 # The consumer must contain .cursor. The store must contain MARKER and must sit inside
 # the consumer checkout, so every symlink target stays inside the workspace.
 #
-# Links flat rules/*.mdc except llm-guidance-load.mdc, each skills/<name> directory that
+# Links flat rules/*.mdc except org-shared-load.mdc, each skills/<name> directory that
 # contains SKILL.md, and each regular file in prompts/ except .gitkeep. A destination
 # that already exists and is not a symlink is left unchanged and reported as a conflict.
 # A symlink under .cursor/rules, .cursor/skills, or .cursor/prompts whose target contains
-# llm-guidance or this store's path is removed when this run did not link it or keep it
-# as a conflict. Other files stay in place. Does not edit hooks.json, .cursorrules, or
-# .cursorignore.
+# llm-guidance (the previous store path) or this store's path is removed when this run
+# did not link it or keep it as a conflict. Other files stay in place. Does not edit
+# hooks.json, .cursorrules, or .cursorignore.
 # Exits 1 when a requirement is missing or any conflict was recorded. Exits 0 otherwise.
 set -euo pipefail
 
@@ -66,7 +66,7 @@ link_item() {
 
 for src in "${STORE}"/rules/*.mdc; do
   base="$(basename "${src}")"
-  if [[ "${base}" == "llm-guidance-load.mdc" ]]; then
+  if [[ "${base}" == "org-shared-load.mdc" ]]; then
     continue
   fi
   if [[ -d "${src}" ]]; then

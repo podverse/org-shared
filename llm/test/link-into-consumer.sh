@@ -65,7 +65,7 @@ expect_link() {
 }
 
 seed_samples() {
-  printf '%s\n' 'llm-guidance' > "${STORE}/MARKER"
+  printf '%s\n' 'org-shared' > "${STORE}/MARKER"
   printf '%s\n' 'alpha body' > "${STORE}/rules/alpha.mdc"
   mkdir -p "${STORE}/skills/beta"
   printf '%s\n' 'beta body' > "${STORE}/skills/beta/SKILL.md"
@@ -99,7 +99,7 @@ expect_samples
 
 # 3. A normal file at the destination is a conflict and stays in place.
 make_consumer 'llm'
-printf '%s\n' 'llm-guidance' > "${STORE}/MARKER"
+printf '%s\n' 'org-shared' > "${STORE}/MARKER"
 printf '%s\n' 'from store' > "${STORE}/rules/alpha.mdc"
 printf '%s\n' 'known text' > "${CONSUMER}/.cursor/rules/alpha.mdc"
 run_link
@@ -121,7 +121,7 @@ fi
 #    A symlink that does not point at either stays.
 for store_rel in 'org-shared/llm' 'llm'; do
   make_consumer "${store_rel}"
-  printf '%s\n' 'llm-guidance' > "${STORE}/MARKER"
+  printf '%s\n' 'org-shared' > "${STORE}/MARKER"
   ln -s '../../llm-guidance/rules/old.mdc' "${CONSUMER}/.cursor/rules/old.mdc"
   ln -s "../../${store_rel}/rules/gone.mdc" "${CONSUMER}/.cursor/rules/gone.mdc"
   ln -s '../../repo-only/keep.mdc' "${CONSUMER}/.cursor/rules/keep.mdc"

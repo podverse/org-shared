@@ -8,7 +8,7 @@ Author a shared rule, skill, or prompt here. Repo-only guidance stays in that re
 
 ## Where files go
 
-- `rules/` holds flat `*.mdc` files. Do not add `llm-guidance-load.mdc` here. That
+- `rules/` holds flat `*.mdc` files. Do not add `org-shared-load.mdc` here. That
   contract stays in each consumer.
 - `skills/<name>/SKILL.md` is one folder per skill.
 - `prompts/` holds flat prompt files.
