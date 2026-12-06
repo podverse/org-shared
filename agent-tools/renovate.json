@@ -1,0 +1,11 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": ["github>podverse/renovate-config"],
+  "packageRules": [
+    {
+      "description": "@cursor/sdk is the plan-runner's contract with the Cursor agent. Every update waits for approval on the Dependency Dashboard so a person picks when it moves.",
+      "matchPackageNames": ["@cursor/sdk"],
+      "dependencyDashboardApproval": true
+    }
+  ]
+}

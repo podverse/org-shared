@@ -1,0 +1,9 @@
+---
+description: What "next" means from the operator
+alwaysApply: true
+---
+
+# next
+
+When the operator types **next**, treat it as **what next**: what they should do next in the
+current task. Answer with that step.

@@ -1,0 +1,13 @@
+{
+  "name": "plan-runner",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Runs a .llm/plans/active/<set>/COPY-PASTA.md with the Cursor SDK, one agent per prompt.",
+  "engines": {
+    "node": ">=22.13"
+  },
+  "dependencies": {
+    "@cursor/sdk": "1.0.38"
+  }
+}
