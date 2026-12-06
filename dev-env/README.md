@@ -1,0 +1,143 @@
+# org-dev-env
+
+Local environment that runs [Podverse](https://github.com/podverse/podverse) and
+[MetaBoost](https://github.com/podverse/metaboost) together, from zero to two running stacks that
+talk to each other.
+
+It owns three things and nothing else:
+
+- **A generated feed corpus.** One seeded, deterministic set of RSS feeds (podcasts and music,
+  value tags, live items, and a `podcast:metaBoost` tag on most feeds) plus `manifest.json`, which
+  lists every feed URL, podcast GUID, item GUID, directory id, and MetaBoost bucket id.
+- **One local server on port 4300.** It serves the feeds, artwork, a short silent audio file, and a
+  stand-in Podcast Index API at `/api/1.0`. Podverse needs no Podcast Index keys.
+- **A Makefile** that calls each repo's own make targets in order.
+
+Both products read the same manifest: Podverse parses the feeds through the stand-in directory, and
+MetaBoost seeds RSS buckets whose ids match each feed's `podcast:metaBoost` URL. Each repo keeps its
+own E2E fixtures and seeds.
+
+## Layout
+
+Clone the three repos side by side:
+
+```text
+pv/
+  podverse/
+  metaboost/
+  org-dev-env/
+```
+
+Other locations work with `PODVERSE_DIR=...` and `METABOOST_DIR=...` on any make command.
+
+Requirements: Nix with direnv (`direnv allow` in all three repos) and Docker. Podverse runs on
+Node 24 and MetaBoost on Node 26; the Makefile runs each repo's commands through that repo's own
+direnv environment.
+
+## Zero to running
+
+From this repo, one time:
+
+```bash
+make check
+make install
+make up
+```
+
+`make up` writes `dev-env.env` into each repo's home overrides directory, then runs each repo's
+`local_env_prepare local_env_link local_setup` (env files, Docker infra, database init).
+
+Then leave three processes running, one terminal each:
+
+```bash
+make serve
+```
+
+```bash
+cd ../podverse && npm run dev:all:watch
+```
+
+```bash
+cd ../metaboost && npm run dev:all
+```
+
+With all three up, seed both databases from the corpus:
+
+```bash
+make seed
+```
+
+`make seed` seeds MetaBoost buckets from the manifest, then has Podverse parse every corpus feed
+and run its local user content and simulated stats seeds. It is safe to re-run.
+
+Addresses:
+
+| Service             | URL                     |
+| ------------------- | ----------------------- |
+| Podverse web        | http://localhost:3002   |
+| Podverse API        | http://localhost:3000   |
+| MetaBoost web       | http://localhost:4002   |
+| MetaBoost API       | http://localhost:4000   |
+| org-dev-env server   | http://localhost:4300   |
+
+## Make targets
+
+| Target                     | What it does                                                         |
+| -------------------------- | -------------------------------------------------------------------- |
+| `make check`               | Sibling checkouts, direnv, Docker, and each repo's Node are present  |
+| `make install`             | Installs and builds both repos (slow; first run)                     |
+| `make up`                  | `link`, then env setup, Docker infra, and DB init in both repos      |
+| `make serve`               | Feed server and stand-in directory on port 4300 (leave running)      |
+| `make seed`                | Corpus, MetaBoost buckets, Podverse parse and seeds                  |
+| `make seed-metaboost-bulk` | Adds MetaBoost's faker users and bucket trees (new rows each run)    |
+| `make corpus`              | Regenerates only the corpus (`SIZE=tiny\|small\|large`, `SEED=N`)    |
+| `make status`              | Server health and both `dev-env.env` files                           |
+| `make link` / `make env`   | Writes `dev-env.env`; `env` reapplies it in both repos               |
+| `make unlink`              | Empties `dev-env.env` and reapplies, back to the public directory    |
+| `make down`                | Stops both repos' Docker infra; data stays                           |
+| `make wipe CONFIRM=1`      | Deletes both repos' local Docker volumes and the corpus              |
+| `make test`                | This repo's unit tests                                               |
+
+The corpus defaults to `SIZE=small` (30 feeds) and `SEED=42`. The same size and seed always give
+the same ids, GUIDs, and bucket ids. `make corpus` is enough after changing either; the server
+reloads the manifest when it changes. Run `make seed` again afterwards.
+
+## What `dev-env.env` changes
+
+org-dev-env writes only `dev-env.env` in each home overrides directory
+(`~/.config/podverse/local-env-overrides/` and `~/.config/metaboost/local-env-overrides/`). Your
+other override files and any real keys in them are left alone.
+
+- **Podverse** (`ORG_DEV_ENV_DIRECTORY_URL`): the host API and workers use the stand-in directory,
+  empty Podcast Index keys get placeholders the stand-in ignores, outbound fetches may reach
+  loopback (`OUTBOUND_ALLOW_LOOPBACK`), and `http://localhost` MetaBoost tags are kept
+  (`PARSER_ALLOW_INSECURE_HTTP_METABOOST`).
+- **MetaBoost** (`API_RSS_ALLOW_LOOPBACK`): the host API may fetch RSS from loopback so corpus feeds
+  verify and sync.
+
+These flags are for local development only. Each app ignores them when `NODE_ENV` is `production`,
+and private network ranges stay blocked.
+
+## Swapping the directory
+
+Podverse reaches a directory only through `PODCAST_INDEX_BASE_URL`, which is the stand-in while
+linked. The stand-in answers the Podcast Index endpoints Podverse calls (`/podcasts/*`,
+`/episodes/*`, `/recent/data`, `/search/*`) from the manifest, in `src/server/directory.mjs`.
+Another directory would be another handler there behind the same URL.
+
+Directory ids start at 2,000,000,001, below the range Podverse reserves for its own mocks.
+
+## Troubleshooting
+
+- **`make seed` says the server is not running.** Start `make serve` in its own terminal first.
+- **Podverse parses nothing.** Run `make status` and confirm the Podverse `dev-env.env` has
+  `ORG_DEV_ENV_DIRECTORY_URL`. Then `make env` and restart `npm run dev:all:watch`.
+- **A MetaBoost boost says the feed could not be fetched.** The MetaBoost `dev-env.env` needs
+  `API_RSS_ALLOW_LOOPBACK="true"`; run `make env` and restart `npm run dev:all`.
+- **Port 4300 is taken.** `DEV_ENV_PORT=4310 make serve`, then the same variable on `make link`
+  and `make env` so both repos point at it.
+- **Starting over.** `make wipe CONFIRM=1`, then `make up` and `make seed`.
+
+## License
+
+AGPL-3.0-only. See [LICENSE](LICENSE).
