@@ -1,18 +1,14 @@
 # 05 — Shared web components
 
-Detailed plan for `@podverse/org-react-web`. Writing this file is the whole of prompt 05.
-Do not implement it in the same turn.
+Detailed plan for `@podverse/org-react-web`. The operator opened the gate on 2026-12-06.
+`01` is the package step. Do not start `02` or `03` until `@podverse/org-react-web@0.1.0`
+is on npm.
 
 ## Gate
 
-Do not start `05-shared-web-components/01` until the operator says one of the three
-components below has shipped in a release of both products. On the day this plan was
-written that gate is closed: MetaBoost has staging tags and no formal `X.Y.Z` tag, and
-`LoadingSpinner` on `origin/develop` was last edited on 2026-12-04. Podverse's latest
-formal tag is `5.5.2`.
-
-`01` publishes the package. `02` and `03` wait until `@podverse/org-react-web@0.1.0` is
-on the npm registry. Do not republish a version that is already there.
+The operator opened this gate on 2026-12-06. `01` is the package step. `02` and `03`
+wait until `@podverse/org-react-web@0.1.0` is on the npm registry. Do not republish a
+version that is already there.
 
 ## What this set changes
 
@@ -144,5 +140,6 @@ the Podverse file. `@metaboost/ui` `Button` keeps its default `secondary` and
 
 ## Done when
 
-The three files in `05-shared-web-components/` are on org-shared `main`, this index
-replaces the stub, and nothing in `packages/react-web` exists yet.
+The detailed plan is on org-shared `main`. The operator opened the gate on 2026-12-06.
+`01` publishes the package. `02` and `03` wait until `@podverse/org-react-web@0.1.0` is
+on npm.

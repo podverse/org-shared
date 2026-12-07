@@ -1,0 +1,12 @@
+.divider {
+  box-sizing: border-box;
+  width: 100%;
+  height: 0;
+  margin: 0;
+  border: 0;
+  border-top: 1px solid var(--border-color-opaque);
+}
+
+.withSpacing {
+  margin-bottom: var(--spacing-2xl);
+}

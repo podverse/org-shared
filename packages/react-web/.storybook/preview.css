@@ -1,0 +1,4 @@
+body {
+  background: var(--background-color-primary);
+  color: var(--text-color-primary);
+}
