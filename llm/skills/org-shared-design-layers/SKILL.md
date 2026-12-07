@@ -25,6 +25,13 @@ A component that both products render, and that might move to `@podverse/org-rea
 5. Moving a component between `apps/web` and `apps/management-web` inside one product
    still follows `ui-component-promotion`. That skill does not promote into org-shared.
 
+## Publish
+
+Merging the pull request publishes the package. Leave `version` unchanged for a patch.
+Raise it for a minor or major, above the version on npm, and update workspace
+dependency ranges in that same pull request. Consumers pin the exact version. See
+`org-packages-release`.
+
 ## Related
 
 - **ui-component-promotion** — move a component between web and management-web inside one

@@ -55,15 +55,12 @@ must both work.
 
 ## Publish
 
-Add `.github/workflows/publish-org-react-web.yml` by copying
-`.github/workflows/publish-org-tokens.yml`. Trigger on tag `org-react-web-v*`. Publish
-`@podverse/org-react-web` from `packages/react-web`. Leave the tokens workflow as it is.
+Do not add a publish workflow or a release script. `.github/workflows/publish-org-packages.yml`
+publishes every package under `packages/` when the pull request merges into `main`.
+Leave `version` at `0.1.0`. CI publishes that version because it is not on npm yet, then
+pushes the tag `org-react-web-v0.1.0`.
 
-Add `scripts/publish/release-react-web.sh` by copying `scripts/publish/release.sh`.
-It reads `packages/react-web/package.json`, tags `org-react-web-vX.Y.Z`, and prints the
-push commands. Keep `release.sh` limited to `@podverse/org-tokens`.
-
-Do not run either script. Do not push a tag.
+Do not tag or publish by hand.
 
 ## Skill
 
@@ -91,17 +88,7 @@ This plan only adds the skill in org-shared. Commit the skill with the package.
 ## Done when
 
 `packages/react-web` builds and its tests pass locally. The skill file is in
-`llm/skills/org-shared-design-layers/`. The pull request into `main` is open. The operator has the release
-commands below and the tag is not pushed.
+`llm/skills/org-shared-design-layers/`. The pull request into `main` is open.
 
-Operator, from the **Org Shared Root** tab, after the pull request is merged. The release
-script may commit on `main` and this push is that ship step:
-
-```bash
-./scripts/publish/release-react-web.sh 0.1.0
-git push origin main
-git push origin org-react-web-v0.1.0
-```
-
-Wait until `npm view @podverse/org-react-web@0.1.0 version` prints `0.1.0` before
-starting plan 02 or 03.
+After the merge, CI publishes. Wait until `npm view @podverse/org-react-web@0.1.0 version`
+prints `0.1.0` before starting plan 02 or 03.

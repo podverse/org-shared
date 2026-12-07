@@ -31,8 +31,13 @@ package and it does not publish. Its checks are `make -C dev-env test`.
 
 ## Packages
 
-Packages under `packages/` publish to npm as `@podverse/org-*` from a git tag. When an agent
-changes a package, that agent runs the package's own build and tests. Agents never publish.
+Packages under `packages/` publish to npm as `@podverse/org-*` when a pull request merges
+into `main`. Leave `version` unchanged for a patch. Set it above the version on npm for a
+minor or major. CI publishes that version, or the next patch, and pushes the tag. It does
+not commit the patch bump. Agents never publish. See `org-packages-release`.
+
+When an agent changes a package, that agent runs the package's own build and tests.
+`node --test scripts/publish/test/` checks the release plan.
 
 ## Operator commands
 
