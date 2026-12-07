@@ -69,16 +69,12 @@ unchanged when the new dependency cannot fail the scan.
 
 ## Publish
 
-Add `.github/workflows/publish-org-react-native.yml` by copying
-`.github/workflows/publish-org-tokens.yml`. Trigger on tag `org-react-native-v*`.
-Publish `@podverse/org-react-native` from `packages/react-native`. Leave the tokens
-workflow as it is.
+Do not add a publish workflow or a release script. `.github/workflows/publish-org-packages.yml`
+publishes every package under `packages/` when the pull request merges into `main`.
+Leave `version` at `0.1.0`. CI publishes that version because it is not on npm yet, then
+pushes the tag `org-react-native-v0.1.0`.
 
-Add `scripts/publish/release-react-native.sh` by copying `scripts/publish/release.sh`.
-It reads `packages/react-native/package.json`, tags `org-react-native-vX.Y.Z`, and
-prints the push commands. Keep `release.sh` limited to `@podverse/org-tokens`.
-
-Do not run either script. Do not push a tag.
+Do not tag or publish by hand.
 
 ## Skill
 
@@ -120,17 +116,7 @@ The guide covers:
 ## Done when
 
 `packages/react-native` builds and its tests pass locally. The skill section and
-`docs/react-native-app.md` are in the same commit. The pull request into `main` is open. The operator has
-the release commands below and the tag is not pushed.
+`docs/react-native-app.md` are in the same commit. The pull request into `main` is open.
 
-Operator, from the **Org Shared Root** tab, after the pull request is merged. The release
-script may commit on `main` and this push is that ship step:
-
-```bash
-./scripts/publish/release-react-native.sh 0.1.0
-git push origin main
-git push origin org-react-native-v0.1.0
-```
-
-Wait until `npm view @podverse/org-react-native@0.1.0 version` prints `0.1.0` before
-starting plan 02.
+After the merge, CI publishes. Wait until
+`npm view @podverse/org-react-native@0.1.0 version` prints `0.1.0` before starting plan 02.

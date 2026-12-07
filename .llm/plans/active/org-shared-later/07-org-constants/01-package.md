@@ -35,29 +35,17 @@ add this package to the `org-shared-design-layers` skill.
 
 ## Publish
 
-Add `.github/workflows/publish-org-constants.yml` by copying
-`.github/workflows/publish-org-tokens.yml`. Trigger on tag `org-constants-v*`. Publish
-`@podverse/org-constants` from `packages/constants`. Leave the tokens workflow as it is.
+Do not add a publish workflow or a release script. `.github/workflows/publish-org-packages.yml`
+publishes every package under `packages/` when the pull request merges into `main`.
+Leave `version` at `0.1.0`. CI publishes that version because it is not on npm yet, then
+pushes the tag `org-constants-v0.1.0`.
 
-Add `scripts/publish/release-constants.sh` by copying `scripts/publish/release.sh`. It
-reads `packages/constants/package.json`, tags `org-constants-vX.Y.Z`, and prints the
-push commands. Keep `release.sh` limited to `@podverse/org-tokens`.
-
-Do not run either script. Do not push a tag.
+Do not tag or publish by hand.
 
 ## Done when
 
-`packages/constants` builds and its test passes locally. The pull request into `main` is open. The operator
-has the release commands below and the tag is not pushed.
+`packages/constants` builds and its test passes locally. The pull request into `main` is
+open.
 
-Operator, from the **Org Shared Root** tab, after the pull request is merged. The release
-script may commit on `main` and this push is that ship step:
-
-```bash
-./scripts/publish/release-constants.sh 0.1.0
-git push origin main
-git push origin org-constants-v0.1.0
-```
-
-Wait until `npm view @podverse/org-constants@0.1.0 version` prints `0.1.0` before
-starting plan 02 or 03.
+After the merge, CI publishes. Wait until `npm view @podverse/org-constants@0.1.0 version`
+prints `0.1.0` before starting plan 02 or 03.

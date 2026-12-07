@@ -2,6 +2,12 @@
 
 Shared design tokens for web and React Native. Version 0.1.0.
 
+## Release
+
+Merging a pull request into `main` publishes this package. Leave `version` unchanged
+for a patch. Set `version` above the version on npm for a minor or major. CI creates
+the tag `org-tokens-vX.Y.Z`. Do not tag or publish by hand.
+
 `dark`, `light`, `dracula`, `violet`, `ember`, and `dawn` reproduce the Podverse theme
 values. `graphite` and `graphite-light` are the gray palette: graphite is the dark gray
 theme, graphite-light is the light gray theme. The property names are the Podverse semantic

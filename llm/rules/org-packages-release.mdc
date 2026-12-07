@@ -1,0 +1,30 @@
+---
+description: Org packages publish when a pull request merges into main. Leave version unchanged for a patch. Consumers pin an exact version. Use when changing a package under packages/ or a dependency on @podverse/org-*.
+alwaysApply: true
+---
+
+# Org package releases
+
+Packages under `packages/` publish to npm when a pull request merges into `main`.
+One workflow, `.github/workflows/publish-org-packages.yml`, publishes every package.
+Do not add a per-package workflow or a release script.
+
+## Version
+
+Leave `version` unchanged for a patch. CI publishes the next patch of the version
+on npm and pushes the tag `org-<package>-vX.Y.Z`. It does not commit that bump.
+
+Set `version` only for a minor or a major, and only to a version above the one on
+npm. In the same pull request, update every workspace dependency range so it allows
+that version. That edit publishes the dependent package too.
+
+Do not tag, and do not run `npm publish`.
+
+## Consumers
+
+Podverse and MetaBoost depend on an exact version of each `@podverse/org-*` package,
+with no caret or tilde. Both products stay on the same version of each package.
+
+They move on the grouped Renovate pull request for `@podverse/org-*`, or on a
+product pull request that bumps the pin after the org-shared publish has finished.
+A `file:` link into this repo is not a release.

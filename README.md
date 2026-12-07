@@ -18,6 +18,15 @@ Licensed under the GNU Affero General Public License v3.0. See [LICENSE](LICENSE
 - [Agent tools](agent-tools/README.md) under `agent-tools/`
 - [Local dev stack](dev-env/README.md) under `dev-env/` (shared Podverse and MetaBoost corpus)
 
+## Packages
+
+A package under `packages/` publishes when a pull request merges into `main`. Leave
+`version` unchanged for a patch. Set `version` above the version on npm for a minor or
+major. CI tags `org-<package>-vX.Y.Z` and publishes. It does not commit the patch bump.
+
+Podverse and MetaBoost depend on an exact version. They move on the grouped Renovate
+pull request for `@podverse/org-*`.
+
 ## Plans
 
 - [org-shared-now](.llm/plans/completed/org-shared-now/00-INDEX.md) — finished

@@ -1,0 +1,99 @@
+# Publish packages under packages/ when a pull request merges into main.
+# A version in package.json that is above npm is published as written. Otherwise
+# the next patch of the npm version is published when the package changed since
+# its org-<package>-v* tag. The patch bump is applied in this job and is not
+# committed. Packages publish in dependency order.
+#
+# npm trusted publishing: each package lists this workflow file as a publisher.
+# The job asks npm for a short-lived token through GitHub's OIDC provider.
+
+name: Publish org packages
+
+on:
+  push:
+    branches:
+      - "main"
+
+concurrency:
+  group: org-packages-publish
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      id-token: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0
+          fetch-tags: true
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: "24"
+          cache: "npm"
+          registry-url: "https://registry.npmjs.org"
+
+      - name: Install dependencies
+        run: |
+          set -euo pipefail
+          for attempt in 1 2 3 4 5; do
+            if npm ci; then
+              break
+            fi
+            echo "npm ci failed (attempt $attempt/5); retrying in 15s..." >&2
+            sleep 15
+            if [ "$attempt" -eq 5 ]; then
+              exit 1
+            fi
+          done
+
+      - name: Plan releases
+        run: node scripts/publish/plan-releases.mjs --base 'HEAD~1' > "$RUNNER_TEMP/org-packages.json"
+
+      - name: Publish planned releases
+        run: |
+          set -euo pipefail
+          node --input-type=module -e '
+          import { readFileSync } from "node:fs";
+          const plan = JSON.parse(readFileSync(process.argv[1], "utf8"));
+          for (const release of plan.releases) {
+            process.stdout.write(`${release.name}\t${release.version}\t${release.dir}\n`);
+          }
+          ' "$RUNNER_TEMP/org-packages.json" > "$RUNNER_TEMP/org-packages.tsv"
+
+          if [ ! -s "$RUNNER_TEMP/org-packages.tsv" ]; then
+            echo "No packages to publish."
+            exit 0
+          fi
+
+          node -e '
+          const [major, minor, patch] = process.argv[1].split(".").map(Number);
+          const ok = major > 11 || (major === 11 && (minor > 5 || (minor === 5 && patch >= 1)));
+          if (!ok) {
+            console.error("npm " + process.argv[1] + " is too old for trusted publishing. Need >= 11.5.1.");
+            process.exit(1);
+          }
+          ' "$(npm --version)"
+
+          while IFS=$'\t' read -r name version dir; do
+            echo "Publishing ${name}@${version}"
+            node --input-type=module -e '
+            import { readFileSync, writeFileSync } from "node:fs";
+            const [file, version] = process.argv.slice(1);
+            const manifest = JSON.parse(readFileSync(file, "utf8"));
+            if (manifest.version === version) process.exit(0);
+            manifest.version = version;
+            writeFileSync(file, JSON.stringify(manifest, null, 2) + "\n");
+            ' "packages/${dir}/package.json" "$version"
+            npm run build -w "$name"
+            npm run test -w "$name"
+            npm publish -w "$name" --access public --provenance
+            tag="org-${dir}-v${version}"
+            git tag "$tag"
+            git push origin "refs/tags/${tag}"
+          done < "$RUNNER_TEMP/org-packages.tsv"
