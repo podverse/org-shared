@@ -27,23 +27,38 @@ the old cluster. Leave them until that README's retention window is over.
 
 ## Podverse pins older than the base
 
-Live overlay on `k.podcastdj.com` `main`, app ref `5.6.0-staging.26`. One
-GitOps commit, separate from an app-image pin. Say what each line does to
-existing data before the push.
+Live overlay on `k.podcastdj.com` `main`, app ref `5.6.0-staging.26`. Each
+row is its own GitOps commit, separate from an app-image pin.
 
-| Overlay | Now | Base, or the in-repo alpha overlay |
-| --- | --- | --- |
-| `apps/podverse-alpha/ops` `postgres` `newTag` | `18.3` | `19.0` |
-| `apps/podverse-alpha/management-api/deployment-wait-management-migrations-patch.yaml` image | `postgres:18.3` | client; server is already 19.0 |
-| `apps/podverse-alpha/keyvaldb` `valkey/valkey` | `9.0.1` | `9.2.0` |
-| `apps/podverse-alpha/mq` `apache/activemq-artemis` | `2.37.0` | `2.44.0` in `podverse/infra/k8s/alpha/mq` |
+| Overlay | Now | Base, or the in-repo alpha overlay | Status |
+| --- | --- | --- | --- |
+| `apps/podverse-alpha/ops` `postgres` `newTag` | `18.3` | `19.0` | separate commit; server is already 19.0 |
+| `apps/podverse-alpha/management-api/deployment-wait-management-migrations-patch.yaml` image | `postgres:18.3` | client; server is already 19.0 | same commit as the ops client |
+| `apps/podverse-alpha/keyvaldb` `valkey/valkey` | `9.0.1` | `9.2.0` | cleared, below |
+| `apps/podverse-alpha/mq` `apache/activemq-artemis` | `2.37.0` | `2.44.0` in `podverse/infra/k8s/alpha/mq` | gated, below |
 
 Postgres clients: set both to `19.0`. The server is already `19.0`. This does
 not rewrite the data directory.
 
-Valkey: `9.2.0` writes a snapshot that `9.0` cannot read. After the pin, do
-not roll that volume back to `9.0.1`.
+## Podverse Valkey — cleared
 
-Artemis: leave `2.37.0` out of that commit. Confirm the `2.44.0` image opens
-the existing data directory first. The in-repo alpha overlay is `2.44.0`.
-The live cluster pin is `2.37.0`.
+Operator decision 2026-12-06. Pin `apps/podverse-alpha/keyvaldb`
+`valkey/valkey` `newTag` from `9.0.1` to `9.2.0` in its own commit on
+`k.podcastdj.com` `main`. Do not change the app image pin, the Postgres client
+tags, or Artemis in that commit.
+
+`9.2.0` opens the `9.0.1` snapshot. Do not wipe the volume first. Do not roll
+the image back to `9.0.1` after `9.2.0` has saved. If the pod does not become
+ready, delete the keyvaldb PVC and let `9.2.0` start empty. The volume holds
+cache, rate-limit counters, and short-lived login challenges. Accounts and
+catalog rows stay in Postgres.
+
+Do not change kubectl context. `git push origin main`, no force. Wait until
+`podverse-alpha-keyvaldb` is Synced to that commit and Healthy.
+
+## Podverse Artemis — gated
+
+Leave `2.37.0` in place. Confirm the `2.44.0` image opens the existing data
+directory before any pin. The in-repo alpha overlay is `2.44.0`. The live
+cluster pin is `2.37.0`. The journal is on the broker volume. Do not include
+Artemis in the Valkey commit or the Postgres client commit.
