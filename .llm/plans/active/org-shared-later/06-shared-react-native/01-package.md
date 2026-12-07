@@ -32,7 +32,7 @@ peer range. Re-read `apps/mobile/package.json` before editing. If those versions
 use the versions on `origin/develop` and say so in the commit. Do not add `expo` or
 `@react-navigation/native`. When a Podverse Expo SDK bump moves React Native to a new
 minor, an org-shared pull request raises this peer range first. Merging that pull
-request publishes the patch. Then the Podverse bump pins the new version.
+request publishes the patch. Then the Podverse bump installs it.
 
 `devDependencies` include `react`, `react-native`, and `@types/react` at the peer
 versions so `tsc` can type-check `.tsx` files. Run `npm install` from the org-shared
@@ -190,7 +190,7 @@ publishes every package under `packages/` when the pull request merges into `mai
 Leave `version` at `0.1.0`. CI publishes that version because it is not on npm yet, then
 pushes the tag `org-react-native-v0.1.0`.
 
-Do not tag or publish by hand. Run `node --test scripts/publish/test/` and
+Do not tag or publish by hand. Run `node --test scripts/publish/test/*.test.mjs` and
 `node scripts/publish/plan-releases.mjs --base origin/main` before opening the pull
 request. The plan prints `@podverse/org-react-native@0.1.0 (initial)` and nothing else.
 The `Check org packages` workflow runs the same plan on the pull request.
@@ -223,10 +223,10 @@ matrix). Do not copy those sections.
 
 The guide covers:
 
-- Install `@podverse/org-tokens` and `@podverse/org-react-native` from npm at an exact
-  version, with no caret or tilde. Do not use a `file:` link into org-shared. The app's
-  install is standalone, the way Podverse `apps/mobile` is outside the root npm
-  workspaces. The pins move on the grouped `@podverse/org-*` Renovate pull request.
+- Install `@podverse/org-tokens` and `@podverse/org-react-native` from npm with a caret
+  range. Do not use a `file:` link into org-shared. The app's install is standalone, the
+  way Podverse `apps/mobile` is outside the root npm workspaces. A minor or major moves
+  on the grouped `@podverse/org-*` Renovate pull request.
 - The app's `react` and `react-native` must fall inside this package's peer ranges.
   When an Expo SDK bump moves React Native to a new minor, raise the peer range in
   org-shared first.

@@ -111,7 +111,7 @@ registered on npm with `publish-org-packages.yml` as its trusted publisher.
 ```text
 Read .llm/plans/active/org-shared-later/06-shared-react-native.md, then read and execute .llm/plans/active/org-shared-later/06-shared-react-native/01-package.md from the org-shared checkout.
 
-Work in a new org-shared worktree on feature/org-react-native from origin/main. Do not edit the primary checkout. Do not edit Podverse or MetaBoost. Build the package with the theme runtime and the Button, Divider, and LoadingSpinner primitives. Run the package build and tests, node --test scripts/publish/test/, and the release plan against origin/main, and fix until they pass. Commit, push feature/org-react-native, and open a pull request into main that names issue #7. Do not merge it. Do not tag or publish; merging publishes through CI. End by reminding the operator to register the package's trusted publisher on npm before merging, and name the Org Shared Root tab.
+Work in a new org-shared worktree on feature/org-react-native from origin/main. Do not edit the primary checkout. Do not edit Podverse or MetaBoost. Build the package with the theme runtime and the Button, Divider, and LoadingSpinner primitives. Run the package build and tests, node --test scripts/publish/test/*.test.mjs, and the release plan against origin/main, and fix until they pass. Commit, push feature/org-react-native, and open a pull request into main that names issue #7. Do not merge it. Do not tag or publish; merging publishes through CI. End by reminding the operator to register the package's trusted publisher on npm before merging, and name the Org Shared Root tab.
 ```
 
 - [x] **Prompt 07** complete
