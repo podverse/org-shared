@@ -5,10 +5,10 @@ Do not implement it in the same turn.
 
 ## Gate
 
-Do not start `06-shared-react-native/01` until the operator says a second mobile app is
-planned, or asks to prepare this package for one. On the day this plan was written only
-Podverse has a mobile app. MetaBoost has no `apps/mobile`. This set does not create that
-app and does not edit MetaBoost.
+The operator opened this gate on 2026-12-07 to prepare the package for a future MetaBoost
+mobile app. Only Podverse has a mobile app today. MetaBoost has no `apps/mobile`. This set
+does not create that app and does not edit MetaBoost. Issue:
+[podverse/org-shared#7](https://github.com/podverse/org-shared/issues/7).
 
 `01` publishes the package. `02` waits until `@podverse/org-react-native@0.1.0` is on the
 npm registry. Do not republish a version that is already there.
@@ -17,6 +17,10 @@ npm registry. Do not republish a version that is already there.
 
 The theme runtime moves into org-shared. Podverse keeps a thin wrapper. Screens keep
 importing `apps/mobile/src/theme/*`. Those files re-export the package.
+
+The package also ships three small primitives for the next mobile app: `Button`,
+`Divider`, and `LoadingSpinner`. Their names and variants follow
+`@podverse/org-react-web`. Podverse does not switch to them in this set.
 
 The package has no native module, no Expo module, and no Maven dependency. It does not
 import Firebase, `expo-iap`, `@react-navigation/native`, or `@podverse/ui`.
@@ -47,11 +51,28 @@ wrapper. A package test asserts the unextended `dark` screen is `background.prim
 
 ## Primitives
 
-Do not add text, rows, dividers, spinners, or an icon wrapper in this set. There is no
-second app to agree on props. Podverse `ListRow` and `Button` import `screenLayout`.
-Spinners are `ActivityIndicator` at each call site. A later plan inventories those
-controls after a second app has its own copies, using the same rule as plan 05: both
-apps need it, it uses only org tokens, and it has no product imports.
+The package starts a component layer with three primitives a MetaBoost mobile app will
+need on its first screens. They mirror the web package so both platforms use the same
+names and variants:
+
+- `Button` with variants `primary`, `secondary`, `danger`, and `link`
+- `Divider` with `withSpacing`
+- `LoadingSpinner` with sizes `inline`, `sm`, `md`, `lg`, and `xl`, and variants
+  `default` and `primary`
+
+`01-package.md` has the props. Each one reads colors and the spacing and radius scale
+from the package theme (`useTheme`), which reads `@podverse/org-tokens`. None imports
+`screenLayout`, navigation, i18n, or a product pref. Every string is a prop. The app
+passes the localized text.
+
+Podverse keeps its own `Button`, `ListRow`, `LoadingSection`, and `ActivityIndicator`
+call sites. Its `Button` has player and form sizes, icon-only mode, and `screenLayout`
+heights that the next app does not need yet. Switching Podverse to the package
+components would change what a Podverse user sees. That is a later change with its own
+issue, after MetaBoost mobile exists and both apps have used the components.
+
+Do not add text, rows, icons, cards, or any other primitive in this set. Add one later
+when the next app needs it, with the rule in `org-shared-design-layers`.
 
 ## Order
 
@@ -106,5 +127,6 @@ Also move, unchanged except for import paths:
 
 ## Done when
 
-The two files in `06-shared-react-native/` are on org-shared `main`, this index
-replaces the stub, and nothing in `packages/react-native` exists yet.
+`01` is done when `@podverse/org-react-native@0.1.0` is on npm with the theme runtime
+and the three primitives. `02` is done when Podverse renders its theme through the
+package and every screen looks the same.

@@ -72,7 +72,7 @@ Plan 06 does not run EAS from the agent shell. The commands prompt in the termin
 
 ## Not this set
 
-- org-shared-later plans 05, 06, and 07. Their gates are still closed.
+- org-shared-later plan 05 is in `completed/`. Plans 06 and 07 stay in `active/`.
 - `make link` and `make local_env_setup`. Local corpus only. Not required to ship.
 - Closing issue 614, archiving `podverse/agent-tools`, and removing old worktrees.
 - F-Droid and other Android stores.

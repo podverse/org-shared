@@ -25,7 +25,8 @@ Work in `../podverse_feature_org_react_native`. Allow direnv there before `npm` 
 ## Edits
 
 Add `"@podverse/org-react-native": "^0.1.0"` to `apps/mobile/package.json`, next to
-`@podverse/org-tokens`. Then, from the worktree root:
+`@podverse/org-tokens`. Use a caret range, the same form as `@podverse/org-tokens`
+(`org-packages-release`). Then, from the worktree root:
 
 ```bash
 npm --prefix apps/mobile install
@@ -36,6 +37,10 @@ That updates `apps/mobile/package-lock.json` only. Do not run
 changed. Do not add this package to `scripts/mobile/eas-build-pre-install.sh`. That
 list is `file:` packages. This one comes from npm, the same way `@podverse/org-tokens`
 does.
+
+Adopt the theme runtime only. Do not import `Button`, `Divider`, or `LoadingSpinner`
+from the package. Podverse `components/primitives/Button.tsx`, `LoadingSection`, and the
+`ActivityIndicator` call sites stay as they are.
 
 Keep every screen import pointed at `apps/mobile/src/theme/`. Those modules re-export
 the package, except the files the index says stay here.
