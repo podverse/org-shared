@@ -9,7 +9,11 @@ SHELL := /bin/bash
 
 PODVERSE_DIR ?= ../../podverse
 METABOOST_DIR ?= ../../metaboost
-SIZE ?= small
+# A Nix dev shell exports SIZE as the binutils size(1) command. A corpus size is
+# tiny, small, or large. Any other value, including that export, means small.
+ifeq ($(filter tiny small large,$(SIZE)),)
+SIZE := small
+endif
 SEED ?= 42
 DEV_ENV_PORT ?= 4300
 PODVERSE_PARSE_MAX ?= 1000

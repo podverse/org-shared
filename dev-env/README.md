@@ -104,8 +104,10 @@ Addresses:
 | `make test`                | This directory's unit tests                                          |
 
 The corpus defaults to `SIZE=small` (30 feeds) and `SEED=42`. The same size and seed always give
-the same ids, GUIDs, and bucket ids. `make corpus` is enough after changing either; the server
-reloads the manifest when it changes. Run `make seed` again afterwards.
+the same ids, GUIDs, and bucket ids. The org-shared Nix shell also exports `SIZE` as the binutils
+`size` command. The Makefile uses that variable only when it is `tiny`, `small`, or `large`.
+`make corpus` is enough after changing either; the server reloads the manifest when it changes.
+Run `make seed` again afterwards.
 
 ## What `dev-env.env` changes
 
@@ -134,6 +136,9 @@ Directory ids start at 2,000,000,001, below the range Podverse reserves for its 
 
 ## Troubleshooting
 
+- **`make serve` says `--size must be one of tiny|small|large`.** The Nix shell's `SIZE` export
+  is the binutils `size` command, not a corpus size. This Makefile ignores that value. On a
+  checkout that still rejects it, run `make serve SIZE=small`.
 - **`make seed` says the server is not running.** Start `make serve` in its own terminal first.
 - **Podverse parses nothing.** Run `make status` and confirm the Podverse `dev-env.env` has
   `ORG_DEV_ENV_DIRECTORY_URL`. Then `make env` and restart `npm run dev:all:watch`.
