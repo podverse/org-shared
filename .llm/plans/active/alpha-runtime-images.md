@@ -27,18 +27,18 @@ the old cluster. Leave them until that README's retention window is over.
 
 ## Podverse pins older than the base
 
-Live overlay on `k.podcastdj.com` `main`, app ref `5.6.0-staging.26`. Each
-row is its own GitOps commit, separate from an app-image pin.
+Live overlay on `k.podcastdj.com` `main`, app ref `5.6.0-staging.26`. The
+Postgres client pin is done. Valkey and Artemis are each cleared as their own
+commit.
+
+Postgres clients shipped in `eb6c009`. Ops `newTag` and the management-api
+wait image are both `19.0`. The server was already `19.0`. That commit did
+not rewrite the data directory.
 
 | Overlay | Now | Base, or the in-repo alpha overlay | Status |
 | --- | --- | --- | --- |
-| `apps/podverse-alpha/ops` `postgres` `newTag` | `18.3` | `19.0` | separate commit; server is already 19.0 |
-| `apps/podverse-alpha/management-api/deployment-wait-management-migrations-patch.yaml` image | `postgres:18.3` | client; server is already 19.0 | same commit as the ops client |
 | `apps/podverse-alpha/keyvaldb` `valkey/valkey` | `9.0.1` | `9.2.0` | cleared, below |
-| `apps/podverse-alpha/mq` `apache/activemq-artemis` | `2.37.0` | `2.44.0` in `podverse/infra/k8s/alpha/mq` | gated, below |
-
-Postgres clients: set both to `19.0`. The server is already `19.0`. This does
-not rewrite the data directory.
+| `apps/podverse-alpha/mq` `apache/activemq-artemis` | `2.37.0` | `2.44.0` in `podverse/infra/k8s/alpha/mq` | cleared, below |
 
 ## Podverse Valkey — cleared
 
@@ -56,9 +56,18 @@ catalog rows stay in Postgres.
 Do not change kubectl context. `git push origin main`, no force. Wait until
 `podverse-alpha-keyvaldb` is Synced to that commit and Healthy.
 
-## Podverse Artemis — gated
+## Podverse Artemis — cleared
 
-Leave `2.37.0` in place. Confirm the `2.44.0` image opens the existing data
-directory before any pin. The in-repo alpha overlay is `2.44.0`. The live
-cluster pin is `2.37.0`. The journal is on the broker volume. Do not include
-Artemis in the Valkey commit or the Postgres client commit.
+Operator decision 2026-12-06. Alpha queues are disposable. Pin
+`apps/podverse-alpha/mq` `apache/activemq-artemis` `newTag` from `2.37.0` to
+`2.44.0` in its own commit on `k.podcastdj.com` `main`. The in-repo alpha
+overlay is already `2.44.0`. Do not change the app image pin, the Postgres
+client tags, or Valkey in that commit.
+
+Do not wipe the volume first. Do not roll the image back to `2.37.0` after
+`2.44.0` has written the journal. If the pod does not become ready, delete
+the broker PVC and let `2.44.0` start empty. The volume holds the broker
+journal. Accounts and catalog rows stay in Postgres.
+
+Do not change kubectl context. `git push origin main`, no force. Wait until
+`podverse-alpha-mq` is Synced to that commit and Healthy.
