@@ -37,6 +37,10 @@ changed. Do not add this package to `scripts/mobile/eas-build-pre-install.sh`. T
 list is `file:` packages. This one comes from npm, the same way `@podverse/org-tokens`
 does.
 
+Adopt the theme runtime only. Do not import `Button`, `Divider`, or `LoadingSpinner`
+from the package. Podverse `components/primitives/Button.tsx`, `LoadingSection`, and the
+`ActivityIndicator` call sites stay as they are.
+
 Keep every screen import pointed at `apps/mobile/src/theme/`. Those modules re-export
 the package, except the files the index says stay here.
 

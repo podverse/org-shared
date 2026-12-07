@@ -2,13 +2,13 @@
 
 Plans 01 through 04 are done. The operator opened the plan 05 gate on 2026-12-06.
 The package step is `feature/org-react-web`. Podverse and MetaBoost adoption wait
-until `@podverse/org-react-web@0.1.0` is on npm. Prompt 06 stays cleared for its
-package step and is not this change. Prompt 07 stays gated.
+until `@podverse/org-react-web@0.1.0` is on npm. Prompt 06A runs the plan 06 package
+step. Prompt 07 stays gated.
 
 - Shared web components (05) are cleared. Do not start 02 or 03 until npm shows `0.1.0`.
-- Shared React Native (06) is cleared. A second mobile app is not planned.
-  Publish `@podverse/org-react-native` now so a future app can adopt it. Do not
-  create that app. Podverse adoption waits until `0.1.0` is on npm.
+- Shared React Native (06) is cleared. It lays groundwork for a future MetaBoost
+  mobile app: the theme runtime plus `Button`, `Divider`, and `LoadingSpinner`. Do not
+  create that app. Podverse adopts the theme only, after `0.1.0` is on npm.
 - Org constants (07) stay gated until two repos copy the same value. Do not publish
   an empty package.
 
@@ -24,7 +24,7 @@ worktree from `origin/develop`, one branch and one pull request per repo. The pr
 | 03     | 03   | Cursor Grok 4.7 | extra high | Web, mobile, i18n, and package removal   |
 | 04     | 04   | Cursor Grok 4.7 | extra high | Repo rename and env names                |
 | 05     | 05   | Cursor Grok 4.7 | extra high | Gate opened 2026-12-06. Package step on feature/org-react-web |
-| 06     | 06   | Cursor Grok 4.7 | extra high | Package step cleared. Not this change |
+| 06     | 06   | Cursor Grok 4.7 | extra high | Package step cleared. Runs as prompt 06A |
 | 07     | 07   | Cursor Grok 4.7 | extra high | Detailed plan written; implementation gated |
 
 ---
@@ -99,6 +99,18 @@ Before pasting: plan 03 is merged.
 Read .llm/plans/active/org-shared-later/06-shared-react-native.md from the org-shared checkout.
 
 This is a future plan. Write the detailed plan it describes in its place. That plan follows Clean branches: one worktree from origin/develop and one pull request into develop per repo, and the implementing agent commits, pushes, and merges. Open a pull request into org-shared main for the detailed plan. Do not commit on main. Do not implement the work it describes.
+```
+
+- [ ] **06A — Publish @podverse/org-react-native**
+
+Before pasting: the plan 06 revision for issue #7 is merged into org-shared `main`.
+
+**Cursor model:** Cursor Grok 4.7 · **Reasoning:** extra high
+
+```text
+Read .llm/plans/active/org-shared-later/06-shared-react-native.md, then read and execute .llm/plans/active/org-shared-later/06-shared-react-native/01-package.md from the org-shared checkout.
+
+Work in a new org-shared worktree on feature/org-react-native from origin/main. Do not edit the primary checkout. Do not edit Podverse or MetaBoost. Build the package with the theme runtime and the Button, Divider, and LoadingSpinner primitives. Run the package build and tests and fix until they pass. Commit, push feature/org-react-native, and open a pull request into main that names issue #7. Do not merge it. Do not run the release script and do not push a tag. End with the operator's release commands from 01-package.md and the Org Shared Root tab.
 ```
 
 - [x] **Prompt 07** complete
