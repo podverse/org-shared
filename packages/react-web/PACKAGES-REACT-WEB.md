@@ -2,6 +2,12 @@
 
 Presentational React components shared by the web apps. Version 0.1.0.
 
+## Release
+
+Merging a pull request into `main` publishes this package. Leave `version` unchanged
+for a patch. Set `version` above the version on npm for a minor or major. CI creates
+the tag `org-react-web-vX.Y.Z`. Do not tag or publish by hand.
+
 The package depends on `@podverse/org-tokens` and does not import `tokens.css`. The app
 loads that sheet. Component CSS uses the custom properties by name.
 
