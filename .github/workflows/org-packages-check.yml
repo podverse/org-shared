@@ -1,0 +1,66 @@
+# On a pull request, plan the releases that merging would publish.
+# Fail when an edited version is not above npm, or when a workspace dependency
+# range does not allow the version that would publish. Build and test each
+# package whose files this pull request changes.
+
+name: Check org packages
+
+on:
+  pull_request:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0
+          fetch-tags: true
+
+      - name: Fetch base branch
+        run: git fetch origin "${{ github.base_ref }}"
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: "24"
+          cache: "npm"
+
+      - name: Install dependencies
+        run: |
+          set -euo pipefail
+          for attempt in 1 2 3 4 5; do
+            if npm ci; then
+              break
+            fi
+            echo "npm ci failed (attempt $attempt/5); retrying in 15s..." >&2
+            sleep 15
+            if [ "$attempt" -eq 5 ]; then
+              exit 1
+            fi
+          done
+
+      - name: Plan releases
+        run: node scripts/publish/plan-releases.mjs --base "origin/${{ github.base_ref }}" > "$RUNNER_TEMP/org-packages.json"
+
+      - name: Build and test packages this pull request touches
+        run: |
+          set -euo pipefail
+          node --input-type=module -e '
+          import { readFileSync } from "node:fs";
+          const plan = JSON.parse(readFileSync(process.argv[1], "utf8"));
+          for (const name of plan.touched) process.stdout.write(name + "\n");
+          ' "$RUNNER_TEMP/org-packages.json" > "$RUNNER_TEMP/org-packages-touched.txt"
+
+          if [ ! -s "$RUNNER_TEMP/org-packages-touched.txt" ]; then
+            echo "No package files changed."
+            exit 0
+          fi
+
+          while IFS= read -r name; do
+            npm run build -w "$name"
+            npm run test -w "$name"
+          done < "$RUNNER_TEMP/org-packages-touched.txt"
