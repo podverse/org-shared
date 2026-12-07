@@ -38,7 +38,19 @@ Also prohibited without explicit user request: admin merges to protected branche
    get a `<type>/<slug>` branch or a pull request. It has no `develop` branch.
 5. In every other repo, name the working branch per **branch-naming**. The pull request targets
    `develop`. Say what to wait for after merge (CI, image publish). A push of `develop` in those
-   repos is only a ship step that already names that branch.
+   repos is only a ship step that already names that branch. The title includes the issue
+   numbers when the work has them.
+
+## Pull request title
+
+When the pull request addresses GitHub issues, end the title with those numbers in ascending
+order. One issue is `(#621)`. More than one is `(#621, #622)`. No period after the closing
+parenthesis. Do not invent a number. Leave the suffix off when the work has no issue.
+
+```text
+Show the play spinner while audio buffers (#621)
+Show the play spinner while audio buffers (#621, #622)
+```
 
 ## Merge conflicts
 

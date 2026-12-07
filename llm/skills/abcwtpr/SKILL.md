@@ -120,7 +120,8 @@ After the gate exits 0:
    of the commit.
 2. Commit on the new branch. The agent runs the commit.
 3. `git push -u origin <branch>` with the real branch name in the command.
-4. `gh pr create` with base `develop`. Title and body follow **github**. Return the pull
-   request URL.
+4. `gh pr create` with base `develop`. Title and body follow **github**. End the title with
+   the issue numbers from **operator-only-git-operations**: `(#621)` or `(#621, #622)`.
+   Return the pull request URL.
 5. Stop there. Do not merge. Say what to wait for after merge when this repo's pipeline
    has a next step (CI, image publish).
