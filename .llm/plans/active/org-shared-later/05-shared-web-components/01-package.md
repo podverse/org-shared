@@ -3,7 +3,7 @@
 org-shared only. Worktree on `feature/org-react-web`, pull request into `main`. Do not
 commit on `main`. Do not push `main`.
 
-Start only after the operator opens the gate in
+The operator opened the gate on 2026-12-06. See
 [05-shared-web-components.md](../05-shared-web-components.md). Do not edit Podverse or
 MetaBoost. Do not publish the npm tag in this plan. After the pull request is merged, give the
 operator the release commands and stop.

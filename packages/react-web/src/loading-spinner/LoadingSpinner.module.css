@@ -1,0 +1,42 @@
+.spinner {
+  display: inline-block;
+  box-sizing: border-box;
+  width: 1em;
+  height: 1em;
+  border: 0.12em solid transparent;
+  border-right-color: currentColor;
+  border-radius: var(--border-radius-round);
+  color: currentColor;
+  vertical-align: middle;
+  animation: spin 0.8s linear infinite;
+}
+
+.inline {
+  font-size: 1em;
+}
+
+.sm {
+  font-size: var(--font-size-base);
+}
+
+.md {
+  font-size: var(--font-size-xl);
+}
+
+.lg {
+  font-size: var(--font-size-2xl);
+}
+
+.xl {
+  font-size: var(--large-item-size);
+}
+
+.primary {
+  color: var(--border-color-primary);
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}

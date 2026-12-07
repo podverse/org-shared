@@ -1,11 +1,16 @@
 # Org-shared later: copy-paste prompts
 
-Plans 01 through 04 are done. Prompts 05, 06, and 07 only wrote the detailed plans. Those
-three stay in `active/` and stay gated.
+Plans 01 through 04 are done. The operator opened the plan 05 gate on 2026-12-06.
+The package step is `feature/org-react-web`. Podverse and MetaBoost adoption wait
+until `@podverse/org-react-web@0.1.0` is on npm. Prompt 06 stays cleared for its
+package step and is not this change. Prompt 07 stays gated.
 
-- Shared web components (05) stay gated until both products have shipped one.
-- Shared React Native (06) stays gated until a second mobile app is planned.
-- Org constants (07) stay gated until two repos copy the same value.
+- Shared web components (05) are cleared. Do not start 02 or 03 until npm shows `0.1.0`.
+- Shared React Native (06) is cleared. A second mobile app is not planned.
+  Publish `@podverse/org-react-native` now so a future app can adopt it. Do not
+  create that app. Podverse adoption waits until `0.1.0` is on npm.
+- Org constants (07) stay gated until two repos copy the same value. Do not publish
+  an empty package.
 
 `org-shared-now` is finished. These prompts run from the org-shared checkout. This directory
 stays at `.llm/plans/active/org-shared-later/`. Podverse and MetaBoost edits use a new
@@ -18,8 +23,8 @@ worktree from `origin/develop`, one branch and one pull request per repo. The pr
 | 02     | 02   | Cursor Grok 4.7 | extra high | Plan-runner paths in both monorepos      |
 | 03     | 03   | Cursor Grok 4.7 | extra high | Web, mobile, i18n, and package removal   |
 | 04     | 04   | Cursor Grok 4.7 | extra high | Repo rename and env names                |
-| 05     | 05   | Cursor Grok 4.7 | extra high | Detailed plan written; implementation gated |
-| 06     | 06   | Cursor Grok 4.7 | extra high | Detailed plan written; implementation gated |
+| 05     | 05   | Cursor Grok 4.7 | extra high | Gate opened 2026-12-06. Package step on feature/org-react-web |
+| 06     | 06   | Cursor Grok 4.7 | extra high | Package step cleared. Not this change |
 | 07     | 07   | Cursor Grok 4.7 | extra high | Detailed plan written; implementation gated |
 
 ---
