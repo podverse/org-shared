@@ -3,7 +3,7 @@
   "terminals": [
     {
       "name": "Org Shared",
-      "description": "Org-shared repo: git, docs, packages, and LLM guidance",
+      "description": "Org-shared repo: git, docs, packages, and LLM guidance. From dev-env/: leave running make serve; one-shots make check, make up, make seed, make status, make down (another shell while serve is up). From agent-tools/plan-runner: npm install, then node run-plan-set.mjs.",
       "cwd": ".",
       "open": true,
       "command": "clear"
@@ -180,23 +180,9 @@
       "command": "clear"
     },
     {
-      "name": "Dev Env",
-      "description": "org-shared/dev-env: shared Podverse + MetaBoost corpus. Leave running: make serve. One-shots in another tab: make check, make up, make seed, make status, make down.",
-      "cwd": "dev-env",
-      "open": true,
-      "command": "clear"
-    },
-    {
       "name": "Metaboost Registry",
       "description": "Metaboost registry development",
       "cwd": "../metaboost-registry",
-      "open": true,
-      "command": "clear"
-    },
-    {
-      "name": "Agent Tools",
-      "description": "Plan runner in this repo (agent-tools/plan-runner). One-shots: npm install, then node run-plan-set.mjs.",
-      "cwd": "agent-tools/plan-runner",
       "open": true,
       "command": "clear"
     }
