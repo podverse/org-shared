@@ -53,16 +53,13 @@ branches. The last commit on `v5-develop` is 2026-01-23.
 | [podverse-shared](https://github.com/podverse/podverse-shared) | 2024-04-29 | v4 web and API depend on `podverse-shared` 4.15.2. v4 mobile depends on 4.16.1. |
 | [podverse-ops](https://github.com/podverse/podverse-ops) | pushed 2026-11-16 | Ansible still clones this for production Compose. |
 | [podverse-ansible](https://github.com/podverse/podverse-ansible) | 2026-11-29 | Current infra for the v4 hosts. |
-| [podcast-feed-parser](https://github.com/podverse/podcast-feed-parser) | 2023-10-20 | Fork of jbierfeldt/podcast-feed-parser, 54 commits ahead. v4 mobile depends on `@podverse/podcast-feed-parser`. |
-| [react-dropdown-select](https://github.com/podverse/react-dropdown-select) | 2022-12-14 | Fork of sanusart/react-dropdown-select, 7 commits ahead. Published as `@podverse/react-dropdown-select@4.8.4-beta.2`, which v4 web depends on. |
-| [react-show-more-text](https://github.com/podverse/react-show-more-text) | 2022-04-20 | Fork of devzonetech/react-show-more-text, 5 commits ahead. Published as `@podverse/react-show-more-text@1.5.1-beta.2`, which v4 web depends on. |
 | [webln-v4v](https://github.com/podverse/webln-v4v) | 2024-08-06 | Owned library. v4 web depends on `webln-v4v@1.0.0-beta.34`. The monorepo does not. |
 | [lovegaoshi-react-native-track-player](https://github.com/podverse/lovegaoshi-react-native-track-player) | 2024-08-09 | v4 mobile installs `github:podverse/lovegaoshi-react-native-track-player#dev-android-auto`. That branch is 112 commits ahead of this fork's `main`. |
 
-npm already has the published versions of `react-dropdown-select`, `react-show-more-text`,
-`webln-v4v`, and `podcast-feed-parser`. Archiving those four would keep installs working and
-would drop the patch history. The track-player dependency is a git branch, so that fork stays
-for as long as v4 mobile installs it.
+`podcast-feed-parser`, `react-dropdown-select`, and `react-show-more-text` are archived. npm
+still has the versions v4 installs. The track-player dependency is a git branch, so that fork
+stays for as long as v4 mobile installs it. `webln-v4v` is still the source of the package v4
+web installs.
 
 ## Left in place
 
@@ -79,15 +76,12 @@ Still pushed, or idle for too short a time to treat as unused.
 | [k.podcastdj.com](https://github.com/podverse/k.podcastdj.com) | 2026-12-02 | GitOps. |
 | [pv-nixos-flake](https://github.com/podverse/pv-nixos-flake) | 2026-11-14 | Host config, still pushed. |
 | [metaboost-registry](https://github.com/podverse/metaboost-registry) | 2026-04-17 | Registry repo, still checked out locally. |
-| [boilerplate](https://github.com/podverse/boilerplate) | 2026-05-25 | Earlier value-payment service. Last commit is May 2026, and a monorepo doc still links to its k8s render notes. |
-| [boilerplate-ansible](https://github.com/podverse/boilerplate-ansible) | 2026-03-19 | Infra for boilerplate. Initial commit. Keep it with boilerplate. |
-| [boostbox](https://github.com/podverse/boostbox) | 2026-02-20 | Fork of noblepayne/boostbox with 0 commits ahead. Last sync is February 2026, so it is a mirror with a short idle time. |
 | [podverse-feed-examples](https://github.com/podverse/podverse-feed-examples) | 2025-11-13 | Sample Podcasting 2.0 feeds. Last addition is November 2025. |
 
 ## Already archived
 
-Left as they are. Included so a later pass does not reopen them. The last 21 rows were archived
-on 2026-12-06.
+Left as they are. Included so a later pass does not reopen them. The rows from `sandbox` through
+`snikket-server` were archived on 2026-12-06, and the last six rows were archived the same day.
 
 | Repo | Last push before archive |
 | --- | --- |
@@ -125,3 +119,9 @@ on 2026-12-06.
 | [react-native-track-player](https://github.com/podverse/react-native-track-player) | 2023-04-16 |
 | [podverse-serverless](https://github.com/podverse/podverse-serverless) | 2023-12-17 |
 | [snikket-server](https://github.com/podverse/snikket-server) | 2022-04-05 |
+| [boostbox](https://github.com/podverse/boostbox) | 2026-02-20 |
+| [boilerplate](https://github.com/podverse/boilerplate) | 2026-05-25 |
+| [boilerplate-ansible](https://github.com/podverse/boilerplate-ansible) | 2026-03-19 |
+| [podcast-feed-parser](https://github.com/podverse/podcast-feed-parser) | 2023-10-20 |
+| [react-dropdown-select](https://github.com/podverse/react-dropdown-select) | 2022-12-14 |
+| [react-show-more-text](https://github.com/podverse/react-show-more-text) | 2022-04-20 |
