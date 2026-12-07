@@ -21,9 +21,11 @@ needs a matching parser change here:
   count as dirty.
 - `**Setup:** <command>` runs in that worktree once before its first agent. Repeat the line for
   another command.
-- `**Git:** push` means that prompt may commit and push its worktree branch without force, and
-  may use `gh pr view`, `pr diff`, `pr checks`, and `pr comment` on the pull request named in
-  the prompt, and `gh run view` for that pull request's checks. It still may not merge, approve, close, edit, push another branch, or publish.
+- `**Git:** push` is the plan permission when that prompt pushes or changes a protected
+  branch. Name the branch. A commit, a push, or a pull request on the worktree's
+  non-protected branch does not need the line. The line also allows `gh pr comment` on the
+  pull request named in the prompt, and `gh run view` for that pull request's checks. It
+  still may not merge, approve, close, edit, or publish.
 - `**Runner:** pause` directly under a heading means do not start that heading.
 - The next fenced block is the prompt. `Read and execute .llm/plans/active/...md` inside it lets
   the runner skip a prompt whose plan already moved to `completed/`.
@@ -36,6 +38,7 @@ that instruction to every prompt.
 - Keep it one dependency-light script. No build step.
 - Format with Prettier (`.prettierrc.json`: single quotes, 100 columns).
 - Pin `@cursor/sdk` to an exact version and update it deliberately; the SDK is in beta.
-- Do not run `git push` or create releases unless the operator asks in that message. Give
-  commands that paste into fish. A push of org-shared is `git push origin main`. There is no
-  feature branch and no pull request.
+- Commit, push, and open a pull request on a non-protected branch. `main` is protected.
+  Do not push it, and do not publish a release, unless the current message or the plan
+  names that step. A change is an issue, a worktree, and a pull request into org-shared
+  `main`.

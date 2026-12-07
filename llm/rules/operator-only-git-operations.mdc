@@ -1,45 +1,52 @@
 ---
-description: Git and gh write operations are operator-only; agents implement locally and give copy-paste commands.
+description: Agents commit, push, and open pull requests on non-protected branches. Protected branches stay with the operator unless the message or the plan names that change.
 alwaysApply: true
 ---
 
-# Operator-only Git and publish operations
+# Git writes
 
-Agents implement code and manifest changes locally. **Git operations are operator-only** — that includes both **`git`** and **`gh`**. Treat every `gh` command that creates, updates, or deletes remote repo state as a git write (same policy as `git push`).
+Agents commit, push, and open pull requests on non-protected branches. That does not need a
+separate ask in the message, and a plan does not grant it. A plan names a git permission only
+when the work pushes or changes a protected branch. Name that branch in the plan.
 
-## Agents must not run
+Protected branches are `develop`, `staging`, and `main`, including org-shared `main` and
+GitOps `main` (`k.podcastdj.com`, `metaboost.cc`), plus any other branch GitHub marks
+protected. Do not push, merge into, or otherwise change one unless the current message or
+the plan for this work says so.
 
-**`git` writes** (unless the user explicitly asked for that exact command in that message):
+## Agents run
 
-- `git commit`, `git push`, `git tag` / tag push, force push, remote branch delete
-- Merges, rebases, or checkouts that rewrite history for publish
+On a non-protected branch:
 
-**`gh` writes** (same rule — `gh` is a git operation here):
+- `git add` and `git commit`
+- `git push -u origin <branch>` the first time, then `git push origin <branch>`
+- `gh pr create` into `develop` when the repo has that branch, and into `main` when `main`
+  is the trunk
 
-- `gh pr create`, `gh pr merge`, `gh pr close`, `gh pr reopen`, `gh pr edit`
+`gh issue create` is the standing request for the issue that names the change. File it
+before the first edit of that change. Comment, close, and edit stay with the operator.
+
+Name the branch in every push. The refspec is that name, never `HEAD`. The pull request
+title includes the issue numbers when the work has them.
+
+## Agents do not run
+
+Unless the current message or the plan names that protected-branch change:
+
+- `git push` of `develop`, `staging`, or `main`, or of any other protected branch
+- A merge or rebase that updates a protected branch
+- `gh pr merge`
+
+These stay with the operator unless the current message asks for that command:
+
+- Force push, tag create, tag push, and remote branch delete
+- `gh pr close`, `gh pr reopen`, `gh pr edit`
 - `gh issue comment`, `gh issue close`, `gh issue edit`
-- `gh release create`, `gh api` calls that mutate refs, issues, or releases
-- Any `gh` subcommand that opens, merges, closes, or updates PRs/branches/tags/releases
+- `gh release create`, and any `gh api` call that mutates a release or a protected ref
+- Anything that triggers **Publish (staging)** or a release workflow
 
-`gh issue create` is not allowed unless a rule in this repo says so.
-
-Also prohibited without explicit user request: admin merges to protected branches (`staging`, `main`, `develop`) and anything that triggers **Publish (staging)** / release workflows.
-
-**Read-only is fine** when investigating: `git status`, `git diff`, `git log`, `gh pr view`, `gh issue view`, `gh run list`, read-only `gh api`.
-
-## Agents must do instead
-
-1. Leave changes in the working tree (or commit **only** when the user explicitly requested a commit).
-2. End with a fenced `bash` block of **exact `git` and `gh` commands for the operator** to review, commit, push, open PR, merge, and publish. The block must parse in fish (**fish-operator-commands**). Pass a one-line commit message as `git commit -m '...'`. Do not use `<<'EOF'`.
-3. Name the branch in every push. The first push of a new branch is `git push -u origin <branch>`.
-   A later push is `git push origin <branch>`. `<branch>` is the real name. The refspec is that
-   name, never `HEAD`, and the command always includes it.
-4. In org-shared, commit on `main` and the push is `git push origin main`. That repo does not
-   get a `<type>/<slug>` branch or a pull request. It has no `develop` branch.
-5. In every other repo, name the working branch per **branch-naming**. The pull request targets
-   `develop`. Say what to wait for after merge (CI, image publish). A push of `develop` in those
-   repos is only a ship step that already names that branch. The title includes the issue
-   numbers when the work has them.
+**Read-only is fine** when investigating: `git status`, `git diff`, `git log`, `gh pr view`,
+`gh issue view`, `gh run list`, read-only `gh api`.
 
 ## Pull request title
 
@@ -54,31 +61,22 @@ Show the play spinner while audio buffers (#621, #622)
 
 ## Merge conflicts
 
-Asking to resolve merge conflicts is not a request to commit. **abcmcfix** and **abcwtpr**
-are the exceptions below. Otherwise, edit the files, `git add` the resolved paths so Git no
-longer lists them as unmerged, and stop. Do not run `git commit`. Give the operator the
-commit command and wait for them to run it. Use the merge message Git prepared
-(`Merge remote-tracking branch 'origin/<branch>' into <branch>`), as a one-line
-`git commit -m '...'`.
+On a non-protected head branch, finish the resolution: `git add` the resolved paths, commit,
+and push that branch. Do not merge the pull request. Use the merge message Git prepared
+(`Merge remote-tracking branch 'origin/<branch>' into <branch>`).
 
-**abcmcfix** `<pull-request-url>` is the explicit request to fix merge conflicts on that
-pull request's head branch. The URL identifies the checkout. It authorizes merging the pull
-request's base into that branch, the merge commit, and `git push origin <branch>` with no
-force. That branch is not `develop`, `staging`, `main`, or the repository's default branch.
-Do not merge the pull request, and do not push any other branch.
+**abcmcfix** `<pull-request-url>` fixes merge conflicts on that pull request's head branch.
+The URL identifies the checkout. The head branch is not `develop`, `staging`, `main`, or the
+repository's default branch. Do not merge the pull request, and do not push any other branch.
 
-**abcwtpr** is the exception while that command is the active mode. The same request
-authorizes merging `origin/develop` into the feature branch, the merge commit, and
-`git push origin <branch>` with no force. That branch is not protected. Do not push
-`develop`, `staging`, or `main`, and do not merge the pull request.
+**abcwtpr** implements the plan in a new worktree and opens the pull request. The branch is
+not protected. Do not push `develop`, `staging`, or `main`, and do not merge the pull request.
 
-**abcrenovate** `<repo>` is the exception while that command is the active mode. It
-authorizes, for each Renovate pull request in the run: merging `origin/develop` into that
-`renovate/*` branch when it conflicts, the merge commit, any upgrade-completion commit,
-`git push origin <branch>` with no force, and `gh pr comment` on that pull request. It does
-not merge, approve, close, or edit the pull request. It does not push any other branch. It
-does not edit the Dependency Dashboard. That authorization applies only after the Renovate
-account check below.
+**abcrenovate** `<repo>` finishes open Renovate pull requests. For each one it may push that
+`renovate/*` branch with no force and run `gh pr comment` on that pull request. The comment
+is the part that still needs this command. It does not merge, approve, close, or edit the
+pull request. It does not push any other branch. It does not edit the Dependency Dashboard.
+That applies only after the Renovate account check below.
 
 ## Renovate account
 
@@ -103,13 +101,20 @@ account. A login that contains `renovate` is not either (`renovate`, `renovate-b
 `app/renovate-bot`). Stop on that pull request and tell the operator the login, id, and
 type you saw. Do not merge it and do not push to its branch.
 
+## Hand the operator a protected step
+
+When the next step pushes or changes a protected branch, or publishes, end with a fenced
+`bash` block of the exact commands. The block must parse in fish (**fish-operator-commands**).
+A push of `develop`, `staging`, or `main` is only a ship step that already names that branch.
+Say what to wait for after merge (CI, image publish, Argo CD).
+
 ## Why
 
-Protected branches and publish pipelines are operator-controlled. Agent-driven pushes and merges bypass review and can trigger unintended releases.
+A non-protected branch does not publish. Protected branches and publish pipelines stay
+operator-controlled so a push cannot ship past review.
 
 ## Related
 
-- User rule: commit only when explicitly requested
-- **branch-naming** — working branch names and the `develop` pull-request target
-- **github** skill — no agent merges, comments, or closes
-- **argocd-gitops-push** — operator pushes GitOps repos for cluster sync
+- **branch-naming** — working branch names and which branch the pull request targets
+- **github** skill — issue and pull request text
+- **argocd-gitops-push** — GitOps `main` updates after the pull request is merged

@@ -5,14 +5,12 @@ alwaysApply: true
 
 # Branch naming
 
-## Trunk repos
+## Every repo
 
-org-shared commits on `main`. The push is `git push origin main`. It has no `develop`
-branch and does not use a `<type>/<slug>` branch or a pull request. The local dev stack in
-`dev-env/` is part of this repo, and `main` is expected to work with the `develop` branches of
-podverse and metaboost.
-
-Every other repo uses the rules below.
+A change lands through a GitHub issue, a worktree, and a pull request. Do not commit on the
+trunk. org-shared has no `develop` branch. Its local dev stack in `dev-env/` is part of this
+repo, and the merged `main` is expected to work with the `develop` branches of podverse and
+metaboost.
 
 A branch name is `<type>/<slug>`.
 
@@ -23,8 +21,11 @@ Examples: `feature/add-podcast-chapters`, `fix/player-pause`, `llm/branch-naming
 
 The GitHub issue number goes in the commit message (`#379`). The slug leaves it out.
 
-In every repo except org-shared, the branch starts at
-`develop`. The pull request merges into `develop`. `develop`, `staging`, and `main` stay protected.
+The pull request targets `develop` when the repo has that branch. Podverse and MetaBoost
+target `develop`. org-shared and the GitOps repos (`k.podcastdj.com`, `metaboost.cc`) target
+`main`, because that is the branch those repos publish from. Argo CD reads GitOps `main`
+after the pull request is merged. Do not push `main` or `develop` to land the change.
+`develop`, `staging`, and `main` stay protected. org-shared `main` is protected on GitHub.
 
 ## Type
 
@@ -49,7 +50,7 @@ to `fix/<slug>` before the push and keep the slug. `hotfix/` is the urgent produ
 - `docs/development/llm/**`, and the LLM sections of `AGENTS.md`
 - `.llm/**`
 
-Shared guidance is committed on org-shared `main` and does not use this type.
+Shared guidance uses `llm/<slug>` and a pull request into org-shared `main`.
 
 When a path outside that list changes, use `feature/`, `fix/`, `chore/`, `docs/`, `hotfix/`,
 or `release/`.

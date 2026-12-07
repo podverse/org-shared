@@ -1,6 +1,6 @@
 ---
 name: abcwtpr
-description: Implement the plan this chat just wrote in a new sibling worktree, run the lint and build gate, commit, and open a pull request to develop. Use when the operator runs /abcwtpr or says abcwtpr.
+description: Implement the plan this chat just wrote in a new sibling worktree, run the lint and build gate, commit, and open a pull request. The base is develop, or main when the repo has no develop. Use when the operator runs /abcwtpr or says abcwtpr.
 ---
 
 # `abcwtpr`
@@ -11,14 +11,14 @@ description: Implement the plan this chat just wrote in a new sibling worktree, 
 There is no repo word. The plan this chat wrote identifies the checkout. If this chat has no
 single plan in one checkout, ask.
 
-`org-shared` is not this command. That repo commits on `main` and does not open a pull
-request.
+org-shared uses this command too. Its pull request targets `main`. The worktree is
+created from `origin/main`. Do not commit on `main`.
 
 ## What the operator is asking
 
 abc worktree PR. The plan in this chat is approved. Finish it in a new sibling worktree,
-run the lint and build gate, commit, push that branch, and open a pull request into
-`develop`.
+run the lint and build gate, commit, push that branch, and open a pull request. The base
+is `develop`, or `main` when the repo has no `develop`.
 
 Do this in the invoking chat. Do not start plan-runner, do not write a new plan set, and
 do not hand the operator prompts to paste. **abcplan** still plans and stops. This command
@@ -28,18 +28,20 @@ is the later permission to implement.
 
 Invoking `abcwtpr` authorizes, on the new branch only:
 
-- `git worktree add -b <branch> … develop`, then the submodule init and env setup below
+- `git worktree add -b <branch> …` from `develop`, or from `main` when the repo has no
+  `develop`, then the submodule init and env setup below
 - `git add` and `git commit` of this plan's changes
 - `git push -u origin <branch>` with the real branch name, no force
-- `gh pr create` with base `develop`
-- `gh issue create` when **plan-github-issue** already requires it, before the first product
-  edit. Comment and close stay with the operator.
-- When the operator asks to fix merge conflicts: merge `origin/develop` into this branch,
+- `gh pr create` with base `develop`, or `main` when the repo has no `develop`
+- `gh issue create` for the change, before the first edit. Comment and close stay with
+  the operator.
+- When the operator asks to fix merge conflicts: merge the pull request's base into this branch,
   commit that merge, and `git push origin <branch>` with no force. The branch this command
   created is not protected.
 
-**operator-only-git-operations** still blocks every other git write. Do not end with a paste
-of the commit and pull-request commands. Run them, then return the pull request URL.
+Run the commit, the push of this branch, and `gh pr create`. Do not paste those for the
+operator. Return the pull request URL. **operator-only-git-operations** still blocks a push
+or merge of the protected base.
 
 Still forbidden:
 
@@ -65,13 +67,15 @@ Follow **git-worktree-sibling**. The agent runs the commands.
    `docs/`, `hotfix/`, or `llm/`). One kebab-case slug. Do not ask the operator to name it.
 2. The directory is `<repo>_<branch_slug>` beside the primary checkout. Replace each `/`
    and each `-` in the branch name with `_`.
-3. From the primary checkout, create the worktree from `develop`. Leave the primary
-   checkout on its current branch.
+3. From the primary checkout, create the worktree from the trunk. That is `develop`, or
+   `main` when the repo has no `develop`. Leave the primary checkout on its current branch.
 
 ```bash
 git fetch origin develop
 git worktree add -b <type>/<slug> ../<repo>_<type>_<slug_underscored> develop
 ```
+
+org-shared uses `origin/main` in place of `develop` in those two commands.
 
 When that branch or directory already exists, stop and name the collision. Do not invent a
 second slug.
@@ -120,7 +124,7 @@ After the gate exits 0:
    of the commit.
 2. Commit on the new branch. The agent runs the commit.
 3. `git push -u origin <branch>` with the real branch name in the command.
-4. `gh pr create` with base `develop`. Title and body follow **github**. End the title with
+4. `gh pr create` with base `develop`, or `main` when the repo has no `develop`. Title and body follow **github**. End the title with
    the issue numbers from **operator-only-git-operations**: `(#621)` or `(#621, #622)`.
    Return the pull request URL.
 5. Stop there. Do not merge. Say what to wait for after merge when this repo's pipeline

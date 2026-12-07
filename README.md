@@ -1,7 +1,7 @@
 # org-shared
 
-Org-wide files shared by the organization's repos. It commits on `main` and does not use pull
-requests.
+Org-wide files shared by the organization's repos. Changes are pull requests into `main`.
+Do not commit on `main`.
 
 Licensed under the GNU Affero General Public License v3.0. See [LICENSE](LICENSE).
 

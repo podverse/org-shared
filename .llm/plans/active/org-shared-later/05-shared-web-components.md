@@ -34,7 +34,7 @@ MetaBoost). Re-run the inventory before a later plan adds one of them.
 
 | File | Repo | Branch |
 | --- | --- | --- |
-| [01-package.md](05-shared-web-components/01-package.md) | org-shared | `main` |
+| [01-package.md](05-shared-web-components/01-package.md) | org-shared | `feature/org-react-web` |
 | [02-podverse-adopt.md](05-shared-web-components/02-podverse-adopt.md) | podverse | `feature/org-react-web` |
 | [03-metaboost-adopt.md](05-shared-web-components/03-metaboost-adopt.md) | metaboost | `feature/org-react-web` |
 
@@ -43,7 +43,8 @@ are independent after `01` is on npm.
 
 ## Clean branches
 
-org-shared commits on `main` and the push is `git push origin main`. No pull request.
+org-shared uses a worktree on `feature/org-react-web` and a pull request into `main`.
+Do not commit on `main`.
 
 Podverse and MetaBoost each get one worktree from `origin/develop` and one pull request
 into `develop`. Do not edit the primary checkout of either repo. The implementing agent

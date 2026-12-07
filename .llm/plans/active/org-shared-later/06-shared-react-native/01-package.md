@@ -1,10 +1,11 @@
 # 01 — `@podverse/org-react-native`
 
-org-shared only. Commit on `main`. Push `git push origin main`. No pull request.
+org-shared only. Worktree on `feature/org-react-native`, pull request into `main`. Do
+not commit on `main`. Do not push `main`.
 
 Start only after the operator opens the gate in
 [06-shared-react-native.md](../06-shared-react-native.md). Do not edit Podverse or
-MetaBoost. Do not publish the npm tag in this plan. After `main` is pushed, give the
+MetaBoost. Do not publish the npm tag in this plan. After the pull request is merged, give the
 operator the release commands and stop.
 
 ## Package
@@ -119,10 +120,11 @@ The guide covers:
 ## Done when
 
 `packages/react-native` builds and its tests pass locally. The skill section and
-`docs/react-native-app.md` are in the same commit. `main` is pushed. The operator has
+`docs/react-native-app.md` are in the same commit. The pull request into `main` is open. The operator has
 the release commands below and the tag is not pushed.
 
-Operator, from the **Org Shared Root** tab, after reviewing `main`:
+Operator, from the **Org Shared Root** tab, after the pull request is merged. The release
+script may commit on `main` and this push is that ship step:
 
 ```bash
 ./scripts/publish/release-react-native.sh 0.1.0
