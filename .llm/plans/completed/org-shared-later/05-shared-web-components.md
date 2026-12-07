@@ -1,14 +1,15 @@
 # 05 — Shared web components
 
+Shipped. `@podverse/org-react-web@0.1.0` is on npm. Podverse pull request 638 and
+MetaBoost pull request 131 are on `develop`.
+
 Detailed plan for `@podverse/org-react-web`. The operator opened the gate on 2026-12-06.
-`01` is the package step. Do not start `02` or `03` until `@podverse/org-react-web@0.1.0`
-is on npm.
+`01` published the package. `02` and `03` adopted it. Do not republish `0.1.0`.
 
 ## Gate
 
-The operator opened this gate on 2026-12-06. `01` is the package step. `02` and `03`
-wait until `@podverse/org-react-web@0.1.0` is on the npm registry. Do not republish a
-version that is already there.
+The operator opened this gate on 2026-12-06. `01` published the package. `02` and `03`
+adopted `@podverse/org-react-web@0.1.0`. Do not republish a version that is already there.
 
 ## What this set changes
 
@@ -141,5 +142,4 @@ the Podverse file. `@metaboost/ui` `Button` keeps its default `secondary` and
 ## Done when
 
 The detailed plan is on org-shared `main`. The operator opened the gate on 2026-12-06.
-`01` publishes the package. `02` and `03` wait until `@podverse/org-react-web@0.1.0` is
-on npm.
+`01` published `@podverse/org-react-web@0.1.0`. `02` and `03` are on `develop`.
