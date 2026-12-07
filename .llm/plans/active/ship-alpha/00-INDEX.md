@@ -19,28 +19,27 @@ Beta and production are not stood up. Do not promote `main`, run
 ## What is already on develop
 
 Both products record `org-shared` (not `llm-guidance`). The shared corpus lives in
-`org-shared/dev-env`. `@podverse/org-tokens@0.1.0` is on npm. Podverse is pinned at
-`5.6.0-staging.25`. MetaBoost is pinned at `0.1.16-staging.2`. Root versions are
-`5.6.0` and `0.1.16`.
+`org-shared/dev-env`. `@podverse/org-tokens@0.1.0` is on npm. Podverse alpha is
+pinned at `5.6.0-staging.26`. MetaBoost alpha is pinned at `0.1.16-staging.4`.
+Root versions are `5.6.0` and `0.1.16`.
 
 Image Dockerfiles do not copy `org-shared`. The token CSS path is a relative
 `node_modules/@podverse/org-tokens/...` path, and both lockfiles hoist that package
-to the repo root. CI `validate` builds the apps. **Publish (staging)** builds the
-images. Neither has run on this `develop`.
+to the repo root. **Publish (staging)** has already built both image sets. Do not
+publish either product again for this set.
 
 ## Order
 
 | Plan | File | Wait for |
 | --- | --- | --- |
-| 01 | `01-podverse-release-notes.md` | nothing |
-| 02 | `02-metaboost-release-notes.md` | nothing |
+| 01 | completed: `../../completed/ship-alpha/01-podverse-release-notes.md` | nothing |
+| 02 | completed: `../../completed/ship-alpha/02-metaboost-release-notes.md` | nothing |
 | 03 | completed: `../../completed/ship-alpha/03-pr-labeler.md` | nothing |
-| 04 | `04-podverse-alpha.md` | 01 merged to `develop` |
-| 05 | `05-metaboost-alpha.md` | 02 merged to `develop` |
+| 04 | completed: `../../completed/ship-alpha/04-podverse-alpha.md` | 01 merged to `develop` |
+| 05 | completed: `../../completed/ship-alpha/05-metaboost-alpha.md` | 02 merged to `develop` |
 | 06 | `06-podverse-stores.md` | 01 merged to `develop` |
 
-01, 02, and 03 can run at the same time. 04 and 06 can run at the same time after
-01. 05 does not wait for Podverse.
+01 through 05 are done. 06 is the remaining prompt. It can start now.
 
 ## Before the first prompt
 
