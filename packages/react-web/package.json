@@ -4,6 +4,11 @@
   "description": "Shared presentational React components for web",
   "type": "module",
   "license": "AGPL-3.0-only",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/podverse/org-shared.git",
+    "directory": "packages/react-web"
+  },
   "engines": {
     "node": ">=24"
   },
