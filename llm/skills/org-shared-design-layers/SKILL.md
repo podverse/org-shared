@@ -3,7 +3,7 @@ name: org-shared-design-layers
 description: >-
   Use when a component might move to @podverse/org-react-web, or when theme
   runtime or a primitive might move to @podverse/org-react-native.
-version: 1.1.0
+version: 1.2.0
 ---
 
 # org-shared-design-layers
@@ -45,6 +45,10 @@ Podverse switching to a package component is a separate change with its own issu
 because it can change what a Podverse user sees.
 
 Do not add a dependency that would fail Podverse's free-software Android scan.
+
+Pure helpers live on `@podverse/org-react-native/core` and do not import React Native.
+Node tests import that entry. The package root also exports the components, so it does
+import React Native.
 
 ## Publish
 
