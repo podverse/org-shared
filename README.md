@@ -14,6 +14,7 @@ Licensed under the GNU Affero General Public License v3.0. See [LICENSE](LICENSE
 - Shared terminal tabs and the workspace file
 - [`@podverse/org-tokens`](packages/tokens/README.md) under `packages/`
 - [`@podverse/org-react-web`](packages/react-web/PACKAGES-REACT-WEB.md) under `packages/`
+- [`@podverse/org-react-native`](docs/react-native-app.md) under `packages/`
 - [LLM guidance](llm/README.md) under `llm/`
 - [Agent tools](agent-tools/README.md) under `agent-tools/`
 - [Local dev stack](dev-env/README.md) under `dev-env/` (shared Podverse and MetaBoost corpus)

@@ -1,0 +1,49 @@
+{
+  "name": "@podverse/org-react-native",
+  "version": "0.1.0",
+  "description": "Shared theme runtime and presentational React Native components",
+  "type": "module",
+  "sideEffects": false,
+  "license": "AGPL-3.0-only",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/podverse/org-shared.git",
+    "directory": "packages/react-native"
+  },
+  "engines": {
+    "node": ">=24"
+  },
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "publishConfig": {
+    "access": "public"
+  },
+  "scripts": {
+    "build": "npm run build -w @podverse/org-tokens && tsc -p tsconfig.json",
+    "test": "npm run build -w @podverse/org-tokens && vitest run",
+    "type-check": "npm run build -w @podverse/org-tokens && tsc -p tsconfig.json --noEmit"
+  },
+  "dependencies": {
+    "@podverse/org-tokens": "^0.1.0"
+  },
+  "peerDependencies": {
+    "react": "^19.3.1",
+    "react-native": "^0.88.1"
+  },
+  "devDependencies": {
+    "@types/react": "^19.3.0",
+    "react": "^19.3.1",
+    "react-native": "^0.88.1",
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.2"
+  }
+}

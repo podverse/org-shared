@@ -3,6 +3,7 @@ import { test } from 'node:test';
 
 import {
   bumpPatch,
+  coerceNpmVersion,
   isPublishChange,
   planReleases,
   satisfiesRange,
@@ -42,6 +43,26 @@ test('a patch publishes one step above npm, including when package.json is behin
   const unchanged = planReleases([pkg()]);
   assert.equal(unchanged.ok, true);
   assert.deepEqual(unchanged.releases, []);
+});
+
+test('a 0.0.0 placeholder reserves the name and is not a release', () => {
+  assert.deepEqual(coerceNpmVersion('0.0.0-stage'), { known: true, version: null });
+  assert.deepEqual(coerceNpmVersion('0.1.0'), { known: true, version: '0.1.0' });
+  assert.deepEqual(coerceNpmVersion('1.2.3-rc.1'), { known: false, version: null });
+
+  const initial = planReleases([
+    pkg({
+      name: '@podverse/org-react-native',
+      dir: 'react-native',
+      version: '0.1.0',
+      npmVersion: null,
+      baseVersion: null,
+      changed: true,
+    }),
+  ]);
+  assert.equal(initial.ok, true);
+  assert.equal(initial.releases[0].version, '0.1.0');
+  assert.equal(initial.releases[0].reason, 'initial');
 });
 
 test('a version set above npm publishes as written, and a version that is not does not', () => {
