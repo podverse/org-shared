@@ -1,5 +1,7 @@
 # 03 — MetaBoost adopts `@podverse/org-react-web`
 
+Shipped on `develop` in pull request 131.
+
 MetaBoost only. One worktree from `origin/develop`, one pull request into `develop`.
 Do not edit the primary MetaBoost checkout.
 

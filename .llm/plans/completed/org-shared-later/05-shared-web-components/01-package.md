@@ -1,5 +1,7 @@
 # 01 — `@podverse/org-react-web`
 
+Shipped. `@podverse/org-react-web@0.1.0` is on npm.
+
 org-shared only. Worktree on `feature/org-react-web`, pull request into `main`. Do not
 commit on `main`. Do not push `main`.
 

@@ -1,12 +1,12 @@
 # Org-shared later
 
-Plans 01 through 04 are done. The operator opened the plan 05 gate on 2026-12-06.
-The package step is `feature/org-react-web`. Podverse and MetaBoost adoption wait
-until `@podverse/org-react-web@0.1.0` is on npm. Prompt 06 stays cleared for its
-package step and is not this change. Prompt 07 stays gated.
+Plans 01 through 05 are done. `@podverse/org-react-web@0.1.0` is on npm, and Podverse
+and MetaBoost both render Divider, LoadingSpinner, and the shared button variants from
+it. Plan 05 lives under `.llm/plans/completed/org-shared-later/`. Prompt 06 stays
+cleared for its package step and is not implemented. Prompt 07 stays gated.
 
-- Shared web components (05) are cleared. The package step is `feature/org-react-web`.
-  Podverse and MetaBoost adoption wait until `0.1.0` is on npm.
+- Shared web components (05) are done. The package is `@podverse/org-react-web@0.1.0`.
+  Podverse and MetaBoost adopted it.
 - Shared React Native (06) is cleared. A second mobile app is not planned.
   Publish `@podverse/org-react-native` now so a future app can adopt it. Do not
   create that app. Podverse adoption waits until `0.1.0` is on npm.
@@ -22,8 +22,8 @@ is in `.llm/plans/completed/org-shared-now/00-INDEX.md`.
 
 Podverse adopts `@podverse/org-tokens`. Consumers swap the `llm-guidance` submodule for
 `org-shared` and point their plan-runner scripts at `org-shared/agent-tools`. The shared
-dev stack lives in this repo at `dev-env/`. Plan 05's gate opened on 2026-12-06. Plan 06's
-package step is cleared above. Plan 07 stays gated.
+dev stack lives in this repo at `dev-env/`. Plan 05 is done and lives under
+`completed/`. Plan 06's package step is cleared above. Plan 07 stays gated.
 
 ## Phase order
 
@@ -33,15 +33,15 @@ package step is cleared above. Plan 07 stays gated.
 | 02   | `02-point-consumers-at-agent-tools.md` (completed/) | 01 merged, `org-shared-now` plan 07 on `main`   |
 | 03   | `03-podverse-adopt-tokens.md` (completed/) | gate open, 01 merged, package on npm            |
 | 04   | completed                               | 01 merged, integration branch merged, 03 clean  |
-| 05   | `05-shared-web-components.md`           | Gate opened 2026-12-06. Package step on `feature/org-react-web`. Adoption waits for npm `0.1.0` |
+| 05   | `05-shared-web-components.md` (completed/) | `@podverse/org-react-web@0.1.0` is on npm. Both products adopted it |
 | 06   | `06-shared-react-native.md`             | Package step cleared. Not the react-web change |
 | 07   | `07-org-constants.md`                   | Stays gated until two repos copy the same value |
 
 Plan 01 is first so later Podverse edits land on the `org-shared` submodule. The history import
 already happened in `org-shared-now` plan 06. Plan 03 rewrote Podverse manifests and both
-lockfiles. Plan 05's gate opened on 2026-12-06. Its package step is `feature/org-react-web`.
-Adoption stays in `active/` until `0.1.0` is on npm. Plan 06's package step is cleared
-above and is not this change. Plan 07 stays gated. Do not publish an empty constants package.
+lockfiles. Plan 05 is done. `@podverse/org-react-web@0.1.0` is on npm and both products
+adopted it. The files are under `completed/`. Plan 06's package step is cleared above and
+is not implemented. Plan 07 stays gated. Do not publish an empty constants package.
 
 ## Clean branches
 
@@ -100,10 +100,10 @@ gh pr create --repo podverse/<repo> --base develop --head <branch> --title 'Shor
 
 org-shared uses the same commit, push, and pull request, with `--base main`.
 
-Plans 05, 06, and 07 name the branch, the worktree path, and the pull request for each
+Plans 06 and 07 name the branch, the worktree path, and the pull request for each
 repo they edit. The implementing agent commits, pushes, and opens the pull request. It
-does not merge. Plan 05's files stay in `active/` until adoption is done. Plan 06's
-package step is cleared above and is not this change. Plan 07 stays gated.
+does not merge. Plan 05 is in `completed/`. Plan 06's package step is cleared above
+and is not implemented. Plan 07 stays gated.
 
 ## Rules for every plan in this set
 

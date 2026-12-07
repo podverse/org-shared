@@ -1,5 +1,7 @@
 # 02 — Podverse adopts `@podverse/org-react-web`
 
+Shipped on `develop` in pull request 638.
+
 Podverse only. One worktree from `origin/develop`, one pull request into `develop`.
 Do not edit the primary Podverse checkout.
 

@@ -1,11 +1,11 @@
 # Org-shared later: copy-paste prompts
 
-Plans 01 through 04 are done. The operator opened the plan 05 gate on 2026-12-06.
-The package step is `feature/org-react-web`. Podverse and MetaBoost adoption wait
-until `@podverse/org-react-web@0.1.0` is on npm. Prompt 06 stays cleared for its
-package step and is not this change. Prompt 07 stays gated.
+Plans 01 through 05 are done. `@podverse/org-react-web@0.1.0` is on npm, and both
+products adopted it. The plan files are under `.llm/plans/completed/org-shared-later/`.
+Prompt 06 stays cleared for its package step and is not implemented. Prompt 07 stays
+gated.
 
-- Shared web components (05) are cleared. Do not start 02 or 03 until npm shows `0.1.0`.
+- Shared web components (05) are done.
 - Shared React Native (06) is cleared. A second mobile app is not planned.
   Publish `@podverse/org-react-native` now so a future app can adopt it. Do not
   create that app. Podverse adoption waits until `0.1.0` is on npm.
@@ -23,7 +23,7 @@ worktree from `origin/develop`, one branch and one pull request per repo. The pr
 | 02     | 02   | Cursor Grok 4.7 | extra high | Plan-runner paths in both monorepos      |
 | 03     | 03   | Cursor Grok 4.7 | extra high | Web, mobile, i18n, and package removal   |
 | 04     | 04   | Cursor Grok 4.7 | extra high | Repo rename and env names                |
-| 05     | 05   | Cursor Grok 4.7 | extra high | Gate opened 2026-12-06. Package step on feature/org-react-web |
+| 05     | 05   | Cursor Grok 4.7 | extra high | Done. Package 0.1.0 is on npm and both products adopted it |
 | 06     | 06   | Cursor Grok 4.7 | extra high | Package step cleared. Not this change |
 | 07     | 07   | Cursor Grok 4.7 | extra high | Detailed plan written; implementation gated |
 
@@ -84,7 +84,7 @@ Before pasting: plan 03 and `org-shared-now` plan 05 are merged.
 **Cursor model:** Cursor Grok 4.7 · **Reasoning:** extra high
 
 ```text
-Read .llm/plans/active/org-shared-later/05-shared-web-components.md from the org-shared checkout.
+Read .llm/plans/completed/org-shared-later/05-shared-web-components.md from the org-shared checkout.
 
 This is a future plan. Write the detailed plan it describes in its place. That plan follows Clean branches: one worktree from origin/develop and one pull request into develop per repo, and the implementing agent commits, pushes, and merges. Open a pull request into org-shared main for the detailed plan. Do not commit on main. Do not implement the work it describes.
 ```
