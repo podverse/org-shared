@@ -1,9 +1,9 @@
 ---
 name: org-shared-design-layers
 description: >-
-  Use when a component that both products render, and that might move to
-  @podverse/org-react-web.
-version: 1.0.0
+  Use when a component might move to @podverse/org-react-web, or when theme
+  runtime or a primitive might move to @podverse/org-react-native.
+version: 1.1.0
 ---
 
 # org-shared-design-layers
@@ -11,6 +11,8 @@ version: 1.0.0
 ## When to use
 
 A component that both products render, and that might move to `@podverse/org-react-web`.
+
+Theme runtime or a primitive that might move to `@podverse/org-react-native`.
 
 ## Before moving a component
 
@@ -24,6 +26,25 @@ A component that both products render, and that might move to `@podverse/org-rea
    component for the shared variants.
 5. Moving a component between `apps/web` and `apps/management-web` inside one product
    still follows `ui-component-promotion`. That skill does not promote into org-shared.
+
+## React Native
+
+Move theme runtime into `@podverse/org-react-native` only when it has no product
+pref, navigation, or layout constants.
+
+Keep Podverse screen gutters, chrome, and the dark screen exception in the app,
+applied with `extendTheme`.
+
+A component belongs here when the next mobile app needs it on its own screens, it
+mirrors the `@podverse/org-react-web` component of the same name, it reads only the
+package theme, and every string is a prop. Neither app has to render it first.
+
+Add variants and props when an app needs them, not ahead of time.
+
+Podverse switching to a package component is a separate change with its own issue,
+because it can change what a Podverse user sees.
+
+Do not add a dependency that would fail Podverse's free-software Android scan.
 
 ## Publish
 

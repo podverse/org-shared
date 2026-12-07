@@ -11,6 +11,14 @@ export function isSemver(version) {
   return semverPattern.test(version);
 }
 
+// A 0.0.0 prerelease reserves the npm name. It is not a release.
+export function coerceNpmVersion(version) {
+  if (typeof version !== 'string') return { known: false, version: null };
+  if (isSemver(version)) return { known: true, version };
+  if (version.startsWith('0.0.0-')) return { known: true, version: null };
+  return { known: false, version: null };
+}
+
 function parts(version) {
   return version.split('.').map((part) => Number(part));
 }
@@ -204,10 +212,11 @@ function npmLatest(name) {
       stdio: ['ignore', 'pipe', 'pipe'],
     });
     const parsed = JSON.parse(out);
-    if (typeof parsed !== 'string' || !isSemver(parsed)) {
+    const coerced = coerceNpmVersion(parsed);
+    if (!coerced.known) {
       throw new Error(`npm view ${name} returned ${out.trim()}.`);
     }
-    return parsed;
+    return coerced.version;
   } catch (error) {
     const status =
       typeof error === 'object' && error !== null && 'status' in error ? error.status : undefined;
