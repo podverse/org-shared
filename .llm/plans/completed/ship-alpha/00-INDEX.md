@@ -32,14 +32,14 @@ publish either product again for this set.
 
 | Plan | File | Wait for |
 | --- | --- | --- |
-| 01 | completed: `../../completed/ship-alpha/01-podverse-release-notes.md` | nothing |
-| 02 | completed: `../../completed/ship-alpha/02-metaboost-release-notes.md` | nothing |
-| 03 | completed: `../../completed/ship-alpha/03-pr-labeler.md` | nothing |
-| 04 | completed: `../../completed/ship-alpha/04-podverse-alpha.md` | 01 merged to `develop` |
-| 05 | completed: `../../completed/ship-alpha/05-metaboost-alpha.md` | 02 merged to `develop` |
-| 06 | `06-podverse-stores.md` | 01 merged to `develop` |
+| 01 | completed: `01-podverse-release-notes.md` | nothing |
+| 02 | completed: `02-metaboost-release-notes.md` | nothing |
+| 03 | completed: `03-pr-labeler.md` | nothing |
+| 04 | completed: `04-podverse-alpha.md` | 01 merged to `develop` |
+| 05 | completed: `05-metaboost-alpha.md` | 02 merged to `develop` |
+| 06 | completed: `06-podverse-stores.md` | 01 merged to `develop` |
 
-01 through 05 are done. 06 is the remaining prompt. It can start now.
+The set is done. Podverse Next iOS build 28 and Android versionCode 14 are both commit `818345cd5`. Android is an internal draft. It is not rolled out.
 
 ## Before the first prompt
 

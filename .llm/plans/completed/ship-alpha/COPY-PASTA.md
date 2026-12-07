@@ -1,7 +1,6 @@
 # Ship alpha: copy-paste prompts
 
-01, 02, 03, 04, and 05 are done. Paste the remaining prompt into a new agent
-window.
+The set is done. Do not paste these prompts.
 
 **Cursor model:** Cursor Grok 4.7 · **Reasoning:** extra high
 
@@ -44,6 +43,8 @@ Read and execute .llm/plans/active/ship-alpha/05-metaboost-alpha.md from the org
 
 Follow that file and 00-INDEX.md in the same directory. Plan 02 must already be on origin/develop.
 ```
+
+06 is done. iOS build `35510558-6d0b-47d5-bdbb-3f7d89f07e30` (build 28) is submitted to TestFlight. Android build `2fbdd9c2-dd5c-4ff6-b004-5627f7c3b07f` (versionCode 14) is an internal Play draft. Both are commit `818345cd5`. The file is `.llm/plans/completed/ship-alpha/06-podverse-stores.md`.
 
 ```text
 Read and execute .llm/plans/active/ship-alpha/06-podverse-stores.md from the org-shared checkout.
