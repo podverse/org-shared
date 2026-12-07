@@ -93,7 +93,7 @@ This plan only adds the skill in org-shared. Commit the skill with the package.
 `llm/skills/org-shared-design-layers/`. `main` is pushed. The operator has the release
 commands below and the tag is not pushed.
 
-Operator, from the **Org Shared** tab, after reviewing `main`:
+Operator, from the **Org Shared Root** tab, after reviewing `main`:
 
 ```bash
 ./scripts/publish/release-react-web.sh 0.1.0

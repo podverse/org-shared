@@ -2,9 +2,23 @@
   "autorun": false,
   "terminals": [
     {
-      "name": "Org Shared",
-      "description": "Org-shared repo: git, docs, packages, and LLM guidance. From dev-env/: leave running make serve; one-shots make check, make up, make seed, make status, make down (another shell while serve is up). From agent-tools/plan-runner: npm install, then node run-plan-set.mjs.",
+      "name": "Org Shared Root",
+      "description": "One-shots from the repo root: git, docs, packages, and LLM guidance. Plan runner from agent-tools/plan-runner: npm install, then node run-plan-set.mjs.",
       "cwd": ".",
+      "open": true,
+      "command": "clear"
+    },
+    {
+      "name": "Org Shared Dev Env",
+      "description": "One-shots from dev-env/: make check, make install, make up, make seed, make status, make down, make test. Leave make serve in Org Shared Dev Env Serve.",
+      "cwd": "dev-env",
+      "open": true,
+      "command": "clear"
+    },
+    {
+      "name": "Org Shared Dev Env Serve",
+      "description": "Leave running: make serve (feeds and the stand-in directory on :4300). One-shots stay in Org Shared Dev Env.",
+      "cwd": "dev-env",
       "open": true,
       "command": "clear"
     },

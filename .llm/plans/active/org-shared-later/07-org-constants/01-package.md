@@ -49,7 +49,7 @@ Do not run either script. Do not push a tag.
 `packages/constants` builds and its test passes locally. `main` is pushed. The operator
 has the release commands below and the tag is not pushed.
 
-Operator, from the **Org Shared** tab, after reviewing `main`:
+Operator, from the **Org Shared Root** tab, after reviewing `main`:
 
 ```bash
 ./scripts/publish/release-constants.sh 0.1.0

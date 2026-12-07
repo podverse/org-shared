@@ -122,7 +122,7 @@ The guide covers:
 `docs/react-native-app.md` are in the same commit. `main` is pushed. The operator has
 the release commands below and the tag is not pushed.
 
-Operator, from the **Org Shared** tab, after reviewing `main`:
+Operator, from the **Org Shared Root** tab, after reviewing `main`:
 
 ```bash
 ./scripts/publish/release-react-native.sh 0.1.0
