@@ -64,5 +64,10 @@ resolver for this package.
 
 ## Tests
 
+Import pure helpers from `@podverse/org-react-native/core` in Node tests. That entry
+is `createStyles`, column counts, typography, spacing, radii, and the light-theme
+check. It does not import React Native. The package root does, because `Button`,
+`Divider`, and `LoadingSpinner` do. Node cannot parse React Native's source.
+
 E2E stays in the app. Podverse uses Maestro under `apps/mobile/e2e/`. Do not put flows
 in org-shared.
