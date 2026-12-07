@@ -37,7 +37,7 @@ minor or major. CI publishes that version, or the next patch, and pushes the tag
 not commit the patch bump. Agents never publish. See `org-packages-release`.
 
 When an agent changes a package, that agent runs the package's own build and tests.
-`node --test scripts/publish/test/` checks the release plan.
+`node --test scripts/publish/test/*.test.mjs` checks the release plan.
 
 ## Operator commands
 

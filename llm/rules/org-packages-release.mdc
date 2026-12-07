@@ -1,5 +1,5 @@
 ---
-description: Org packages publish when a pull request merges into main. Leave version unchanged for a patch. Consumers pin an exact version. Use when changing a package under packages/ or a dependency on @podverse/org-*.
+description: Org packages publish when a pull request merges into main. Leave version unchanged for a patch. Consumers use a caret range. Use when changing a package under packages/ or a dependency on @podverse/org-*.
 alwaysApply: true
 ---
 
@@ -20,11 +20,19 @@ that version. That edit publishes the dependent package too.
 
 Do not tag, and do not run `npm publish`.
 
+## New package
+
+Every `package.json` under `packages/` has `publishConfig.access` `public` and a
+`repository` with `"url": "git+https://github.com/podverse/org-shared.git"` and
+`directory` set to its folder. npm checks provenance against that URL.
+
+The publish job has no npm token. Before the pull request that adds a package merges,
+the operator registers the package on npm with `publish-org-packages.yml` as its
+trusted publisher.
+
 ## Consumers
 
-Podverse and MetaBoost depend on an exact version of each `@podverse/org-*` package,
-with no caret or tilde. Both products stay on the same version of each package.
-
-They move on the grouped Renovate pull request for `@podverse/org-*`, or on a
-product pull request that bumps the pin after the org-shared publish has finished.
-A `file:` link into this repo is not a release.
+Podverse and MetaBoost depend on each `@podverse/org-*` package with a caret range
+(`^0.1.0`). A minor or major outside that range moves on the grouped Renovate pull
+request for `@podverse/org-*`, or on a product pull request that raises the range after
+the org-shared publish has finished. A `file:` link into this repo is not a release.
