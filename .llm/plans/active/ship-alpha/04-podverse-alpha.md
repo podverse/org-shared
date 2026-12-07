@@ -45,7 +45,9 @@ on the real run.
 
 When the script prints one tag `5.6.0-staging.N`, pin `k.podcastdj.com` `main`
 the way **abcdeployrun** describes. Replace `5.6.0-staging.25` everywhere that
-skill lists. Leave Postgres, Valkey, and ActiveMQ tags. Run both contract
+skill lists. Leave Postgres, Valkey, and ActiveMQ tags. The database server
+is already `19.0`. Do not move the ops `18.3` client pin, the Valkey pin, or
+the Artemis pin in this commit. Those are `../alpha-runtime-images.md`. Run both contract
 scripts. Commit only the pin. `git push origin main`. No force.
 
 Then the kubectl waits and the public URL checks in **abcdeploysteps** podverse

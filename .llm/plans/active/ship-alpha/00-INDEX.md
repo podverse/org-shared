@@ -77,3 +77,10 @@ Plan 06 does not run EAS from the agent shell. The commands prompt in the termin
 - `make link` and `make local_env_setup`. Local corpus only. Not required to ship.
 - Closing issue 614, archiving `podverse/agent-tools`, and removing old worktrees.
 - F-Droid and other Android stores.
+- MetaBoost Postgres 19. The base image is `postgres:19.0`. Alpha data is still a Postgres
+  18 cluster, so plan 05 leaves the db overlay at `18.3`. The upgrade is Phase 3 of
+  `metaboost/.llm/plans/active/metaboost-alpha-deploy-catchup.md`. Do not set that `newTag`
+  to `19.0` from this set.
+- Podverse's database server is already `postgres:19.0` (upgraded 2026-12-04). Plan 04
+  leaves the other third-party tags. The ones still older than the base are listed in
+  `../alpha-runtime-images.md`.
