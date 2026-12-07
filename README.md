@@ -24,8 +24,8 @@ A package under `packages/` publishes when a pull request merges into `main`. Le
 `version` unchanged for a patch. Set `version` above the version on npm for a minor or
 major. CI tags `org-<package>-vX.Y.Z` and publishes. It does not commit the patch bump.
 
-Podverse and MetaBoost depend on an exact version. They move on the grouped Renovate
-pull request for `@podverse/org-*`.
+Podverse and MetaBoost depend on a caret range. A minor or major moves on the grouped
+Renovate pull request for `@podverse/org-*`.
 
 ## Plans
 

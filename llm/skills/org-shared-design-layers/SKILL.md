@@ -29,7 +29,7 @@ A component that both products render, and that might move to `@podverse/org-rea
 
 Merging the pull request publishes the package. Leave `version` unchanged for a patch.
 Raise it for a minor or major, above the version on npm, and update workspace
-dependency ranges in that same pull request. Consumers pin the exact version. See
+dependency ranges in that same pull request. Consumers use a caret range. See
 `org-packages-release`.
 
 ## Related
