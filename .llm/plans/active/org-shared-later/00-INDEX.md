@@ -1,14 +1,13 @@
-# Org-shared later: wait for the Podverse Renovate queue
+# Org-shared later
 
-Do not run any plan in this directory yet.
+Plans 01 through 04 are done. Prompts 05, 06, and 07 only wrote the detailed plans. Those
+three stay in `active/` and stay gated.
 
-The gate is `PV_ROOT/podverse/.llm/plans/active/renovate-pr-order.md`. Start this set when that
-file is gone, or when its Order section has no items. That file is the open Renovate queue.
-While it has items, merging this set collides with those pull requests: package manifests, both
-lockfiles, and the guidance checkout those worktrees use.
+- Shared web components (05) stay gated until both products have shipped one.
+- Shared React Native (06) stays gated until a second mobile app is planned.
+- Org constants (07) stay gated until two repos copy the same value.
 
-`org-shared-now` plan 01 moves this directory into the org-shared repo. Run these prompts from
-that checkout after the move. The relative path stays `.llm/plans/active/org-shared-later/`.
+This directory stays at `.llm/plans/active/org-shared-later/` in the org-shared checkout.
 
 Background that does not change (naming, which repos are in scope, label and token decisions)
 is in `.llm/plans/completed/org-shared-now/00-INDEX.md`.
@@ -32,9 +31,9 @@ dev stack lives in this repo at `dev-env/`. Plans 05, 06, and 07 are written and
 | 07   | `07-org-constants.md`                   | Detailed plan written. Implement only after its gate opens |
 
 Plan 01 is first so later Podverse edits land on the `org-shared` submodule. The history import
-already happened in `org-shared-now` plan 06. Plan 03 rewrites Podverse manifests and both
-lockfiles, so it stays behind the gate even though plan 01 does not touch those files. Plans 05, 06, and 07 have detailed plans. Do not implement any of them until the gate
-in that file is open.
+already happened in `org-shared-now` plan 06. Plan 03 rewrote Podverse manifests and both
+lockfiles. Plans 05, 06, and 07 have detailed plans. They stay in `active/` and stay gated,
+as the preamble says. Do not implement them.
 
 ## Clean branches
 

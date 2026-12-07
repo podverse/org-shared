@@ -1,14 +1,16 @@
 # Org-shared later: copy-paste prompts
 
-Do not paste any prompt from this file yet.
+Plans 01 through 04 are done. Prompts 05, 06, and 07 only wrote the detailed plans. Those
+three stay in `active/` and stay gated.
 
-Start only when `podverse/.llm/plans/active/renovate-pr-order.md` is gone, or its Order section
-has no items. `org-shared-now` is finished.
+- Shared web components (05) stay gated until both products have shipped one.
+- Shared React Native (06) stays gated until a second mobile app is planned.
+- Org constants (07) stay gated until two repos copy the same value.
 
-These prompts run from the org-shared checkout. `org-shared-now` plan 01 moves this directory
-there. The path `.llm/plans/active/org-shared-later/` stays the same. Podverse and MetaBoost
-edits use a new worktree from `origin/develop`, one branch and one pull request per repo. The
-procedure is **Clean branches** in `00-INDEX.md`. Do not edit a primary checkout.
+`org-shared-now` is finished. These prompts run from the org-shared checkout. This directory
+stays at `.llm/plans/active/org-shared-later/`. Podverse and MetaBoost edits use a new
+worktree from `origin/develop`, one branch and one pull request per repo. The procedure is
+**Clean branches** in `00-INDEX.md`. Do not edit a primary checkout.
 
 | Prompt | Plan | Cursor model    | Reasoning  | Why                                      |
 | ------ | ---- | --------------- | ---------- | ---------------------------------------- |
