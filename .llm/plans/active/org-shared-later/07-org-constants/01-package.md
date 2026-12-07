@@ -7,8 +7,12 @@ Start only after the operator names a value that passes the gate in
 [07-org-constants.md](../07-org-constants.md). Re-read both copies of that value on
 `origin/develop` before editing. If they differ, stop. Do not pick one.
 
-Do not edit Podverse or MetaBoost. Do not publish the npm tag in this plan. After
-the pull request is merged, give the operator the release commands and stop.
+Do not edit Podverse or MetaBoost. Do not tag or publish. Merging the pull request
+publishes the package. See `org-packages-release`.
+
+Before the pull request is merged, the operator registers `@podverse/org-constants` on
+npm with `.github/workflows/publish-org-packages.yml` as its trusted publisher. The
+publish job has no npm token.
 
 ## Package
 
@@ -20,6 +24,11 @@ No runtime dependencies. Do not depend on `@podverse/org-tokens`. Do not import 
 
 Build with `tsc` to `dist`, the same shape as `packages/tokens`. `exports` is `types`
 plus `default` pointing at `dist`. `files` is `["dist"]`. `sideEffects` is false.
+
+Copy `publishConfig` (`"access": "public"`) from `packages/react-web/package.json`. Add
+`repository` with `"type": "git"`, `"url": "git+https://github.com/podverse/org-shared.git"`,
+and `"directory": "packages/constants"`. npm checks provenance against that URL. Run
+`npm install` from the org-shared root and commit `package-lock.json`.
 
 `src/index.ts` exports the one value, with the name both repos already use when those
 names match. When the names differ, export the name the index records and have each

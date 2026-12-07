@@ -103,13 +103,15 @@ This is a future plan. Write the detailed plan it describes in its place. That p
 - [ ] **06A — Publish @podverse/org-react-native**
 
 Before pasting: the plan 06 revision for issue #7 is merged into org-shared `main`.
+Before merging the pull request this prompt opens: `@podverse/org-react-native` is
+registered on npm with `publish-org-packages.yml` as its trusted publisher.
 
 **Cursor model:** Cursor Grok 4.7 · **Reasoning:** extra high
 
 ```text
 Read .llm/plans/active/org-shared-later/06-shared-react-native.md, then read and execute .llm/plans/active/org-shared-later/06-shared-react-native/01-package.md from the org-shared checkout.
 
-Work in a new org-shared worktree on feature/org-react-native from origin/main. Do not edit the primary checkout. Do not edit Podverse or MetaBoost. Build the package with the theme runtime and the Button, Divider, and LoadingSpinner primitives. Run the package build and tests and fix until they pass. Commit, push feature/org-react-native, and open a pull request into main that names issue #7. Do not merge it. Do not run the release script and do not push a tag. End with the operator's release commands from 01-package.md and the Org Shared Root tab.
+Work in a new org-shared worktree on feature/org-react-native from origin/main. Do not edit the primary checkout. Do not edit Podverse or MetaBoost. Build the package with the theme runtime and the Button, Divider, and LoadingSpinner primitives. Run the package build and tests, node --test scripts/publish/test/, and the release plan against origin/main, and fix until they pass. Commit, push feature/org-react-native, and open a pull request into main that names issue #7. Do not merge it. Do not tag or publish; merging publishes through CI. End by reminding the operator to register the package's trusted publisher on npm before merging, and name the Org Shared Root tab.
 ```
 
 - [x] **Prompt 07** complete

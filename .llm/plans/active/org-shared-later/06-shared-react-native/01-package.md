@@ -5,8 +5,13 @@ not commit on `main`. Do not push `main`.
 
 Start only after the operator opens the gate in
 [06-shared-react-native.md](../06-shared-react-native.md). Do not edit Podverse or
-MetaBoost. Do not publish the npm tag in this plan. After the pull request is merged, give the
-operator the release commands and stop.
+MetaBoost. Do not tag or publish. Merging the pull request publishes the package. See
+`org-packages-release`.
+
+Before the pull request is merged, the operator registers `@podverse/org-react-native` on
+npm with `.github/workflows/publish-org-packages.yml` as its trusted publisher. The
+publish job has no npm token. Without that registration the merge publishes nothing and
+the job fails.
 
 ## Package
 
@@ -16,24 +21,37 @@ Create `packages/react-native` as `@podverse/org-react-native` version `0.1.0`, 
 
 `dependencies`: `"@podverse/org-tokens": "^0.1.0"`.
 
-`peerDependencies`, exact, matching Podverse `apps/mobile` on `origin/develop` the day
-this plan was written:
+`peerDependencies` use a caret, the same form as `@podverse/org-react-web`, from the
+versions in Podverse `apps/mobile` on `origin/develop` the day this plan was written:
 
-- `react`: `19.3.1`
-- `react-native`: `0.88.1`
+- `react`: `^19.3.1`
+- `react-native`: `^0.88.1`
 
-Re-read `apps/mobile/package.json` before publishing. If those versions moved, use the
-versions on `origin/develop` and say so in the commit. Do not add `expo` or
-`@react-navigation/native`. A later Expo SDK bump in Podverse changes these peers in
-the same change as the app.
+A caret on `0.88.1` allows only `0.88.x`, so a React Native minor still needs a new
+peer range. Re-read `apps/mobile/package.json` before editing. If those versions moved,
+use the versions on `origin/develop` and say so in the commit. Do not add `expo` or
+`@react-navigation/native`. When a Podverse Expo SDK bump moves React Native to a new
+minor, an org-shared pull request raises this peer range first. Merging that pull
+request publishes the patch. Then the Podverse bump pins the new version.
 
-`devDependencies` include `react`, `react-native`, and `@types/react` at those versions so
-`tsc` can type-check `.tsx` files. Pin them to the peers.
+`devDependencies` include `react`, `react-native`, and `@types/react` at the peer
+versions so `tsc` can type-check `.tsx` files. Run `npm install` from the org-shared
+root and commit `package-lock.json`. Both workflows run `npm ci`.
+
+Copy `publishConfig` (`"access": "public"`) from `packages/react-web/package.json`. Add
+`repository` with `"type": "git"`, `"url": "git+https://github.com/podverse/org-shared.git"`,
+and `"directory": "packages/react-native"`. npm checks provenance against that URL.
 
 Build with `tsc` to `dist`, the same shape as `packages/tokens`. `exports` is `types`
 plus `default` pointing at `dist`. `files` is `["dist"]`. `sideEffects` is false. Do
 not bundle React or React Native. `ThemeProvider.tsx` and the components compile to
 JavaScript that imports them.
+
+This is the first package that imports another workspace package at build time.
+`packages/tokens/dist` is gitignored, and CI builds only the packages it releases or that
+the pull request touches. The `build` and `test` scripts therefore start with
+`npm run build -w @podverse/org-tokens`, the way the `react-web` Storybook scripts do.
+A change to `packages/react-native` alone then builds and tests in both workflows.
 
 Public exports:
 
@@ -172,7 +190,10 @@ publishes every package under `packages/` when the pull request merges into `mai
 Leave `version` at `0.1.0`. CI publishes that version because it is not on npm yet, then
 pushes the tag `org-react-native-v0.1.0`.
 
-Do not tag or publish by hand.
+Do not tag or publish by hand. Run `node --test scripts/publish/test/` and
+`node scripts/publish/plan-releases.mjs --base origin/main` before opening the pull
+request. The plan prints `@podverse/org-react-native@0.1.0 (initial)` and nothing else.
+The `Check org packages` workflow runs the same plan on the pull request.
 
 ## Skill
 
@@ -202,10 +223,13 @@ matrix). Do not copy those sections.
 
 The guide covers:
 
-- Install `@podverse/org-tokens` and `@podverse/org-react-native` from npm. Do not use
-  a `file:` link into org-shared. The app's install is standalone, the way Podverse
-  `apps/mobile` is outside the root npm workspaces.
-- Peer `react` and `react-native` must match this package. Bump them with the Expo SDK.
+- Install `@podverse/org-tokens` and `@podverse/org-react-native` from npm at an exact
+  version, with no caret or tilde. Do not use a `file:` link into org-shared. The app's
+  install is standalone, the way Podverse `apps/mobile` is outside the root npm
+  workspaces. The pins move on the grouped `@podverse/org-*` Renovate pull request.
+- The app's `react` and `react-native` must fall inside this package's peer ranges.
+  When an Expo SDK bump moves React Native to a new minor, raise the peer range in
+  org-shared first.
 - Wrap the tree in `ThemeProvider`. The app owns reading and writing the theme pref.
   Default is `dark`. Do not follow the OS color scheme.
 - Use `Button`, `Divider`, and `LoadingSpinner` from the package inside that provider.
@@ -224,5 +248,5 @@ The guide covers:
 runtime and the three components. The skill section and `docs/react-native-app.md` are
 in the same commit. The pull request into `main` is open.
 
-After the merge, CI publishes. Wait until
+After the merge, CI publishes. Check the `Publish org packages` run on `main`. Wait until
 `npm view @podverse/org-react-native@0.1.0 version` prints `0.1.0` before starting plan 02.

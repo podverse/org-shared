@@ -24,8 +24,9 @@ Work in `../podverse_feature_org_constants`. Allow direnv there before `npm` or 
 
 ## Edits
 
-Add `"@podverse/org-constants": "^0.1.0"` to the workspace package that owns the local
-copy. Today the constants folder is `packages/helpers`. If the value lives somewhere
+Add `"@podverse/org-constants": "0.1.0"` to the workspace package that owns the local
+copy. The pin is exact, with no caret or tilde (`org-packages-release`). Podverse and
+MetaBoost pin the same version. Today the constants folder is `packages/helpers`. If the value lives somewhere
 else when you start, add the dependency there instead.
 
 Replace the local definition with a re-export of the package symbol, under the name

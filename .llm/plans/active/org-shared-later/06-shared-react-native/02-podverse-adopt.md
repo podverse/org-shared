@@ -24,8 +24,10 @@ Work in `../podverse_feature_org_react_native`. Allow direnv there before `npm` 
 
 ## Edits
 
-Add `"@podverse/org-react-native": "^0.1.0"` to `apps/mobile/package.json`, next to
-`@podverse/org-tokens`. Then, from the worktree root:
+Add `"@podverse/org-react-native": "0.1.0"` to `apps/mobile/package.json`, next to
+`@podverse/org-tokens`. The pin is exact, with no caret or tilde (`org-packages-release`).
+Use the version `npm view @podverse/org-react-native version` prints when it is above
+`0.1.0`. Then, from the worktree root:
 
 ```bash
 npm --prefix apps/mobile install
