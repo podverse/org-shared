@@ -8,9 +8,9 @@ Local-only tooling that runs Podverse and MetaBoost together: a generated feed c
 server (feeds plus a stand-in Podcast Index API on port 4300), and a Makefile that calls each
 sibling repo's own make targets. Nothing here ships to a deployed environment.
 
-It is part of org-shared. Commits land on org-shared `main` (`git push origin main`). There is
-no `develop` branch and no pull request. `main` is expected to work with the `develop` branches
-of podverse and metaboost.
+It is part of org-shared. There is no `develop` branch. Changes still use an issue, a
+worktree, and a pull request into `main`. Do not commit on `main`. Merged `main` is
+expected to work with the `develop` branches of podverse and metaboost.
 
 Run it from the standalone org-shared checkout (`pv/org-shared/dev-env`), which sits beside
 podverse and metaboost. The copy inside a product repo's `org-shared` submodule is pinned, and

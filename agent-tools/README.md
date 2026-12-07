@@ -4,7 +4,8 @@ Operator programs shared by Podverse and MetaBoost. This is not guidance text. R
 and prompts stay in [`llm/`](../llm/README.md). Product apps and MCP servers stay in their own
 repos.
 
-These files live in org-shared, which commits on `main`. The push is `git push origin main`.
+These files live in org-shared. Changes use an issue, a worktree, and a pull request into
+`main`. Do not commit on `main`.
 From a Podverse or MetaBoost checkout, this directory is the sibling
 `../org-shared/agent-tools`.
 

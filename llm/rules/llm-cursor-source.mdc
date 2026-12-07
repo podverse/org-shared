@@ -47,15 +47,16 @@ when the folder matches the record. There is no generated copy of the shared fil
 
 `./org-shared/llm/link-into-consumer.sh` is for a shared file that was added or removed. Run it
 from this repo root after the marker is readable, and commit the symlink changes here with the
-submodule pointer. A body edit is a commit in org-shared and a submodule pointer update here.
+submodule pointer. A body edit is a pull request into org-shared `main`. Do not commit
+on `main`. The consumer then updates its submodule pointer.
 
 `org-shared/llm/test/link-into-consumer.sh` checks the linker in a temporary directory. It leaves
 this checkout unchanged.
 
 `.cursor/rules/org-shared-load.mdc` stays a normal file in this repo.
 
-When you change repo-only AI guidance, commit and push only the repo-only paths above. When you
-change shared guidance, commit it on `main` in the org-shared repo and push
-`git push origin main`. Then update this repo's submodule pointer on a `<type>/<slug>` branch.
+When you change repo-only AI guidance, open a pull request that contains only the repo-only
+paths above. When you change shared guidance, open a pull request into org-shared `main`.
+Do not commit on `main`. Then update this repo's submodule pointer on a `<type>/<slug>` branch.
 
 Contributor policy: [docs/development/llm/DOCS-DEVELOPMENT-LLM.md](docs/development/llm/DOCS-DEVELOPMENT-LLM.md).

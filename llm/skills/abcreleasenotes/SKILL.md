@@ -85,8 +85,8 @@ holds what earlier cuts shipped. Add to it. Do not start a new file for a stagin
    is not `README.md`, and remove `release-notes/scratchpad.md` when it was present. Leave
    `release-notes/scratchpad/README.md` in place. Do not recreate an empty `scratchpad.md`.
 6. **Report** in one short list: each entry and that it went into the GitHub file, or that it
-   was dropped and why. Then give the operator the commit (fish-safe;
-   **operator-only-git-operations**):
+   was dropped and why.    Then give the operator the commit (fish-safe). The push is to `develop`, which is
+   protected:
 
 ```bash
 git add release-notes
@@ -170,7 +170,8 @@ It already holds what earlier cuts shipped. Add to it; do not start a new file f
    is not `README.md`, and remove `release-notes/scratchpad.md` when it was present. Leave
    `release-notes/scratchpad/README.md` in place. Do not recreate an empty `scratchpad.md`.
 6. **Report** in one short list: each entry and where it went, or that it was dropped and why.
-   Then give the operator the commit (fish-safe; **operator-only-git-operations**):
+   Then give the operator the commit (fish-safe). The push is to `develop`, which is
+   protected:
 
 ```bash
 git add release-notes

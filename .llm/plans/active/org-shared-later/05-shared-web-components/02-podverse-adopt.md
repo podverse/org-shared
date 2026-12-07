@@ -52,8 +52,8 @@ Do not change call sites. Do not move Modal, `TableWithFilter`, or any other com
 Bump the `org-shared` submodule to the `main` commit that contains
 `llm/skills/org-shared-design-layers/SKILL.md`. From the worktree root run
 `./org-shared/llm/link-into-consumer.sh` and commit the new symlink with the pointer.
-A body edit inside `org-shared/` is a mistake. The skill change belongs on org-shared
-`main`, which plan 01 already pushed.
+A body edit inside `org-shared/` is a mistake. The skill change belongs in the
+org-shared pull request from plan 01, after that pull request is merged.
 
 Update `packages/ui` unit tests that assert spinner markup or button loading so they
 follow the wrapper. Add a test that `withSpacing` still reaches the org divider and

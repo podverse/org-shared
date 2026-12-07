@@ -1,11 +1,15 @@
 # Org-shared later
 
-Plans 01 through 04 are done. Prompts 05, 06, and 07 only wrote the detailed plans. Those
-three stay in `active/` and stay gated.
+Plans 01 through 04 are done. Prompts 05 and 06 are cleared for their package
+steps. Prompt 07 stays gated.
 
-- Shared web components (05) stay gated until both products have shipped one.
-- Shared React Native (06) stays gated until a second mobile app is planned.
-- Org constants (07) stay gated until two repos copy the same value.
+- Shared web components (05) are cleared. Publish `@podverse/org-react-web` now.
+  Podverse and MetaBoost adoption wait until `0.1.0` is on npm.
+- Shared React Native (06) is cleared. A second mobile app is not planned.
+  Publish `@podverse/org-react-native` now so a future app can adopt it. Do not
+  create that app. Podverse adoption waits until `0.1.0` is on npm.
+- Org constants (07) stay gated until two repos copy the same value. Do not
+  publish an empty package.
 
 This directory stays at `.llm/plans/active/org-shared-later/` in the org-shared checkout.
 
@@ -75,46 +79,42 @@ out in the primary checkout, stop. Do not switch the primary checkout.
 Every edit for that repo happens in its worktree. Do not copy `node_modules` or other
 untracked files from the primary checkout.
 
-`org-shared` commits on `main` and does not
-get a pull request. The archive notices in llm-guidance and agent-tools also commit on `main`.
-Before editing one, `git status --short` must be empty and the branch must be `main`. If
-either check fails, stop. Do not stash, reset, or switch it.
+`org-shared` uses a worktree on `<type>/<slug>` and a pull request into `main`. Do not
+commit on `main`. Before editing it, `git status --short` must be empty. If that check
+fails, stop. Do not stash, reset, or switch the primary checkout.
 
-The agent runs these from the worktree. One pull request per repo, then merge it into
-`develop`. Name the branch in the push. Add the files this plan changed. A one-line commit
-message. The pull-request number comes from `gh pr create`.
+The agent runs these from the worktree. One pull request per repo. Name the branch in the
+push. Add the files this plan changed. A one-line commit message. Do not merge the pull
+request. `develop` and `main` are protected.
 
 ```bash
 git add <paths>
 git commit -m 'Short why.'
 git push -u origin <branch>
 gh pr create --repo podverse/<repo> --base develop --head <branch> --title 'Short why.' --body 'What changed and how to verify it.'
-gh pr merge --repo podverse/<repo> --merge <number>
 ```
 
-Trunk repos use `git push origin main` and no pull request. The agent runs that push.
+org-shared uses the same commit, push, and pull request, with `--base main`.
 
 Plans 05, 06, and 07 name the branch, the worktree path, and the pull request for each
-repo they edit, and they follow this section, including the git rule: the implementing
-agent commits, pushes, and merges. Their files stay in `active/` until an operator opens
-the gate and a later prompt implements them.
+repo they edit. The implementing agent commits, pushes, and opens the pull request. It
+does not merge. Their files stay in `active/` until an operator opens the gate and a
+later prompt implements them.
 
 ## Rules for every plan in this set
 
-- For this set, the agent commits, pushes, opens the pull request, and merges it into
-  `develop`. Trunk repos commit on `main` and the push is `git push origin main`. No force
-  push. Do not squash. Do not pass `--admin` while a required check is failing. Verification
-  commands stay with the operator.
-- Follow **Clean branches**. `org-shared` commits on `main`. Podverse and
-  MetaBoost use a `<type>/<slug>` branch from `origin/develop` and a pull request into
-  `develop`.
+- For this set, the agent commits, pushes, and opens the pull request. Podverse and
+  MetaBoost target `develop`. org-shared targets `main`. Do not push `main` or `develop`.
+  No force push. Verification commands stay with the operator.
+- Follow **Clean branches**. Every repo uses a `<type>/<slug>` worktree. Podverse and
+  MetaBoost branch from `origin/develop`. org-shared branches from `origin/main`.
 - A plan that changes Podverse behavior files a GitHub issue first (`plan-github-issue`). Plans
   that only move guidance, docs, or tooling do not.
 - A Podverse or MetaBoost change to a shipped surface adds a release scratchpad entry
   (`release-notes-scratchpad`).
 - Do not run Podverse or MetaBoost tests. End with the operator's verification commands.
 - When a step needs the operator (a secret, a login, or a rename this plan assigns to them),
-  stop and say exactly what to run. Commit, push, opening the pull request, and merging it are
-  not those steps.
+  stop and say exactly what to run. Commit, push, and opening the pull request on a
+  non-protected branch are not those steps. Merging into `develop` or `main` is.
 - Mark the plan done in `COPY-PASTA.md` and move the plan file to
   `.llm/plans/completed/org-shared-later/`.

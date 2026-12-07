@@ -512,13 +512,16 @@ bash ./scripts/check_podverse_alpha_version_contract.sh
 bash ./scripts/secret-generators/check_db_secret_contract.sh alpha
 ```
 
-Then the operator commits and pushes `main`. The same terminal still has `new_tag` from the pin
-letter. When the tag was written as a literal, use that literal inside single quotes instead.
+Then the operator opens a pull request into `main`. Argo CD reads `main` after that pull
+request is merged. The same terminal still has `new_tag` from the pin letter. When the tag
+was written as a literal, use that literal inside single quotes instead.
 
 ```bash
+git switch -c chore/pin-podverse-alpha
 git add apps/podverse-alpha
 git commit -m "Pin podverse-alpha to $new_tag."
-git push origin main
+git push -u origin chore/pin-podverse-alpha
+gh pr create --base main --head chore/pin-podverse-alpha --title "Pin podverse-alpha to $new_tag." --body "Pins the alpha overlay to the staging tag from Publish (staging)."
 ```
 
 Auto-sync follows sync waves: `common` (-3), `db` / `keyvaldb` / `mq` (-2), `ops` (-1),
@@ -962,12 +965,14 @@ bash ./scripts/check_metaboost_alpha_version_contract.sh
 bash ./scripts/secret-generators/check_db_secret_contract.sh alpha
 ```
 
-Operator commit and push of `main` (Argo auto-sync tracks `main`):
+Operator pull request into `main` (Argo CD reads `main` after the merge):
 
 ```bash
+git switch -c chore/pin-metaboost-alpha
 git add apps/metaboost-alpha
 git commit -m 'Pin metaboost-alpha to X.Y.Z-staging.N.'
-git push origin main
+git push -u origin chore/pin-metaboost-alpha
+gh pr create --base main --head chore/pin-metaboost-alpha --title 'Pin metaboost-alpha to X.Y.Z-staging.N.' --body 'Pins the alpha overlay to the staging tag from Publish (staging).'
 ```
 
 Sync waves: `common` (-3), `db` / `keyvaldb` (-2), `ops` (-1), `api` / `management-api` (0),

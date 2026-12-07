@@ -57,12 +57,13 @@ apps need it, it uses only org tokens, and it has no product imports.
 
 | File | Repo | Branch |
 | --- | --- | --- |
-| [01-package.md](06-shared-react-native/01-package.md) | org-shared | `main` |
+| [01-package.md](06-shared-react-native/01-package.md) | org-shared | `feature/org-react-native` |
 | [02-podverse-adopt.md](06-shared-react-native/02-podverse-adopt.md) | podverse | `feature/org-react-native` |
 
 ## Clean branches
 
-org-shared commits on `main` and the push is `git push origin main`. No pull request.
+org-shared uses a worktree on `feature/org-react-native` and a pull request into `main`.
+Do not commit on `main`.
 
 Podverse gets one worktree from `origin/develop` and one pull request into `develop`.
 Do not edit the primary Podverse checkout. The implementing agent commits, pushes, and

@@ -1,11 +1,12 @@
 # AGENTS.md
 
-## Trunk repo
+## Changes
 
-Commit on `main`. The push is `git push origin main`. There are no pull requests and no
-`develop` branch.
+This repo has no `develop` branch. A change is still an issue, a worktree, and a pull
+request into `main`. Do not commit on `main`.
 
-Agents do not commit or push unless the operator's current message asks for that command.
+Agents commit, push, and open the pull request on the working branch. `main` is protected.
+Do not push it unless the current message or the plan names that push.
 
 ## Naming
 

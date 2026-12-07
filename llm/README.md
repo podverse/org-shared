@@ -41,9 +41,9 @@ marker is readable, then commit the symlink changes there with the submodule poi
 ./org-shared/llm/link-into-consumer.sh
 ```
 
-A body edit is a commit on `main` in org-shared. The push is `git push origin main`. This repo
-has no `develop` branch, no feature branch, and no pull request. Then update the submodule
-pointer in each wired consumer, on a `<type>/<slug>` branch in that consumer.
+A body edit is a pull request into org-shared `main`. This repo has no `develop` branch.
+Do not commit on `main`. Then update the submodule pointer in each wired consumer, on a
+`<type>/<slug>` branch in that consumer.
 
 Do not put secrets in this repo.
 

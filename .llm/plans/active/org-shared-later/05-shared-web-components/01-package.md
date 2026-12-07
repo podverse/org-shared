@@ -1,10 +1,11 @@
 # 01 — `@podverse/org-react-web`
 
-org-shared only. Commit on `main`. Push `git push origin main`. No pull request.
+org-shared only. Worktree on `feature/org-react-web`, pull request into `main`. Do not
+commit on `main`. Do not push `main`.
 
 Start only after the operator opens the gate in
 [05-shared-web-components.md](../05-shared-web-components.md). Do not edit Podverse or
-MetaBoost. Do not publish the npm tag in this plan. After `main` is pushed, give the
+MetaBoost. Do not publish the npm tag in this plan. After the pull request is merged, give the
 operator the release commands and stop.
 
 ## Package
@@ -90,10 +91,11 @@ This plan only adds the skill in org-shared. Commit the skill with the package.
 ## Done when
 
 `packages/react-web` builds and its tests pass locally. The skill file is in
-`llm/skills/org-shared-design-layers/`. `main` is pushed. The operator has the release
+`llm/skills/org-shared-design-layers/`. The pull request into `main` is open. The operator has the release
 commands below and the tag is not pushed.
 
-Operator, from the **Org Shared Root** tab, after reviewing `main`:
+Operator, from the **Org Shared Root** tab, after the pull request is merged. The release
+script may commit on `main` and this push is that ship step:
 
 ```bash
 ./scripts/publish/release-react-web.sh 0.1.0

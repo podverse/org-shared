@@ -113,9 +113,10 @@ Only these writes, and only after preflight passes:
 2. Podverse: `./scripts/publish/sync-develop-to-staging.sh` with no flags. That script pushes
    `staging` and waits until **Publish (staging)** finishes. Do not pass `--dry-run` on a real
    run. Do not push `staging` any other way.
-3. `k.podcastdj.com`, on `main` only: one commit whose only change is the alpha pin described
-   under **Env and pin**, then `git push origin main` with no force. Stop if `main` is not
-   a fast-forward of `origin/main`.
+3. `k.podcastdj.com`: one commit on `chore/pin-podverse-alpha` whose only change is the alpha
+   pin described under **Env and pin**, then `git push -u origin chore/pin-podverse-alpha`
+   and a pull request into `main`. Do not push `main`. Stop if that branch is not based on
+   current `origin/main`. The kubectl waits start after the operator merges the pull request.
 4. The kubectl reads, waits, and `create job --from=cronjob/...` commands in the GitOps section
    of `abcdeploysteps`. Create each manual job once. Manual `argocd app sync` only when an
    application is stuck, one app at a time, in the wave order that skill lists.
@@ -147,7 +148,8 @@ script stops the run before the commit.
 Do not change kubectl context. Before the first kubectl write, record the context and the API
 server, and run `kubectl get namespace podverse-alpha`. Stop if that namespace is not found.
 
-The GitOps push is not the end of the run. Do not answer that the pin is pushed and leave
+The merged pull request is not the end of the run. Do not answer that the pull request is
+open and leave
 the migrate commands for a later message. Syncing the new tag does not apply SQL to a database
 that already exists. The new API stays in `wait-app-migrations`, and web stays Degraded, until
 every pending file is applied.

@@ -71,11 +71,11 @@ These hold even before the skill is read:
   action the operator did not ask for.
 - **abcagentoptimize** — during normal work, append ideas to its log; ask mid-turn only when the
   answer changes the current turn.
-- **abcwtpr** — implement the plan this chat just wrote in a new sibling worktree. It
-  authorizes the commit, a non-force push of that branch, and a pull request into `develop`.
-  When the operator asks to fix merge conflicts, it also authorizes merging `origin/develop`
-  into that branch, the merge commit, and a non-force push of that same branch. It does not
-  merge the pull request.
+- **abcwtpr** — implement the plan this chat just wrote in a new sibling worktree and open
+  a pull request. The base is `develop`, or `main` when the repo has no `develop`. The
+  commit and the push are of that non-protected branch. When the operator asks to fix merge
+  conflicts, merge the pull request's base into that branch and push it. It does not merge
+  the pull request.
 - **abcrenovate** `<repo>` — finish open Renovate pull requests. It authorizes a non-force
   push of each `renovate/*` branch and a `gh pr comment` on that pull request only. It does
   not merge, does not comment `/test`, and does not edit the Dependency Dashboard.

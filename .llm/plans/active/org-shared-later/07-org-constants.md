@@ -60,7 +60,7 @@ A value belongs in the package only when all of these are true:
 
 | File | Repo | Branch |
 | --- | --- | --- |
-| [01-package.md](07-org-constants/01-package.md) | org-shared | `main` |
+| [01-package.md](07-org-constants/01-package.md) | org-shared | `feature/org-constants` |
 | [02-podverse-adopt.md](07-org-constants/02-podverse-adopt.md) | podverse | `feature/org-constants` |
 | [03-metaboost-adopt.md](07-org-constants/03-metaboost-adopt.md) | metaboost | `feature/org-constants` |
 
@@ -69,7 +69,8 @@ value `01` published.
 
 ## Clean branches
 
-org-shared commits on `main` and the push is `git push origin main`. No pull request.
+org-shared uses a worktree on `feature/org-constants` and a pull request into `main`.
+Do not commit on `main`.
 
 Podverse and MetaBoost each get one worktree from `origin/develop` and one pull request
 into `develop`. Do not edit either primary checkout. The implementing agent commits,

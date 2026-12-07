@@ -1,13 +1,14 @@
 # 01 — `@podverse/org-constants`
 
-org-shared only. Commit on `main`. Push `git push origin main`. No pull request.
+org-shared only. Worktree on `feature/org-constants`, pull request into `main`. Do not
+commit on `main`. Do not push `main`.
 
 Start only after the operator names a value that passes the gate in
 [07-org-constants.md](../07-org-constants.md). Re-read both copies of that value on
 `origin/develop` before editing. If they differ, stop. Do not pick one.
 
 Do not edit Podverse or MetaBoost. Do not publish the npm tag in this plan. After
-`main` is pushed, give the operator the release commands and stop.
+the pull request is merged, give the operator the release commands and stop.
 
 ## Package
 
@@ -46,10 +47,11 @@ Do not run either script. Do not push a tag.
 
 ## Done when
 
-`packages/constants` builds and its test passes locally. `main` is pushed. The operator
+`packages/constants` builds and its test passes locally. The pull request into `main` is open. The operator
 has the release commands below and the tag is not pushed.
 
-Operator, from the **Org Shared Root** tab, after reviewing `main`:
+Operator, from the **Org Shared Root** tab, after the pull request is merged. The release
+script may commit on `main` and this push is that ship step:
 
 ```bash
 ./scripts/publish/release-constants.sh 0.1.0
