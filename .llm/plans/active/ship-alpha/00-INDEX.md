@@ -34,7 +34,7 @@ images. Neither has run on this `develop`.
 | --- | --- | --- |
 | 01 | `01-podverse-release-notes.md` | nothing |
 | 02 | `02-metaboost-release-notes.md` | nothing |
-| 03 | `03-pr-labeler.md` | nothing |
+| 03 | completed: `../../completed/ship-alpha/03-pr-labeler.md` | nothing |
 | 04 | `04-podverse-alpha.md` | 01 merged to `develop` |
 | 05 | `05-metaboost-alpha.md` | 02 merged to `develop` |
 | 06 | `06-podverse-stores.md` | 01 merged to `develop` |

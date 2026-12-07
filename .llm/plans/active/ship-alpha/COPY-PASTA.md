@@ -18,6 +18,8 @@ Read and execute .llm/plans/active/ship-alpha/02-metaboost-release-notes.md from
 Follow that file and 00-INDEX.md in the same directory. Do not deploy.
 ```
 
+03 is done. The file is `.llm/plans/completed/ship-alpha/03-pr-labeler.md`.
+
 ```text
 Read and execute .llm/plans/active/ship-alpha/03-pr-labeler.md from the org-shared checkout.
 

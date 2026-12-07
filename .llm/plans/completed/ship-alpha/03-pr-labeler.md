@@ -39,3 +39,19 @@ with the current `gh` login.
 
 A new pull request in each affected repo runs **PR Labeler** to success, or the
 operator has the org-policy sentence and the workflow files are unchanged.
+
+## Result
+
+The startup failure was GitHub's default block on `pull_request_target` for
+public repositories. Workflow files were not changed.
+
+GitHub printed: GitHub restricts `pull_request_target` on public repositories by
+default. To allow the event trigger, configure an Actions policy.
+
+Both repos already had an active repository policy named Allow PR Labeler,
+created 2026-12-06 21:15 CT. It allows `pull_request_target` only for
+`.github/workflows/pr-labeler.yml`. MetaBoost pull requests after that policy
+succeeded. Podverse had no pull request after it, so an empty confirmation pull
+request was opened. PR Labeler succeeded on
+https://github.com/podverse/podverse/actions/runs/47747355626. That pull request
+was closed without a merge.
