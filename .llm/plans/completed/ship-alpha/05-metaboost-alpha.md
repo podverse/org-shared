@@ -26,10 +26,10 @@ Stop when any of these is true:
 - An env key since the last pin has no value the operator already chose. Do
   not invent one and do not copy an example over the overlay.
 - The next command would publish `metaboost-signing` to npm, promote `main`,
-  or change the Postgres image tag. The base is `postgres:19.0`. The alpha
-  data directory is still Postgres 18, so the db overlay stays `newTag: "18.3"`.
-  Moving the server to 19 is Phase 3 of
-  `metaboost/.llm/plans/active/metaboost-alpha-deploy-catchup.md`, after this pin.
+  or change the Postgres image tag. The base is `postgres:19.0`. This plan
+  left the db overlay at `newTag: "18.3"` because the data directory was still
+  Postgres 18. That upgrade finished on 2026-12-06. See
+  `metaboost/.llm/plans/completed/metaboost-alpha-deploy-catchup.md`.
 
 ## Run
 

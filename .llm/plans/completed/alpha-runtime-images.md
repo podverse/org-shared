@@ -1,18 +1,15 @@
 # Alpha runtime images still behind the base
 
-Written 2026-12-06. Re-check every tag before acting. This is not part of
-`ship-alpha` COPY-PASTA. Plans 04 and 05 leave these tags alone.
+Finished 2026-12-06. Every item below is done. This is not part of
+`ship-alpha` COPY-PASTA. Plans 04 and 05 left these tags alone.
 
 ## MetaBoost database server
 
-The base image is `postgres:19.0`. `metaboost.cc` `apps/metaboost-alpha/db`
-still sets `newTag: "18.3"`, and the data directory is still Postgres 18.
-Setting the tag to `19.0` before `pg_upgrade` leaves the database pod down:
-the 19 image does not open an `18/docker` cluster.
-
-That upgrade is Phase 3 of
-`metaboost/.llm/plans/active/metaboost-alpha-deploy-catchup.md`. Run that.
-The app pin `0.1.16-staging.4` (`f18b9cd`) is already on `main`. Do not
+`pg_upgrade --link` finished on 2026-12-06. `metaboost.cc` `main` `821312e`
+sets `apps/metaboost-alpha/db` `newTag` to `"19.0"`, and `metaboost-db-0`
+uses `/var/lib/postgresql/19/docker`. The record is
+`metaboost/.llm/plans/completed/metaboost-alpha-deploy-catchup.md`.
+The app pin `0.1.16-staging.4` (`f18b9cd`) stayed on `main`. Do not
 publish again for this.
 
 Valkey on this cluster already moved to 9 with that pin. Do not roll that
