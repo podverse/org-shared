@@ -6,9 +6,10 @@ talk to each other.
 
 It owns three things and nothing else:
 
-- **A generated feed corpus.** One seeded, deterministic set of RSS feeds (podcasts and music,
-  value tags, live items, and a `podcast:metaBoost` tag on most feeds) plus `manifest.json`, which
-  lists every feed URL, podcast GUID, item GUID, directory id, and MetaBoost bucket id.
+- **A generated feed corpus.** One seeded, deterministic set of RSS feeds (podcasts, music albums,
+  and artist publisher feeds, with person credits, value tags, live items, and a
+  `podcast:metaBoost` tag on most content feeds) plus `manifest.json`, which lists every feed URL,
+  podcast GUID, item GUID, directory id, and MetaBoost bucket id.
 - **One local server on port 4300.** It serves the feeds, artwork, a short silent audio file, and a
   stand-in Podcast Index API at `/api/1.0`. Podverse needs no Podcast Index keys.
 - **A Makefile** that calls each repo's own make targets in order.
@@ -73,7 +74,11 @@ make seed
 ```
 
 `make seed` seeds MetaBoost buckets from the manifest, then has Podverse parse every corpus feed
-and run its local user content and simulated stats seeds. It is safe to re-run.
+and run its local user content and simulated stats seeds. Artist feeds are publisher-medium feeds
+that list the music albums, so Browse Artists has rows. Podcast feeds credit people with
+`podcast:person`, so Browse People has rows. Artists on the Week range use the simulated stats
+that seed writes. People on Recent come from those credits and do not need stats. It is safe to
+re-run.
 
 Addresses:
 
@@ -103,8 +108,9 @@ Addresses:
 | `make wipe CONFIRM=1`      | Deletes both repos' local Docker volumes and the corpus              |
 | `make test`                | This directory's unit tests                                          |
 
-The corpus defaults to `SIZE=small` (30 feeds) and `SEED=42`. The same size and seed always give
-the same ids, GUIDs, and bucket ids. The org-shared Nix shell also exports `SIZE` as the binutils
+The corpus defaults to `SIZE=small` (30 podcast and music feeds, plus artist feeds derived from
+the albums) and `SEED=42`. The same size and seed always give the same ids, GUIDs, and bucket ids.
+The org-shared Nix shell also exports `SIZE` as the binutils
 `size` command. The Makefile uses that variable only when it is `tiny`, `small`, or `large`.
 `make corpus` is enough after changing either; the server reloads the manifest when it changes.
 Run `make seed` again afterwards.

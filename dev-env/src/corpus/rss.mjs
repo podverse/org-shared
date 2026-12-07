@@ -44,6 +44,22 @@ function valueXml(lightning, indent) {
   return lines;
 }
 
+function personXml(person, indent) {
+  return (
+    `${indent}<podcast:person role="${escapeXml(person.role)}" group="${escapeXml(person.group)}" ` +
+    `img="${escapeXml(person.img)}" href="${escapeXml(person.href)}">${escapeXml(person.name)}</podcast:person>`
+  );
+}
+
+function remoteItemXml(remoteItem, indent) {
+  const title =
+    remoteItem.title === undefined ? '' : ` title="${escapeXml(remoteItem.title)}"`;
+  return (
+    `${indent}<podcast:remoteItem feedGuid="${escapeXml(remoteItem.feedGuid)}" ` +
+    `feedUrl="${escapeXml(remoteItem.feedUrl)}" medium="${escapeXml(remoteItem.medium)}"${title}/>`
+  );
+}
+
 function itemXml(feed, item) {
   const lines = [
     '    <item>',
@@ -63,6 +79,9 @@ function itemXml(feed, item) {
   }
   if (item.track !== null) {
     lines.push(`      <podcast:episode>${item.track}</podcast:episode>`);
+  }
+  for (const person of item.people ?? []) {
+    lines.push(personXml(person, '      '));
   }
   lines.push('    </item>');
   return lines.join('\n');
@@ -98,6 +117,19 @@ export function buildFeedXml(feed) {
     `    <podcast:medium>${feed.medium}</podcast:medium>`,
     '    <podcast:locked>no</podcast:locked>',
   ];
+  for (const person of feed.people ?? []) {
+    channel.push(personXml(person, '    '));
+  }
+  if (feed.publisher !== null && feed.publisher !== undefined) {
+    channel.push(
+      '    <podcast:publisher>',
+      remoteItemXml(feed.publisher, '      '),
+      '    </podcast:publisher>'
+    );
+  }
+  for (const remoteItem of feed.remoteItems ?? []) {
+    channel.push(remoteItemXml(remoteItem, '    '));
+  }
   if (feed.metaboost !== null) {
     channel.push(
       `    <podcast:metaBoost standard="mbrss-v1">${escapeXml(feed.metaboost.boostUrl)}</podcast:metaBoost>`

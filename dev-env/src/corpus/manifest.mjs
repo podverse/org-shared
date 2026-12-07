@@ -14,12 +14,44 @@ export const MANIFEST_VERSION = 1;
 
 const ID_TEXT_ALPHABET = 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
 const DAY_MS = 24 * 60 * 60 * 1000;
+const GUEST_POOL_SIZE = 8;
+const ALBUMS_PER_ARTIST = 2;
 
 function slugify(value) {
   return value
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-+|-+$/g, '');
+}
+
+function uniqueSlug(title, random, usedSlugs) {
+  let slug = slugify(title);
+  while (usedSlugs.has(slug)) {
+    slug = `${slugify(title)}-${random.int(2, 999)}`;
+  }
+  usedSlugs.add(slug);
+  return slug;
+}
+
+function artworkPair(random) {
+  return [
+    [random.int(20, 235), random.int(20, 235), random.int(20, 235)],
+    [random.int(20, 235), random.int(20, 235), random.int(20, 235)],
+  ];
+}
+
+function credit({ name, role, img, href }) {
+  return { name, role, group: 'cast', img, href };
+}
+
+function pickGuest(random, guestPool, usedNames) {
+  for (let attempt = 0; attempt < guestPool.length; attempt += 1) {
+    const guest = random.pick(guestPool);
+    if (!usedNames.has(guest)) {
+      return guest;
+    }
+  }
+  return null;
 }
 
 function personName(random) {
@@ -73,6 +105,7 @@ function buildItems({ random, feedSlug, medium, itemCount, anchorMs, baseUrl, au
       episode: medium === 'music' ? null : number,
       season,
       track: medium === 'music' ? number : null,
+      people: [],
     });
     publishedMs -= cadenceDays * DAY_MS + random.int(0, 6) * 60 * 60 * 1000;
   }
@@ -107,6 +140,15 @@ export function buildManifest({ seed, size, baseUrl, metaboostApiBaseUrl, anchor
   const anchorMs = Date.parse(anchorDate);
   const usedSlugs = new Set();
   const feeds = [];
+  const guestPool = [];
+  for (let index = 0; index < GUEST_POOL_SIZE; index += 1) {
+    const name = personName(random);
+    if (!guestPool.includes(name)) {
+      guestPool.push(name);
+    }
+  }
+  const artists = [];
+  let openArtist = null;
 
   for (let index = 0; index < sizeSpec.feeds; index += 1) {
     const medium = index % 5 === 4 ? 'music' : 'podcast';
@@ -114,13 +156,18 @@ export function buildManifest({ seed, size, baseUrl, metaboostApiBaseUrl, anchor
     if (medium === 'music') {
       title = `${random.pick(ADJECTIVES)} ${random.pick(NOUNS)}`;
     }
-    let slug = slugify(title);
-    while (usedSlugs.has(slug)) {
-      slug = `${slugify(title)}-${random.int(2, 999)}`;
-    }
-    usedSlugs.add(slug);
+    const slug = uniqueSlug(title, random, usedSlugs);
 
-    const author = personName(random);
+    let author;
+    if (medium === 'music') {
+      if (openArtist === null || openArtist.albums.length >= ALBUMS_PER_ARTIST) {
+        openArtist = { name: personName(random), albums: [] };
+        artists.push(openArtist);
+      }
+      author = openArtist.name;
+    } else {
+      author = personName(random);
+    }
     const directoryId = DIRECTORY_ID_BASE + index + 1;
     const itemCount = random.int(sizeSpec.minItems, sizeSpec.maxItems);
     const hasMetaboost = index % 5 !== 3;
@@ -145,10 +192,7 @@ export function buildManifest({ seed, size, baseUrl, metaboostApiBaseUrl, anchor
       medium,
       categories: medium === 'music' ? ['Music'] : random.pick(PODCAST_CATEGORIES),
       explicit: random.chance(0.15),
-      artworkColors: [
-        [random.int(20, 235), random.int(20, 235), random.int(20, 235)],
-        [random.int(20, 235), random.int(20, 235), random.int(20, 235)],
-      ],
+      artworkColors: artworkPair(random),
       metaboost:
         bucketIdText === null
           ? null
@@ -170,8 +214,87 @@ export function buildManifest({ seed, size, baseUrl, metaboostApiBaseUrl, anchor
         medium === 'podcast' && index % 7 === 1
           ? [buildLiveItem({ random, feedSlug: slug, anchorMs, baseUrl })]
           : [],
+      people: [],
+      publisher: null,
+      remoteItems: [],
     });
+
+    const feed = feeds[feeds.length - 1];
+    if (medium === 'music') {
+      openArtist.albums.push(feed);
+    } else {
+      const usedNames = new Set([author]);
+      feed.people.push(credit({ name: author, role: 'host', img: feed.imageUrl, href: feed.siteUrl }));
+      const guestCount = random.int(1, 2);
+      for (let guestIndex = 0; guestIndex < guestCount; guestIndex += 1) {
+        const guest = pickGuest(random, guestPool, usedNames);
+        if (guest === null) {
+          break;
+        }
+        usedNames.add(guest);
+        feed.people.push(credit({ name: guest, role: 'guest', img: feed.imageUrl, href: feed.siteUrl }));
+      }
+      feed.items.forEach((item, itemIndex) => {
+        if (itemIndex !== 0 && !random.chance(0.4)) {
+          return;
+        }
+        const guest = pickGuest(random, guestPool, new Set([author]));
+        if (guest === null) {
+          return;
+        }
+        item.people.push(credit({ name: guest, role: 'guest', img: feed.imageUrl, href: feed.siteUrl }));
+      });
+    }
   }
+
+  const contentCount = feeds.length;
+  artists.forEach((artist, artistIndex) => {
+    const slug = uniqueSlug(artist.name, random, usedSlugs);
+    let newest = artist.albums[0].items[0].pubDate;
+    for (const album of artist.albums) {
+      if (album.items[0].pubDate > newest) {
+        newest = album.items[0].pubDate;
+      }
+    }
+    const feed = {
+      directoryId: DIRECTORY_ID_BASE + contentCount + artistIndex + 1,
+      podcastGuid: random.uuid(),
+      slug,
+      feedUrl: `${baseUrl}/feeds/${slug}.xml`,
+      imageUrl: `${baseUrl}/images/${slug}.png`,
+      siteUrl: `${baseUrl}/sites/${slug}`,
+      title: artist.name,
+      author: artist.name,
+      description: `Albums by ${artist.name}.`,
+      language: 'en',
+      medium: 'publisher',
+      categories: ['Music'],
+      explicit: false,
+      artworkColors: artworkPair(random),
+      metaboost: null,
+      lightning: null,
+      items: [],
+      liveItems: [],
+      people: [],
+      publisher: null,
+      remoteItems: artist.albums.map((album) => ({
+        feedGuid: album.podcastGuid,
+        feedUrl: album.feedUrl,
+        medium: 'music',
+        title: album.title,
+      })),
+      updatedAt: new Date(Date.parse(newest) + 1000).toISOString(),
+    };
+    for (const album of artist.albums) {
+      album.publisher = {
+        feedGuid: feed.podcastGuid,
+        feedUrl: feed.feedUrl,
+        medium: 'publisher',
+        title: artist.name,
+      };
+    }
+    feeds.push(feed);
+  });
 
   return {
     version: MANIFEST_VERSION,

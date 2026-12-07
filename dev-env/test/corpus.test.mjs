@@ -147,6 +147,93 @@ test('newest episodes and batch lookups use manifest ids', () => {
   assert.equal(batch.body.allFound, false);
 });
 
+test('content feed directory ids stay in generation order', () => {
+  const manifest = buildManifest(BASE);
+  const content = manifest.feeds.filter((feed) => feed.medium !== 'publisher');
+  content.forEach((feed, index) => {
+    assert.equal(feed.directoryId, DIRECTORY_ID_BASE + index + 1);
+  });
+  const publishers = manifest.feeds.filter((feed) => feed.medium === 'publisher');
+  publishers.forEach((feed, index) => {
+    assert.equal(feed.directoryId, DIRECTORY_ID_BASE + content.length + index + 1);
+  });
+});
+
+test('artist feeds list their albums and albums name the artist back', () => {
+  const manifest = buildManifest(BASE);
+  const artists = manifest.feeds.filter((feed) => feed.medium === 'publisher');
+  assert.ok(artists.length > 0);
+  for (const artist of artists) {
+    assert.ok(artist.remoteItems.length > 0);
+    assert.ok(artist.remoteItems.length <= 2);
+    assert.equal(artist.items.length, 0);
+    assert.equal(artist.metaboost, null);
+    assert.equal(typeof artist.updatedAt, 'string');
+    const xml = buildFeedXml(artist);
+    for (const remote of artist.remoteItems) {
+      assert.ok(xml.includes(`feedGuid="${remote.feedGuid}"`));
+      assert.ok(xml.includes('medium="music"'));
+      const album = manifest.feeds.find((feed) => feed.podcastGuid === remote.feedGuid);
+      assert.equal(album.medium, 'music');
+      assert.equal(album.author, artist.title);
+      assert.equal(album.publisher.feedGuid, artist.podcastGuid);
+      const albumXml = buildFeedXml(album);
+      assert.ok(albumXml.includes('<podcast:publisher>'));
+      assert.ok(albumXml.includes(`feedGuid="${artist.podcastGuid}"`));
+      assert.ok(albumXml.includes('medium="publisher"'));
+    }
+  }
+});
+
+test('podcast feeds credit a host and at least one item guest', () => {
+  const manifest = buildManifest(BASE);
+  const podcasts = manifest.feeds.filter((feed) => feed.medium === 'podcast');
+  assert.ok(podcasts.length > 0);
+  let itemCredits = 0;
+  for (const feed of podcasts) {
+    assert.ok(feed.people.some((person) => person.role === 'host' && person.name === feed.author));
+    const xml = buildFeedXml(feed);
+    assert.ok(xml.includes(`<podcast:person role="host"`));
+    assert.ok(xml.includes(`>${feed.author}</podcast:person>`));
+    itemCredits += feed.items.filter((item) => item.people.length > 0).length;
+  }
+  assert.ok(itemCredits > 0);
+  const withGuest = podcasts.find((feed) => feed.items.some((item) => item.people.length > 0));
+  assert.ok(buildFeedXml(withGuest).includes('<podcast:person role="guest"'));
+});
+
+test('bymedium publisher returns only artist feeds', () => {
+  const manifest = buildManifest(BASE);
+  const publishers = manifest.feeds.filter((feed) => feed.medium === 'publisher');
+  const result = handleDirectoryRequest(
+    manifest,
+    'GET',
+    '/podcasts/bymedium',
+    new URLSearchParams({ medium: 'publisher', max: '1000' }),
+    null
+  );
+  assert.equal(result.body.feeds.length, publishers.length);
+  assert.ok(result.body.feeds.every((feed) => feed.medium === 'publisher'));
+});
+
+test('artist feeds sort ahead of the albums they list', () => {
+  const manifest = buildManifest(BASE);
+  const result = handleDirectoryRequest(
+    manifest,
+    'GET',
+    '/podcasts/trending',
+    new URLSearchParams({ max: '1000' }),
+    null
+  );
+  const order = result.body.feeds.map((feed) => feed.podcastGuid);
+  for (const artist of manifest.feeds.filter((feed) => feed.medium === 'publisher')) {
+    const artistAt = order.indexOf(artist.podcastGuid);
+    for (const remote of artist.remoteItems) {
+      assert.ok(artistAt < order.indexOf(remote.feedGuid));
+    }
+  }
+});
+
 test('search matches title text and filters music', () => {
   const manifest = buildManifest(BASE);
   const music = manifest.feeds.find((feed) => feed.medium === 'music');

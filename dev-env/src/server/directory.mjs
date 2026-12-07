@@ -12,7 +12,13 @@ function unixSeconds(iso) {
 
 function newestPublish(feed) {
   const first = feed.items[0];
-  return first === undefined ? Math.floor(Date.now() / 1000) : unixSeconds(first.pubDate);
+  if (first !== undefined) {
+    return unixSeconds(first.pubDate);
+  }
+  if (typeof feed.updatedAt === 'string') {
+    return unixSeconds(feed.updatedAt);
+  }
+  return Math.floor(Date.now() / 1000);
 }
 
 function categoriesObject(categories) {
