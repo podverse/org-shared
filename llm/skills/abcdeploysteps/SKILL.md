@@ -104,6 +104,37 @@ Neither SHA is an ancestor of the other. Stop. Show the two SHAs and
 Do not set `submodule.org-shared.ignore`. A normal `git status` in the product repo should
 keep showing this path.
 
+## Owned packages
+
+Run this before the checklist, for the product in this command. Put the result in the reply,
+above Clear or the blockers. A lock behind npm, or a stable publish that has not happened, does
+not by itself stop the file. The alpha image keeps the locked version until a lockfile change is
+on `develop` before **Publish (staging)**. Do not add a lockfile bump to the deploy steps unless
+the operator asked to put that version in this deploy.
+
+Stop when `origin/develop` imports an export the locked version does not contain. Name the
+package, the locked version, and the import.
+
+Check every dependency named `podverse-*` or `@podverse/*` that is not a workspace `link`.
+Today that set is:
+
+- `podverse-partytime`, repo `partytime`. Podverse locks it in the root `package-lock.json` and
+  in `apps/mobile/package-lock.json`. MetaBoost does not depend on it. Compare npm dist-tag
+  `latest`, npm dist-tag `staging`, the version `partytime` `origin/develop` would publish, and
+  the locked version. `package.json` `version` left at `X.Y.Z` publishes the next patch when
+  that version is not above npm `latest` and the newest stable tag. `develop` ahead of `main`
+  while `latest` is still the older stable version means the stable publish has not happened.
+  The notes file that publish reads is `release-notes/<that computed version>.md`. A notes file
+  for a different version is not that publish.
+- `@podverse/org-tokens`, `@podverse/org-react-web`, and `@podverse/org-react-native`, repo
+  `org-shared`. Compare each npm version with the consumer lockfile. On org-shared,
+  `git log <org-<package>-vX.Y.Z>..origin/main -- packages/<dir>` shows unpublished package
+  commits. Empty means nothing is waiting. `package.json` `version` staying at `0.1.0` while
+  npm is ahead is the CI patch. It is not an unpublished version.
+- `metaboost-signing`, on a MetaBoost deploy, when the range changes that package's published
+  files. The alpha image does not publish it to npm. Name it. Include the npm release only when
+  the operator asks, and follow `docs/api/METABOOST-SIGNING-DISTRIBUTION.md`.
+
 ## podverse
 
 The operator is asking for a deploy checklist, not for the agent to deploy. Investigate, warn,
@@ -158,6 +189,7 @@ checklist.
 
 Write the temp file only when alpha is clear **and** at least one surface below has changes since
 its last deploy. Otherwise say why and stop. Do not write a partial file that skips the warning.
+Run **Owned packages** first. A lock behind npm does not by itself stop the file.
 
 ### Hard stops
 
@@ -767,7 +799,8 @@ There is no `make alpha_*` path that deploys this cluster. Do not invent one.
 ## Stop before writing a checklist
 
 Write the temp file only when alpha is clear **and** `origin/develop` has shippable changes since
-the tag pinned in `metaboost.cc`. Otherwise say why and stop.
+the tag pinned in `metaboost.cc`. Otherwise say why and stop. Run **Owned packages** first. A
+lock behind npm does not by itself stop the file.
 
 ### Hard stops
 
