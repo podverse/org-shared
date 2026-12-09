@@ -1,0 +1,39 @@
+---
+name: abccomplete
+description: Say whether this chat is finished and safe to archive, or name the next step. Use when the operator runs /abccomplete or says abccomplete.
+---
+
+# `abccomplete`
+
+There is no repo word. The session is this chat. Do not ask which checkout.
+
+Say whether this chat is complete and safe to archive. When it is, that is the whole reply.
+When it is not, name the next step. Do not start that step, and do not archive the chat.
+Archiving stays with the operator.
+
+## What to check
+
+Read this chat. Then check the working trees and pull requests it touched, with read-only
+git and gh. Trust those over memory.
+
+The chat is complete and safe to archive only when all of these are true:
+
+- Every request in this chat is answered, or its change is on a merged pull request or
+  already on the trunk.
+- No edit from this chat is uncommitted, or committed and not pushed.
+- No question this chat asked is still waiting on the operator.
+- No operator step this chat handed over is still undone. A merge, an install, or a
+  command block counts until this chat shows it was done.
+
+## When it is not
+
+Lead with that it is not complete. Then the next step, and any later steps in order.
+Include the command or the pull request link. Name the terminal tab when the command has
+one. Commands the operator pastes are fish-safe.
+
+Point at an earlier message only as a reminder. The reply still has to stand alone.
+
+## When it is
+
+Say that it is complete and safe to archive. One or two sentences. Do not restate the
+work, and do not add a next step.
