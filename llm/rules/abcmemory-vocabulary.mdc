@@ -84,9 +84,12 @@ These hold even before the skill is read:
   on those repositories only.
 - **abcworktreesclean** `<owner>` — the next word is a GitHub organization or username. Do
   not infer it. If it is missing, ask and stop. Read the skill before deleting anything.
-  Delete a linked worktree of that owner only when its changes are already on the trunk.
-  Leave a worktree you are not sure about, and list it. Do not pass `--force`. Do not
-  remove a primary checkout.
+  Delete a linked worktree, or a local branch that has no worktree, only when its changes
+  are already on the trunk. Do not delete `develop`, `staging`, `main`, `master`, or the
+  repository's default branch. Leave anything you are not sure about, and list it. Do not
+  delete a remote branch. List remote branches the operator can remove, and ones they
+  should not, and leave those kept names out of that list. Do not pass `--force` to the
+  worktree script. Do not remove a primary checkout.
 - **abcwtpr** — implement the plan this chat just wrote in a new sibling worktree and open
   a pull request. The base is `develop`, or `main` when the repo has no `develop`. The
   commit and the push are of that non-protected branch. When the operator asks to fix merge

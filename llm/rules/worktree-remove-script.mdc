@@ -26,8 +26,9 @@ prunes registrations. It leaves the primary checkout and that checkout's submodu
   the removal.
 - **abcworktreesclean** `<owner>` asks for the removal. Run this script on the linked
   worktrees the skill judged safe. You may pass `--delete-branch` for a merged branch
-  that is not `develop`, `staging`, `main`, or the repository's default branch. Do not
-  pass `--force`.
+  that is not a keeper in that skill. Do not pass `--force`. A local branch that has no
+  worktree is deleted with `git branch -d` from the primary, as that skill describes.
+  Do not delete a remote branch.
 
 ## Do not
 

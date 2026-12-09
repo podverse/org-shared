@@ -1,6 +1,6 @@
 ---
 name: abcworktreesclean
-description: Delete local linked worktrees for one GitHub org or user when their changes are already on the trunk, and list the rest. Requires the owner (`abcworktreesclean podverse`). Use when the operator runs /abcworktreesclean or says abcworktreesclean.
+description: Delete local linked worktrees and leftover local branches for one GitHub org or user when their changes are already on the trunk, and list the rest. Lists remote branches the operator can remove. Does not delete remote branches. Requires the owner (`abcworktreesclean podverse`). Use when the operator runs /abcworktreesclean or says abcworktreesclean.
 ---
 
 # `abcworktreesclean`
@@ -14,10 +14,13 @@ ask and stop. Do not infer the owner from the workspace, the chat, or which repo
 ## What this command does
 
 Sweep the linked worktrees of that owner's repositories that are already on disk. Delete
-one when its changes are already on the trunk. Then list the ones you kept.
+one when its changes are already on the trunk. Then delete local branches that have no
+worktree and are no longer needed. Then list what you kept, and list remote branches the
+operator can remove by hand.
 
-Do not ask before deleting a worktree that meets every safe check below. The command is
-that approval. When a check fails, or you cannot tell, leave the worktree and list it.
+Do not ask before deleting a worktree or a local branch that meets every safe check
+below. The command is that approval. When a check fails, or you cannot tell, leave it
+and list it. Never delete a remote branch.
 
 ## Where to look
 
@@ -80,10 +83,11 @@ From a consumer primary the script is `../org-shared/llm/scripts/remove-worktree
 From the org-shared primary it is `llm/scripts/remove-worktree.sh`.
 
 Put every safe path whose branch may be deleted on one command, with `--delete-branch`.
-That branch is not `develop`, `staging`, `main`, or the repository's default branch.
-Put a detached HEAD, and a worktree on one of those branches, on a second command
-without `--delete-branch`. The script uses `git branch -d` and leaves a branch that is
-not in the current tip. A worktree can be gone while that branch remains. Report both.
+That branch is not a keeper. Keepers are listed under Branches to keep. Put a detached
+HEAD, and a worktree on a keeper, on a second command without `--delete-branch`. The
+script uses `git branch -d` and leaves a branch that is not in the current tip. A
+worktree can be gone while that branch remains. The branch sweep below retries that
+branch. Report a branch the sweep also leaves.
 
 ```bash
 ../org-shared/llm/scripts/remove-worktree.sh --delete-branch ../podverse_feature_example
@@ -103,14 +107,111 @@ locked worktree, a detached HEAD that is not in the trunk, a missing directory, 
 submodule commit the script will not drop, a fetch or `gh` failure, and the worktree this
 chat is running in.
 
+## Branches to keep
+
+Never delete these, and do not list them. The same names apply on a remote.
+
+- `main`, `master`, `develop`, `staging`, `production`, `trunk`, and `gh-pages`
+- The repository's default branch. Read it with
+  `gh repo view <owner>/<repo> --json defaultBranchRef --jq .defaultBranchRef.name`
+  and with `git symbolic-ref refs/remotes/<remote>/HEAD`.
+- A branch checked out in any worktree, including the primary checkout. A linked
+  worktree's branch is handled above, not in the sweep below.
+- A branch GitHub marks protected. Read `.protected` from
+  `gh api repos/<owner>/<repo>/branches/<branch>`. A 404 means the branch is not on that
+  remote. Any other failure means you cannot tell: do not delete it, and list it.
+
+When a name is not in that list and you still cannot tell whether the branch is
+long-lived, do not delete it. List it under Do not delete, or under Cannot remove.
+
+## Branches with no worktree
+
+After the worktree pass, sweep local branches that no worktree has checked out. Run this
+from each primary, including a primary that had no linked worktrees.
+
+List them with `git branch --format='%(refname:short)'`. Skip a keeper. Skip a branch
+named on a `branch refs/heads/<name>` line in `git worktree list --porcelain`.
+
+A remaining branch is safe to delete only when every point below is true. Use the branch
+tip where the worktree checks use `HEAD`. Do not loosen a point.
+
+- `git fetch` and `gh` succeeded for that repository. When either failed, delete nothing
+  further in that repository.
+- No pull request for that head is `OPEN`. Use the same `gh pr list` lookup as a
+  worktree. Reuse a lookup you already made for that branch.
+- The tip is already on the trunk. `git merge-base --is-ancestor <branch> <trunk>`
+  exits 0, or the squash or rebase rule passes: a `MERGED` result, no `OPEN` result,
+  and the tip is that result's `headRefOid` or an ancestor of it.
+
+A `CLOSED` result that was not merged stays, and so does a branch with no pull request,
+unless the ancestor check passed.
+
+Delete a safe branch from the primary:
+
+```bash
+git branch -d feature/example
+```
+
+When `git branch -d` refuses and the trunk check above passed, the commits are already
+on the trunk and the primary checkout is not. Delete that ref with `git branch -D` for
+that branch only. Do not use `-D` when the trunk check did not pass. Do not use `-D` on
+a keeper. Do not switch the primary's branch. Do not pass `--force` to the remove
+script. Do not delete a remote branch, and do not push.
+
+When `-d` or that `-D` refuses, leave the branch.
+
+## Remote branches
+
+Do not delete a remote branch. Do not run `git push --delete`, `git branch -dr`, or
+`git fetch --prune`.
+
+After the local sweep, classify remote heads on each remote whose owner is the owner
+argument. Confirm the head still exists with one `git ls-remote --heads <remote>` per
+remote. Skip a remote-tracking ref the remote no longer has. Skip a keeper, and do not
+mention those names in the reply.
+
+A remote head can be removed when every point below is true:
+
+- `git fetch` and `gh` succeeded.
+- No pull request for that head is `OPEN`.
+- The remote tip is already on the trunk, by the same ancestor or merged-pull-request
+  check as a local branch.
+- No worktree is on that branch, and this sweep did not keep a local branch of the
+  same name.
+
+Anything else cannot be removed. That includes an open pull request, commits that are
+not on the trunk, a closed pull request that did not merge, a remote tip that moved
+past the merged SHA, a local branch this sweep kept, and a lookup you could not finish.
+
 ## Reply
 
-Delete the safe ones first. Then list what you kept, in two groups:
+Delete the safe worktrees, then the safe local branches. Then list the results.
+
+Name each worktree you removed. When its branch was removed with it, say so. Worktrees
+you kept go in two groups:
 
 1. **Not merged.** Path, branch, and why. An open pull request gets its URL. Uncommitted
    files and commits that are not on the trunk belong here.
-2. **Unsure.** Path, branch, and what you could not confirm. The operator approves or
-   disapproves these. Do not delete them in this run.
+2. **Unsure.** Path, branch, and what you could not confirm. Do not delete these.
 
-When a worktree was removed and its branch was left, say that on the deleted line. When
-nothing was linked for that owner, say so.
+Local branches that have no worktree go in two groups. Leave keepers out.
+
+1. **Delete.** Repository and branch. These are the ones this command removed, including
+   a branch the worktree script left and this sweep removed.
+2. **Do not delete.** Repository, branch, and why.
+
+Remote branches, in two groups. Leave keepers out. Do not delete any of them.
+
+1. **Can remove.** Repository, remote, and branch. Then one fenced `bash` block of the
+   commands, from that repository's primary, for the operator to run:
+
+```bash
+git push origin --delete feature/example
+```
+
+2. **Cannot remove.** Repository, remote, branch, and why. An open pull request gets
+   its URL.
+
+When a worktree was removed and its branch is still present after the branch sweep, say
+that on the worktree line. When no checkout on disk matches that owner, say so. When a
+matching checkout has no linked worktrees, say that, then still list its branches.

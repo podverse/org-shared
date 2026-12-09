@@ -94,9 +94,11 @@ issue, reopen one, or close a pull request. The repository list is in the skill.
 **abcworktreesclean** `<owner>` deletes local linked worktrees of that GitHub organization
 or user when their changes are already on the trunk. It may run
 `llm/scripts/remove-worktree.sh` on those paths, with `--delete-branch` for a merged
-branch that is not `develop`, `staging`, `main`, or the repository's default branch. It
-does not pass `--force`. It does not remove a primary checkout. A worktree it is not sure
-about stays.
+branch that is not a keeper in that skill. It may delete a local branch that has no
+worktree with `git branch -d`, and with `git branch -D` only when that skill's trunk
+check passed and `-d` refused. It does not pass `--force` to the worktree script. It
+does not remove a primary checkout. It does not delete a remote branch. A worktree or
+local branch it is not sure about stays.
 
 ## Renovate account
 
