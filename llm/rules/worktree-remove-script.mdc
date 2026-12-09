@@ -24,6 +24,10 @@ prunes registrations. It leaves the primary checkout and that checkout's submodu
   or a submodule commit that exists only in that worktree.
 - Give the command for the operator to run. Do not run it unless that message asked for
   the removal.
+- **abcworktreesclean** `<owner>` asks for the removal. Run this script on the linked
+  worktrees the skill judged safe. You may pass `--delete-branch` for a merged branch
+  that is not `develop`, `staging`, `main`, or the repository's default branch. Do not
+  pass `--force`.
 
 ## Do not
 
