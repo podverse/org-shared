@@ -86,6 +86,11 @@ is the part that still needs this command. It does not merge, approve, close, or
 pull request. It does not push any other branch. It does not edit the Dependency Dashboard.
 That applies only after the Renovate account check below.
 
+**abcissuesclose** comments on and closes open issues in the Podverse next-generation
+repositories when the work is done or the issue is no longer relevant. It may run
+`gh issue comment` and `gh issue close` on those repositories only. It does not edit an
+issue, reopen one, or close a pull request. The repository list is in the skill.
+
 ## Renovate account
 
 A pull request is Renovate's only when its author is the Mend Renovate GitHub App
