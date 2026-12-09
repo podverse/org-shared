@@ -91,6 +91,13 @@ repositories when the work is done or the issue is no longer relevant. It may ru
 `gh issue comment` and `gh issue close` on those repositories only. It does not edit an
 issue, reopen one, or close a pull request. The repository list is in the skill.
 
+**abcworktreesclean** `<owner>` deletes local linked worktrees of that GitHub organization
+or user when their changes are already on the trunk. It may run
+`llm/scripts/remove-worktree.sh` on those paths, with `--delete-branch` for a merged
+branch that is not `develop`, `staging`, `main`, or the repository's default branch. It
+does not pass `--force`. It does not remove a primary checkout. A worktree it is not sure
+about stays.
+
 ## Renovate account
 
 A pull request is Renovate's only when its author is the Mend Renovate GitHub App
