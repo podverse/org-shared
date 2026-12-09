@@ -131,9 +131,12 @@ Today that set is:
   `git log <org-<package>-vX.Y.Z>..origin/main -- packages/<dir>` shows unpublished package
   commits. Empty means nothing is waiting. `package.json` `version` staying at `0.1.0` while
   npm is ahead is the CI patch. It is not an unpublished version.
-- `metaboost-signing`, on a MetaBoost deploy, when the range changes that package's published
-  files. The alpha image does not publish it to npm. Name it. Include the npm release only when
-  the operator asks, and follow `docs/api/METABOOST-SIGNING-DISTRIBUTION.md`.
+- `metaboost-signing`, on a MetaBoost deploy, when shippable files under
+  `packages/metaboost-signing` differ from the `metaboost-signing-v*` tag. A merge to
+  `develop` publishes the next npm patch and pushes that tag. A `package.json` version that
+  is not above npm is that patch. A version above npm publishes as written. The alpha image
+  does not publish the package. Name the npm publish. Do not add a tag or an `npm publish`
+  step. Follow `docs/api/METABOOST-SIGNING-DISTRIBUTION.md`.
 
 ## podverse
 
@@ -830,9 +833,9 @@ lock behind npm does not by itself stop the file.
   stay on `X.Y.Z-staging.N`.
 - Pinning GitOps to a tag that does not exist yet, or to `develop` / `main`.
 - Changing third-party image tags (Postgres) while bumping Metaboost images.
-- Publishing `metaboost-signing` to npm. A signing change inside this monorepo ships in the alpha
-  images. The public npm tag is a separate release. Include it only when the operator asks, and
-  follow `docs/api/METABOOST-SIGNING-DISTRIBUTION.md`.
+- A `packages/metaboost-signing` change on `develop` publishes the npm package. The alpha
+  images ship the copy inside the monorepo. Name the npm publish. Do not add a tag or an
+  `npm publish` step. Follow `docs/api/METABOOST-SIGNING-DISTRIBUTION.md`.
 
 ## What changed
 
