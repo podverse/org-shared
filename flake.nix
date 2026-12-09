@@ -26,7 +26,7 @@
             git-filter-repo
             gnumake
             jq
-            nodejs_24
+            nodejs_26
           ];
         };
       });
