@@ -21,11 +21,12 @@ Examples: `feature/add-podcast-chapters`, `fix/player-pause`, `llm/branch-naming
 
 The GitHub issue number goes in the commit message (`#379`). The slug leaves it out.
 
-The pull request targets `develop` when the repo has that branch. Podverse and MetaBoost
-target `develop`. org-shared and the GitOps repos (`k.podcastdj.com`, `metaboost.cc`) target
-`main`, because that is the branch those repos publish from. Argo CD reads GitOps `main`
-after the pull request is merged. Do not push `main` or `develop` to land the change.
-`develop`, `staging`, and `main` stay protected. org-shared `main` is protected on GitHub.
+The pull request targets `develop` when the repo has that branch. Podverse, MetaBoost,
+and Partytime target `develop`. org-shared and the GitOps repos (`k.podcastdj.com`,
+`metaboost.cc`) target `main`, because that is the branch those repos publish from.
+Argo CD reads GitOps `main` after the pull request is merged. Do not push `main` or
+`develop` to land the change. `develop`, `staging`, and `main` stay protected.
+org-shared `main` and Partytime `develop` and `main` are protected on GitHub.
 
 ## Type
 

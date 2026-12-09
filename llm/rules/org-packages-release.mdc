@@ -36,3 +36,11 @@ Podverse and MetaBoost depend on each `@podverse/org-*` package with a caret ran
 (`^0.1.0`). A minor or major outside that range moves on the grouped Renovate pull
 request for `@podverse/org-*`, or on a product pull request that raises the range after
 the org-shared publish has finished. A `file:` link into this repo is not a release.
+
+## Trunk
+
+org-shared has no `develop` branch. A merge into `main` publishes the stable version.
+There is no `staging` dist-tag. The ruleset
+[`.github/rulesets/org-shared-main.json`](/.github/rulesets/org-shared-main.json)
+requires the `check` job on `main`. A standalone package repo that has `develop`
+follows **standalone-package-release**.

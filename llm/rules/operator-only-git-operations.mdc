@@ -11,8 +11,16 @@ when the work pushes or changes a protected branch. Name that branch in the plan
 
 Protected branches are `develop`, `staging`, and `main`, including org-shared `main` and
 GitOps `main` (`k.podcastdj.com`, `metaboost.cc`), plus any other branch GitHub marks
-protected. Do not push, merge into, or otherwise change one unless the current message or
-the plan for this work says so.
+protected. Partytime `develop` and `main` are protected. A merge into partytime
+`develop` publishes an npm prerelease on the `staging` dist-tag. A merge into
+partytime `main` publishes the stable version on `latest`
+(**standalone-package-release**). `podverse/renovate-config` and
+`v4v-io/metaboost-registry` protect `main`. Do not push, merge into, or otherwise
+change a protected branch unless the current message or the plan for this work says so.
+
+`k.podcastdj.com` and `metaboost.cc` are private on a plan that cannot store a
+ruleset. Their secrets are encrypted with SOPS. Protecting those `main` branches
+waits on a plan that allows rulesets, or on making the repositories public.
 
 ## Agents run
 
@@ -116,5 +124,7 @@ operator-controlled so a push cannot ship past review.
 ## Related
 
 - **branch-naming** — working branch names and which branch the pull request targets
+- **standalone-package-release** — partytime prerelease and stable publish
+- **ci-test-command** — who can run `/test`, and which repos run checks on every pull request
 - **github** skill — issue and pull request text
 - **argocd-gitops-push** — GitOps `main` updates after the pull request is merged
