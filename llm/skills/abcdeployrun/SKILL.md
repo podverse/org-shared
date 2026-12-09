@@ -92,6 +92,9 @@ Stop before any push when any of these is true:
   `release-notes/scratchpad/`, or a leftover `release-notes/scratchpad.md` that still has
   entries. The next human step is **abcreleasenotes**, committed on `develop`. Do not run
   that command yourself.
+- **Owned packages** in `abcdeploysteps` finds a locked `podverse-*` or `@podverse/*` version
+  that cannot satisfy an import on `origin/develop`. Write the check in the log either way.
+  A lock that is only behind npm does not stop the run. Do not bump a lockfile.
 - `release-notes/<X.Y.Z>.md` is missing or empty for the root `package.json` version.
 - `origin/staging` is not a fast-forward ancestor of `origin/develop`.
 - Local `develop` has diverged from `origin/develop` (not a fast-forward).
