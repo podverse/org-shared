@@ -52,6 +52,8 @@ Do not infer it. If that word is missing, or it is not one of those two, ask and
 `abcmcfix` has no repo word. It takes a pull request URL, and that URL identifies the checkout.
 `abcagentoptimize` has no repo word.
 `abccomplete` has no repo word. The session is this chat. Do not ask which checkout.
+`abcissuesclose` has no repo word. It sweeps the Podverse next-generation repositories.
+Do not ask which checkout.
 
 The other commands infer the checkout from the chat, the issue URL, the plan, the pasted
 output, or which checkout has the work. Ask when more than one checkout fits, or none does.
@@ -74,6 +76,10 @@ These hold even before the skill is read:
   answer changes the current turn.
 - **abccomplete** — say whether this chat is complete and safe to archive. When it is not, name
   the next step. Do not archive the chat, and do not start that step.
+- **abcissuesclose** — no repo word. Comment on and close an open issue in the Podverse
+  next-generation repositories when the work is on the trunk or the issue no longer applies.
+  Leave it open when that is not clear. It authorizes `gh issue comment` and `gh issue close`
+  on those repositories only.
 - **abcwtpr** — implement the plan this chat just wrote in a new sibling worktree and open
   a pull request. The base is `develop`, or `main` when the repo has no `develop`. The
   commit and the push are of that non-protected branch. When the operator asks to fix merge
