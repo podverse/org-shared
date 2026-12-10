@@ -248,3 +248,64 @@ test('search matches title text and filters music', () => {
   assert.ok(result.body.feeds.length > 0);
   assert.ok(result.body.feeds.every((feed) => feed.medium === 'music'));
 });
+
+test('podcast categories repeat and each kind podrolls the next feeds of that kind', () => {
+  const manifest = buildManifest(BASE);
+  const counts = new Map();
+  for (const feed of manifest.feeds.filter((candidate) => candidate.medium === 'podcast')) {
+    const key = feed.categories.join('/');
+    counts.set(key, (counts.get(key) ?? 0) + 1);
+    assert.ok(feed.podroll.length > 0);
+    const xml = buildFeedXml(feed);
+    assert.ok(xml.includes('<podcast:podroll>'));
+    for (const remote of feed.podroll) {
+      const peer = manifest.feeds.find((candidate) => candidate.podcastGuid === remote.feedGuid);
+      assert.equal(peer.medium, 'podcast');
+      assert.notEqual(peer.podcastGuid, feed.podcastGuid);
+    }
+  }
+  for (const count of counts.values()) {
+    assert.ok(count >= 2);
+  }
+
+  const albums = manifest.feeds.filter((feed) => feed.medium === 'music');
+  const artists = manifest.feeds.filter((feed) => feed.medium === 'publisher');
+  assert.ok(albums.length > 1);
+  assert.ok(artists.length > 1);
+  const shared = artists[0].people.find((person) => person.role === 'guest');
+  assert.ok(shared !== undefined);
+  for (const album of albums) {
+    assert.ok(album.people.some((person) => person.role === 'host' && person.name === album.author));
+    assert.ok(album.podroll.length > 0);
+    const xml = buildFeedXml(album);
+    assert.ok(xml.includes('<podcast:podroll>'));
+    assert.ok(xml.includes('<podcast:publisher>'));
+    for (const remote of album.podroll) {
+      const peer = manifest.feeds.find((candidate) => candidate.podcastGuid === remote.feedGuid);
+      assert.equal(peer.medium, 'music');
+    }
+  }
+  for (const artist of artists) {
+    assert.ok(artist.people.some((person) => person.name === shared.name));
+    const xml = buildFeedXml(artist);
+    const podrollAt = xml.indexOf('<podcast:podroll>');
+    assert.ok(podrollAt > 0);
+    assert.ok(xml.slice(0, podrollAt).includes('medium="music"'));
+    for (const remote of artist.podroll) {
+      const peer = manifest.feeds.find((candidate) => candidate.podcastGuid === remote.feedGuid);
+      assert.equal(peer.medium, 'publisher');
+    }
+  }
+});
+
+test('one album and one artist omit podroll', () => {
+  const manifest = buildManifest({ ...BASE, size: 'tiny' });
+  const albums = manifest.feeds.filter((feed) => feed.medium === 'music');
+  const artists = manifest.feeds.filter((feed) => feed.medium === 'publisher');
+  assert.equal(albums.length, 1);
+  assert.equal(artists.length, 1);
+  assert.equal(albums[0].podroll.length, 0);
+  assert.equal(artists[0].podroll.length, 0);
+  assert.ok(albums[0].people.length > 0);
+  assert.ok(artists[0].people.length > 0);
+});

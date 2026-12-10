@@ -130,6 +130,13 @@ export function buildFeedXml(feed) {
   for (const remoteItem of feed.remoteItems ?? []) {
     channel.push(remoteItemXml(remoteItem, '    '));
   }
+  if ((feed.podroll ?? []).length > 0) {
+    channel.push('    <podcast:podroll>');
+    for (const remoteItem of feed.podroll) {
+      channel.push(remoteItemXml(remoteItem, '      '));
+    }
+    channel.push('    </podcast:podroll>');
+  }
   if (feed.metaboost !== null) {
     channel.push(
       `    <podcast:metaBoost standard="mbrss-v1">${escapeXml(feed.metaboost.boostUrl)}</podcast:metaBoost>`

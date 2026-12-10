@@ -7,7 +7,7 @@ talk to each other.
 It owns three things and nothing else:
 
 - **A generated feed corpus.** One seeded, deterministic set of RSS feeds (podcasts, music albums,
-  and artist publisher feeds, with person credits, value tags, live items, and a
+  and artist publisher feeds, with person credits, creator podrolls, value tags, live items, and a
   `podcast:metaBoost` tag on most content feeds) plus `manifest.json`, which lists every feed URL,
   podcast GUID, item GUID, directory id, and MetaBoost bucket id.
 - **One local server on port 4300.** It serves the feeds, artwork, a short silent audio file, and a
@@ -73,12 +73,13 @@ With all three up, seed both databases from the corpus:
 make seed
 ```
 
-`make seed` seeds MetaBoost buckets from the manifest, then has Podverse parse every corpus feed
-and run its local user content and simulated stats seeds. Artist feeds are publisher-medium feeds
-that list the music albums, so Browse Artists has rows. Podcast feeds credit people with
-`podcast:person`, so Browse People has rows. Artists on the Week range use the simulated stats
-that seed writes. People on Recent come from those credits and do not need stats. It is safe to
-re-run.
+`make seed` seeds MetaBoost buckets from the manifest, then has Podverse parse every corpus feed,
+run its local user content and simulated stats seeds, and refresh recommendations in full. Artist
+feeds are publisher-medium feeds that list the music albums, so Browse Artists has rows. Podcast,
+album, and artist feeds credit people with `podcast:person`, and each feed podrolls other feeds of
+the same kind, so Browse People and the recommendation sections have rows. Podcast categories repeat
+across shows. Artists on the Week range use the simulated stats that seed writes. People on Recent
+come from those credits and do not need stats. It is safe to re-run.
 
 Addresses:
 

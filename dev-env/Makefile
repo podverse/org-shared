@@ -135,6 +135,7 @@ seed-podverse: require-server
 	cd $(PODVERSE_PATH) && $(IN_PODVERSE) npm run directory_filter_reconcile -w apps/workers
 	cd $(PODVERSE_PATH) && $(IN_PODVERSE) npm run workers:seed_local_user_content
 	cd $(PODVERSE_PATH) && $(IN_PODVERSE) npm run workers:seed_simulated_stats
+	cd $(PODVERSE_PATH) && $(IN_PODVERSE) npm run stats_recommendations_refresh -w apps/workers -- -full
 
 .PHONY: status
 status:
