@@ -36,12 +36,11 @@ Do not skip ahead.
 5. `make install` only when Podverse `apps/workers/dist/index.js` is missing, or MetaBoost
    `tools/generate-data/dist/cli.js` is missing. That target installs and builds. Leave
    `node_modules` in place when those two files exist.
-6. `make serve` must answer `http://localhost:4300/health` before seed. When it does not,
-   start `make serve` in the background from `dev-env` and wait until that health check
-   succeeds. Do not start a second server when one is already healthy.
-7. `make seed`. That regenerates the corpus, seeds MetaBoost from the manifest, and runs
-   the Podverse parse and local user-content seed. `SIZE` and `SEED` stay at the Makefile
-   defaults unless the same message names other values. Do not run
+6. `make seed`. That regenerates the corpus, seeds MetaBoost from the manifest, and runs
+   the Podverse parse and local user-content seed. The seed starts the server on port 4300
+   when nothing healthy is already there, and stops a server it started when the seed
+   finishes, including when the seed fails. Do not start `make serve`. `SIZE` and `SEED`
+   stay at the Makefile defaults unless the same message names other values. Do not run
    `make seed-metaboost-bulk` unless that message asks for the extra faker rows.
 
 Do not start `npm run dev:all:watch`, `npm run mobile:dev`, or `npm run mobile:ios`.
@@ -49,8 +48,11 @@ Do not start `npm run dev:all:watch`, `npm run mobile:dev`, or `npm run mobile:i
 ## What this command allows
 
 - `make check`, `make wipe CONFIRM=1`, `make up`, `make install` (only in the case above),
-  a background `make serve`, and `make seed` in the standalone `dev-env/`
+  and `make seed` in the standalone `dev-env/`
 - Stopping the process that is listening on port 4300 so the wipe can replace the corpus
+
+`make seed` may start the server for the seed. It stops that process before the command
+returns. Do not leave a server running in the agent's session.
 
 It does not commit, push, or open a pull request. It does not touch a remote cluster. It
 does not delete `node_modules`, prune Docker images, or run `make unlink`.
@@ -59,8 +61,9 @@ does not delete `node_modules`, prune Docker images, or run `make unlink`.
 
 Seed is already done. Do not tell the operator to run `make seed` again.
 
-When `make serve` is still running, say so. Tell them not to start a second one. When it
-is not running, they start it in **Org Shared Dev Env Serve** before the dev servers:
+Do not start `make serve`. When port 4300 is already answering, say so and tell them not
+to start a second one. When it is not, they start it in **Org Shared Dev Env Serve**
+before the dev servers:
 
 ```bash
 make serve

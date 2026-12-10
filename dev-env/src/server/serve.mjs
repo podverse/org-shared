@@ -49,6 +49,64 @@ function readBody(req) {
   });
 }
 
+/**
+ * One byte range from a `Range` header, or null when the header cannot be satisfied.
+ * `bytes=0-3`, `bytes=4-`, and `bytes=-4` are the forms clients send.
+ */
+function byteRange(header, totalSize) {
+  if (Array.isArray(header)) {
+    return null;
+  }
+  const match = /^bytes=(\d*)-(\d*)$/.exec(header);
+  if (match === null) {
+    return null;
+  }
+  const startText = match[1] ?? '';
+  const endText = match[2] ?? '';
+  if (startText === '' && endText === '') {
+    return null;
+  }
+  let start;
+  let end;
+  if (startText === '') {
+    const suffixLength = Number.parseInt(endText, 10);
+    if (!Number.isInteger(suffixLength) || suffixLength <= 0) {
+      return null;
+    }
+    start = Math.max(totalSize - suffixLength, 0);
+    end = totalSize - 1;
+  } else {
+    start = Number.parseInt(startText, 10);
+    end = endText === '' ? totalSize - 1 : Number.parseInt(endText, 10);
+  }
+  if (
+    !Number.isInteger(start) ||
+    !Number.isInteger(end) ||
+    start < 0 ||
+    end >= totalSize ||
+    start > end
+  ) {
+    return null;
+  }
+  return { start, end };
+}
+
+function pipeFile(res, resolved, start, end) {
+  const stream =
+    start === undefined
+      ? fs.createReadStream(resolved)
+      : fs.createReadStream(resolved, { start, end });
+  stream.on('error', () => {
+    res.end();
+  });
+  stream.pipe(res);
+}
+
+/**
+ * Serves one corpus file. A `Range` request gets 206 and that slice; players treat a file with
+ * no byte-range support as unseekable and wait until playback times out. An unsatisfiable range
+ * is 416.
+ */
 function serveStatic(req, res, pathname) {
   const relative = pathname === '/manifest.json' ? 'manifest.json' : pathname.slice(1);
   const resolved = path.resolve(CORPUS_DIR, relative);
@@ -62,12 +120,37 @@ function serveStatic(req, res, pathname) {
     return;
   }
   const contentType = CONTENT_TYPES[path.extname(resolved)] ?? 'application/octet-stream';
-  res.writeHead(200, { 'content-type': contentType, 'content-length': stat.size });
+  const baseHeaders = {
+    'accept-ranges': 'bytes',
+    'content-type': contentType,
+  };
+  const rangeHeader = req.headers.range;
+  if (rangeHeader === undefined) {
+    res.writeHead(200, { ...baseHeaders, 'content-length': stat.size });
+    if (req.method === 'HEAD') {
+      res.end();
+      return;
+    }
+    pipeFile(res, resolved);
+    return;
+  }
+  const range = byteRange(rangeHeader, stat.size);
+  if (range === null) {
+    res.writeHead(416, { ...baseHeaders, 'content-range': `bytes */${stat.size}` });
+    res.end();
+    return;
+  }
+  const length = range.end - range.start + 1;
+  res.writeHead(206, {
+    ...baseHeaders,
+    'content-length': length,
+    'content-range': `bytes ${range.start}-${range.end}/${stat.size}`,
+  });
   if (req.method === 'HEAD') {
     res.end();
     return;
   }
-  fs.createReadStream(resolved).pipe(res);
+  pipeFile(res, resolved, range.start, range.end);
 }
 
 async function handle(req, res) {

@@ -3,7 +3,13 @@ import { fileURLToPath } from 'node:url';
 
 export const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 export const DATA_DIR = path.join(REPO_ROOT, '.data');
-export const CORPUS_DIR = path.join(DATA_DIR, 'corpus');
+/**
+ * Tests point `DEV_ENV_CORPUS_DIR` at a temporary corpus. Unset, the server uses `.data/corpus`.
+ */
+export const CORPUS_DIR =
+  process.env.DEV_ENV_CORPUS_DIR !== undefined && process.env.DEV_ENV_CORPUS_DIR.trim() !== ''
+    ? path.resolve(process.env.DEV_ENV_CORPUS_DIR)
+    : path.join(DATA_DIR, 'corpus');
 export const MANIFEST_PATH = path.join(CORPUS_DIR, 'manifest.json');
 
 export const DEFAULT_PORT = 4300;

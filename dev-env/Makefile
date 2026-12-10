@@ -40,6 +40,7 @@ help:
 	@echo '  make up           link + env setup + infra + DB init in both repos'
 	@echo '  make serve        Feed server + stand-in directory on :$(DEV_ENV_PORT) (leave running)'
 	@echo '  make seed         corpus + MetaBoost buckets + Podverse parse + Podverse user content'
+	@echo '                    (starts :$(DEV_ENV_PORT) for the seed when it is not already up)'
 	@echo ''
 	@echo 'Other:'
 	@echo '  make corpus       Regenerate the feed corpus only (SIZE=tiny|small|large SEED=N)'
@@ -95,11 +96,11 @@ up: check link
 	cd $(PODVERSE_PATH) && $(IN_PODVERSE) $(SUBMAKE) local_env_prepare local_env_link local_setup
 	cd $(METABOOST_PATH) && $(IN_METABOOST) $(SUBMAKE) local_env_prepare local_env_link local_setup
 	@echo ''
-	@echo 'Infra is up. Leave these running, one terminal each:'
+	@echo 'Infra is up. Run: make seed'
+	@echo 'Then leave these running, one terminal each. make serve is what the apps and playback fetch:'
 	@echo '  org-dev-env:  make serve'
 	@echo '  podverse:    npm run dev:all:watch'
 	@echo '  metaboost:   npm run dev:all'
-	@echo 'Then run: make seed'
 
 .PHONY: corpus
 corpus:
@@ -110,16 +111,21 @@ serve:
 	@test -f $(MANIFEST) || node src/corpus/generate.mjs --size $(SIZE) --seed $(SEED)
 	node src/server/serve.mjs
 
-.PHONY: require-server
-require-server:
-	@curl -fsS $(BASE_URL)/health >/dev/null || (echo "org-dev-env is not serving on $(BASE_URL). Run make serve in another terminal." && exit 1)
-
 .PHONY: seed
-seed: corpus require-server seed-metaboost seed-podverse
+seed: corpus
+	node src/server/with-server.mjs -- $(MAKE) seed-steps
+
+# The steps assume the server is already up. `seed` and the public targets start it.
+.PHONY: seed-steps
+seed-steps: seed-metaboost-steps seed-podverse-steps
 	@echo 'Seed complete. Podverse and MetaBoost share $(MANIFEST).'
 
 .PHONY: seed-metaboost
-seed-metaboost: require-server
+seed-metaboost:
+	node src/server/with-server.mjs -- $(MAKE) seed-metaboost-steps
+
+.PHONY: seed-metaboost-steps
+seed-metaboost-steps:
 	cd $(METABOOST_PATH) && $(IN_METABOOST) $(SUBMAKE) local_generate_data ARGS='main --manifest $(MANIFEST) --manifestOnly --namespace org-dev-env'
 
 # Optional: MetaBoost's faker data (users, bucket trees, admins, invitations) on top of the corpus.
@@ -129,7 +135,11 @@ seed-metaboost-bulk:
 	cd $(METABOOST_PATH) && $(IN_METABOOST) $(SUBMAKE) local_generate_data ARGS='both --rows 10 --profile small --seed $(SEED)'
 
 .PHONY: seed-podverse
-seed-podverse: require-server
+seed-podverse:
+	node src/server/with-server.mjs -- $(MAKE) seed-podverse-steps
+
+.PHONY: seed-podverse-steps
+seed-podverse-steps:
 	cd $(PODVERSE_PATH) && $(IN_PODVERSE) npm run workers:parse_trending_feeds -- -max $(PODVERSE_PARSE_MAX)
 	cd $(PODVERSE_PATH) && $(IN_PODVERSE) npm run workers:parse_music_medium_feeds -- -max $(PODVERSE_PARSE_MAX)
 	cd $(PODVERSE_PATH) && $(IN_PODVERSE) npm run directory_filter_reconcile -w apps/workers
