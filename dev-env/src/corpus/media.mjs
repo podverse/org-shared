@@ -1,8 +1,15 @@
 import { deflateSync } from 'node:zlib';
 
-/** A short silent mono WAV. Every enclosure in the corpus points at one copy of this file. */
-export function silentWav(seconds = 2, sampleRate = 8000) {
-  const dataLength = seconds * sampleRate;
+/** Length of the one shared enclosure, in seconds. Every item duration uses this. */
+export const ENCLOSURE_DURATION_SECONDS = 4;
+
+const TONE_SAMPLE_RATE = 44100;
+const TONE_FREQUENCY_HZ = 440;
+const TONE_AMPLITUDE = 6000;
+
+function buildAudibleWav() {
+  const samples = ENCLOSURE_DURATION_SECONDS * TONE_SAMPLE_RATE;
+  const dataLength = samples * 2;
   const buffer = Buffer.alloc(44 + dataLength);
   buffer.write('RIFF', 0, 'ascii');
   buffer.writeUInt32LE(36 + dataLength, 4);
@@ -11,14 +18,29 @@ export function silentWav(seconds = 2, sampleRate = 8000) {
   buffer.writeUInt32LE(16, 16);
   buffer.writeUInt16LE(1, 20);
   buffer.writeUInt16LE(1, 22);
-  buffer.writeUInt32LE(sampleRate, 24);
-  buffer.writeUInt32LE(sampleRate, 28);
-  buffer.writeUInt16LE(1, 32);
-  buffer.writeUInt16LE(8, 34);
+  buffer.writeUInt32LE(TONE_SAMPLE_RATE, 24);
+  buffer.writeUInt32LE(TONE_SAMPLE_RATE * 2, 28);
+  buffer.writeUInt16LE(2, 32);
+  buffer.writeUInt16LE(16, 34);
   buffer.write('data', 36, 'ascii');
   buffer.writeUInt32LE(dataLength, 40);
-  buffer.fill(128, 44);
+  for (let index = 0; index < samples; index += 1) {
+    const sample = Math.round(
+      Math.sin((2 * Math.PI * TONE_FREQUENCY_HZ * index) / TONE_SAMPLE_RATE) * TONE_AMPLITUDE
+    );
+    buffer.writeInt16LE(sample, 44 + index * 2);
+  }
   return buffer;
+}
+
+const enclosureWav = buildAudibleWav();
+
+/** Byte length of {@link audibleWav}, written into RSS and directory enclosures. */
+export const ENCLOSURE_LENGTH_BYTES = enclosureWav.length;
+
+/** A short audible 16-bit mono WAV. Every enclosure in the corpus points at one copy of this file. */
+export function audibleWav() {
+  return enclosureWav;
 }
 
 const CRC_TABLE = (() => {
