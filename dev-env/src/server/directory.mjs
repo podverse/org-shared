@@ -1,3 +1,5 @@
+import { ENCLOSURE_LENGTH_BYTES } from '../corpus/media.mjs';
+
 /**
  * Podcast Index API responses built from the manifest. Covers the endpoints Podverse calls
  * through `PODCAST_INDEX_BASE_URL`; another directory can replace this module behind the same
@@ -87,7 +89,7 @@ export function episodeResource(feed, item) {
     dateCrawled: unixSeconds(item.pubDate),
     enclosureUrl: item.enclosureUrl,
     enclosureType: item.enclosureType,
-    enclosureLength: 16044,
+    enclosureLength: ENCLOSURE_LENGTH_BYTES,
     duration: item.durationSeconds,
     explicit: feed.explicit ? 1 : 0,
     episode: item.episode,
