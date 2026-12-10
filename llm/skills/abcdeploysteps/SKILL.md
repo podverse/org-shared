@@ -8,8 +8,10 @@ description: Requires the repo and environment (`abcdeploysteps podverse alpha` 
 The operator is asking for a deploy checklist, not for the agent to deploy. Investigate, warn,
 and write the steps. Do not run publish, push, EAS, Argo, or kubectl apply.
 
-`abcdeployrun` is a different command. It runs a deploy. The refusals in this skill apply only
-when the operator said `abcdeploysteps`.
+`abcdeployrun` is a different command. It runs a Podverse alpha deploy and waits for the
+operator to merge the GitOps pull request. **abcpodversemetaboostalphadeploy** deploys both
+products to alpha. The refusals in this skill apply only when the operator said
+`abcdeploysteps`.
 
 ## Repo
 

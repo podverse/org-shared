@@ -58,6 +58,8 @@ Do not ask which checkout.
 Do not infer it. If that word is missing, ask and stop.
 `abcresetandpreparepodverse` has no repo word. It wipes and reseeds the local Podverse and
 MetaBoost stack from org-shared `dev-env`. Do not ask which checkout.
+`abcpodversemetaboostalphadeploy` has no repo word. It deploys Podverse and MetaBoost to alpha.
+Do not ask which checkout.
 
 The other commands infer the checkout from the chat, the issue URL, the plan, the pasted
 output, or which checkout has the work. Ask when more than one checkout fits, or none does.
@@ -104,3 +106,12 @@ These hold even before the skill is read:
 - **abcrenovate** `<repo>` — finish open Renovate pull requests. It authorizes a non-force
   push of each `renovate/*` branch and a `gh pr comment` on that pull request only. It does
   not merge, does not comment `/test`, and does not edit the Dependency Dashboard.
+- **abcpodversemetaboostalphadeploy** — no repo word. Read the skill before acting. It
+  publishes and deploys Podverse and MetaBoost to alpha. It may fast-forward push each
+  product `develop`, run each `sync-develop-to-staging.sh`, merge the alpha-pin pull request
+  into `k.podcastdj.com` `main` and `metaboost.cc` `main`, merge an org-shared package pull
+  request into org-shared `main` when alpha needs that publish, and merge a partytime pull
+  request into partytime `develop` only. It may merge a product `develop` pull request whose
+  diff is only the release notes, the lockfile for that publish, or one in-range vulnerability
+  bump. It does not push product `main`, partytime `main`, or run `sync-staging-to-main.sh`.
+  It does not build or submit mobile.

@@ -14,6 +14,10 @@ workspace, the open files, or a GitHub URL. If that word is missing, or it is no
 
 `abcdeployrun metaboost` stops. MetaBoost has no unattended alpha deploy command. Use `abcdeploysteps metaboost alpha` for a checklist. Do not run a Podverse deploy. Do not follow the Podverse procedure below.
 
+Both products, release notes, the package publishes alpha needs, and the GitOps merge are
+**abcpodversemetaboostalphadeploy**. This command stays Podverse alpha only, and it still
+waits for the operator to merge the GitOps pull request.
+
 `abcdeployrun podverse` follows the rest of this skill.
 
 The operator is leaving the agent to deploy. Run the server path below. Do not stop to ask

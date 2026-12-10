@@ -1,0 +1,281 @@
+---
+name: abcpodversemetaboostalphadeploy
+description: Deploy Podverse and MetaBoost to alpha. Publish images, update release notes, pin GitOps, and confirm both clusters. No repo word. Never publishes production.
+---
+
+# `abcpodversemetaboostalphadeploy`
+
+There is no repo word and no environment word. The command is this one name. It deploys
+Podverse and MetaBoost to alpha. Do not ask which checkout. Do not ask which environment.
+
+`abcdeploysteps` writes a checklist and does not deploy. `abcdeployrun podverse alpha` deploys
+Podverse only and waits for the operator to merge the GitOps pull request. This command runs
+both products through a confirmed alpha deploy. The recipes for pins, waits, migrations, smoke
+URLs, and env classification stay in `abcdeploysteps`. This skill decides what may run, what
+to skip, and when to stop.
+
+## Never production
+
+Alpha only. These are out of this command even when a pipeline is failing:
+
+- Product `main`, `sync-staging-to-main.sh`, a `:latest` tag, or `bump-version.sh`
+- Partytime `main`, and `scripts/publish/open-release-pr.sh`
+- A production GitOps overlay, EAS, TestFlight, Play, or a mobile store build
+- `make alpha_*` (local Docker, not the live cluster)
+
+org-shared `main` is allowed when a shipping product needs an unpublished `@podverse/org-*`
+package. Those packages are shared libraries, not a customer-facing release. Partytime stops
+at `develop`, which publishes the npm `staging` dist-tag.
+
+Mobile changes are named in the log. This command does not build or submit them.
+
+## Checkouts
+
+Podverse commands run at the Podverse repo root. MetaBoost commands run at the MetaBoost repo
+root. Partytime, org-shared, `k.podcastdj.com`, and `metaboost.cc` use those checkouts. Confirm
+`origin` before any push. Podverse contains `podverse/podverse`. MetaBoost contains
+`podverse/metaboost`. Partytime ends with `partytime.git`. org-shared ends with
+`org-shared.git`. GitOps origins end with `k.podcastdj.com.git` and `metaboost.cc.git`.
+
+Use the primary checkout, not a feature worktree. Release-note and lockfile commits land on
+`develop`. When that checkout is clean and `HEAD` is not `develop`, `git switch develop` and
+fast-forward it from `origin/develop`. When it is dirty, or the switch would drop commits,
+stop that product. The sync script itself publishes `origin/develop` from a temporary worktree
+and does not need `HEAD` to be `develop`.
+
+The agent runs the commands. Do not hand a step that is allowed and succeeding to the operator
+as a paste. A stop names the blocker and the one human step.
+
+## Log
+
+Write `/tmp/abcpodversemetaboostalphadeploy/<YYYYMMDD-HHMM>.md` at the start. Append after each
+phase: what ran, the SHA or tag, and the result. No secrets and no decrypted env.
+
+On a later run, read the newest log and the git and Actions state. Continue the unfinished
+phase. Do not start a second publish for a SHA that already has a staging tag or an in-progress
+`publish-staging.yml` run.
+
+## Stop before any write
+
+Investigate both products, org-shared, partytime, and both GitOps repos before the first push,
+merge, or sync. List every blocker in the log and the reply. Then continue only with a product
+that is clear. A blocked product does not get a package publish "ahead of" the block. A shared
+package publish runs only when at least one product that needs it will continue.
+
+Stop that product before any write when:
+
+- `gh auth status` is not logged in. This stops both products.
+- The worktree is dirty for a reason other than notes or a vulnerability fix this command is
+  about to commit. List the paths. For `org-shared` inside a product repo, follow **Dirty
+  org-shared** in `abcdeploysteps` and give that command. Do not stash, restore, or update the
+  submodule yourself.
+- Local `develop` has diverged from `origin/develop` (not a fast-forward).
+- `origin/staging` is not a fast-forward ancestor of `origin/develop`. Do not force-push.
+- `release-notes/<X.Y.Z>.md` cannot be written from the scratchpad or from the commits, because
+  the commits do not support a note. Do not invent one. An empty scratchpad with a missing file
+  is not this stop. **Release notes** below fills it.
+- The range needs a database wipe, a migration squash reload, a PVC delete, or a namespace
+  teardown. A new `NNNN_*.sql` is a migrate job, not a wipe.
+- **Env since the last pin** in `abcdeploysteps` is `missing`, `stale`, or `unconfirmed` for a
+  key this command must not guess. See **GitOps files**. `Env: none` continues.
+- The pinned value is not a real tag. Say so. Do not invent the pin.
+- The kubectl context cannot see that product's namespace (`podverse-alpha` or
+  `metaboost-alpha`). Do not switch context.
+- GitOps `main` cannot accept the pin pull request (no push permission, or a review this token
+  cannot satisfy). Check before publishing images.
+- Podverse imports a partytime export the locked version lacks, and the current range would
+  not accept a `staging` prerelease. Do not merge partytime `main`. Do not point `develop` at
+  a prerelease. Say that alpha needs either a range that already accepts the staging version,
+  or a stable partytime publish this command will not do.
+- org-shared needs a new package whose trusted publisher is not registered. Do not merge that
+  pull request.
+- An org-shared pull request that would have to merge is not limited to `packages/` and the
+  version-range edits **org-packages-release** requires.
+
+A docs-only, test-only, or `.cursor/`-only diff is nothing to ship. Skip that product. Say the
+cluster is already on the pinned tag. Do not publish org-shared or partytime for a product
+that is skipped.
+
+## Order
+
+1. Preflight, as above. Write the blocker list before any push.
+2. org-shared publish, only for a product that will continue and that needs it.
+3. Partytime `develop` publish, only when Podverse will continue and the range already accepts
+   the staging version.
+4. Podverse, when it is clear and has server changes: notes, vulnerability fix, `develop`
+   fast-forward, staging sync, GitOps pin, cluster confirm.
+5. MetaBoost, the same way, when it is clear and has server changes.
+
+Finish or stop Podverse before starting MetaBoost's sync. A Podverse stop does not cancel a
+clear MetaBoost deploy.
+
+## Nothing to ship
+
+Last server deploy is the immutable tag pinned in GitOps, not floating `:staging`. Use **What
+changed** in `abcdeploysteps` for that product. Server paths are apps other than mobile,
+packages, Dockerfiles, and `infra/k8s/base/`. When those paths did not change, skip the
+product. MetaBoost has no mobile lane.
+
+## Release notes
+
+This command writes the notes. `abcreleasenotes` is the editing rules (audiences, six bullets,
+delete consumed scratchpad files, do not invent a change). The "do not commit" line in that
+skill does not apply here.
+
+On the product `develop`, when the scratchpad has entries or `release-notes/<X.Y.Z>.md` is
+missing or empty for the root `package.json` version:
+
+- Follow `abcreleasenotes` for that repo. Podverse also writes the store and web files that
+  skill requires when those surfaces changed. This command still does not build mobile.
+- Commit on `develop`: `Write release notes for X.Y.Z from the release scratchpad.`
+- `git push origin develop` only when that push is a fast-forward.
+
+Do not leave the scratchpad occupied. The staging sync refuses while it is.
+
+## Owned packages
+
+Run **Owned packages** in `abcdeploysteps` during preflight. A lock that is only behind npm,
+with no missing export, does not publish anything and does not stop the product.
+
+### org-shared
+
+Publish when a product that will ship imports an `@podverse/org-*` export that npm does not
+yet have, and that export is on `origin/main` or on one open pull request into `main`.
+
+- Already on `origin/main` and the publish workflow failed: read the log and use **When a
+  pipeline fails**. Do not run `npm publish`.
+- On a pull request: merge it only when checks are green and the diff is `packages/` plus the
+  version-range edits **org-packages-release** requires. `gh pr merge --merge`. Wait for
+  `.github/workflows/publish-org-packages.yml`. Leave `version` unchanged for a patch.
+- Then update the consumer lockfile so it resolves that published version, on a pull request
+  into the product `develop`, and merge it when checks are green. Do not bump unrelated
+  dependencies. A `file:` link is not a release.
+
+### partytime
+
+MetaBoost does not depend on it. For Podverse, merge into partytime `develop` only when the
+locked range already accepts the staging version that will contain the missing export. That
+merge publishes `X.Y.Z-staging.N` on the npm `staging` dist-tag. Wait for that publish. Then
+update the Podverse lock on `develop` the same way as org-shared.
+
+Do not merge partytime `main`.
+
+### metaboost-signing
+
+Do not publish it yourself and do not merge a pull request in order to publish it. Commits
+already on MetaBoost `develop` ship inside the alpha image. A release-notes commit must not
+include signing source.
+
+## Vulnerabilities
+
+The staging sync and **Publish (staging)** run `scripts/lib/check-audit-gate.sh` with an empty
+allowlist. Moderate and above fails the gate. Low is allowed.
+
+Run that gate before the sync when Docker is available. When it fails, one safe fix is allowed,
+then the gate runs again:
+
+- A lockfile change that stays inside the existing `package.json` range and removes the
+  advisory, or
+- An open Dependabot or Renovate pull request that only bumps that dependency. Renovate merges
+  only after the account check in **operator-only-git-operations** (`renovate[bot]`, id
+  `29139614`, type `Bot`).
+
+Commit on a branch, open the pull request into `develop`, and merge it when checks are green.
+Then fast-forward `develop` if the merge did not already update `origin/develop`.
+
+Stop, and do not sync, when the fix would add an advisory id to the gate, run
+`npm audit fix --force`, add an override, widen a range to a new major, or change application
+code. One fix. If the gate still fails, stop that product.
+
+## Develop and staging
+
+After notes and any vulnerability fix, on that product:
+
+1. `git push origin develop` when local `develop` is strictly ahead of `origin/develop` and the
+   push is a fast-forward. No force. No other ref.
+2. `./scripts/publish/sync-develop-to-staging.sh` with no flags. That script pushes `staging`
+   and waits for **Publish (staging)**. Do not pass `--dry-run` on a real run. Do not push
+   `staging` any other way.
+
+The script prints `Tags at <sha>:` and the tags on that commit. The staging tag is the line
+matching `X.Y.Z-staging.N`. Stop if that line is missing, appears more than once, or ends in
+`.N`.
+
+## GitOps files
+
+Wait until the sync exits 0. Run **Env since the last pin** from `abcdeploysteps` against the
+new tag and the previous pin.
+
+The pin itself is not a guess. In one commit, set every pin site `abcdeploysteps` lists for
+that product to the new tag (`?ref=`, `newTag` for that product's `ghcr.io` images, and the
+release env keys named there). Leave Postgres, Valkey, and ActiveMQ tags as they are. Apply
+the replace from the GitOps repo with `git grep -l` piped to `xargs perl -pi -e`.
+
+Then the best guess, still in that commit, and only when it is mechanical:
+
+- A base manifest change ships through `?ref=`. Do not copy base files over the overlay.
+- A new key that is already in the base env and not overridden ships with the pin. Leave the
+  overlay alone.
+- An overlay key that copies the old base value, where the base value changed, and the key is
+  not a URL, host, secret, or feature flag: set it to the new base value. Log the key name.
+  Do not log either value.
+- A new resource line in a base kustomization, when the matching alpha component lists
+  resources by that same relative path and sibling components already include it: add the line.
+
+Stop the pin commit when a required key is missing or empty, when a URL, host, secret, or
+feature flag is stale, or when an overlay is shaped differently from the base and the right
+edit is unclear. Name the key or file. Do not invent a value. Do not decrypt a secret. Do not
+copy an example file over the overlay. Do not run a secret generator.
+
+Run the two `git grep` checks and both contract scripts from `abcdeploysteps`. A hit or a
+failing script stops the commit. Fix a leftover placeholder of the old pin. Do not weaken the
+script.
+
+Branch `chore/pin-podverse-alpha` or `chore/pin-metaboost-alpha`, from current `origin/main`.
+Push that branch. Open a pull request into `main` whose only diff is the pin and the mechanical
+overlay edits above. `gh pr merge --merge` when checks are green. Do not use `--admin`. Do not
+push `main` directly. If the merge method is rejected, use the method the error names, still
+only for that pull request. If reviews block it, stop. Images may already be published. Say
+that, and do not claim the cluster moved.
+
+## Cluster
+
+Do not change kubectl context. Record the context and the API server. `kubectl get namespace`
+must show `podverse-alpha` or `metaboost-alpha` before any wait.
+
+Follow the GitOps waits, bootstrap job, **Pending migrations**, public-app waits, and smoke
+curls in `abcdeploysteps` for that product. Create each manual job once. A failed migration
+job is a stop. Read the log. Do not create it again. Do not delete a PVC.
+
+One web or management-web restart from the sidecar race is expected. More than one is a stop.
+Manual `argocd app sync` only when an application is stuck, one app at a time, in the wave
+order that skill lists.
+
+The deploy is confirmed only when the apps are synced to the pin commit and Healthy, each
+pending migration logged an `APPLY` line, and the smoke curls returned success.
+
+## When a pipeline fails
+
+Read the failed log before the next write. Keep going only while the next action is on the
+allowed list and is not in **Never production** or the destructive list in `abcdeployrun`
+(data wipe, force-push, secret generation, third-party image tags, context switch, retrying a
+failed migration).
+
+- Runner, network, or registry blip on the same SHA: `gh run rerun` of the failed job, at most
+  twice, with no code change between them.
+- Audit gate: the one vulnerability fix above. Then stop if it still fails.
+- Lint, format, or a type error with one obvious correction in the commit being published:
+  one pull request into `develop`, merge when checks are green, then run the sync again. A
+  second distinct failure stops.
+- The same failure after one fix or two reruns: stop. Name the log and the next human step.
+
+Do not skip a test, disable a check, or empty the scratchpad without writing the notes.
+
+## Reply
+
+For each product, say one of: alpha is serving the new tag, the product was skipped because
+nothing shipped, or why it stopped. Include the tag, the GitOps commit, migration `APPLY`
+lines when they ran, smoke status codes, and the log path. Name mobile only to say this
+command did not build it. Name a partytime staging publish when one happened, and say partytime
+`main` was not merged. A reply that stops at the pin while migrations are pending is not
+finished.
