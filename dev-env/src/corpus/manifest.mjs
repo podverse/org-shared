@@ -113,6 +113,26 @@ function buildItems({ random, feedSlug, medium, itemCount, anchorMs, baseUrl, au
   return items;
 }
 
+function podrollRemoteItems(feeds, feed) {
+  const group = feeds.filter((other) => other.medium === feed.medium);
+  if (group.length < 2) {
+    return [];
+  }
+  const index = group.findIndex((other) => other.podcastGuid === feed.podcastGuid);
+  const take = Math.min(2, group.length - 1);
+  const items = [];
+  for (let step = 1; step <= take; step += 1) {
+    const peer = group[(index + step) % group.length];
+    items.push({
+      feedGuid: peer.podcastGuid,
+      feedUrl: peer.feedUrl,
+      medium: peer.medium,
+      title: peer.title,
+    });
+  }
+  return items;
+}
+
 function buildLiveItem({ random, feedSlug, anchorMs, baseUrl }) {
   const startMs = anchorMs + random.int(1, 14) * DAY_MS + 18 * 60 * 60 * 1000;
   return {
@@ -150,6 +170,7 @@ export function buildManifest({ seed, size, baseUrl, metaboostApiBaseUrl, anchor
   }
   const artists = [];
   let openArtist = null;
+  let podcastOrdinal = 0;
 
   for (let index = 0; index < sizeSpec.feeds; index += 1) {
     const medium = index % 5 === 4 ? 'music' : 'podcast';
@@ -175,6 +196,13 @@ export function buildManifest({ seed, size, baseUrl, metaboostApiBaseUrl, anchor
     const hasLightning = index % 3 !== 2;
     const bucketIdText = hasMetaboost ? `pvde${random.chars(ID_TEXT_ALPHABET, 8)}` : null;
     const topic = random.pick(TOPICS);
+    const categories =
+      medium === 'music'
+        ? ['Music']
+        : PODCAST_CATEGORIES[podcastOrdinal % PODCAST_CATEGORIES.length];
+    if (medium === 'podcast') {
+      podcastOrdinal += 1;
+    }
 
     feeds.push({
       directoryId,
@@ -191,7 +219,7 @@ export function buildManifest({ seed, size, baseUrl, metaboostApiBaseUrl, anchor
           : `${author} explores ${topic}, one conversation at a time.`,
       language: random.chance(0.85) ? 'en' : random.pick(['es', 'de', 'fr', 'pt']),
       medium,
-      categories: medium === 'music' ? ['Music'] : random.pick(PODCAST_CATEGORIES),
+      categories,
       explicit: random.chance(0.15),
       artworkColors: artworkPair(random),
       metaboost:
@@ -218,6 +246,7 @@ export function buildManifest({ seed, size, baseUrl, metaboostApiBaseUrl, anchor
       people: [],
       publisher: null,
       remoteItems: [],
+      podroll: [],
     });
 
     const feed = feeds[feeds.length - 1];
@@ -284,6 +313,7 @@ export function buildManifest({ seed, size, baseUrl, metaboostApiBaseUrl, anchor
         medium: 'music',
         title: album.title,
       })),
+      podroll: [],
       updatedAt: new Date(Date.parse(newest) + 1000).toISOString(),
     };
     for (const album of artist.albums) {
@@ -296,6 +326,24 @@ export function buildManifest({ seed, size, baseUrl, metaboostApiBaseUrl, anchor
     }
     feeds.push(feed);
   });
+
+  const sharedPerson = guestPool[0];
+  for (const feed of feeds) {
+    if (feed.medium !== 'music' && feed.medium !== 'publisher') {
+      continue;
+    }
+    feed.people.push(
+      credit({ name: feed.author, role: 'host', img: feed.imageUrl, href: feed.siteUrl })
+    );
+    if (sharedPerson !== undefined && sharedPerson !== feed.author) {
+      feed.people.push(
+        credit({ name: sharedPerson, role: 'guest', img: feed.imageUrl, href: feed.siteUrl })
+      );
+    }
+  }
+  for (const feed of feeds) {
+    feed.podroll = podrollRemoteItems(feeds, feed);
+  }
 
   return {
     version: MANIFEST_VERSION,
