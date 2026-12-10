@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 import { buildManifest } from '../src/corpus/manifest.mjs';
+import { audibleWav, ENCLOSURE_DURATION_SECONDS, ENCLOSURE_LENGTH_BYTES } from '../src/corpus/media.mjs';
 import { buildFeedXml } from '../src/corpus/rss.mjs';
 import { DIRECTORY_ID_BASE } from '../src/lib/config.mjs';
 import { handleDirectoryRequest } from '../src/server/directory.mjs';
@@ -308,4 +309,28 @@ test('one album and one artist omit podroll', () => {
   assert.equal(artists[0].podroll.length, 0);
   assert.ok(albums[0].people.length > 0);
   assert.ok(artists[0].people.length > 0);
+});
+
+test('every item uses the shared audible enclosure and its real duration', () => {
+  const wav = audibleWav();
+  assert.equal(wav.length, ENCLOSURE_LENGTH_BYTES);
+  assert.equal(wav.readUInt16LE(20), 1);
+  assert.equal(wav.readUInt16LE(34), 16);
+  let peak = 0;
+  for (let offset = 44; offset < wav.length; offset += 2) {
+    peak = Math.max(peak, Math.abs(wav.readInt16LE(offset)));
+  }
+  assert.ok(peak > 1000);
+  const manifest = buildManifest(BASE);
+  for (const feed of manifest.feeds) {
+    for (const item of feed.items) {
+      assert.equal(item.durationSeconds, ENCLOSURE_DURATION_SECONDS);
+      assert.match(item.enclosureUrl, /\/media\/tone\.wav$/);
+    }
+    for (const liveItem of feed.liveItems) {
+      assert.match(liveItem.enclosureUrl, /\/media\/tone\.wav$/);
+    }
+  }
+  const xml = buildFeedXml(manifest.feeds[0]);
+  assert.match(xml, new RegExp(`length="${ENCLOSURE_LENGTH_BYTES}"`));
 });

@@ -11,7 +11,7 @@ import {
   resolveMetaboostApiBaseUrl,
 } from '../lib/config.mjs';
 import { buildManifest } from './manifest.mjs';
-import { artworkPng, silentWav } from './media.mjs';
+import { artworkPng, audibleWav } from './media.mjs';
 import { buildFeedXml } from './rss.mjs';
 
 const { values } = parseArgs({
@@ -60,7 +60,7 @@ for (const dir of ['feeds', 'images', 'media']) {
   fs.mkdirSync(path.join(CORPUS_DIR, dir), { recursive: true });
 }
 
-fs.writeFileSync(path.join(CORPUS_DIR, 'media', 'silence.wav'), silentWav());
+fs.writeFileSync(path.join(CORPUS_DIR, 'media', 'tone.wav'), audibleWav());
 for (const feed of manifest.feeds) {
   fs.writeFileSync(path.join(CORPUS_DIR, 'feeds', `${feed.slug}.xml`), buildFeedXml(feed));
   const [first, second] = feed.artworkColors;

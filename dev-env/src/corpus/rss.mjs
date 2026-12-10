@@ -1,3 +1,5 @@
+import { ENCLOSURE_LENGTH_BYTES } from './media.mjs';
+
 function escapeXml(value) {
   return String(value)
     .replace(/&/g, '&amp;')
@@ -67,7 +69,7 @@ function itemXml(feed, item) {
     `      <guid isPermaLink="false">${escapeXml(item.guid)}</guid>`,
     `      <pubDate>${rfc822(item.pubDate)}</pubDate>`,
     `      <description>${escapeXml(item.description)}</description>`,
-    `      <enclosure url="${escapeXml(item.enclosureUrl)}" length="16044" type="${item.enclosureType}"/>`,
+    `      <enclosure url="${escapeXml(item.enclosureUrl)}" length="${ENCLOSURE_LENGTH_BYTES}" type="${item.enclosureType}"/>`,
     `      <itunes:duration>${durationHms(item.durationSeconds)}</itunes:duration>`,
     `      <itunes:explicit>${feed.explicit ? 'true' : 'false'}</itunes:explicit>`,
   ];
@@ -92,7 +94,7 @@ function liveItemXml(liveItem) {
     `    <podcast:liveItem status="${liveItem.status}" start="${liveItem.start}" end="${liveItem.end}">`,
     `      <title>${escapeXml(liveItem.title)}</title>`,
     `      <guid isPermaLink="false">${escapeXml(liveItem.guid)}</guid>`,
-    `      <enclosure url="${escapeXml(liveItem.enclosureUrl)}" length="16044" type="${liveItem.enclosureType}"/>`,
+    `      <enclosure url="${escapeXml(liveItem.enclosureUrl)}" length="${ENCLOSURE_LENGTH_BYTES}" type="${liveItem.enclosureType}"/>`,
     '    </podcast:liveItem>',
   ].join('\n');
 }

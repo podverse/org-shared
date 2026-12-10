@@ -9,6 +9,7 @@ import {
   PODCAST_CATEGORIES,
   TOPICS,
 } from '../lib/words.mjs';
+import { ENCLOSURE_DURATION_SECONDS } from './media.mjs';
 
 export const MANIFEST_VERSION = 1;
 
@@ -99,8 +100,8 @@ function buildItems({ random, feedSlug, medium, itemCount, anchorMs, baseUrl, au
           ? `Track ${number} by ${author}.`
           : `In this episode we talk about ${random.pick(TOPICS)} and ${random.pick(TOPICS)}.`,
       pubDate: new Date(publishedMs).toISOString(),
-      durationSeconds: medium === 'music' ? random.int(120, 420) : random.int(900, 5400),
-      enclosureUrl: `${baseUrl}/media/silence.wav`,
+      durationSeconds: ENCLOSURE_DURATION_SECONDS,
+      enclosureUrl: `${baseUrl}/media/tone.wav`,
       enclosureType: 'audio/wav',
       episode: medium === 'music' ? null : number,
       season,
@@ -140,7 +141,7 @@ function buildLiveItem({ random, feedSlug, anchorMs, baseUrl }) {
     status: 'pending',
     start: new Date(startMs).toISOString(),
     end: new Date(startMs + 90 * 60 * 1000).toISOString(),
-    enclosureUrl: `${baseUrl}/media/silence.wav`,
+    enclosureUrl: `${baseUrl}/media/tone.wav`,
     enclosureType: 'audio/wav',
   };
 }
