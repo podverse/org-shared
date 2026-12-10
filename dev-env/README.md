@@ -53,21 +53,8 @@ make up
 `make up` writes `dev-env.env` into each repo's home overrides directory, then runs each repo's
 `local_env_prepare local_env_link local_setup` (env files, Docker infra, database init).
 
-Then leave three processes running, one terminal each:
-
-```bash
-make serve
-```
-
-```bash
-cd ../../podverse && npm run dev:all:watch
-```
-
-```bash
-cd ../../metaboost && npm run dev:all
-```
-
-With all three up, seed both databases from the corpus:
+Seed both databases from the corpus. This uses the server on port 4300 when one is already
+running, and otherwise starts one for the seed and stops it afterwards:
 
 ```bash
 make seed
@@ -80,6 +67,21 @@ album, and artist feeds credit people with `podcast:person`, and each feed podro
 the same kind, so Browse People and the recommendation sections have rows. Podcast categories repeat
 across shows. Artists on the Week range use the simulated stats that seed writes. People on Recent
 come from those credits and do not need stats. It is safe to re-run.
+
+Then leave three processes running, one terminal each. `make serve` is what the apps and
+playback fetch. Start it before the dev servers:
+
+```bash
+make serve
+```
+
+```bash
+cd ../../podverse && npm run dev:all:watch
+```
+
+```bash
+cd ../../metaboost && npm run dev:all
+```
 
 Addresses:
 
@@ -99,7 +101,7 @@ Addresses:
 | `make install`             | Installs and builds both repos (slow; first run)                     |
 | `make up`                  | `link`, then env setup, Docker infra, and DB init in both repos      |
 | `make serve`               | Feed server and stand-in directory on port 4300 (leave running)      |
-| `make seed`                | Corpus, MetaBoost buckets, Podverse parse and seeds                  |
+| `make seed`                | Corpus, then MetaBoost and Podverse seeds; starts port 4300 if down  |
 | `make seed-metaboost-bulk` | Adds MetaBoost's faker users and bucket trees (new rows each run)    |
 | `make corpus`              | Regenerates only the corpus (`SIZE=tiny\|small\|large`, `SEED=N`)    |
 | `make status`              | Server health and both `dev-env.env` files                           |
