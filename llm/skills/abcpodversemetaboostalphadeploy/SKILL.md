@@ -168,11 +168,14 @@ include signing source.
 
 ## Vulnerabilities
 
-The staging sync and **Publish (staging)** run `scripts/lib/check-audit-gate.sh` with an empty
-allowlist. Moderate and above fails the gate. Low is allowed.
+The staging sync and **Publish (staging)** run `scripts/lib/check-audit-gate.sh` with the
+advisory ID list already in that product's publish scripts. The same list is documented in
+the product's npm audit allowlist. Moderate and above fails the gate except those IDs. Low
+is allowed.
 
-Run that gate before the sync when Docker is available. When it fails, one safe fix is allowed,
-then the gate runs again:
+Run that gate before the sync, with that same ID list, when Docker is available. When it
+fails on an advisory that is not in that list, one safe fix is allowed, then the gate runs
+again:
 
 - A lockfile change that stays inside the existing `package.json` range and removes the
   advisory, or
@@ -183,7 +186,7 @@ then the gate runs again:
 Commit on a branch, open the pull request into `develop`, and merge it when checks are green.
 Then fast-forward `develop` if the merge did not already update `origin/develop`.
 
-Stop, and do not sync, when the fix would add an advisory id to the gate, run
+Stop, and do not sync, when the fix would add a new advisory id to the gate, run
 `npm audit fix --force`, add an override, widen a range to a new major, or change application
 code. One fix. If the gate still fails, stop that product.
 
