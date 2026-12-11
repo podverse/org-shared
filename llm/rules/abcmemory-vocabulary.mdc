@@ -107,11 +107,15 @@ These hold even before the skill is read:
   push of each `renovate/*` branch and a `gh pr comment` on that pull request only. It does
   not merge, does not comment `/test`, and does not edit the Dependency Dashboard.
 - **abcpodversemetaboostalphadeploy** — no repo word. Read the skill before acting. It
-  publishes and deploys Podverse and MetaBoost to alpha. It may fast-forward push each
-  product `develop`, run each `sync-develop-to-staging.sh`, merge the alpha-pin pull request
-  into `k.podcastdj.com` `main` and `metaboost.cc` `main`, merge an org-shared package pull
-  request into org-shared `main` when alpha needs that publish, and merge a partytime pull
-  request into partytime `develop` only. It may merge a product `develop` pull request whose
-  diff is only the release notes, the lockfile for that publish, or one in-range vulnerability
-  bump. It does not push product `main`, partytime `main`, or run `sync-staging-to-main.sh`.
-  It does not build or submit mobile.
+  publishes and deploys Podverse and MetaBoost to alpha. Before the staging sync it runs
+  `npm run lint:build:fix` in each product that will ship. It may commit a mechanical lint
+  autofix on that product `develop` and fast-forward push it with `--no-verify`, because the
+  local pre-push hook rejects a push while the checkout is on `develop`. That flag is only
+  for this command's fast-forward of product `develop`. A type error or a change that is not
+  an autofix stops that product before the sync. It may run each `sync-develop-to-staging.sh`,
+  merge the alpha-pin pull request into `k.podcastdj.com` `main` and `metaboost.cc` `main`,
+  merge an org-shared package pull request into org-shared `main` when alpha needs that
+  publish, and merge a partytime pull request into partytime `develop` only. It may merge a
+  product `develop` pull request whose diff is only the release notes, the lockfile for that
+  publish, or one in-range vulnerability bump. It does not push product `main`, partytime
+  `main`, or run `sync-staging-to-main.sh`. It does not build or submit mobile.

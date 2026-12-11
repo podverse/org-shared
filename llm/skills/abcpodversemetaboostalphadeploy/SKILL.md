@@ -65,10 +65,10 @@ package publish runs only when at least one product that needs it will continue.
 Stop that product before any write when:
 
 - `gh auth status` is not logged in. This stops both products.
-- The worktree is dirty for a reason other than notes or a vulnerability fix this command is
-  about to commit. List the paths. For `org-shared` inside a product repo, follow **Dirty
-  org-shared** in `abcdeploysteps` and give that command. Do not stash, restore, or update the
-  submodule yourself.
+- The worktree is dirty for a reason other than notes, a vulnerability fix, or a mechanical
+  lint autofix this command is about to commit. List the paths. For `org-shared` inside a
+  product repo, follow **Dirty org-shared** in `abcdeploysteps` and give that command. Do not
+  stash, restore, or update the submodule yourself.
 - Local `develop` has diverged from `origin/develop` (not a fast-forward).
 - `origin/staging` is not a fast-forward ancestor of `origin/develop`. Do not force-push.
 - `release-notes/<X.Y.Z>.md` cannot be written from the scratchpad or from the commits, because
@@ -102,8 +102,8 @@ that is skipped.
 2. org-shared publish, only for a product that will continue and that needs it.
 3. Partytime `develop` publish, only when Podverse will continue and the range already accepts
    the staging version.
-4. Podverse, when it is clear and has server changes: notes, vulnerability fix, `develop`
-   fast-forward, staging sync, GitOps pin, cluster confirm.
+4. Podverse, when it is clear and has server changes: notes, vulnerability fix, local lint,
+   `develop` fast-forward, staging sync, GitOps pin, cluster confirm.
 5. MetaBoost, the same way, when it is clear and has server changes.
 
 Finish or stop Podverse before starting MetaBoost's sync. A Podverse stop does not cancel a
@@ -190,12 +190,44 @@ Stop, and do not sync, when the fix would add a new advisory id to the gate, run
 `npm audit fix --force`, add an override, widen a range to a new major, or change application
 code. One fix. If the gate still fails, stop that product.
 
+## Local lint before the sync
+
+For each product that will ship, run this from that repo root after the notes and any
+vulnerability fix, and before the `develop` push and before `sync-develop-to-staging.sh`. Do
+not start that product's sync, GitOps pin, or cluster waits until this step has finished.
+
+```bash
+npm run lint:build:fix
+```
+
+That script installs stale dependencies, builds packages, then runs the lint summary **Publish
+(staging)** uses, in fix mode. ESLint `--fix` and Prettier write run. Type-check runs.
+Podverse includes the mobile app. MetaBoost includes `security:check`.
+
+When the command rewrites files and the diff is only that autofix (formatting, import order,
+and the same class of mechanical lint):
+
+- Commit on `develop`: `Fix lint so the staging publish can run.`
+- Fast-forward push that `develop` as in **Develop and staging**.
+- Run `npm run lint`. It must exit 0 before the sync.
+
+Do not open a pull request for this autofix. The commit lands on `develop`.
+
+When a failure remains that an autofix does not clear, stop that product before the sync.
+Name the error. A type error, a package or app build error, a `security:check` failure, a
+test failure, and any edit that changes behavior are that stop. When the working tree holds
+only the autofix, commit and push that, then stop and name the remaining error. Do not repair
+a type error or a behavior change in this command.
+
 ## Develop and staging
 
-After notes and any vulnerability fix, on that product:
+After notes, any vulnerability fix, and **Local lint before the sync**, on that product:
 
-1. `git push origin develop` when local `develop` is strictly ahead of `origin/develop` and the
-   push is a fast-forward. No force. No other ref.
+1. `git push --no-verify origin develop` when local `develop` is strictly ahead of
+   `origin/develop` and the push is a fast-forward. The local pre-push hook rejects a push
+   while the checkout is on `develop`. This command uses `--no-verify` only for that
+   fast-forward of product `develop` (notes and a mechanical lint autofix). No force. No
+   other ref.
 2. `./scripts/publish/sync-develop-to-staging.sh` with no flags. That script pushes `staging`
    and waits for **Publish (staging)**. Do not pass `--dry-run` on a real run. Do not push
    `staging` any other way.
@@ -267,9 +299,11 @@ failed migration).
 - Runner, network, or registry blip on the same SHA: `gh run rerun` of the failed job, at most
   twice, with no code change between them.
 - Audit gate: the one vulnerability fix above. Then stop if it still fails.
-- Lint, format, or a type error with one obvious correction in the commit being published:
-  one pull request into `develop`, merge when checks are green, then run the sync again. A
-  second distinct failure stops.
+- Lint or format that `npm run lint:build:fix` can clear: commit and fast-forward `develop`
+  as in **Local lint before the sync**, then run the sync again. One such recovery. The same
+  files failing again stops.
+- A type error, or any other failure an autofix does not clear: stop. Name the log and the
+  next human step.
 - The same failure after one fix or two reruns: stop. Name the log and the next human step.
 
 Do not skip a test, disable a check, or empty the scratchpad without writing the notes.

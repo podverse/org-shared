@@ -101,12 +101,16 @@ does not remove a primary checkout. It does not delete a remote branch. A worktr
 local branch it is not sure about stays.
 
 **abcpodversemetaboostalphadeploy** deploys Podverse and MetaBoost to alpha. It may
-fast-forward push each product `develop`, run each `sync-develop-to-staging.sh`, merge the
+commit a mechanical lint autofix on each product `develop` after `npm run lint:build:fix`,
+and fast-forward push that `develop` with `--no-verify` because the local pre-push hook
+rejects a push while the checkout is on `develop`. That flag is only for this command's
+fast-forward of product `develop`. It may run each `sync-develop-to-staging.sh`, merge the
 alpha-pin pull request into `k.podcastdj.com` `main` and `metaboost.cc` `main`, merge an
 org-shared package pull request into org-shared `main` when alpha needs that publish, and
 merge a partytime pull request into partytime `develop` only. It may merge a product
 `develop` pull request whose diff is only the release notes, the lockfile for that publish,
-or one in-range vulnerability bump. It does not push product `main`, partytime `main`, or
+or one in-range vulnerability bump. A type error or a change that is not an autofix stops
+that product before the sync. It does not push product `main`, partytime `main`, or
 run `sync-staging-to-main.sh`. It does not force-push. The skill lists the stops.
 
 ## Renovate account
