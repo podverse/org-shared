@@ -1540,3 +1540,45 @@ in the workspace the operator uses.
   before plan 04. The pull requests are not merged. That window does not exist yet.
 - Evidence: the same paragraph in the results file. Pull requests are open and unmerged.
 
+## After plan 14
+
+### No more paid benchmark work
+
+- Who: operator
+- Decision: no repeated benchmark runs, control runs, or Opus runs to study the two failing
+  bug tasks. Follow-up work is chosen from the existing results and checked with free numbers.
+- Alternative: run the bug tasks with guidance off and with a higher cap, three runs each,
+  and add Opus runs.
+- Why: the budget does not cover detailed performance runs.
+- Evidence: the operator's message after plan 14.
+
+### Five follow-up issues, all in org-shared
+
+- Who: agent, at the operator's request
+- Decision: file [#44](https://github.com/podverse/org-shared/issues/44) (narrow skill
+  descriptions), [#45](https://github.com/podverse/org-shared/issues/45) (cap and trim the
+  skill list), [#46](https://github.com/podverse/org-shared/issues/46) (branch protection),
+  [#47](https://github.com/podverse/org-shared/issues/47) (normal-work usage comparison), and
+  [#48](https://github.com/podverse/org-shared/issues/48) (OpenCode path-scoped gaps). No
+  issue for further `AGENTS.md` cuts, the 4 KB caps, near-duplicate product skills, or the
+  commented lint rules.
+- Alternative: one issue per product repo, or issues that need benchmark runs.
+- Why: the skill list and broad skill descriptions are the largest remaining cost we
+  control. They are also the most likely cause of the failed bug fixes. `AGENTS.md` is no
+  longer the bill. Plan 10 already decided against merging product skills. The lint
+  follow-ups already have plans in each product.
+- Evidence: `docs/llm/agent-efficiency-results.md` probe and task tables. Skill frontmatter
+  bytes on December 12: org-shared 5,790, Podverse 21,524, MetaBoost 19,420.
+
+### One short summary with a running history
+
+- Who: agent, at the operator's request
+- Decision: `docs/llm/AGENT-EFFICIENCY.md` is the short summary and the history table.
+  `agent-efficiency-results.md` stays as the full December 2026 record and is not updated.
+  Each later guidance change adds a row using free numbers. The probes are optional at
+  about $0.20, and the full suite runs only after a large change.
+- Alternative: keep appending to the long results file.
+- Why: a reader needs today's state and the trend, not the method of every plan. A
+  table with fixed columns lets a later change compare against both earlier rows.
+- Evidence: the "Recording a change" and "History" sections of that file.
+

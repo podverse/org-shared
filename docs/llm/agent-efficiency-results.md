@@ -1,5 +1,8 @@
 # Org agent efficiency: results
 
+The short summary and the running history are in [AGENT-EFFICIENCY.md](AGENT-EFFICIENCY.md).
+This file is the full December 2026 record and is not updated.
+
 Running before-and-after record for the `org-agent-efficiency` plan set. Each plan that
 measures something appends a dated section. Aggregates only. Raw Cursor CSV exports and
 benchmark logs stay in gitignored `org-shared/.artifacts/agent-efficiency/`. No emails, account
