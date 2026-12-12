@@ -44,7 +44,7 @@ The script commit started on `chore/guidance-inventory` (pull request #41). It m
 Read .llm/plans/active/org-agent-efficiency/00-INDEX.md, then read and execute .llm/plans/active/org-agent-efficiency/01-guidance-inventory-script.md from the org-shared checkout. Ask questions one at a time. Stop where the plan says to stop. Open the pull request; do not merge.
 ```
 
-- [ ] **Prompt 02**
+- [x] **Prompt 02**
 
 Before pasting: the inventory script from prompt 01 is on `llm/org-agent-efficiency` in this
 checkout.
