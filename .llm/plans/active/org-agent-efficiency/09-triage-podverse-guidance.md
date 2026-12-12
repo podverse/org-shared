@@ -58,6 +58,17 @@ Batch 1, approved as written by the operator. Applied on Podverse `llm/org-agent
 
 Repo-only always-on rules went from 12 files, 29,789 bytes, to 6 files, 2,689 bytes. Six new skill descriptions add 831 characters on every turn.
 
+Batch 2, approved as written by the operator. Applied on Podverse `llm/org-agent-efficiency`.
+
+| Item | Action |
+| --- | --- |
+| `apps/mobile/AGENTS.md` | merge the allowlist and the native-rebuild rule into `mobile-react-native`, then delete. |
+| `apps/mcp/AGENTS.md` | merge the route, port, and tool-name facts into `mcp-app-boundaries`, then delete. |
+| `apps/web/AGENTS.md` | delete the Podverse skill pointers. Keep the Next.js generated blocks. |
+| `apps/management-web/AGENTS.md` | same as web. |
+
+Cursor still loads the two web files. They are 1,055 and 1,066 bytes. The deleted mobile and MCP files were 9,674 and 5,206 bytes.
+
 ## Done when
 
 Every Podverse item has an approved action, applied. `RESULTS.md` changes log updated.

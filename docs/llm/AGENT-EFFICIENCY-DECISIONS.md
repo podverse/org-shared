@@ -961,3 +961,40 @@ in the workspace the operator uses.
 - Evidence: Podverse `AGENTS.md` "Do not run tests" and `.cursorrules` "do not run tests".
   The shrunk rule is `end-with-targeted-make-report-verify.mdc`.
 
+### Nested app guides leave the repo root
+
+- Who: operator, approving batch 2 as written
+- Decision: delete `apps/mobile/AGENTS.md` and `apps/mcp/AGENTS.md` after the sentences the glob
+  rules lacked moved into `mobile-react-native` and `mcp-app-boundaries`. `apps/web/AGENTS.md`
+  and `apps/management-web/AGENTS.md` keep only the blocks `next dev` writes.
+- Alternative: delete the web files too, or leave all four nested files.
+- Why: Cursor loads every nested `AGENTS.md` from the repo root. The mobile and MCP files were
+  9,674 and 5,206 bytes on every turn. Deleting a web file does not stick, because `next dev`
+  writes the generated blocks back.
+- Evidence: the two deleted files and the two remaining web files. The rewrite note is the
+  comment already in those web files, pointing at `generate-agent-files.js`.
+
+### Sentences already stated elsewhere were not copied
+
+- Who: agent, inside the approved merge
+- Decision: theme ids, the `uit` default, i18n, storage, and the Phase 2 ship bar stayed in
+  `mobile-theme-parity`, the i18n rules, `mobile-data-layer`, and the visual-parity bullets.
+  The allowlist and the native-rebuild rule moved into `mobile-react-native`. MCP routes,
+  ports, auth, and tool-name limits moved into `mcp-app-boundaries`.
+- Alternative: paste each nested file into its glob rule.
+- Why: a second copy of the same sentence is the duplication this plan is removing.
+- Evidence: `mobile-react-native.mdc` and `mcp-app-boundaries.mdc` after the edit.
+
+### Live pointers name the rule
+
+- Who: agent
+- Decision: `APPS-MOBILE.md`, `docs/development/AGENTS-REFERENCE.md`,
+  `mobile-tab-stack-isolation`, `mobile-reusable-components`, `mobile-abcmemory-checklist`,
+  and `mobile-master-plan-phasing` now name `mobile-react-native`. Proposal docs that record
+  the old file as a finished step were left as written.
+- Alternative: rewrite those proposal docs in this batch.
+- Why: an agent follows the live entry points. The proposals describe work that already
+  happened.
+- Evidence: those six files. The proposal paths under `docs/proposals/mobile/` still name
+  `apps/mobile/AGENTS.md`.
+
