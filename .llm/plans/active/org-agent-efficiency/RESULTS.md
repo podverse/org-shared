@@ -239,6 +239,14 @@ Root `AGENTS.md` is the always-on file both harnesses load.
 
 Cursor also loads every `alwaysApply` rule and every nested `AGENTS.md` from the repo root. Those bytes count against this budget once they are folded into the root file. The budget is the cap after that move. It is not a cap the current files already meet. Podverse is about 78 KB always-on today, MetaBoost about 98 KB, org-shared about 41 KB.
 
+## Decision: path-scoped guidance
+
+Cursor globs for path-scoped text. No nested `AGENTS.md` for app guidance. Cursor loads every
+nested `AGENTS.md` at the repo root, which would spend the 4 KB before a task starts.
+OpenCode does not load `.mdc` files, so it does not see those glob bodies. Text both harnesses
+must see on demand is a skill in `.agents/skills`. An OpenCode `instructions` glob loads at
+startup, so it is always-on and counts against the budget. It is not a path scope.
+
 ## Changes log
 
 One line per merged change that should move the numbers: date, plan, repo, pull request link,
