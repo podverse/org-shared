@@ -76,7 +76,7 @@ Before pasting: prompt 03's decision doc is committed on `llm/org-agent-efficien
 Read .llm/plans/active/org-agent-efficiency/00-INDEX.md and the architecture decision doc from plan 03, then read and execute .llm/plans/active/org-agent-efficiency/04-mechanical-safety-enforcement.md. Ask questions one at a time. Commit and push llm/org-agent-efficiency in each repo you edit. Open that repo's pull request only if it is not open. Do not merge. Append noteworthy decisions, including decisions you made without asking, to docs/llm/AGENT-EFFICIENCY-DECISIONS.md. Do not rewrite an earlier entry.
 ```
 
-- [ ] **Prompt 05**
+- [x] **Prompt 05**
 
 **Cursor model:** Cursor Grok 4.7 · **Reasoning:** high
 

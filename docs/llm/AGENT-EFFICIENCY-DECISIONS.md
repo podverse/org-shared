@@ -393,3 +393,53 @@ in the workspace the operator uses.
 - Evidence: root `AGENTS.md` in org-shared, Podverse, and MetaBoost. The skill files under
   `llm/skills/`.
 
+### Comment the lint rules that still have violations
+
+- Who: operator
+- Decision: rules that already pass stay enforced, and the guidance that only restated them
+  comes out. Rules that would fail on existing code are written into `eslint.config.mjs` as
+  comments, one block per later pull request. Each later pull request lives in the product
+  repo that owns the files, uncomments one block, and fixes that area. Podverse and MetaBoost
+  do not share a follow-up branch.
+- Alternative: turn every new rule on in this pull request, or warn and keep going. A warning
+  is not a soft gate here: lint uses `--max-warnings 0`.
+- Why: the violation counts are existing code. No lint config had been edited when the
+  operator asked. Fixing every assertion, default export, and `fetch` call in this pull
+  request would be one large review.
+- Evidence: commented blocks in Podverse and MetaBoost `eslint.config.mjs`. Follow-up
+  directories under each product's `.llm/plans/active/` (`lint-enable-*` and
+  `lint-clean-console-calls`). `lint-follow-ups.md` in each product lists them.
+
+### What this pull request turns on
+
+- Who: agent, after the operator chose commented rules and later pull requests
+- Decision: delete guidance only for checks that already fail the build or that this pull
+  request turns on. That is strict equality, separate `import type`, `no-explicit-any` prose,
+  import sort with styles last, CSS `var()` fallbacks, and the always-on submodule formatter
+  rule. CSS `var()` is a script in each product's lint summary, with one reporter color token
+  pointed at `--report-muted`. The submodule check is a script in each product, because CI
+  does not init submodules. MetaBoost turns on the config env-default rule (no hits). Podverse
+  leaves that block commented. The shared import-specifier rule keeps only the warning not to
+  mass-rewrite Tier B and Tier C. The tier map stays in the product skill. MetaBoost
+  path-casing guidance keeps the lowercase `packages/ui/src/components/` names and drops the
+  restatement of `forceConsistentCasingInFileNames`. Type assertions, named exports, raw
+  `fetch`, and the Podverse config-default rule stay commented, and their prose stays.
+  Shared prose for a commented rule comes out only after both products have enabled it.
+  org-shared packages do not get an ESLint toolchain. `console.warn` stays allowed;
+  `console.log`, `console.info`, and `console.debug` are a later pull request. Other
+  consumers keep their current org-shared pointer, so their copies of the deleted files stay
+  until those repos move the pointer.
+- Alternative: enable the large rules and fix the hits here, or delete the prose for rules
+  that are still commented.
+- Why: a deleted rule file with the check off leaves the next agent without the instruction.
+  A script can see a CSS fallback and a submodule ignore without an ESLint plugin. The
+  always-on savings are the submodule rule (1,198 bytes) plus the short bullets removed from
+  each product `.cursorrules` (453 bytes in Podverse, 421 in MetaBoost). The other deletions
+  save tokens only when their globs match.
+- Evidence: `scripts/ci/check-css-var-fallback.mjs`, `scripts/ci/check-prettier-submodules.mjs`,
+  and `eslint-rules/no-config-env-default.mjs` in each product. Deleted `llm/rules` files:
+  `eqeqeq-strict-equality.mdc` (780), `type-imports-separate-line.mdc` (1,017),
+  `css-custom-properties-no-var-fallbacks.mdc` (1,100), `format-submodule-checkout.mdc`
+  (1,198). Deleted `llm/skills/styles-import-last/SKILL.md` (875).
+  `llm/rules/import-specifiers-tiered.mdc` went from 1,239 bytes to 645.
+
