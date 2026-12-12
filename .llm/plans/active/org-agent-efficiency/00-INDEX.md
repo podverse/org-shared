@@ -23,6 +23,10 @@ The set lives in org-shared because it is org-wide. It runs from the org-shared 
 - **Git.** One branch and one pull request per repo for the whole set. See **Git for this set**.
 - **Results.** `RESULTS.md` in this directory is the running before-and-after record. Every plan
   that measures something appends to it. Raw exports stay in gitignored `.artifacts/`.
+- **Decision log.** `docs/llm/AGENT-EFFICIENCY-DECISIONS.md` is the review log. Every plan
+  appends noteworthy decisions, including decisions the agent made without asking. After plan
+  14, other agents read that file and say whether each decision was a good one. Do not rewrite
+  an earlier entry.
 
 ## Decisions already made with the operator
 

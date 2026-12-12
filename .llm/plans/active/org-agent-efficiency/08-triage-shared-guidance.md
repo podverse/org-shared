@@ -39,6 +39,13 @@ Follow **Git for this set** in `00-INDEX.md`. Commit and push org-shared
 update, when a later plan needs these commits, goes on that product's
 `llm/org-agent-efficiency` branch. Do not open a pointer-only pull request.
 
+## Decision log
+
+Before this plan is done, append every noteworthy decision to
+`docs/llm/AGENT-EFFICIENCY-DECISIONS.md`. Include decisions the agent made without asking.
+Each entry records the decision, the alternative, why, and who decided (operator or agent).
+Leave earlier entries as they were written.
+
 ## Done when
 
 - Every shared item has an approved action, applied.

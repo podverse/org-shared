@@ -24,6 +24,13 @@ Follow **Git for this set** in `00-INDEX.md`. Each small repo uses `llm/org-agen
 and one pull request into the trunk named there (`master` for podverse-ansible, `main` for
 k.podcastdj.com). Do not merge.
 
+## Decision log
+
+Before this plan is done, append every noteworthy decision to
+`docs/llm/AGENT-EFFICIENCY-DECISIONS.md`. Include decisions the agent made without asking.
+Each entry records the decision, the alternative, why, and who decided (operator or agent).
+Leave earlier entries as they were written.
+
 ## Done when
 
 Each small repo's always-on bytes are within budget. `RESULTS.md` changes log updated.

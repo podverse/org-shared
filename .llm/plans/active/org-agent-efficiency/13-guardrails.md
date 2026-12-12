@@ -42,6 +42,13 @@ Follow **Git for this set** in `00-INDEX.md`. Commit and push `llm/org-agent-eff
 each repo the checks touch. Do not open another pull request. Do not merge. Run the checks
 once against all repos to confirm they pass after plan 12.
 
+## Decision log
+
+Before this plan is done, append every noteworthy decision to
+`docs/llm/AGENT-EFFICIENCY-DECISIONS.md`. Include decisions the agent made without asking.
+Each entry records the decision, the alternative, why, and who decided (operator or agent).
+Leave earlier entries as they were written.
+
 ## Done when
 
 The checks run in CI for org-shared, Podverse, and MetaBoost and pass.

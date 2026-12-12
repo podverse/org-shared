@@ -41,6 +41,13 @@ first, then Podverse and MetaBoost on their same branch name, with the `org-shar
 set to the org-shared branch commit. Do not open another pull request. Do not merge. The
 operator merges org-shared first.
 
+## Decision log
+
+Before this plan is done, append every noteworthy decision to
+`docs/llm/AGENT-EFFICIENCY-DECISIONS.md`. Include decisions the agent made without asking.
+Each entry records the decision, the alternative, why, and who decided (operator or agent).
+Leave earlier entries as they were written.
+
 ## Done when
 
 - Both harnesses load the intended guidance, verified by probes.

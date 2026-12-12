@@ -31,8 +31,17 @@ baseline, and write an honest verdict.
    - OpenCode versus Cursor on the same tasks.
    - What did not pay off. If the savings are not meaningful, say so plainly.
 7. Move `RESULTS.md` to `org-shared/docs/llm/agent-efficiency-results.md` and move this plan set
-   to `.llm/plans/completed/org-agent-efficiency/`. Commit and push that on
-   `llm/org-agent-efficiency`. Do not open another pull request. Do not merge.
+   to `.llm/plans/completed/org-agent-efficiency/`. Leave
+   `docs/llm/AGENT-EFFICIENCY-DECISIONS.md` where it is. That file is the input for a later
+   review by other agents. Commit and push that on `llm/org-agent-efficiency`. Do not open
+   another pull request. Do not merge.
+
+## Decision log
+
+Before this plan is done, append every noteworthy decision to
+`docs/llm/AGENT-EFFICIENCY-DECISIONS.md`. Include decisions the agent made without asking.
+Each entry records the decision, the alternative, why, and who decided (operator or agent).
+Leave earlier entries as they were written.
 
 ## Done when
 

@@ -29,6 +29,13 @@ Follow **Git for this set** in `00-INDEX.md`. Commit and push Podverse
 `llm/org-agent-efficiency` into `develop`. Lint config from this set stays on that branch.
 Do not open another pull request. Do not merge.
 
+## Decision log
+
+Before this plan is done, append every noteworthy decision to
+`docs/llm/AGENT-EFFICIENCY-DECISIONS.md`. Include decisions the agent made without asking.
+Each entry records the decision, the alternative, why, and who decided (operator or agent).
+Leave earlier entries as they were written.
+
 ## Done when
 
 Every Podverse item has an approved action, applied. `RESULTS.md` changes log updated.

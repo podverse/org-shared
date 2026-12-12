@@ -60,6 +60,13 @@ Same pass in MetaBoost and org-shared packages.
 5. Commit and push each repo's `llm/org-agent-efficiency`. Open that repo's pull request only
    if it is not open. Do not merge.
 
+## Decision log
+
+Before this plan is done, append every noteworthy decision to
+`docs/llm/AGENT-EFFICIENCY-DECISIONS.md`. Include decisions the agent made without asking.
+Each entry records the decision, the alternative, why, and who decided (operator or agent).
+Leave earlier entries as they were written.
+
 ## Done when
 
 - No guidance file describes a rule the linter enforces.

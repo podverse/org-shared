@@ -73,6 +73,13 @@ Add any ritual found in the plan 01 inventory that is not listed.
 2. Go through the items one by one with the operator.
 3. Write the decision table. No repo edits in this plan; plans 08 to 12 apply the decisions.
 
+## Decision log
+
+Before this plan is done, append every noteworthy decision to
+`docs/llm/AGENT-EFFICIENCY-DECISIONS.md`. Include decisions the agent made without asking.
+Each entry records the decision, the alternative, why, and who decided (operator or agent).
+Leave earlier entries as they were written.
+
 ## Done when
 
 Every item has a recorded decision.

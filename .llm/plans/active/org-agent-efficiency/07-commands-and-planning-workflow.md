@@ -64,6 +64,13 @@ operator.
 - Plan runner changes, if any, commit on org-shared `llm/org-agent-efficiency` (issue #40),
   including a portable OpenCode path if decided. Do not open a second pull request.
 
+## Decision log
+
+Before this plan is done, append every noteworthy decision to
+`docs/llm/AGENT-EFFICIENCY-DECISIONS.md`. Include decisions the agent made without asking.
+Each entry records the decision, the alternative, why, and who decided (operator or agent).
+Leave earlier entries as they were written.
+
 ## Done when
 
 The command list, prefix, repo-word rule, runner design, and model defaults are decided and

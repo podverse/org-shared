@@ -64,6 +64,13 @@ need them (`abcrenovate`, `abcmcfix`, the GitHub skill).
    if it is not open. Do not merge.
 7. Add rows to the `RESULTS.md` changes log with before and after always-on bytes.
 
+## Decision log
+
+Before this plan is done, append every noteworthy decision to
+`docs/llm/AGENT-EFFICIENCY-DECISIONS.md`. Include decisions the agent made without asking.
+Each entry records the decision, the alternative, why, and who decided (operator or agent).
+Leave earlier entries as they were written.
+
 ## Done when
 
 - Risky commands prompt in Cursor and OpenCode, verified by test.

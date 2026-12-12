@@ -81,8 +81,18 @@ Record each result in a table in the decision doc. One row per location per harn
 
 - `org-shared/docs/llm/AGENT-GUIDANCE-ARCHITECTURE.md` (or the path the operator picks): probe
   results, decisions, per-repo budgets, and what OpenCode loses, if anything.
+- `docs/llm/AGENT-EFFICIENCY-DECISIONS.md`: every noteworthy decision from this plan, including
+  decisions the agent made without asking. Later plans append to that same file. Do not rewrite
+  an earlier entry. After plan 14, other agents review it.
 - Probe script kept in `agent-tools/` so plan 14 can rerun it.
 - A row in `RESULTS.md` changes log.
+
+## Decision log
+
+Before this plan is done, append every noteworthy decision to
+`docs/llm/AGENT-EFFICIENCY-DECISIONS.md`. Include decisions the agent made without asking.
+Each entry records the decision, the alternative, why, and who decided (operator or agent).
+Leave earlier entries as they were written.
 
 ## Steps
 
