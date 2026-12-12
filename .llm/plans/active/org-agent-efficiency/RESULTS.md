@@ -279,6 +279,14 @@ Cursor loads every root's `AGENTS.md` and always-on rules, and it cannot share o
 across roots. A file in a small repo would be paid on every multi-root turn. OpenCode,
 started in a parent above two git repos, loaded neither child.
 
+## Decision: one source, and .cursorrules
+
+One source. Root `AGENTS.md`, `.agents/skills`, and Cursor globs. No second tree for
+OpenCode, and no nested `AGENTS.md` for app guidance. Delete `.cursorrules` after the few
+unique lines move into the root file, inside that repo's budget.
+
+The architecture spec is `docs/llm/AGENT-GUIDANCE-ARCHITECTURE.md`.
+
 ## Changes log
 
 One line per merged change that should move the numbers: date, plan, repo, pull request link,

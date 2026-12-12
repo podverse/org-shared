@@ -214,7 +214,37 @@ Each entry records:
   so the multi-root workspace skips it.
 - Why: Cursor loads every root's `AGENTS.md` and always-on rules, and it cannot share one
   copy across roots. A file in a small repo is paid on every multi-root turn. OpenCode,
-  started in a parent above two git repos, loaded neither repo. `.cursorignore` was not
-  probed. Hiding a root's guidance that way would also hide that root's files from the agent
-  in the workspace the operator uses.
+started in a parent above two git repos, loaded neither repo. `.cursorignore` was not
+probed. Hiding a root's guidance that way would also hide that root's files from the agent
+in the workspace the operator uses.
 - Evidence: cursor-multi answer echoed both roots. opencode-parent echoed no fixture token.
+
+### One source, not a copy per harness
+
+- Who: operator. Agent recommended it after the operator asked whether separate harness
+  trees would be cheaper and more reliable.
+- Decision: keep one source. Root `AGENTS.md`, `.agents/skills`, and Cursor globs for
+  Cursor-only injection. Delete `.cursorrules` after the few unique lines move into the
+  root file. Do not add nested `AGENTS.md` files for OpenCode.
+- Alternative: a full Cursor set and a full OpenCode set, or nested `AGENTS.md` files whose
+  cost Cursor would pay on every turn.
+- Why: both harnesses load root `AGENTS.md` and `.agents/skills` and follow symlinks.
+  Token cost is bytes read, so a second copy of a large file still costs that size, and the
+  texts drift. Cursor loads every nested `AGENTS.md` from the repo root, so an OpenCode
+  nested file would raise the Cursor bill. `.cursorrules` is Cursor-only (Podverse 6.8 KB,
+  MetaBoost 5.5 KB) and is mostly pointers and lint-backed style.
+- Evidence: `RESULTS.md` harness table. This entry confirms the earlier symlink, budget,
+  path-scope, skill, and command entries. It adds the `.cursorrules` deletion.
+
+### Claude Code hooks stay out of scope
+
+- Who: agent, after the operator asked. The operator then chose the one-source layout
+  without asking to add Claude.
+- Decision: do not integrate Claude Code hooks. Plan 04 already uses Cursor
+  `hooks.json` and OpenCode permission rules for the same job.
+- Alternative: adopt Claude's hook format or add Claude Code as a third harness.
+- Why: the index lists Claude Code support as out of scope. The probe saw Cursor
+  `sessionStart`, `beforeSubmitPrompt`, and `beforeShellExecution` fire, and saw an
+  OpenCode permission deny block a shell. Those are the enforcement points for this set.
+- Evidence: `00-INDEX.md` "Out of scope". Plan 04. `RESULTS.md` hook and permission rows.
+

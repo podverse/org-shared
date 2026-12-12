@@ -58,7 +58,7 @@ checkout.
 Read .llm/plans/active/org-agent-efficiency/00-INDEX.md, then read and execute .llm/plans/active/org-agent-efficiency/02-baseline-benchmark.md from the org-shared checkout. Ask questions one at a time. Stop and ask me for the Cursor usage CSV where the plan says to. Commit and push llm/org-agent-efficiency. Open the pull request only if it is not open. Do not merge.
 ```
 
-- [ ] **Prompt 03**
+- [x] **Prompt 03**
 
 **Cursor model:** Cursor Grok 4.7 · **Reasoning:** high
 

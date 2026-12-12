@@ -1,0 +1,105 @@
+# Agent guidance architecture
+
+Layout for Cursor and OpenCode. Plan 12 moves files to match this. The probe matrix is in
+`.llm/plans/active/org-agent-efficiency/RESULTS.md`. The review log is
+`docs/llm/AGENT-EFFICIENCY-DECISIONS.md`.
+
+Measured December 12, 2026, with planted tokens in a temp git repo. Cursor was the SDK local
+agent, Grok 4.7 high, project settings only. OpenCode was `opencode run` with Grok 4.7.
+`opencode run` uses `PWD` when that variable is set.
+
+## What the probes showed
+
+| Location | Cursor | OpenCode |
+| --- | --- | --- |
+| Root `AGENTS.md` | Loaded with no read | Loaded with no read |
+| Nested `AGENTS.md` | Loaded from the repo root with no read | Loaded when that directory is current, or after a file there is read |
+| `.cursorrules` | Loaded with no read | Not loaded |
+| `alwaysApply` `.mdc` | Loaded, including a nested rules file | Not loaded |
+| Glob `.mdc` body | Loaded after a file under the glob is read | Not loaded |
+| `.agents/skills` description | Loaded. Body stays out | Loaded. Body stays out |
+| `.cursor/skills` | Description loaded | Not loaded |
+| `.opencode/skills` | Not loaded | Description loaded |
+| Symlink to a path that harness loads | Followed | Followed |
+| `opencode.json` `instructions`, including a glob | Not loaded | Loaded at startup |
+| Command directory file | Not listed | Not expanded by `opencode run` |
+| Two workspace roots | Both roots' `AGENTS.md` and always-on rules load. Cursor cannot share one copy | A parent with no git repo loaded neither repo under it |
+
+## One source
+
+Shared bytes live once in `org-shared/llm/`. Each consumer commits a relative symlink, the
+shape `link-into-consumer.sh` already writes. A worktree resolves that link only after
+`git submodule update --init --recursive`, which is already the worktree setup. The link
+points at that worktree's own submodule.
+
+Do not keep a second full tree for OpenCode. Each harness is billed for the bytes it reads.
+A copy of a large file still costs that size, and the two texts drift. Cursor also loads
+every nested `AGENTS.md` from the repo root, so an OpenCode-only nested file would raise the
+Cursor bill.
+
+| Role | File | Who loads it |
+| --- | --- | --- |
+| Always-on core | Root `AGENTS.md` | Both, every turn |
+| On demand | `.agents/skills/<name>/SKILL.md` | Both load the description every turn. The body loads when the skill is read |
+| Cursor path scope | `.cursor/rules/*.mdc` with a glob | Cursor, after a matching file is read. OpenCode does not see it |
+| Explicit command | One skill in `.agents/skills`, description is one line | Both show the line. No `.cursor/commands` or `.opencode/commands` file |
+
+A skill is not also linked into `.cursor/skills` or `.opencode/skills`.
+`disable-model-invocation` stays off for commands, so the one-line trigger stays visible.
+
+## Budgets
+
+The root `AGENTS.md` is the always-on file both harnesses load. Cursor also loads every
+`alwaysApply` rule and every nested `AGENTS.md` until those move. The budget is the cap
+after that move.
+
+| Repo | Root `AGENTS.md` |
+| --- | --- |
+| Podverse | 4 KB |
+| MetaBoost | 4 KB |
+| org-shared | 4 KB |
+| Partytime | 2 KB |
+| podverse-ansible, pv-nixos-flake, metaboost-registry, renovate-config, k.podcastdj.com, metaboost.cc | None |
+
+Today those three large repos are about 41 KB, 78 KB, and 98 KB of always-on text. The 21
+`abc*` descriptions are about 5 KB and become one line each, about 1.7 KB, outside the root
+file. Skill bodies are about 219 KB and stay out until read.
+
+The root file holds only rules where a miss is expensive and a tool cannot enforce them.
+Git and publish checks move to Cursor hooks, OpenCode permission rules, and the git
+pre-push hook in plan 04. Style rules a linter already enforces do not stay in the file.
+
+## `.cursorrules`
+
+Delete it. Cursor loads it every turn. OpenCode does not. Podverse's file is 6.8 KB and
+MetaBoost's is 5.5 KB, mostly pointers at rules and skills that load separately, plus style
+a linter can enforce. The few unique lines (runtime version, tier direction, commands that
+are wrong in a dangerous way) move into the root `AGENTS.md` if they fit the budget.
+Otherwise they become a skill.
+
+## What OpenCode does not see
+
+- Glob `.mdc` bodies. Shared on-demand text is a skill, so OpenCode still has it when the
+  description says to read it. A glob may add a short pointer for Cursor. It is not a second
+  copy of the body.
+- `.cursorrules`, until its unique lines are in `AGENTS.md`.
+- Cursor `hooks.json`. OpenCode uses permission rules for the same risky commands. Plan 04
+  sets those to ask. Claude Code hooks are out of scope.
+- Anything under `.cursor/skills` or `.cursor/commands`. The shared copies are not placed
+  there.
+
+An OpenCode `instructions` glob loads at startup. It counts against the budget. It is not a
+path scope.
+
+## Multi-root workspace
+
+Keep every root. Cursor loads each root's always-on files and cannot dedupe them. The six
+small repos add no always-on file, so they add no copy. No `.cursorignore` change.
+
+## Hooks
+
+Plan 04. Cursor: `beforeShellExecution` asks before a protected-branch push, a force push, a
+merge, a publish, or a tag. The probe saw `sessionStart`, `beforeSubmitPrompt`, and
+`beforeShellExecution` fire. OpenCode: the same commands are permission rules set to ask.
+The probe saw a later deny block a shell after an earlier allow. The git pre-push hook
+stays, because it runs when no agent is involved.
