@@ -1,0 +1,24 @@
+{
+  "grok-4.7-high": {
+    "cursor": {
+      "id": "grok-4.7",
+      "params": [
+        { "id": "reasoning_effort", "value": "high" },
+        { "id": "fast", "value": "false" }
+      ]
+    },
+    "planRunner": { "model": "Cursor Grok 4.7", "reasoning": "high" },
+    "opencode": "opencode/grok-4.7"
+  },
+  "opus-5.5-high": {
+    "cursor": {
+      "id": "claude-opus-5-5",
+      "params": [
+        { "id": "effort", "value": "high" },
+        { "id": "fast", "value": "false" }
+      ]
+    },
+    "planRunner": { "model": "Opus 5.5", "reasoning": "high" },
+    "opencode": "opencode/claude-opus-5-5"
+  }
+}

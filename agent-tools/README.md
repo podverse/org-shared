@@ -15,6 +15,7 @@ From a Podverse or MetaBoost checkout, this directory is the sibling
 | --------------------- | -------------------------------------------------------------------------------------------- |
 | `plan-runner/`        | Runs a plan set's `COPY-PASTA.md` with the Cursor SDK. See `plan-runner/README.md`.         |
 | `guidance-inventory/` | Inventories rules, skills, prompts, and `AGENTS.md` across the org repos. See below.        |
+| `agent-bench/`        | Benchmarks agent tasks across models and harnesses. See `agent-bench/README.md`.            |
 
 A later operator program goes in its own directory here. Each tool has its own `package.json`.
 Install from a product repo:
