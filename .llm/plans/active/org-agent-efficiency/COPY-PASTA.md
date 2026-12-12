@@ -120,7 +120,7 @@ Before pasting: prompt 08 is committed on org-shared `llm/org-agent-efficiency`.
 Read .llm/plans/active/org-agent-efficiency/00-INDEX.md, then read and execute .llm/plans/active/org-agent-efficiency/09-triage-podverse-guidance.md. Batches of about 15 rows, one question per batch. Commit and push llm/org-agent-efficiency. Do not open another pull request. Do not merge. Append noteworthy decisions, including decisions you made without asking, to docs/llm/AGENT-EFFICIENCY-DECISIONS.md. Do not rewrite an earlier entry.
 ```
 
-- [ ] **Prompt 10**
+- [x] **Prompt 10**
 
 **Cursor model:** Cursor Grok 4.7 · **Reasoning:** high
 

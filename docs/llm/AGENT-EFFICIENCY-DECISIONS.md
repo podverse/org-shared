@@ -1135,3 +1135,59 @@ in the workspace the operator uses.
 - Evidence: the shortened `description` lines. `.cursor/skills/parallel-plan-execution/SKILL.md`.
   `.cursor/skills/k8s/reference.md`.
 
+## Plan 10
+
+### Apply the MetaBoost triage without a second question
+
+- Who: operator. The agent had written batch 1 and was waiting.
+- Decision: approve every later batch as written unless a row is ambiguous or the agent is
+  not confident.
+- Alternative: one question per batch, as the prompt first said.
+- Why: the operator had already used that standing rule on the Podverse triage.
+- Evidence: the operator message on this plan. The applied table is in
+  `.llm/plans/active/org-agent-efficiency/10-triage-metaboost-guidance.md`.
+
+### Near-duplicate skills stay in MetaBoost
+
+- Who: agent. No row was ambiguous enough to ask.
+- Decision: do not move a MetaBoost skill into org-shared. The closest Podverse pair,
+  `llm-cursor-source`, shared about 0.87 of its words after product names were normalized.
+  No pair was the same text.
+- Alternative: merge the closest pairs into org-shared and delete both product copies.
+- Why: a shared file would have to pick one product's paths, ports, and package names. Plan
+  09 had already kept the Podverse copies.
+- Evidence: the word-overlap check run during this plan. The skills remain under
+  MetaBoost `.cursor/skills/`.
+
+### The MetaBoost org-shared pointer stays where plan 04 left it
+
+- Who: agent.
+- Decision: do not move MetaBoost's `org-shared` gitlink to the current
+  `llm/org-agent-efficiency` tip.
+- Alternative: point it at that tip so MetaBoost loads the plan 08 shared shrink.
+- Why: this plan's edits are the repo-only files. The tip's shared `abcplan` no longer names
+  `plan-execution-completion-tracking`. The checked-out submodule still does, until a later
+  plan moves the pointer. Moving it here would also relink every shared file.
+- Evidence: MetaBoost records `b62347df`. The org-shared branch tip at this plan was
+  `dc45e95d`.
+
+### Style skills stay skills
+
+- Who: agent.
+- Decision: `avoid-line-height`, `avoid-wrapper-elements`, `catch-unused-error`,
+  `avoid-unused-props-vars`, and `focus-outline-visible` stay skills. Descriptions that were
+  longer than one sentence were shortened.
+- Alternative: delete them, or add lint rules in this plan.
+- Why: plan 05 did not turn these into enforced lint. Deleting the skill would drop the
+  check.
+- Evidence: the five `SKILL.md` files. Plan 05's lint table.
+
+### `CURSOR-RULES.md` is deleted
+
+- Who: agent.
+- Decision: delete MetaBoost `.cursor/rules/CURSOR-RULES.md`.
+- Alternative: give it frontmatter so it loads.
+- Why: it had no frontmatter, so neither harness loaded it. It pointed at
+  `llm-cursor-source`, which already exists. `.llm/LLM.md` now points at that skill.
+- Evidence: the deletion. `.llm/LLM.md` directory index.
+

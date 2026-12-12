@@ -329,6 +329,7 @@ expected effect.
 | 2026-12-12 | 09 | podverse | [podverse #759](https://github.com/podverse/podverse/pull/759) | Batch 4. Seventeen already-globbed mobile rules stay. No byte change. |
 | 2026-12-12 | 09 | podverse | [podverse #759](https://github.com/podverse/podverse/pull/759) | Batch 5. Eight mobile skill descriptions 2,052 to 963 characters. Five large bodies move to `reference.md` and load only when that file is opened. |
 | 2026-12-12 | 09 | podverse | [podverse #759](https://github.com/podverse/podverse/pull/759) | Batches 6 to 8. Eight wide UI rules leave their globs and become skills. Twenty-six long skill descriptions shrink by about 2,900 characters. Three skills gain a one-sentence description. `k8s` body (21,040 bytes) loads from `reference.md`. |
+| 2026-12-12 | 10 | metaboost | [metaboost #143](https://github.com/podverse/metaboost/pull/143) | Repo-only always-on (rules, root `AGENTS.md`, `.cursorrules`) 63,085 to 22,194 bytes. Rules 11 files, 24,261 bytes, to 4 files, 1,616 bytes. `AGENTS.md` 33,963 to 16,390 after the skill table was removed. Real skill descriptions 80 skills, 12,924 characters, to 90 skills, 10,529. Six large bodies load from `reference.md`. The org-shared gitlink stays at the plan 04 tip. |
 
 ## Benchmark after (plan 14)
 
