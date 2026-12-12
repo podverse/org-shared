@@ -3,3 +3,4 @@ dist/
 storybook-static/
 .direnv/
 .DS_Store
+.artifacts/

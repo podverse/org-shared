@@ -11,9 +11,10 @@ From a Podverse or MetaBoost checkout, this directory is the sibling
 
 ## Tools
 
-| Directory      | What it is                                                                          |
-| -------------- | ----------------------------------------------------------------------------------- |
-| `plan-runner/` | Runs a plan set's `COPY-PASTA.md` with the Cursor SDK. See `plan-runner/README.md`. |
+| Directory             | What it is                                                                                   |
+| --------------------- | -------------------------------------------------------------------------------------------- |
+| `plan-runner/`        | Runs a plan set's `COPY-PASTA.md` with the Cursor SDK. See `plan-runner/README.md`.         |
+| `guidance-inventory/` | Inventories rules, skills, prompts, and `AGENTS.md` across the org repos. See below.        |
 
 A later operator program goes in its own directory here. Each tool has its own `package.json`.
 Install from a product repo:
@@ -23,3 +24,23 @@ npm --prefix ../org-shared/agent-tools/plan-runner install
 ```
 
 SDK login stays in `~/.cursor/sdk/auth.json`. Nothing in this directory is a secret.
+
+## Guidance inventory
+
+`guidance-inventory/` writes a deterministic inventory of rules, skills, prompts, hooks,
+commands, `AGENTS.md`, and `.cursorrules` for every folder in `org.code-workspace`. Approximate
+tokens are file bytes divided by 4, rounded. Reports go to
+`.artifacts/agent-efficiency/inventory/`, which is gitignored.
+
+From the org-shared root:
+
+```bash
+node agent-tools/guidance-inventory/inventory.mjs
+node agent-tools/guidance-inventory/inventory.mjs --transcripts
+node --test agent-tools/guidance-inventory/test/inventory.test.mjs
+```
+
+The first command prints the roll-ups and writes CSV and Markdown. `--transcripts` adds counts
+from local Cursor transcripts: how often each guidance file was read, and how often each `abc*`
+command led a user query. It writes counts only. If the transcript format cannot be parsed, that
+mode says so and skips the counts.
