@@ -1191,3 +1191,97 @@ in the workspace the operator uses.
   `llm-cursor-source`, which already exists. `.llm/LLM.md` now points at that skill.
 - Evidence: the deletion. `.llm/LLM.md` directory index.
 
+## Plan 11
+
+### These repos are not opened alone
+
+- Who: operator
+- Decision: none of partytime, podverse-ansible, pv-nixos-flake, metaboost-registry,
+  k.podcastdj.com, metaboost.cc, or renovate-config is opened as its own window. Delete
+  the shared always-on copies. The six small repos get no root `AGENTS.md`. Partytime
+  keeps one file under 2 KB.
+- Alternative: a short `AGENTS.md` in each repo, with one line for secrets, `next`, and
+  fish.
+- Why: org-shared already loads those rules in the multi-root workspace. A second copy
+  in another root is paid on every turn. The operator said none of the seven are opened
+  alone.
+- Evidence: this chat. Always-on before: partytime 4,881, podverse-ansible 3,904,
+  pv-nixos-flake 10,146, metaboost-registry 1,186, k.podcastdj.com 2,385, metaboost.cc
+  1,208, renovate-config 0. After: partytime 1,808, and 0 in the other six.
+
+### Handbooks are Cursor globs
+
+- Who: agent
+- Decision: the podverse-ansible handbook and the pv-nixos-flake host facts are glob
+  rules with `alwaysApply: false`. They are not skills.
+- Alternative: a skill, whose description loads on every multi-root turn, or leave the
+  text in `AGENTS.md`.
+- Why: these repos are not opened alone. A glob body loads when a matching file is
+  read. OpenCode does not load a glob body. An OpenCode process started above two git
+  repos loads neither repo. That gap stays.
+- Evidence: `podverse-ansible/.cursor/rules/ansible-repo.mdc` (2,647 bytes) and
+  `pv-nixos-flake/.cursor/rules/nixos-host.mdc` (1,388 bytes). Plan 03 multi-root
+  decision.
+
+### The NixOS handbook keeps the host facts
+
+- Who: agent
+- Decision: drop the generated template, including the line that said no Cursor rules
+  were found, and the generic Nix style notes. Keep host `al`, the sops paths, the
+  rebuild commands, and the warning not to change sudo or autologin unless asked.
+- Alternative: move the 8,881-byte file into the glob unchanged.
+- Why: the template was partly wrong. Most of the rest was generic style. The miss
+  that matters is the host layout and the secret path.
+- Evidence: the deleted `AGENTS.md` and `nixos-host.mdc`.
+
+### Partytime keeps the publish lines that fire when the README is closed
+
+- Who: agent
+- Decision: the root file keeps the publish trigger, the version rule, the
+  `open-release-pr.sh` command, the do-not-run line, the notes shape, and the `/test`
+  comment. It does not repeat the git log recipe. `scripts/publish/README.md` already
+  has the procedure.
+- Alternative: point at the README and drop the trigger rules from `AGENTS.md`.
+- Why: those lines are how a merge publishes the wrong thing, and the README is not
+  loaded until it is opened. The file is 1,808 bytes. The budget is 2 KB.
+- Evidence: partytime `AGENTS.md` and `scripts/publish/README.md`.
+
+### Hook files are copies, and partytime package.json stays
+
+- Who: agent
+- Decision: each small repo commits a byte-identical copy of org-shared's shell
+  approval script, `hooks.json`, `opencode.json`, and `install-hooks.sh`, plus an
+  inlined pre-push check. No org-shared submodule. partytime `package.json` does not
+  gain a `prepare` script. The installer was run in these checkouts. A fresh clone
+  does not install the git hook until `bash scripts/git-hooks/install-hooks.sh`.
+- Alternative: add the org-shared submodule so the hook is a symlink, or add
+  `prepare` so `npm install` installs the partytime hook.
+- Why: these repos are not org-shared consumers. A submodule pointer would move on
+  shared commits that do not change the hook. A partytime `package.json` change
+  publishes on merge to `develop`. A Cursor project hook runs for that project, so
+  the copy is what runs when the shell's project is the small repo.
+- Evidence: the four copied files match org-shared `30161e7`. Pre-push stdin: a
+  remote ref of `main`, `master`, `develop`, or `staging` exits 1. This branch and a
+  tag-only push exit 0. `git push origin main` asks. `git push -u origin
+  llm/org-agent-efficiency` is allowed.
+
+### GitHub rulesets were not changed
+
+- Who: agent, following the plan 04 decision
+- Decision: do not apply rulesets or classic branch protection on these repos.
+- Alternative: turn on the protection plan 04 listed as missing.
+- Why: plan 04 listed the gaps and left the admin change. This plan adds the local
+  hook and the harness ask.
+- Evidence: plan 04 entry "GitHub protection gaps were listed and not changed."
+
+### The two Argo skill descriptions are one sentence
+
+- Who: agent
+- Decision: the k.podcastdj.com skill descriptions shrink to one sentence that still
+  says when. The bodies stay. The files stay in `.cursor/skills` until plan 12.
+- Alternative: leave the 626 characters, or move the skills in this plan.
+- Why: Cursor loads `.cursor/skills` descriptions on every turn from that root,
+  including in the multi-root window. Moving the directory is the plan 12 layout.
+- Evidence: `argocd-yaml-schema-ops-filename` 363 characters to 120.
+  `argo-autosync-kubectl-apply` 263 to 84.
+

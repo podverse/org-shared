@@ -312,6 +312,25 @@ deleted command skills. The body savings are the deleted skills and the shorter 
 Moving a command procedure into `reference.md` does not shrink the bytes read when that
 command runs.
 
+## Small repos (plan 11)
+
+Measured Dec 12, 2026. Always-on is root `AGENTS.md`, `.cursorrules`, and `alwaysApply`
+rules. The operator does not open these repos outside the multi-root workspace.
+
+| Repo | Before | After |
+| --- | ---: | ---: |
+| partytime | 4,881 | 1,808 |
+| podverse-ansible | 3,904 | 0 |
+| pv-nixos-flake | 10,146 | 0 |
+| metaboost-registry | 1,186 | 0 |
+| k.podcastdj.com | 2,385 | 0 |
+| metaboost.cc | 1,208 | 0 |
+| renovate-config | 0 | 0 |
+
+The seven roots together were 23,710 bytes and are 1,808. The ansible handbook (2,647
+bytes) and the NixOS host facts (1,388 bytes) are globs. They load when a matching file
+is read. Two k.podcastdj.com skill descriptions went from 626 characters to 204.
+
 ## Changes log
 
 One line per merged change that should move the numbers: date, plan, repo, pull request link,
@@ -330,6 +349,7 @@ expected effect.
 | 2026-12-12 | 09 | podverse | [podverse #759](https://github.com/podverse/podverse/pull/759) | Batch 5. Eight mobile skill descriptions 2,052 to 963 characters. Five large bodies move to `reference.md` and load only when that file is opened. |
 | 2026-12-12 | 09 | podverse | [podverse #759](https://github.com/podverse/podverse/pull/759) | Batches 6 to 8. Eight wide UI rules leave their globs and become skills. Twenty-six long skill descriptions shrink by about 2,900 characters. Three skills gain a one-sentence description. `k8s` body (21,040 bytes) loads from `reference.md`. |
 | 2026-12-12 | 10 | metaboost | [metaboost #143](https://github.com/podverse/metaboost/pull/143) | Repo-only always-on (rules, root `AGENTS.md`, `.cursorrules`) 63,085 to 22,194 bytes. Rules 11 files, 24,261 bytes, to 4 files, 1,616 bytes. `AGENTS.md` 33,963 to 16,390 after the skill table was removed. Real skill descriptions 80 skills, 12,924 characters, to 90 skills, 10,529. Six large bodies load from `reference.md`. The org-shared gitlink stays at the plan 04 tip. |
+| 2026-12-12 | 11 | partytime, podverse-ansible, pv-nixos-flake, metaboost-registry, k.podcastdj.com, metaboost.cc, renovate-config | [partytime #32](https://github.com/podverse/partytime/pull/32), [podverse-ansible #19](https://github.com/podverse/podverse-ansible/pull/19), [pv-nixos-flake #9](https://github.com/podverse/pv-nixos-flake/pull/9), [metaboost-registry #6](https://github.com/v4v-io/metaboost-registry/pull/6), [k.podcastdj.com #18](https://github.com/mitchdowney/k.podcastdj.com/pull/18), [metaboost.cc #8](https://github.com/v4v-io/metaboost.cc/pull/8), [renovate-config #4](https://github.com/podverse/renovate-config/pull/4) | Always-on across the seven roots 23,710 to 1,808 bytes. Partytime `AGENTS.md` is 1,808. The other six are 0. Ansible and NixOS facts are globs. Each repo copies the protected-push hook. |
 
 ## Benchmark after (plan 14)
 
