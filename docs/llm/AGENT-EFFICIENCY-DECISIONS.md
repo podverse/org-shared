@@ -1030,3 +1030,21 @@ in the workspace the operator uses.
   block. The old sentence also contradicted the shrunk testing rule.
 - Evidence: `.cursor/skills/mobile-feature-requires-e2e/SKILL.md`.
 
+### The remaining mobile rules stay on their globs
+
+- Who: operator, approving batch 4 as written
+- Decision: seventeen mobile rules that already have globs stay as they are. No file in that
+  batch was edited.
+- Alternative: turn each one into a skill so OpenCode can see the body.
+- Why: the globs already keep them off non-mobile turns. A skill description for each would
+  be paid on every turn, including API work. A miss while those files are closed is the
+  cheaper case. OpenCode still does not load the glob body.
+- Evidence: `mobile-account-scoped-data`, `mobile-auth-refresh-terminates`,
+  `mobile-chapter-artwork`, `mobile-deep-links-and-prod-cutover`, `mobile-fdroid-drift`,
+  `mobile-image-loading`, `mobile-modal-presentation-lifecycle`,
+  `mobile-navigate-known-state`, `mobile-next-store-identity`,
+  `mobile-pending-content-spinner`, `mobile-queue-row-gesture-contract`,
+  `mobile-section-chrome-cache`, `mobile-settings-option-density`,
+  `mobile-surface-async-errors`, `mobile-swipe-down-dismiss`, `mobile-tab-layout`,
+  `mobile-tab-stack-isolation`.
+

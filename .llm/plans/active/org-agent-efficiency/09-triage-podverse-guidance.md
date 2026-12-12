@@ -80,6 +80,12 @@ Batch 3, approved as written by the operator. Applied on Podverse `llm/org-agent
 
 Two new skill descriptions add 296 characters on every turn. The 39,000-byte screen-layout rule no longer loads with those screen files.
 
+Batch 4, approved as written by the operator. Applied on Podverse `llm/org-agent-efficiency`. No file in this batch was edited.
+
+| Item | Action |
+| --- | --- |
+| `mobile-account-scoped-data`, `mobile-auth-refresh-terminates`, `mobile-chapter-artwork`, `mobile-deep-links-and-prod-cutover`, `mobile-fdroid-drift`, `mobile-image-loading`, `mobile-modal-presentation-lifecycle`, `mobile-navigate-known-state`, `mobile-next-store-identity`, `mobile-pending-content-spinner`, `mobile-queue-row-gesture-contract`, `mobile-section-chrome-cache`, `mobile-settings-option-density`, `mobile-surface-async-errors`, `mobile-swipe-down-dismiss`, `mobile-tab-layout`, `mobile-tab-stack-isolation` | keep as glob. |
+
 ## Done when
 
 Every Podverse item has an approved action, applied. `RESULTS.md` changes log updated.
