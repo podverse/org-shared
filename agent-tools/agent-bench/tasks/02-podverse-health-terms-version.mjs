@@ -11,6 +11,7 @@ export default {
   id: '02',
   slug: 'podverse-health-terms-version',
   title: 'Podverse API change with a test',
+  heavy: true,
   repos: ['podverse'],
   primary: 'podverse',
   branch: 'feature/health-terms-version',

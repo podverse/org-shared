@@ -10,6 +10,7 @@ export default {
   id: '04',
   slug: 'cross-repo-question',
   title: 'Cross-repo question (multi-root, read-only)',
+  heavy: true,
   multiRoot: true,
   readOnly: true,
   repos: 'workspace',

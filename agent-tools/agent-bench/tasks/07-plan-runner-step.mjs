@@ -55,6 +55,7 @@ export default {
   slug: 'plan-runner-step',
   title: 'Plan-runner step (fresh agent through agent-tools/plan-runner)',
   runner: 'plan-runner',
+  heavy: true,
   harnesses: ['cursor'],
   repos: ['podverse'],
   primary: 'podverse',

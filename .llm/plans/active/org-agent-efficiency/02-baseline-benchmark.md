@@ -34,9 +34,15 @@ first stop:
 7. **Plan-runner step.** One small COPY-PASTA step through `agent-tools/plan-runner`, to
    measure a fresh-agent first turn.
 
-Each task runs once per model (Grok 4.7, Opus 5.5) at the reasoning level the operator
-normally uses. Run the multi-root case for task 4 in the Cursor IDE by hand if the SDK cannot
-open a multi-root workspace; record it as a manual run.
+Plus four **context probes**: a prompt that needs no tools, in org-shared, Podverse, MetaBoost,
+and the multi-root workspace. Their tokens are the fixed context a fresh agent loads, the cost
+guidance changes move most directly.
+
+**Budget (operator, Dec 12).** The project cannot spend $30 to $80 per suite. The default
+suite is the four probes (two runs each) and tasks 1, 3, 5, and 6 (one run each), on Cursor
+Grok 4.7 high only. Tasks 2, 4, and 7 stay in the harness as opt-in heavy tasks. Token counts
+for the same guidance are the same on every model, so the Grok suite shows what a change saves
+on Opus too. It does not measure Opus pass rates. Opus is opt-in in `models.json`.
 
 ## Harness
 
@@ -56,8 +62,8 @@ open a multi-root workspace; record it as a manual run.
 1. Follow **Git for this set** in `00-INDEX.md`. Commit and push `llm/org-agent-efficiency`.
    Open the org-shared pull request only if it is not open.
 2. Write the harness and tasks. Ask the operator to confirm the task list (one question).
-3. Run the baseline: every task, both models, Cursor. Then OpenCode with the provider the
-   operator chooses.
+3. Run the baseline: the default suite, Cursor Grok 4.7. Then OpenCode with the provider the
+   operator chooses, on the probes at least.
 4. **Stop for the operator:** "Export the Cursor usage CSV covering <start> to <end> from the
    Cursor dashboard and save it as
    `org-shared/.artifacts/agent-efficiency/cursor-usage/baseline.csv`." Wait for the reply.
@@ -79,5 +85,7 @@ open a multi-root workspace; record it as a manual run.
 
 ## Honest risk
 
-Single runs are noisy. Run each task at least twice if the budget allows, and report ranges.
-Small differences after the work (under about 15 percent) are noise, not wins.
+Single runs are noisy. The probes run twice and should agree within a few percent; that makes
+them the main token measure. Light tasks run once, so their tokens and tool calls are an
+indication and their pass or fail is the signal. Small differences after the work (under about
+15 percent) on a light task are noise, not wins.

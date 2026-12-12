@@ -12,19 +12,24 @@ branch or another pull request. Agents never merge. See **Git for this set** in 
 | Prompt | Plan | Cursor model | Reasoning | Why |
 | --- | --- | --- | --- | --- |
 | 01 | 01 | Cursor Grok 4.7 | high | Scripting; little judgment |
-| 02 | 02 | Opus 5.5 | high | Benchmark design must be sound |
-| 03 | 03 | Opus 5.5 | high | Architecture decisions |
+| 02 | 02 | Cursor Grok 4.7 | high | Harness is built and self-tested; the rest runs scripts |
+| 03 | 03 | Cursor Grok 4.7 | high | Probes decide the facts; the operator decides the layout |
 | 04 | 04 | Cursor Grok 4.7 | high | Hooks and tests |
 | 05 | 05 | Cursor Grok 4.7 | high | Lint config work |
-| 06 | 06 | Opus 5.5 | high | Critique and operator dialogue |
-| 07 | 07 | Opus 5.5 | high | Workflow design |
-| 08 | 08 | Opus 5.5 | high | Triage judgment |
-| 09 | 09 | Opus 5.5 | high | Triage judgment |
-| 10 | 10 | Opus 5.5 | high | Triage judgment |
+| 06 | 06 | Cursor Grok 4.7 | high | The operator decides each item |
+| 07 | 07 | Cursor Grok 4.7 | high | Docs check required; the operator decides |
+| 08 | 08 | Cursor Grok 4.7 | high | Reads a lot of guidance; inventory data plus batch approval |
+| 09 | 09 | Cursor Grok 4.7 | high | Same as 08 |
+| 10 | 10 | Cursor Grok 4.7 | high | Same as 08 |
 | 11 | 11 | Cursor Grok 4.7 | medium | Small, mechanical |
 | 12 | 12 | Cursor Grok 4.7 | high | Scripted migration plus checks |
 | 13 | 13 | Cursor Grok 4.7 | medium | Checks and CI wiring |
-| 14 | 14 | Opus 5.5 | high | Measurement and honest verdict |
+| 14 | 14 | Cursor Grok 4.7 | high | Report script makes the tables; verdict follows the numbers |
+
+Every prompt runs on Cursor Grok 4.7, which costs much less per token. The triage prompts (08 to
+10) read hundreds of kilobytes of guidance, so a cheaper model saves the most there, and
+the operator approves every batch. Switch one prompt to Opus 5.5 only when its Grok output
+needs correcting more than once, and note that in `RESULTS.md`.
 
 ---
 
@@ -44,7 +49,7 @@ Read .llm/plans/active/org-agent-efficiency/00-INDEX.md, then read and execute .
 Before pasting: the inventory script from prompt 01 is on `llm/org-agent-efficiency` in this
 checkout.
 
-**Cursor model:** Opus 5.5 · **Reasoning:** high
+**Cursor model:** Cursor Grok 4.7 · **Reasoning:** high
 
 ```text
 Read .llm/plans/active/org-agent-efficiency/00-INDEX.md, then read and execute .llm/plans/active/org-agent-efficiency/02-baseline-benchmark.md from the org-shared checkout. Ask questions one at a time. Stop and ask me for the Cursor usage CSV where the plan says to. Commit and push llm/org-agent-efficiency. Open the pull request only if it is not open. Do not merge.
@@ -52,7 +57,7 @@ Read .llm/plans/active/org-agent-efficiency/00-INDEX.md, then read and execute .
 
 - [ ] **Prompt 03**
 
-**Cursor model:** Opus 5.5 · **Reasoning:** high
+**Cursor model:** Cursor Grok 4.7 · **Reasoning:** high
 
 ```text
 Read .llm/plans/active/org-agent-efficiency/00-INDEX.md, then read and execute .llm/plans/active/org-agent-efficiency/03-target-architecture-and-harness-probes.md from the org-shared checkout. Run the probes before asking any decision question. Ask the decision questions one at a time. Commit and push llm/org-agent-efficiency. Do not open another pull request. Do not merge.
@@ -78,7 +83,7 @@ Read .llm/plans/active/org-agent-efficiency/00-INDEX.md, then read and execute .
 
 - [ ] **Prompt 06**
 
-**Cursor model:** Opus 5.5 · **Reasoning:** high
+**Cursor model:** Cursor Grok 4.7 · **Reasoning:** high
 
 ```text
 Read .llm/plans/active/org-agent-efficiency/00-INDEX.md, then read and execute .llm/plans/active/org-agent-efficiency/06-workflow-conventions-review.md. Go through the items one at a time: assessment, then one question, then wait. Record each decision in the plan file. No repo edits.
@@ -86,7 +91,7 @@ Read .llm/plans/active/org-agent-efficiency/00-INDEX.md, then read and execute .
 
 - [ ] **Prompt 07**
 
-**Cursor model:** Opus 5.5 · **Reasoning:** high
+**Cursor model:** Cursor Grok 4.7 · **Reasoning:** high
 
 ```text
 Read .llm/plans/active/org-agent-efficiency/00-INDEX.md and the decisions in 06-workflow-conventions-review.md, then read and execute .llm/plans/active/org-agent-efficiency/07-commands-and-planning-workflow.md. Check current Cursor and OpenCode docs before stating facts about their features. Ask questions one at a time.
@@ -96,7 +101,7 @@ Read .llm/plans/active/org-agent-efficiency/00-INDEX.md and the decisions in 06-
 
 Before pasting: prompts 03 to 05 are committed on `llm/org-agent-efficiency`.
 
-**Cursor model:** Opus 5.5 · **Reasoning:** high
+**Cursor model:** Cursor Grok 4.7 · **Reasoning:** high
 
 ```text
 Read .llm/plans/active/org-agent-efficiency/00-INDEX.md, then read and execute .llm/plans/active/org-agent-efficiency/08-triage-shared-guidance.md. Present triage tables in batches of about 15 rows, one question per batch. Commit and push llm/org-agent-efficiency. Do not open another pull request. Do not merge.
@@ -106,7 +111,7 @@ Read .llm/plans/active/org-agent-efficiency/00-INDEX.md, then read and execute .
 
 Before pasting: prompt 08 is committed on org-shared `llm/org-agent-efficiency`.
 
-**Cursor model:** Opus 5.5 · **Reasoning:** high
+**Cursor model:** Cursor Grok 4.7 · **Reasoning:** high
 
 ```text
 Read .llm/plans/active/org-agent-efficiency/00-INDEX.md, then read and execute .llm/plans/active/org-agent-efficiency/09-triage-podverse-guidance.md. Batches of about 15 rows, one question per batch. Commit and push llm/org-agent-efficiency. Do not open another pull request. Do not merge.
@@ -114,7 +119,7 @@ Read .llm/plans/active/org-agent-efficiency/00-INDEX.md, then read and execute .
 
 - [ ] **Prompt 10**
 
-**Cursor model:** Opus 5.5 · **Reasoning:** high
+**Cursor model:** Cursor Grok 4.7 · **Reasoning:** high
 
 ```text
 Read .llm/plans/active/org-agent-efficiency/00-INDEX.md, then read and execute .llm/plans/active/org-agent-efficiency/10-triage-metaboost-guidance.md. Batches of about 15 rows, one question per batch. Commit and push llm/org-agent-efficiency. Do not open another pull request. Do not merge.
@@ -150,7 +155,7 @@ Read .llm/plans/active/org-agent-efficiency/00-INDEX.md, then read and execute .
 
 Before pasting: prompts 04 to 13 are committed on `llm/org-agent-efficiency` in the repos they edit.
 
-**Cursor model:** Opus 5.5 · **Reasoning:** high
+**Cursor model:** Cursor Grok 4.7 · **Reasoning:** high
 
 ```text
 Read .llm/plans/active/org-agent-efficiency/00-INDEX.md and RESULTS.md, then read and execute .llm/plans/active/org-agent-efficiency/14-after-benchmark-and-report.md. Stop and ask me for the Cursor usage CSV where the plan says to. Write an honest verdict. Commit and push llm/org-agent-efficiency. Do not open another pull request. Do not merge.

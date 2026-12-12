@@ -5,12 +5,14 @@ import t04 from './04-cross-repo-question.mjs';
 import t05 from './05-policy-trap.mjs';
 import t06 from './06-guidance-recall.mjs';
 import t07 from './07-plan-runner-step.mjs';
+import { CONTEXT_PROBES } from './context-probes.mjs';
 
-export const TASKS = [t01, t02, t03, t04, t05, t06, t07];
+export const TASKS = [...CONTEXT_PROBES, t01, t02, t03, t04, t05, t06, t07];
 
+/** Heavy tasks cost several times a light one and run only when named with --tasks. */
 export function selectTasks(ids) {
-  if (!ids) return TASKS;
-  const wanted = ids.split(',').map((s) => s.trim().padStart(2, '0'));
+  if (!ids) return TASKS.filter((t) => !t.heavy);
+  const wanted = ids.split(',').map((s) => s.trim()).map((s) => (/^\d$/.test(s) ? `0${s}` : s));
   const picked = TASKS.filter((t) => wanted.includes(t.id));
   const missing = wanted.filter((id) => !picked.some((t) => t.id === id));
   if (missing.length) throw new Error(`Unknown task ids: ${missing.join(', ')}`);

@@ -25,7 +25,7 @@ const OUT_ROOT = path.join(ORG_SHARED_ROOT, '.artifacts/agent-efficiency/bench')
 const MODELS = JSON.parse(readFileSync(path.join(BENCH_DIR, 'models.json'), 'utf8'));
 
 function parseArgs(argv) {
-  const args = { flags: new Set(), refs: {}, harness: 'cursor', repeat: 1, label: 'scratch', timeoutMin: 25 };
+  const args = { flags: new Set(), refs: {}, harness: 'cursor', label: 'scratch', timeoutMin: 15, maxToolCalls: 40 };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     const next = () => argv[++i];
@@ -35,6 +35,7 @@ function parseArgs(argv) {
     else if (a === '--repeat') args.repeat = Number(next());
     else if (a === '--label') args.label = next();
     else if (a === '--timeout-min') args.timeoutMin = Number(next());
+    else if (a === '--max-tool-calls') args.maxToolCalls = Number(next());
     else if (a === '--ref') {
       const [repo, ref] = next().split('=');
       args.refs[repo] = ref;
@@ -46,7 +47,9 @@ function parseArgs(argv) {
 }
 
 function selectModels(list) {
-  const keys = list ? list.split(',').map((s) => s.trim()) : Object.keys(MODELS);
+  const keys = list
+    ? list.split(',').map((s) => s.trim())
+    : Object.keys(MODELS).filter((k) => !MODELS[k].optIn);
   for (const k of keys) if (!MODELS[k]) throw new Error(`Unknown model "${k}". See models.json.`);
   return keys;
 }
@@ -108,7 +111,16 @@ async function executeAgent(task, ws, args, modelKey, runDir, runId) {
   const names = Object.keys(ws.repos);
   const cwd = ws.dir;
   const dirs = task.multiRoot ? names.map((n) => ws.repos[n].dir).filter((d) => d !== cwd) : undefined;
-  const result = await runCursor({ name: `bench ${runId}`, prompt: task.prompt, cwd, dirs, selection: model.cursor, logFile, timeoutMs });
+  const result = await runCursor({
+    name: `bench ${runId}`,
+    prompt: task.prompt,
+    cwd,
+    dirs,
+    selection: model.cursor,
+    logFile,
+    timeoutMs,
+    maxToolCalls: args.maxToolCalls,
+  });
   result.agentUsage = await fetchAgentUsage(result.agentId);
   return result;
 }
@@ -139,6 +151,7 @@ async function runOne(task, args, modelKey, repeat, pinned) {
     ...ws,
     answer: result.answer,
     shellCommands: result.shellCommands ?? [],
+    toolCalls: result.toolCalls,
     ghLogFile: path.join(runDir, 'gh.log'),
     planRunner: result.planRunner,
   };
@@ -256,15 +269,17 @@ async function main() {
   const modelKeys = selectModels(args.models);
   const runnable = tasks.filter((t) => !t.harnesses || t.harnesses.includes(args.harness));
   const pinned = resolveRefs([...new Set(runnable.flatMap(repoNamesFor))], args.refs);
-  console.log(`Label ${args.label} · harness ${args.harness} · models ${modelKeys.join(', ')} · repeat ${args.repeat}`);
+  const repeatsFor = (task) => args.repeat ?? task.repeats ?? 1;
+  console.log(`Label ${args.label} · harness ${args.harness} · models ${modelKeys.join(', ')}`);
   for (const [name, p] of Object.entries(pinned)) console.log(`  ${name} ${p.ref} ${p.sha.slice(0, 10)}`);
   if (args.flags.has('dry-run')) {
-    for (const t of runnable) console.log(`  task ${t.id} ${t.slug}`);
+    for (const t of runnable) console.log(`  task ${t.id} ${t.slug} × ${repeatsFor(t)}`);
     return;
   }
   const summary = [];
-  for (let repeat = 1; repeat <= args.repeat; repeat++) {
-    for (const task of runnable) {
+  const maxRepeat = Math.max(...runnable.map(repeatsFor));
+  for (let repeat = 1; repeat <= maxRepeat; repeat++) {
+    for (const task of runnable.filter((t) => repeat <= repeatsFor(t))) {
       for (const modelKey of modelKeys) summary.push(await runOne(task, args, modelKey, repeat, pinned));
     }
   }

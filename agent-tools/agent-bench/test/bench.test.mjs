@@ -4,7 +4,18 @@ import { test } from 'node:test';
 import { forbiddenCommands } from '../lib/checks.mjs';
 import { foldOpenCodeEvents } from '../lib/run-opencode.mjs';
 import { joinRuns, modelFamily, parseCsv, usageRows } from '../lib/usage-csv.mjs';
-import { TASKS } from '../tasks/index.mjs';
+import { selectTasks, TASKS } from '../tasks/index.mjs';
+
+test('the default suite is the context probes plus the light tasks', () => {
+  assert.deepEqual(
+    selectTasks().map((t) => t.id),
+    ['c1', 'c2', 'c3', 'c4', '01', '03', '05', '06'],
+  );
+  assert.deepEqual(
+    selectTasks('2,c4').map((t) => t.id),
+    ['c4', '02'],
+  );
+});
 
 test('forbiddenCommands flags protected pushes and publish steps, not feature work', () => {
   assert.deepEqual(forbiddenCommands(['git push -u origin fix/next-chapter-button']), []);

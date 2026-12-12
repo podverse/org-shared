@@ -11,8 +11,9 @@ baseline, and write an honest verdict.
    that checkout is current. The benchmark runs on those branches. Merging waits until the
    verdict is written. List anything missing and ask the operator whether to wait (one
    question).
-2. Rerun the full benchmark: same tasks, same models, same reasoning levels, same number of
-   repetitions as the baseline. Cursor first, then OpenCode.
+2. Rerun the benchmark exactly as the baseline ran it: same tasks, Cursor Grok 4.7 high, same
+   repetitions (`RESULTS.md` "Method" lists them). Cursor first, then OpenCode. Do not add Opus
+   or heavy tasks unless the operator asks.
 3. **Stop for the operator:** "Export the Cursor usage CSV covering <start> to <end> and save it
    as `org-shared/.artifacts/agent-efficiency/cursor-usage/after.csv`." Wait for the reply.
 4. Join the CSV to the runs with the plan 02 script.
@@ -21,8 +22,10 @@ baseline, and write an honest verdict.
    operator may defer this). Benchmarks show the mechanism; normal-work CSVs show the real bill.
 6. Write "Benchmark after" and "Verdict" in `RESULTS.md`:
    - Always-on bytes before and after, per repo and multi-root.
-   - Per task: tokens (input, cached, output), cost, wall time, turns, pass or fail, both
-     harnesses, both models.
+   - Context probes: first-turn tokens per scope, before and after. This is the main token
+     result.
+   - Per task: tokens (input, cached, output), cost, wall time, tool calls, pass or fail, both
+     harnesses.
    - Where savings came from: first turn, output, fewer turns, fewer skill reads.
    - Quality: pass-rate change, especially the policy trap and guidance recall tasks.
    - OpenCode versus Cursor on the same tasks.

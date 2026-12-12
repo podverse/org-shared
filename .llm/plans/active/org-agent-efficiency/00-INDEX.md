@@ -34,6 +34,7 @@ The set lives in org-shared because it is org-wide. It runs from the org-shared 
 | Safety policy | Replace most git and publish prose with mechanical enforcement. Protected-branch pushes, merges, publishes, and force pushes prompt for approval (ask), not a hard block. Per-command exceptions move into the command's skill. |
 | Pruning | Script-assisted triage. The agent proposes keep, lint, script, path-scope, skill, merge, or delete in tables. The operator approves in batches. Lean on linters and scripts; no prose for anything a tool can enforce. |
 | Measurement | Scripted before-and-after benchmark plus Cursor usage CSV exports. Running record in `RESULTS.md`. |
+| Cost of this set | Every prompt runs on Cursor Grok 4.7. The benchmark is a light suite on Grok 4.7 only: context probes plus four small tasks, a few dollars per run, not $30 to $80. Indicative, not precise. |
 | Conventions | Every workflow ritual (verification block, tab names, fish syntax, release-notes scratchpad, issue filing, screenshots, no-tests rule, abc family) gets a one-by-one critique in plan 06. |
 | Planning flow | Day to day: Cursor plan mode, then `abcwtpr`. Large work: a CLI runner that runs agents in parallel. Both stay in some form; plan 07 decides the form. |
 | Planning handoff | One Cursor window. The operator switches Agent chats in that window. Do not open a worktree or another window, and do not run abcplan, unless the operator explicitly says abcplan. abcwtpr still uses a worktree, and only when named. |

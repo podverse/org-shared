@@ -45,7 +45,7 @@ export async function fetchAgentUsage(agentId, attempts = 4) {
   return null;
 }
 
-export async function runCursor({ name, prompt, cwd, dirs, selection, logFile, timeoutMs }) {
+export async function runCursor({ name, prompt, cwd, dirs, selection, logFile, timeoutMs, maxToolCalls = Infinity }) {
   const agent = await Agent.create({
     name,
     model: selection,
@@ -54,13 +54,15 @@ export async function runCursor({ name, prompt, cwd, dirs, selection, logFile, t
   const stats = { toolCalls: 0, turns: 0, tools: {}, shellCommands: [], filesRead: [] };
   const startedAt = new Date();
   appendFileSync(logFile, `===== ${startedAt.toISOString()} agent ${agent.agentId} =====\n`);
-  let timedOut = false;
+  let stopped = null;
   try {
     const run = await agent.send(prompt, { model: selection });
-    const timer = setTimeout(() => {
-      timedOut = true;
+    const stop = (why) => {
+      if (stopped) return;
+      stopped = why;
       run.cancel?.().catch(() => {});
-    }, timeoutMs);
+    };
+    const timer = setTimeout(() => stop('timeout'), timeoutMs);
     try {
       if (run.supports?.('stream')) {
         for await (const event of run.stream()) {
@@ -71,6 +73,7 @@ export async function runCursor({ name, prompt, cwd, dirs, selection, logFile, t
           } else if (event.type === 'tool_call' && event.status === 'running') {
             summarizeToolCall(event, stats);
             appendFileSync(logFile, `\n[tool] ${event.name} ${JSON.stringify(event.args ?? {}).slice(0, 400)}\n`);
+            if (stats.toolCalls > maxToolCalls) stop('tool-cap');
           } else if (event.type === 'usage') {
             stats.turns += 1;
           }
@@ -83,7 +86,7 @@ export async function runCursor({ name, prompt, cwd, dirs, selection, logFile, t
         startedAt: startedAt.toISOString(),
         endedAt: endedAt.toISOString(),
         durationMs: endedAt - startedAt,
-        status: timedOut ? 'timeout' : result.status,
+        status: stopped ?? result.status,
         error: result.error?.message ?? null,
         answer: result.result ?? '',
         usage: result.usage ?? null,
