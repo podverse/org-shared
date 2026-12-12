@@ -57,21 +57,16 @@ A skill is not also linked into `.cursor/skills` or `.opencode/skills`.
 
 ## Budgets
 
-The root `AGENTS.md` is the always-on file both harnesses load. Cursor also loads every
-`alwaysApply` rule and every nested `AGENTS.md` until those move. The budget is the cap
-after that move.
+Always-on bytes are the root `AGENTS.md`, the root `.cursorrules`, and every `alwaysApply`
+rule. A nested `AGENTS.md` is outside the cap. An OpenCode `instructions` entry counts. A
+glob there fails the check, because it loads at startup and is not one file.
 
-| Repo | Root `AGENTS.md` |
-| --- | --- |
-| Podverse | 4 KB |
-| MetaBoost | 4 KB |
-| org-shared | 4 KB |
-| Partytime | 2 KB |
-| podverse-ansible, pv-nixos-flake, metaboost-registry, renovate-config, k.podcastdj.com, metaboost.cc | None |
+The caps, including the `SKILL.md` size that requires a reference file, are
+`agent-tools/guidance-inventory/budgets.json`. The guidance check fails above a repo's
+entry. Raising a cap is an edit to that file.
 
-Today those three large repos are about 41 KB, 78 KB, and 98 KB of always-on text. The 21
-`abc*` descriptions are about 5 KB and become one line each, about 1.7 KB, outside the root
-file. Skill bodies are about 219 KB and stay out until read.
+Skill descriptions load on every turn and are outside the root file. Skill bodies stay out
+until the skill is read.
 
 The root file holds only rules where a miss is expensive and a tool cannot enforce them.
 Git and publish checks move to Cursor hooks, OpenCode permission rules, and the git

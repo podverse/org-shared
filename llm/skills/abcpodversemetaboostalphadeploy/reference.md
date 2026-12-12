@@ -175,8 +175,7 @@ again:
 - A lockfile change that stays inside the existing `package.json` range and removes the
   advisory, or
 - An open Dependabot or Renovate pull request that only bumps that dependency. Renovate merges
-  only after the account check in the `abcrenovate` skill (`renovate[bot]`, id
-  `29139614`, type `Bot`).
+  only after the bot account check (`renovate[bot]`, id `29139614`, type `Bot`).
 
 Commit on a branch, open the pull request into `develop`, and merge it when checks are green.
 Then fast-forward `develop` if the merge did not already update `origin/develop`.

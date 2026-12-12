@@ -8,8 +8,12 @@ From the org-shared root:
 ```bash
 node agent-tools/guidance-inventory/inventory.mjs
 node agent-tools/guidance-inventory/inventory.mjs --transcripts
-node --test agent-tools/guidance-inventory/test/inventory.test.mjs
+node agent-tools/guidance-inventory/check.mjs
+node --test agent-tools/guidance-inventory/test/inventory.test.mjs agent-tools/guidance-inventory/test/check.test.mjs
 ```
+
+`check.mjs` fails when always-on bytes or a skill exceed `budgets.json`. `--root` and
+`--name` check a repo other than the current directory. Warnings do not fail the run.
 
 `--workspace` points at a different `.code-workspace` file. `--out` sets the report directory.
 The default directory is `.artifacts/agent-efficiency/inventory/` under the org-shared folder.

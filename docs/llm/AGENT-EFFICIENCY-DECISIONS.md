@@ -1418,3 +1418,76 @@ in the workspace the operator uses.
   `eFv5NFx` YES and `iPhone 17 Pro E2E` NO. MetaBoost `metaboost-signing` YES and
   `AdminForm edit mode` NO. No tool calls. Inventory always-on is 13,138 bytes.
 
+## Plan 13
+
+### The cap is one budget file
+
+- Who: agent
+- Decision: always-on caps live in `agent-tools/guidance-inventory/budgets.json`.
+  org-shared, Podverse, and MetaBoost are 4,096 bytes. Partytime is 2,048. The six small
+  repos are 0. 4 KB is 4,096, the same unit plan 12 used when it cut the Podverse root file.
+- Alternative: keep the numbers in the architecture doc and copy them into the check.
+- Why: raising a cap is one edit, and the check fails above that edit.
+- Evidence: `budgets.json`. `docs/llm/AGENT-GUIDANCE-ARCHITECTURE.md` points at that file.
+
+### A skill over 12 KiB needs a reference file
+
+- Who: agent
+- Decision: `SKILL.md` over 12,288 bytes fails unless that skill directory has another text
+  file. 12,288 is the next KiB step above the largest current file with no reference file,
+  `git-worktree-sibling` at 10,982 bytes.
+- Alternative: a 2 KB cap. That would fail the skills plan 12 left in place.
+- Why: this plan's check has to pass on the tree plan 12 produced. A later skill that grows
+  past 12 KiB has to add a reference file, or someone raises the number in the budget file.
+- Evidence: `budgets.json` key `skillBytesWithoutReference`. org-shared's check exits 0.
+
+### The skill name is the folder name
+
+- Who: agent
+- Decision: the frontmatter `name` must equal the directory name. Product skills whose name
+  was a longer alias now use the folder name. Descriptions that did not say when were
+  rewritten so they do. A wrapped YAML description includes the indented continuation lines.
+- Alternative: keep names such as `podverse-api-patterns` so the multi-root list can tell
+  two `api` skills apart.
+- Why: the check fails when the name and the folder disagree. The description still says
+  which product.
+- Evidence: the `name` line in each edited `SKILL.md`. The parser continuation is in
+  `agent-tools/guidance-inventory/lib.mjs`.
+
+### Missing guidance paths fail, and product prompt templates do not fail org-shared
+
+- Who: agent
+- Decision: a guidance path in backticks or a markdown link fails when that path is missing
+  in the repo being checked. A skill citation is the word skill next to a lowercase id, or
+  Follow or Read before that id. org-shared does not fail on `.cursor/prompts/` paths.
+  Those templates live in Podverse and MetaBoost. Code identifiers and product source paths
+  are not failures. History wording and an enforced lint overlap warn, and the check still
+  exits 0.
+- Alternative: fail every missing path the inventory already lists, including `apps/mobile`
+  named from a shared command skill.
+- Why: a shared command skill names files that exist in one product and not the other.
+  Failing those would fail CI on every run. The prompts are real files in the product repos,
+  so a product check still fails if one of those templates is deleted.
+- Evidence: `check.mjs`. Stale `.cursor/skills` and `.cursor/rules` links were retargeted
+  to `.agents/skills`. org-shared's check exits 0.
+
+### Nested app guides stay outside the cap
+
+- Who: agent, following the plan 12 entry "Next.js nested AGENTS.md stays"
+- Decision: the budget uses the inventory always-on set: root `AGENTS.md`, root
+  `.cursorrules`, and `alwaysApply` rules. An OpenCode `instructions` file counts. A glob
+  in that list fails. Nested `AGENTS.md` stays out.
+- Alternative: add the Next.js files and fail Podverse for going over 4,096.
+- Why: plan 12 kept those files out of the root budget.
+- Evidence: the check's always-on bytes. org-shared 3,303. Podverse 4,079. MetaBoost 3,948.
+  Partytime 1,808. The six small repos 0.
+
+### abcremember is the authoring guide
+
+- Who: agent, following this plan
+- Decision: `abcremember` is the short guide for adding guidance. It stays a skill. The
+  description loads when the message says abcremember or abcmemory, and when adding guidance.
+- Alternative: leave the old where-to-write procedure, or put the guide in `AGENTS.md`.
+- Why: the guide is under about 2 KB and is not always-on.
+- Evidence: `llm/skills/abcremember/SKILL.md` is 1,067 bytes.
+

@@ -146,7 +146,7 @@ Before pasting: prompts 08 to 11 are committed on `llm/org-agent-efficiency` in 
 Read .llm/plans/active/org-agent-efficiency/00-INDEX.md and the architecture decision doc, then read and execute .llm/plans/active/org-agent-efficiency/12-portable-layout-migration.md. Show the dry-run file map before moving anything. Stop if the quality check regresses. Commit and push llm/org-agent-efficiency in each repo you edit. Do not open another pull request. Do not merge. Append noteworthy decisions, including decisions you made without asking, to docs/llm/AGENT-EFFICIENCY-DECISIONS.md. Do not rewrite an earlier entry.
 ```
 
-- [ ] **Prompt 13**
+- [x] **Prompt 13**
 
 **Cursor model:** Cursor Grok 4.7 · **Reasoning:** medium
 

@@ -227,8 +227,13 @@ function parseYamlish(raw) {
       i += 1;
       continue;
     }
-    data[key] = coerceScalar(value);
+    const continued = [value];
     i += 1;
+    while (i < lines.length && /^(?: {2}|\t)\S/.test(lines[i]) && !/^\s+-\s+/.test(lines[i])) {
+      continued.push(lines[i].trim());
+      i += 1;
+    }
+    data[key] = coerceScalar(continued.join(' ').replace(/\s+/g, ' ').trim());
   }
   return data;
 }
@@ -445,6 +450,7 @@ function buildRecord(repo, row) {
     descriptionSaysWhen: descriptionSaysWhen(description),
     bodyBytes: Buffer.byteLength(body),
     referenced: kind === 'skill' ? referencedFiles(body) : [],
+    declaredName: typeof data.name === 'string' ? data.name : '',
     skillName:
       kind === 'skill'
         ? typeof data.name === 'string' && data.name

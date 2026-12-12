@@ -29,6 +29,11 @@ jobs:
           node-version: "26"
           cache: "npm"
 
+      - name: Check guidance guardrails
+        run: |
+          node --test agent-tools/guidance-inventory/test/inventory.test.mjs agent-tools/guidance-inventory/test/check.test.mjs
+          node agent-tools/guidance-inventory/check.mjs
+
       - name: Install dependencies
         run: |
           set -euo pipefail

@@ -40,8 +40,12 @@ From the org-shared root:
 ```bash
 node agent-tools/guidance-inventory/inventory.mjs
 node agent-tools/guidance-inventory/inventory.mjs --transcripts
-node --test agent-tools/guidance-inventory/test/inventory.test.mjs
+node agent-tools/guidance-inventory/check.mjs
+node --test agent-tools/guidance-inventory/test/inventory.test.mjs agent-tools/guidance-inventory/test/check.test.mjs
 ```
+
+`check.mjs` reads `budgets.json` and fails when a repo's always-on text or a skill is over
+its cap.
 
 The first command prints the roll-ups and writes CSV and Markdown. `--transcripts` adds counts
 from local Cursor transcripts: how often each guidance file was read, and how often each `abc*`
