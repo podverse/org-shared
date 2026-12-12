@@ -998,3 +998,35 @@ in the workspace the operator uses.
 - Evidence: those six files. The proposal paths under `docs/proposals/mobile/` still name
   `apps/mobile/AGENTS.md`.
 
+### The large screen-layout rule becomes a skill
+
+- Who: operator, approving batch 3 as written
+- Decision: `mobile-screen-layout` is a skill. Twelve already-globbed mobile rules stay as they
+  are. `mobile-list-virtualization` gains `apps/mobile/src/**/*.tsx`.
+  `mobile-feature-requires-e2e` is a skill.
+- Alternative: leave the 39,000-byte screen-layout rule on its screen-file globs.
+- Why: that rule loaded on almost every mobile screen edit. The description is 147 characters
+  and says when. The other twelve already fire only on mobile files.
+- Evidence: the deleted rule and the new skill. The twelve kept files were not edited.
+
+### The screen-layout body stays in reference.md
+
+- Who: agent, inside the approved skill conversion
+- Decision: `SKILL.md` states the HeaderBar and one-gutter contract and points at
+  `reference.md`. The section rules (37,994 bytes) are that file.
+- Alternative: put the whole rule in `SKILL.md`.
+- Why: the description is the every-turn cost either way. A short body is what loads first
+  when the skill is opened.
+- Evidence: `.cursor/skills/mobile-screen-layout/SKILL.md` and `reference.md`.
+
+### The Maestro skill matches the operator block
+
+- Who: agent, inside the approved skill conversion
+- Decision: `mobile-feature-requires-e2e` tells the operator to run the focused Maestro
+  command. Leave-running Metro and device commands stay out of that block.
+- Alternative: copy the old rule, which said agents do not run tests and listed `mobile:dev`
+  in the response.
+- Why: Maestro stays with the operator. A leave-running server does not belong in the one-shot
+  block. The old sentence also contradicted the shrunk testing rule.
+- Evidence: `.cursor/skills/mobile-feature-requires-e2e/SKILL.md`.
+

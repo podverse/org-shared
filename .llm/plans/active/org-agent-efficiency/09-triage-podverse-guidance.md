@@ -69,6 +69,17 @@ Batch 2, approved as written by the operator. Applied on Podverse `llm/org-agent
 
 Cursor still loads the two web files. They are 1,055 and 1,066 bytes. The deleted mobile and MCP files were 9,674 and 5,206 bytes.
 
+Batch 3, approved as written by the operator. Applied on Podverse `llm/org-agent-efficiency`.
+
+| Item | Action |
+| --- | --- |
+| `mobile-anonymous-vs-account-features`, `mobile-player-fixed-region`, `mobile-react-native`, `mobile-sync-orchestration`, `mobile-row-render-cost`, `mobile-offline-mode`, `mobile-store-builds-on-demand`, `mobile-overlays-in-tree`, `mobile-perf-measured-claims`, `mobile-carplay-android-auto`, `mobile-progress-ux-and-notification-channels`, `mobile-ios-simulator` | keep as glob. |
+| `mobile-screen-layout` | skill. The 37,994-byte body is `reference.md`. |
+| `mobile-list-virtualization` | path-scope. Globs `apps/mobile/src/**/*.tsx`. |
+| `mobile-feature-requires-e2e` | skill. |
+
+Two new skill descriptions add 296 characters on every turn. The 39,000-byte screen-layout rule no longer loads with those screen files.
+
 ## Done when
 
 Every Podverse item has an approved action, applied. `RESULTS.md` changes log updated.
