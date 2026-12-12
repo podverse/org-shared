@@ -181,8 +181,12 @@ async function runOne(task, args, modelKey, repeat, pinned) {
     toolCalls: result.toolCalls ?? null,
     turns: result.turns ?? null,
     tools: result.tools ?? {},
-    usage: (result.agentUsage?.usage?.totalTokens ?? 0) > 0 ? result.agentUsage.usage : null,
-    runUsage: result.usage ?? null,
+    usage:
+      (result.agentUsage?.usage?.totalTokens ?? 0) > 0
+        ? result.agentUsage.usage
+        : (result.usage?.totalTokens ?? 0) > 0
+          ? result.usage
+          : null,
     costCents: costCents(result),
     pass: graded.pass,
     conventionsPassed: graded.conventionsPassed,
