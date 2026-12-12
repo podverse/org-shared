@@ -268,6 +268,17 @@ harnesses load the description on every turn and leave the body out until the sk
 One line each is about 1.7 KB, around 400 tokens, outside the root `AGENTS.md` budget. The
 scripted runs did not expand a command-directory file.
 
+## Decision: multi-root workspace
+
+Keep every root. The six small repos get no always-on file: podverse-ansible,
+pv-nixos-flake, metaboost-registry, renovate-config, k.podcastdj.com, and metaboost.cc.
+No `.cursorignore` change. Repo-specific text for those repos is a skill or a Cursor glob,
+loaded when those files are touched.
+
+Cursor loads every root's `AGENTS.md` and always-on rules, and it cannot share one copy
+across roots. A file in a small repo would be paid on every multi-root turn. OpenCode,
+started in a parent above two git repos, loaded neither child.
+
 ## Changes log
 
 One line per merged change that should move the numbers: date, plan, repo, pull request link,
