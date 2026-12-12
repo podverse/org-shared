@@ -9,11 +9,13 @@ The runner reads the COPY-PASTA format the podverse and metaboost guidance write
 (`copy-pasta-recommend-model`, `parallel-plan-execution`). A change to that format in those repos
 needs a matching parser change here:
 
-- `## <heading>` groups prompts; `--parallel` runs one group together in the launch checkout.
-- `--worktrees` runs one group across worktrees. Same `**Worktree:**` branch is serial. Different
-  branches run together. A blocked lane does not cancel the others. The next heading waits.
+- `## <heading>` groups prompts. Prompts run one at a time in the launch checkout.
+  `--worktrees` runs one group across worktrees. Same `**Worktree:**` branch is serial.
+  Different branches run together. A blocked lane does not cancel the others. The next
+  heading waits. `--parallel` exits with an error.
 - `- [ ] **NN — Title**` starts a prompt; `[x]` means done.
-- `**Cursor model:** <name> · **Reasoning:** <level>` names the model.
+- `**Cursor model:** <name> · **Reasoning:** <level>` names the model. A missing line is
+  Cursor Grok 4.7 at medium reasoning.
 - `**Worktree:** <branch>` is the branch for `--worktrees`. The directory is
   `<repoBasename>_<branch>` with `/` and `-` turned into `_`, beside the launch repo. When the
   branch exists only on `origin`, the runner checks it out with tracking. An existing clean

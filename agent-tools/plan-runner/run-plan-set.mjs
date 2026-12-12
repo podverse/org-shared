@@ -1,8 +1,9 @@
 #!/usr/bin/env node
 // Runs the prompts in a plan set's COPY-PASTA.md with the Cursor SDK: one local agent per
-// prompt, using the model and reasoning named above each fence. Stops at the first blocker and
-// starts nothing else until that blocker is resumed or cleared. --worktrees is the exception:
-// lanes in one heading run at the same time, and a blocked lane does not cancel the others.
+// prompt, using the model and reasoning named above each fence. A prompt with no model line
+// uses Cursor Grok 4.7 at medium reasoning. Stops at the first blocker and starts nothing
+// else until that blocker is resumed or cleared. --worktrees is the exception: lanes in one
+// heading run at the same time, and a blocked lane does not cancel the others.
 //
 // Run from the root of the repo that owns the plan set. See README.md.
 
@@ -235,9 +236,18 @@ function resolveModel(catalog, overrides, modelName, reasoning) {
   return { selection, note };
 }
 
+const DEFAULT_MODEL = 'Cursor Grok 4.7';
+const DEFAULT_REASONING = 'medium';
+
 function resolveModelFor(catalog, overrides, p) {
-  if (!p.model) throw new Error(`Prompt ${p.id} has no **Cursor model:** line`);
-  return resolveModel(catalog, overrides, p.model, p.reasoning ?? 'high');
+  const modelName = p.model ?? DEFAULT_MODEL;
+  const reasoning = p.reasoning ?? DEFAULT_REASONING;
+  const resolved = resolveModel(catalog, overrides, modelName, reasoning);
+  if (!p.model) {
+    const fallback = `default ${modelName} · ${reasoning}`;
+    resolved.note = resolved.note ? `${resolved.note}; ${fallback}` : fallback;
+  }
+  return resolved;
 }
 
 const describeModel = (selection) =>
@@ -565,7 +575,7 @@ function printDryRun(ctx, catalog, overrides) {
     const paused = pauseGroups.has(p.group) ? '  paused' : '';
     const cwd = p.worktree ? worktreeDirectory(p.worktree) : REPO_ROOT;
     console.log(
-      `${box} ${p.id.padEnd(6)} ${p.model ?? '?'} · ${p.reasoning ?? '?'}  →  ${model}\n` +
+      `${box} ${p.id.padEnd(6)} ${p.model ?? DEFAULT_MODEL} · ${p.reasoning ?? DEFAULT_REASONING}  →  ${model}\n` +
         `       group: ${p.group}${paused}\n` +
         `       cwd: ${cwd}`,
     );
@@ -584,8 +594,15 @@ async function main() {
   if (args.flags.has('models')) return listModels();
   if (!args.set) {
     console.error(
-      `Usage: ${CMD} <set> [--dry-run] [--parallel] [--worktrees] [--stop-after NN] [--resume 'msg'] [--clear]\n` +
+      `Usage: ${CMD} <set> [--dry-run] [--worktrees] [--stop-after NN] [--resume 'msg'] [--clear]\n` +
         `       ${CMD} --login | --models`,
+    );
+    process.exit(1);
+  }
+  if (args.flags.has('parallel')) {
+    console.error(
+      'Same-tree --parallel is not available. Prompts run one at a time.\n' +
+        'Use --worktrees when each prompt in a heading has a **Worktree:** branch.',
     );
     process.exit(1);
   }
@@ -595,7 +612,7 @@ async function main() {
     paths,
     state: loadState(paths),
     active: new Map(),
-    quiet: args.flags.has('parallel') || args.flags.has('worktrees'),
+    quiet: args.flags.has('worktrees'),
   };
 
   if (args.flags.has('clear')) {
@@ -666,8 +683,9 @@ async function main() {
       return;
     }
 
-    const grouped = args.flags.has('parallel') || args.flags.has('worktrees');
-    const group = grouped ? pending.filter((p) => p.group === pending[0].group) : [pending[0]];
+    const group = args.flags.has('worktrees')
+      ? pending.filter((p) => p.group === pending[0].group)
+      : [pending[0]];
     const steps = group.map((p) => ({
       ...p,
       ...resolveModelFor(catalog, overrides, p),
@@ -676,11 +694,9 @@ async function main() {
     }));
     const outcomes = args.flags.has('worktrees')
       ? (
-          await Promise.all(
-            [...groupByWorktree(steps).values()].map((lane) => runLane(ctx, lane)),
-          )
+          await Promise.all([...groupByWorktree(steps).values()].map((lane) => runLane(ctx, lane)))
         ).flat()
-      : await Promise.all(steps.map((s) => runFresh(ctx, s)));
+      : [await runFresh(ctx, steps[0])];
     outcomes.forEach((o) => record(ctx, o));
     if (ctx.state.blocked.length) printBlockedAndExit(ctx);
     saveState(paths, ctx.state);

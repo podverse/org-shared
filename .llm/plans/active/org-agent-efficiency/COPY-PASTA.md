@@ -92,7 +92,7 @@ Read .llm/plans/active/org-agent-efficiency/00-INDEX.md, then read and execute .
 Read .llm/plans/active/org-agent-efficiency/00-INDEX.md, then read and execute .llm/plans/active/org-agent-efficiency/06-workflow-conventions-review.md. Go through the items one at a time: assessment, then one question, then wait. Record each decision in the plan file. No repo edits. Append noteworthy decisions, including decisions you made without asking, to docs/llm/AGENT-EFFICIENCY-DECISIONS.md. Do not rewrite an earlier entry.
 ```
 
-- [ ] **Prompt 07**
+- [x] **Prompt 07**
 
 **Cursor model:** Cursor Grok 4.7 · **Reasoning:** high
 

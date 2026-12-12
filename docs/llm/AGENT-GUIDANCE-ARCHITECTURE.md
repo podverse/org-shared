@@ -114,3 +114,26 @@ merge, a publish, or a tag. The script is `llm/hooks/shell_approval.py`. Each re
 `git push` while already on a protected branch stays with the git hook. The probe saw a
 later deny block a shell after an earlier allow. The git pre-push hook stays, because it
 runs when no agent is involved. The shared ref check is `llm/hooks/pre-push-protected.sh`.
+
+## Commands and planning
+
+Explicit commands keep the `abc` prefix. Each one is a skill. The name is the token the
+operator types, and it is a string that does not appear in ordinary prompts.
+
+The repo word stays on `abcdeploysteps`, `abcdeployrun`, and `abcreleasenotes`. The two
+deploy commands also require the environment word. `abcplan` and `abctestall` use the
+checkout that has the work, and ask when more than one fits. `abcworktreesclean` still
+requires the GitHub org or username. The keep, merge, and delete list is in
+`.llm/plans/active/org-agent-efficiency/07-commands-and-planning-workflow.md`. Plans 08 to
+10 apply it.
+
+Day to day is Cursor plan mode, then `abcwtpr`. Large work is plan-runner: one fresh local
+Cursor agent per prompt, in order, with resume on a blocked prompt. `--worktrees` is the
+only parallel mode. `--parallel` exits with an error, because two agents do not share one
+checkout. There is no OpenCode runner. OpenCode can run one prompt and can launch a
+subagent. It does not run an ordered plan file, checkbox state, or resume of a blocked
+agent.
+
+A prompt with no model line runs as Cursor Grok 4.7 at medium reasoning. Authors still
+write the line: low for a mechanical edit, high for judgment, Opus 5.5 only when that
+prompt needs it. Fast stays off.

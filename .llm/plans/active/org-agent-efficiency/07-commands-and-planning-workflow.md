@@ -71,6 +71,45 @@ Before this plan is done, append every noteworthy decision to
 Each entry records the decision, the alternative, why, and who decided (operator or agent).
 Leave earlier entries as they were written.
 
+## Decisions
+
+Plans 08 to 10 apply this list. Plan 07 does not edit the skill files.
+
+| Skill | Action | Word the operator can still type |
+| --- | --- | --- |
+| `abcrenovate` | Delete the skill. Leave product `scripts/abcrenovate/` in place. | none |
+| `abcagentoptimize` | Delete the skill. | none |
+| `abctestdeferred` | Merge into `abctestall`. | `abctestdeferred` |
+| `abcmemory` | Merge into `abcremember`. | `abcmemory` |
+| `abcresume` | Merge into `abcplan`. Drops if the runner is dropped. | `abcresume` |
+| `abcworktreesclean`, `abconeatatime`, `abcissuesclose`, `abcissue`, `abcdeployrun`, `abcpodversemetaboostalphadeploy`, `abcresetandpreparepodverse` | Keep | the same word |
+| Commands with 10 or more starts (`abcwtpr`, `abcremember`, `abccommitmsg`, `abcreleasenotes`, `abcdeploysteps`, `abcplan`, `abcmcfix`, `abctestall`, `abccomplete`) | Keep | the same word |
+
+The prefix stays `abc`.
+
+Repo word:
+
+| Command | Repo word |
+| --- | --- |
+| `abcdeploysteps`, `abcdeployrun` | Required, plus the environment word. Do not guess either. |
+| `abcreleasenotes` | Required. |
+| `abcplan`, `abctestall` (including `abctestdeferred`) | Dropped. Use the checkout that has the work. Ask when more than one fits. |
+| `abcpodversemetaboostalphadeploy` | None. Both products, alpha only. |
+| `abcworktreesclean` | Not a repo word. The GitHub org or username stays required. |
+
+Large work stays on plan-runner. Day to day stays Cursor plan mode, then `abcwtpr`.
+`--worktrees` is the only parallel mode. `--parallel` exits with an error. No OpenCode
+runner. A missing model line is Cursor Grok 4.7 at medium reasoning. Authors write low for
+a mechanical edit, high for judgment, and Opus 5.5 only when that prompt needs it.
+
+Plans 08 to 10 also apply these, on top of the table above:
+
+- Drop the repo word from `abcplan` and `abctestall` (including the merged `abctestdeferred`).
+- Copy the plan-vocabulary word list into the planning skill. Remove `next` and `r` from the
+  abc vocabulary rule once the core lines exist. Fold plan-creation and plan-execution
+  tracking into the planning skill.
+- Stop `parallel-plan-execution` from telling a set to run two agents in one checkout.
+
 ## Done when
 
 The command list, prefix, repo-word rule, runner design, and model defaults are decided and

@@ -724,3 +724,124 @@ in the workspace the operator uses.
   the descriptions work would waste 889 tokens on every Podverse turn.
 - Evidence: Podverse `rule-index.mdc` is 3,554 bytes, always-on.
 
+## Plan 07
+
+### Low use means fewer than 10 invocations
+
+- Who: agent
+- Decision: the keep, merge, or delete batch covers current `abc*` skills with fewer
+  than 10 invocations in the plan 01 transcript count. Skills at 10 or above stay, and
+  are not in that question. Names that already have no skill file are left gone.
+- Alternative: review every command, including `abcwtpr` (95) and `abcplan` (25). Or
+  treat "low" as fewer than 5, which would leave `abcworktreesclean` (9) and
+  `abconeatatime` (8) out of the batch.
+- Why: the operator already said the daily path (`abcwtpr`) and the large-work path
+  (`abcplan`) stay in some form. The batch is for the names that are easy to forget
+  are there.
+- Evidence: `.artifacts/agent-efficiency/inventory/transcript-commands.csv`. An
+  invocation is a user query whose text starts with the command. 4,330 transcript
+  files. Commands at or above 10: `abcwtpr` 95, `abcremember` 46, `abccommitmsg` 35,
+  `abcreleasenotes` 31, `abcdeploysteps` 28, `abcplan` 25, `abcmcfix` 18,
+  `abctestall` 16, `abccomplete` 15. Already gone, no skill file: `abcaicast` 6,
+  `abcsmoketest` 3, `abcbranchesmerge` 1, `abcfulltestdebug` 1, `abctest` 0,
+  `abctriagereply` 0, `abctestfulldebug` 0, `abcrmeember` 0.
+
+### Rare commands: two deletes, three merges, the rest stay
+
+- Who: operator, accepting the agent's list except two rows. The operator removed
+  `abcrenovate` and `abcagentoptimize`. The agent had recommended keeping
+  `abcrenovate`.
+- Decision: plans 08 to 10 apply this list. Do not apply it in plan 07.
+  - Delete the skill: `abcrenovate`, `abcagentoptimize`.
+  - Merge `abctestdeferred` into `abctestall`. The word `abctestdeferred` still loads
+    that skill.
+  - Merge `abcmemory` into `abcremember`. The word `abcmemory` still loads that skill.
+  - Merge `abcresume` into `abcplan`. The word `abcresume` still loads that skill.
+    If a later question drops the plan runner, this merge goes with it.
+  - Keep: `abcworktreesclean`, `abconeatatime`, `abcissuesclose`, `abcissue`,
+    `abcdeployrun`, `abcpodversemetaboostalphadeploy`, `abcresetandpreparepodverse`,
+    and every command with 10 or more starts.
+- Alternative: delete every command under 10 starts. Or keep `abcrenovate`, which
+  was the agent's recommendation.
+- Why: the operator named the two deletes. The merges remove a second skill file
+  without taking away the word they type. The keeps are either used or dangerous
+  to improvise (`abcresetandpreparepodverse`, the deploy commands).
+- Evidence: the batch in this chat. Product `scripts/abcrenovate/` is not part of
+  this delete. Plan 08 removes the shared skill only.
+- Agent, same decision: leave product `scripts/abcrenovate/` in place. The operator
+  removed the command, not the script a person can still run.
+
+### The `abc` prefix stays
+
+- Who: operator, accepting the agent's recommendation
+- Decision: keep the `abc` prefix on every explicit command.
+- Alternative: a leading underscore, or no prefix.
+- Why: both harnesses let the model select a skill from its name and description.
+  `plan`, `test`, `issue`, `complete`, and `remember` match ordinary sentences.
+  `abcplan` does not. Cursor skill names are lowercase letters, numbers, and
+  hyphens only, so `_plan` is not a legal name. OpenCode's portable skill id uses
+  the same pattern. The operator also starts chats with the bare word, and the
+  plan runner pastes it.
+- Evidence: Cursor docs, Agent skills, `name` field and "How skills work"
+  (cursor.com/docs/skills, checked Dec 12, 2026). OpenCode docs, Skills, "IDs"
+  and "Loading" (opencode.ai/docs/skills, same day). Transcript invocations in
+  `.artifacts/agent-efficiency/inventory/transcript-commands.csv`.
+
+### Repo word only where a wrong repo is hard to undo
+
+- Who: operator, accepting the agent's recommendation
+- Decision: require the repo word for `abcdeploysteps`, `abcdeployrun`, and
+  `abcreleasenotes`. `abcdeploysteps` and `abcdeployrun` also keep the environment
+  word (`alpha`, `beta`, or `production`). Do not guess the repo or the environment
+  for those. `abcplan` and `abctestall` (including the merged `abctestdeferred`)
+  drop the required word: use the checkout that has the work, and ask when more
+  than one checkout fits. `abcpodversemetaboostalphadeploy` stays with no repo word.
+  `abcworktreesclean` still requires the GitHub org or username.
+- Alternative: require the repo word on every command that has it today, or drop it
+  everywhere including deploys.
+- Why: this window has both products open, so a silent guess can pick the wrong
+  repo. Requiring the word on `abcplan` and `abctestall` costs a round trip when
+  the checkout is obvious. A wrong deploy or a wrong release-notes rewrite is the
+  case worth the round trip. A wrong test run is not.
+- Evidence: `llm/rules/abcmemory-vocabulary.mdc` lists the commands that refuse to
+  infer. The operator accepted the table in this chat.
+
+### Keep the plan runner; parallel means worktrees
+
+- Who: agent, after the operator said to take the strong recommendation and to ask only
+  when the best choice is ambiguous
+- Decision: large work stays on plan-runner. Day to day stays Cursor plan mode, then
+  `abcwtpr`. Same-tree `--parallel` exits with an error. `--worktrees` is the only way
+  to run prompts at the same time, and each of those prompts has a `**Worktree:**`
+  branch. A set should be a few large prompts. No OpenCode runner in this set.
+- Alternative: replace the runner with Cursor plan mode, cloud agents, best-of-n, or
+  OpenCode subagents. Or keep same-tree `--parallel` for prompts that edit different files.
+- Why: plan mode is one agent after one plan. Cloud agents start from a clean remote
+  clone and do not walk an ordered plan file. Best-of-n compares attempts of one task.
+  OpenCode subagents are child sessions with no checkbox state and no resume of a blocked
+  agent. Two agents in one checkout race on git and on shared files even when the plan
+  files differ. Each prompt is a fresh agent, so many small prompts cost more than a few
+  large ones.
+- Evidence: `agent-tools/plan-runner/README.md`. Cursor docs, Agents Window
+  (cursor.com/docs/agent/agents-window, Dec 12, 2026): parallel cloud agents, `/in-cloud`,
+  worktrees. Cursor cloud agent security overview: one VM, clone, pull request. OpenCode
+  docs, Agents and Tools (opencode.ai/docs/agents, opencode.ai/docs/tools, same day):
+  subagents run in the background, nesting depth one. Plan 03 probe: an OpenCode command
+  file was not expanded by `opencode run`.
+
+### Model default is Cursor Grok 4.7 at medium
+
+- Who: agent, same instruction. The product rules already named Cursor Grok 4.7 as the
+  default and Opus 5.5 for open design. This entry pins the runner's fallback.
+- Decision: a prompt with no model line runs as Cursor Grok 4.7 at medium reasoning.
+  Authors still write the line. Low for a mechanical edit. High for judgment. Opus 5.5
+  only when that prompt needs it. Fast stays off. The existing eligible-model table in
+  `copy-pasta-recommend-model` stays.
+- Alternative: require the model line and fail when it is missing. Or default missing
+  lines to high, which is what the runner did for a missing reasoning level.
+- Why: a forgotten line should be the cheap model, not a crash and not Opus. Medium is
+  the mechanical-edit level already in the reasoning table. High and Opus stay opt-in.
+- Evidence: `agent-tools/plan-runner/run-plan-set.mjs` `DEFAULT_MODEL` and
+  `DEFAULT_REASONING`. Podverse and MetaBoost `copy-pasta-recommend-model.mdc` eligible
+  models table.
+

@@ -52,10 +52,10 @@ The models are not fixed. Every prompt, planning or implementation, gets the lea
 eligible model and the lowest reasoning that can reliably do it, per
 **copy-pasta-recommend-model**.
 
-Both runs pass `--parallel` to plan-runner: every pending prompt under the first pending `##`
-heading runs at once. That is safe because planning steps under one heading write separate plan
-files, and Assemble puts implementation prompts under one heading only when they edit disjoint
-files.
+Both runs are serial. Prompts under one heading run one at a time in the launch checkout.
+Pass `--worktrees` only when each of those prompts has a `**Worktree:**` branch. Do not pass
+`--parallel`. A set is a few large prompts: each prompt is a fresh agent and pays the full
+first-turn cost.
 
 ## When the operator invokes it
 
@@ -115,12 +115,11 @@ Tell the operator, briefly:
   Close message lists the open questions and the run command. The implementation run's last
   message holds the cumulative verification.
 
-### Operator notes for parallel runs
+### Operator notes for a `--worktrees` run
 
-- Runner output is quieter in parallel mode. A step's full text is in
-  `.artifacts/plan-runner/<set>/NN.log`.
-- When a step in a parallel group asks a question, the other steps in the group still finish and
-  are ticked. Nothing under the next heading starts.
+- Runner output is quieter. A step's full text is in `.artifacts/plan-runner/<set>/NN.log`.
+- When a step in one worktree asks a question, the other worktrees in that heading still finish
+  and are ticked. Nothing under the next heading starts.
 - The question appears once every step in the group has finished.
 - Each `--resume 'answer'` goes to the oldest waiting step. When two steps asked, the command
   prints the second question after the first step finishes; answer it with another `--resume`.
