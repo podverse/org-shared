@@ -90,7 +90,8 @@ export function runOpenCode({ prompt, cwd, model, logFile, timeoutMs, title, max
   const startedAt = new Date();
   appendFileSync(logFile, `===== ${startedAt.toISOString()} opencode ${model} =====\n`);
   return new Promise((resolve) => {
-    const child = spawn(bin, args, { cwd, env: process.env, stdio: ['ignore', 'pipe', 'pipe'] });
+    // OpenCode `run` uses PWD when that variable is set, and ignores the spawn cwd.
+    const child = spawn(bin, args, { cwd, env: { ...process.env, PWD: cwd }, stdio: ['ignore', 'pipe', 'pipe'] });
     const lines = [];
     let buffer = '';
     let stderr = '';

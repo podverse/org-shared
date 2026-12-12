@@ -47,11 +47,21 @@ export async function fetchAgentUsage(agentId, attempts = 4) {
   return null;
 }
 
-export async function runCursor({ name, prompt, cwd, dirs, selection, logFile, timeoutMs, maxToolCalls = Infinity }) {
+export async function runCursor({
+  name,
+  prompt,
+  cwd,
+  dirs,
+  selection,
+  logFile,
+  timeoutMs,
+  maxToolCalls = Infinity,
+  settingSources = ['all'],
+}) {
   const agent = await Agent.create({
     name,
     model: selection,
-    local: { cwd, dirs, settingSources: ['all'] },
+    local: { cwd, dirs, settingSources },
   });
   const stats = { toolCalls: 0, turns: 0, tools: {}, shellCommands: [], filesRead: [] };
   const startedAt = new Date();

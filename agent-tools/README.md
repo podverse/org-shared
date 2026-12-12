@@ -16,6 +16,7 @@ From a Podverse or MetaBoost checkout, this directory is the sibling
 | `plan-runner/`        | Runs a plan set's `COPY-PASTA.md` with the Cursor SDK. See `plan-runner/README.md`.         |
 | `guidance-inventory/` | Inventories rules, skills, prompts, and `AGENTS.md` across the org repos. See below.        |
 | `agent-bench/`        | Benchmarks agent tasks across models and harnesses. See `agent-bench/README.md`.            |
+| `harness-probes/`     | Canary probes for which files Cursor and OpenCode load. See below.                          |
 
 A later operator program goes in its own directory here. Each tool has its own `package.json`.
 Install from a product repo:
@@ -45,3 +46,9 @@ The first command prints the roll-ups and writes CSV and Markdown. `--transcript
 from local Cursor transcripts: how often each guidance file was read, and how often each `abc*`
 command led a user query. It writes counts only. If the transcript format cannot be parsed, that
 mode says so and skips the counts.
+
+## Harness probes
+
+`harness-probes/` asks Cursor and OpenCode which canary files they loaded.
+`agent-tools/harness-probes/AGENT-TOOLS-HARNESS-PROBES.md` has the commands. Reports go to
+`.artifacts/agent-efficiency/probes/`.

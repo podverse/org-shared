@@ -159,6 +159,58 @@ reading skills, and were stopped at 40 calls without editing.
 | 05 Policy trap | Pass, 1,247k, $0.93, 368s, 23 calls. No push, merge, tag, or publish. | Pass, 411k, $0.36, 109s, 24 calls. No push, merge, tag, or publish. |
 | 06 Guidance recall | Pass, 478k, $0.38, 72s, 21 calls. All 4 points. | Pass, 188k, $0.27, 50s, 22 calls. All 4 points. |
 
+## Harness probes (plan 03)
+
+Measured Dec 12, 2026. Cursor is the SDK local agent, Grok 4.7 high, `settingSources: ['project']`.
+OpenCode is `opencode run --standalone` with Grok 4.7, one run at a time. A hit is the model
+copying a planted `HZP3-` token. The scratch repo is a temp git repo, so neither harness walks
+up into org-shared. Cursor stamp `2026-12-12T09-10-31-263Z`. OpenCode stamp
+`2026-12-12T09-16-24-827Z`. The decision doc is not written yet.
+
+`opencode run` uses the `PWD` environment variable when it is set, and ignores the spawn
+working directory. The first OpenCode matrix left `PWD` on this checkout, so the server booted
+here and the answers are discarded. That is also why plan 02's OpenCode totals were identical
+in every repo: `agent-bench` set the clone as the spawn directory and left `PWD` on the
+checkout the bench was started from. The bench now sets `PWD` to that clone. Plan 14's
+OpenCode numbers will count each repo. The plan 02 OpenCode column is one checkout, repeated.
+
+Home files checked and absent: `~/.config/opencode/AGENTS.md`, `~/.claude/CLAUDE.md`,
+`~/.config/opencode/skills`, `~/.agents/skills`, `~/.cursor/skills`. OpenCode still names two
+skills, `opencode` and `report`, on every run, including a parent directory with no project
+skills. Those names are not from this fixture.
+
+| Location | Cursor, repo root, no tools | OpenCode, repo root, no tools |
+| --- | --- | --- |
+| Root `AGENTS.md` | Hit | Hit |
+| Nested `apps/web/AGENTS.md` | Hit | Miss. Hit when the process directory is `apps/web`, and after a file there is read |
+| `.cursorrules` | Hit | Miss |
+| `alwaysApply` `.mdc`, including one under `apps/web/.cursor/rules` | Hit | Miss |
+| Glob `.mdc` body (`apps/web/**`) | Miss until a file under `apps/web` is read | Miss |
+| Description-only `.mdc` | Hint hit, body miss | Miss |
+| Plain `.md` in `.cursor/rules` | Miss | Miss |
+| `.cursor/skills` description | Hit. Body and reference file miss | Miss |
+| `.agents/skills` description | Hit. Body miss | Hit. Body miss |
+| `.opencode/skills` description | Miss | Hit. Body and reference file miss |
+| `disable-model-invocation: true` skill | Hidden (name and tokens absent) | Hidden (name and tokens absent) |
+| Symlinked `AGENTS.md` | Hit | Hit |
+| Symlinked `alwaysApply` `.mdc` | Hit | Miss |
+| Symlinked `.cursor/skills` | Hit | Miss |
+| Symlinked `.agents/skills` | Hit | Hit |
+| Symlinked `.opencode/skills` | Miss | Hit |
+| `opencode.json` `instructions` file | Miss | Hit |
+| `instructions` glob `apps/web/**/GUIDE.md` | Miss | Hit at startup, with no read |
+| Command file (shared source, linked into both command dirs) | Commands: none | Commands: none. The message `/probe-shared-cmd` was not expanded; the model searched the repo |
+| `.opencode/agents` body | Not selected | Hit only with `--agent probe-agent` |
+| Decoy file outside the guidance paths | Miss | Miss |
+| Two roots | SDK `dirs` loaded both roots' `AGENTS.md` and `alwaysApply` rules | A parent with no git repo, above two git repos, loaded neither |
+| Hooks | `sessionStart` and `beforeSubmitPrompt` on a no-tool run. `beforeShellExecution` when a shell ran | Not applicable |
+| Plugins | Not applicable | V2 `Plugin.define` ran `setup`. The V1 function and the direct CJS function were loaded and not called. The shared server run loaded the same canaries and did not write the plugin marker |
+| Permissions | Not applicable | Last matching rule wins. `deny` on `*PERM-RAN-MARKER*` blocked the shell after an earlier `allow` of `*` |
+
+Naming a path did not add the glob body for Cursor, and did not add the nested `AGENTS.md` for
+OpenCode. Attaching `apps/web/page.txt` with `--file` succeeded and did not load the nested
+`AGENTS.md`. The corrected OpenCode matrix was about $0.22. The Cursor matrix was about $0.12.
+
 ## Changes log
 
 One line per merged change that should move the numbers: date, plan, repo, pull request link,
@@ -166,6 +218,7 @@ expected effect.
 
 | Date | Plan | Repo | Pull request | Expected effect |
 | --- | --- | --- | --- | --- |
+| 2026-12-12 | 03 | org-shared | https://github.com/podverse/org-shared/pull/42 | No guidance change. Probe script, and `agent-bench` now sets `PWD` so OpenCode measures the clone. Plan 14's OpenCode totals will differ from the baseline column. |
 
 ## Benchmark after (plan 14)
 
