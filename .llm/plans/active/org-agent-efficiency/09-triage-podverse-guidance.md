@@ -36,6 +36,28 @@ Before this plan is done, append every noteworthy decision to
 Each entry records the decision, the alternative, why, and who decided (operator or agent).
 Leave earlier entries as they were written.
 
+## Decisions
+
+Batch 1, approved as written by the operator. Applied on Podverse `llm/org-agent-efficiency`.
+
+| Item | Action |
+| --- | --- |
+| `commands-from-monorepo-root` | shrink. Catalog is a Podverse skill. |
+| `end-with-targeted-make-report-verify` | shrink. Catalog stays in `response-ending-make-verify`. |
+| `release-notes-scratchpad`, `release-notes-suggest` | One `release-notes` skill, plus `scripts/publish/require-release-scratchpad-fragment.sh` on `/test`. |
+| `org-shared-load` | shrink to the check command. |
+| `plan-github-issue` | shrink. Procedure is a skill. |
+| `vscode-terminals-commands` | shrink to one line. |
+| `llm-safe-plan-vocabulary` | glob `.llm/plans/**`. |
+| `no-third-party-media-player-style` | skill. |
+| `ui-response-screenshot` | path-scope to UI files. |
+| `rule-index` | delete. Person credits are `podcast-person-credits`. The v4 rehearsal stop was already in `v4-backend-reference`; the prompt pointer was added there. |
+| `abcmemory-vocabulary-podverse` | skill `podverse-legacy-and-livestreams`. The abcrenovate paragraph is gone. |
+| `public-repo-no-secrets-podverse`, `operator-only-git-operations-podverse` | keep as is. |
+| `AGENTS.md`, `.cursorrules` | left for plan 12. |
+
+Repo-only always-on rules went from 12 files, 29,789 bytes, to 6 files, 2,689 bytes. Six new skill descriptions add 831 characters on every turn.
+
 ## Done when
 
 Every Podverse item has an approved action, applied. `RESULTS.md` changes log updated.

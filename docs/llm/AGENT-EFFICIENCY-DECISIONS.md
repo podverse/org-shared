@@ -915,3 +915,49 @@ in the workspace the operator uses.
 - Evidence: the last skills batch in this chat. Description byte counts from the
   skill frontmatter before and after.
 
+## Plan 09
+
+### Batch 1 applies the plan 06 process rules
+
+- Who: operator, approving the batch as written
+- Decision: shrink the Podverse always-on process rules to the lines plan 06 already chose.
+  Move the catalogs into skills. Delete `rule-index`. Leave root `AGENTS.md` and
+  `.cursorrules` for plan 12.
+- Alternative: rewrite `AGENTS.md` and `.cursorrules` in this batch.
+- Why: those two files are the plan 12 core fold. Editing them here would do that fold early.
+- Evidence: plan 09 decision table. Repo-only always-on rules 29,789 to 2,689 bytes.
+
+### The command catalog is a Podverse skill
+
+- Who: agent, inside the approved "move the catalog" action
+- Decision: the Podverse command catalog lives in `.cursor/skills/commands-from-monorepo-root`.
+  The shared `monorepo-root-scripts` skill stays the cross-repo script-name list.
+- Alternative: append the Podverse catalog to the shared skill.
+- Why: that skill loads for MetaBoost too. The catalog is Podverse command form, including
+  mobile sitting outside npm workspaces.
+- Evidence: `llm/skills/monorepo-root-scripts/SKILL.md` and the new Podverse skill.
+
+### The scratchpad check uses path prefixes
+
+- Who: agent, inside the approved failing-check action
+- Decision: `scripts/publish/require-release-scratchpad-fragment.sh` fails when the branch
+  changes `apps/`, `packages/`, or `infra/k8s/`, excluding tests and e2e specs, and the
+  branch fragment is missing or empty. A non-empty fragment passes, including one that says
+  there is no shipped change. `develop`, `staging`, `main`, and `master` skip the check.
+  Podverse CI runs it on `/test` from the pull request file list.
+- Alternative: require a fragment for every branch, or try to detect a refactor from the diff.
+- Why: the approved check is path-based. A refactor that touches those trees writes one line.
+  Guidance, docs, and scripts do not trip it.
+- Evidence: the script, `scripts/publish/require-release-scratchpad-fragment.test.mjs`, and
+  the step in `.github/workflows/ci.yml`.
+
+### Root AGENTS.md still states the old test ban
+
+- Who: operator, by approving "this batch does not rewrite AGENTS.md"
+- Decision: the shrunk always-on rule is the testing policy. Root `AGENTS.md` and
+  `.cursorrules` still say agents do not run tests. Plan 12 folds those files.
+- Alternative: edit the two files in this batch so they match the rule.
+- Why: the batch said the fold is plan 12. Until then both texts load, and they disagree.
+- Evidence: Podverse `AGENTS.md` "Do not run tests" and `.cursorrules` "do not run tests".
+  The shrunk rule is `end-with-targeted-make-report-verify.mdc`.
+
