@@ -229,6 +229,16 @@ follow as a symlink. Cursor-only globs stay `.mdc` files, also symlinks into the
 OpenCode does not load those. Generating a second copy into the product repo would let a
 worktree disagree with the submodule commit it checked out.
 
+## Decision: always-on budget
+
+Root `AGENTS.md` is the always-on file both harnesses load.
+
+- Podverse, MetaBoost, and org-shared: 4 KB each.
+- Partytime: 2 KB.
+- podverse-ansible, pv-nixos-flake, metaboost-registry, renovate-config, k.podcastdj.com, and metaboost.cc: still open. That is the later question about whether those repos need any always-on file.
+
+Cursor also loads every `alwaysApply` rule and every nested `AGENTS.md` from the repo root. Those bytes count against this budget once they are folded into the root file. The budget is the cap after that move. It is not a cap the current files already meet. Podverse is about 78 KB always-on today, MetaBoost about 98 KB, org-shared about 41 KB.
+
 ## Changes log
 
 One line per merged change that should move the numbers: date, plan, repo, pull request link,
