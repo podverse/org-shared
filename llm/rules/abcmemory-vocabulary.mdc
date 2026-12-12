@@ -30,6 +30,20 @@ Do not write to `.llm/` unless asked. Process in `.cursor/skills/abcmemory/SKILL
 A message that is only the character `r` means "do what you recommend." Take the recommendation
 from the previous turn and carry it out. Do not ask again.
 
+## One window
+
+The operator stays in one Cursor window and switches Agent chats there. Do not open another
+Cursor window, create a worktree, or run **abcplan** unless the current message explicitly says
+abcplan.
+
+A request to plan, to save plans, or to hand each bug to its own chat is not abcplan. Leave the
+request in the checkout that already has it. When several requests should proceed together, give
+one pasteable prompt per request for a new Agent chat in this window. Each chat writes only its
+own plan directory.
+
+The worktree and new-window steps in **abcplan** and **git-worktree-sibling** apply only after
+an explicit abcplan. **abcwtpr** still uses a worktree, and only when the operator says abcwtpr.
+
 ## abc* commands
 
 Every abc command is a skill at `.cursor/skills/abc<name>/SKILL.md`. The operator runs it as
