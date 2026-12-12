@@ -1380,3 +1380,41 @@ in the workspace the operator uses.
   Recreating them would put the text back on the always-on path.
 - Evidence: `llm/rules/` on this branch. `llm/link-into-consumer.sh` stale-link removal.
 
+### Partytime was not edited
+
+- Who: agent
+- Decision: leave partytime's `llm/org-agent-efficiency` branch as plan 11 left it.
+  Root `AGENTS.md` is 1,808 bytes. There is no `alwaysApply` rule and no skill directory.
+  `opencode.json` is already the permission list.
+- Alternative: check out that branch in the partytime worktree and edit it.
+- Why: the worktree was on `chore/use-global-fetch` while this plan ran. Switching it
+  would drop that checkout's work. The recorded branch already meets the 2 KB budget.
+- Evidence: `git show llm/org-agent-efficiency:AGENTS.md` is 1,808 bytes.
+  `git ls-tree` on that branch has `AGENTS.md` and `opencode.json`, and no `.cursor/rules`.
+
+### Stale command symlinks were removed with the gitlink
+
+- Who: agent
+- Decision: when the product gitlink moved, the linker removed symlinks whose targets
+  are not on this org-shared commit. That includes `abcagentoptimize`, `abcmemory`,
+  `abcrenovate`, `abcresume`, and `abctestdeferred`, and the shared rule symlinks triage
+  had already deleted.
+- Alternative: keep the product submodule on the old commit so those links resolve.
+- Why: those files are not in `llm/` on this branch. A link to a missing file does not
+  load a skill. The commands that plan 07 kept are still linked.
+- Evidence: linker `remove:` lines for those five skill names in Podverse and MetaBoost.
+
+### The probe reported the root file and not the skill bodies
+
+- Who: agent
+- Decision: treat the layout as loaded. Root phrases were in context. A glob-only rule
+  sentence and a skill-body sentence were not. The Next.js nested files stay.
+- Alternative: delete `apps/web/AGENTS.md` and `apps/management-web/AGENTS.md` because
+  neither harness reported `This is NOT the Next.js you know`.
+- Why: `next dev` writes those files back. The probe's NO is one project-settings answer,
+  not a reason to fight the generator. Tasks 5 and 6 passed in both harnesses, including
+  both policy checks and all four recall lines.
+- Evidence: org-shared `org-shared-later` YES and `src/lib/random.mjs` NO. Podverse
+  `eFv5NFx` YES and `iPhone 17 Pro E2E` NO. MetaBoost `metaboost-signing` YES and
+  `AdminForm edit mode` NO. No tool calls. Inventory always-on is 13,138 bytes.
+

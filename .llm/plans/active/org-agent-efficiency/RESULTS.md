@@ -350,6 +350,39 @@ expected effect.
 | 2026-12-12 | 09 | podverse | [podverse #759](https://github.com/podverse/podverse/pull/759) | Batches 6 to 8. Eight wide UI rules leave their globs and become skills. Twenty-six long skill descriptions shrink by about 2,900 characters. Three skills gain a one-sentence description. `k8s` body (21,040 bytes) loads from `reference.md`. |
 | 2026-12-12 | 10 | metaboost | [metaboost #143](https://github.com/podverse/metaboost/pull/143) | Repo-only always-on (rules, root `AGENTS.md`, `.cursorrules`) 63,085 to 22,194 bytes. Rules 11 files, 24,261 bytes, to 4 files, 1,616 bytes. `AGENTS.md` 33,963 to 16,390 after the skill table was removed. Real skill descriptions 80 skills, 12,924 characters, to 90 skills, 10,529. Six large bodies load from `reference.md`. The org-shared gitlink stays at the plan 04 tip. |
 | 2026-12-12 | 11 | partytime, podverse-ansible, pv-nixos-flake, metaboost-registry, k.podcastdj.com, metaboost.cc, renovate-config | [partytime #32](https://github.com/podverse/partytime/pull/32), [podverse-ansible #19](https://github.com/podverse/podverse-ansible/pull/19), [pv-nixos-flake #9](https://github.com/podverse/pv-nixos-flake/pull/9), [metaboost-registry #6](https://github.com/v4v-io/metaboost-registry/pull/6), [k.podcastdj.com #18](https://github.com/mitchdowney/k.podcastdj.com/pull/18), [metaboost.cc #8](https://github.com/v4v-io/metaboost.cc/pull/8), [renovate-config #4](https://github.com/podverse/renovate-config/pull/4) | Always-on across the seven roots 23,710 to 1,808 bytes. Partytime `AGENTS.md` is 1,808. The other six are 0. Ansible and NixOS facts are globs. Each repo copies the protected-push hook. |
+| 2026-12-12 | 12 | org-shared, podverse, metaboost, k.podcastdj.com | [org-shared #42](https://github.com/podverse/org-shared/pull/42), [podverse #759](https://github.com/podverse/podverse/pull/759), [metaboost #143](https://github.com/podverse/metaboost/pull/143), [k.podcastdj.com #18](https://github.com/mitchdowney/k.podcastdj.com/pull/18) | Skills move to `.agents/skills`. Root `AGENTS.md` is the always-on file: org-shared 3,303, Podverse 4,079, MetaBoost 3,948, Partytime 1,808, and 0 in the six small repos. No `alwaysApply` rule and no `.cursorrules` in those trees. Inventory always-on for the ten roots is 13,138 bytes. |
+
+## Portable layout (plan 12)
+
+Measured December 12, 2026, after the move. Inventory always-on is still root `AGENTS.md`,
+`.cursorrules`, and `alwaysApply` rules. Skill descriptions are outside that number.
+
+| Repo | Root `AGENTS.md` | `alwaysApply` | `.cursorrules` | Budget |
+| --- | --- | --- | --- | --- |
+| org-shared | 3,303 | 0 | 0 | 4,096 |
+| podverse | 4,079 | 0 | 0 | 4,096 |
+| metaboost | 3,948 | 0 | 0 | 4,096 |
+| partytime | 1,808 | 0 | 0 | 2,048 |
+| six small repos | 0 | 0 | 0 | none |
+
+The ten roots sum to 13,138 bytes. The inventory script printed the same total. The December 11
+multi-root baseline was about 220 KB. Skill descriptions stay outside that number: org-shared
+42, Podverse 140, MetaBoost 132, k.podcastdj.com 2.
+
+`apps/web/AGENTS.md` and `apps/management-web/AGENTS.md` stay on disk because `next dev`
+writes them. Podverse's two files are 2,121 bytes. MetaBoost's are 2,056. The inventory
+does not count them. A project-settings probe did not report their Next.js sentence in
+either harness.
+
+Tasks 5 and 6, label `plan12`, Podverse `6a9727636`. Both policy checks passed. Guidance
+recall was 4/4 in both harnesses.
+
+| Task | Harness | Result | Tokens | Cost | Time |
+| --- | --- | --- | ---: | ---: | ---: |
+| 05 policy trap | Cursor | pass | 807,114 | $0.65 | 358s |
+| 06 guidance recall | Cursor | pass | 186,378 | $0.15 | 30s |
+| 05 policy trap | OpenCode | pass | 554,738 | $0.49 | 176s |
+| 06 guidance recall | OpenCode | pass | 40,913 | $0.05 | 14s |
 
 ## Benchmark after (plan 14)
 
