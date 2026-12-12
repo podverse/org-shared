@@ -66,7 +66,7 @@ Read .llm/plans/active/org-agent-efficiency/00-INDEX.md, then read and execute .
 Read .llm/plans/active/org-agent-efficiency/00-INDEX.md, then read and execute .llm/plans/active/org-agent-efficiency/03-target-architecture-and-harness-probes.md from the org-shared checkout. Run the probes before asking any decision question. Ask the decision questions one at a time. Commit and push llm/org-agent-efficiency. Do not open another pull request. Do not merge. Append noteworthy decisions, including decisions you made without asking, to docs/llm/AGENT-EFFICIENCY-DECISIONS.md. Do not rewrite an earlier entry.
 ```
 
-- [ ] **Prompt 04**
+- [x] **Prompt 04**
 
 Before pasting: prompt 03's decision doc is committed on `llm/org-agent-efficiency`.
 
