@@ -86,6 +86,16 @@ Batch 4, approved as written by the operator. Applied on Podverse `llm/org-agent
 | --- | --- |
 | `mobile-account-scoped-data`, `mobile-auth-refresh-terminates`, `mobile-chapter-artwork`, `mobile-deep-links-and-prod-cutover`, `mobile-fdroid-drift`, `mobile-image-loading`, `mobile-modal-presentation-lifecycle`, `mobile-navigate-known-state`, `mobile-next-store-identity`, `mobile-pending-content-spinner`, `mobile-queue-row-gesture-contract`, `mobile-section-chrome-cache`, `mobile-settings-option-density`, `mobile-surface-async-errors`, `mobile-swipe-down-dismiss`, `mobile-tab-layout`, `mobile-tab-stack-isolation` | keep as glob. |
 
+Batch 5, approved as written by the operator. Applied on Podverse `llm/org-agent-efficiency`.
+
+| Item | Action |
+| --- | --- |
+| `mobile-playback`, `mobile-master-plan-phasing`, `mobile-reusable-components`, `mobile-expo-monorepo`, `mobile-e2e-screenshots` | skill body moves to `reference.md`. Description shortened to one sentence. |
+| `mobile-theme-parity`, `mobile-legacy-screenshot-planning`, `mobile-data-layer` | description shortened to one sentence. Body stays. |
+| `mobile-fdroid-flavors`, `mobile-test-economics`, `mobile-image-loading`, `mobile-abcmemory-checklist`, `mobile-worktree-scope`, `mobile-maestro-timeouts`, `mobile-feature-requires-e2e`, `mobile-screen-layout` | keep as is. |
+
+The eight shortened descriptions go from 2,052 characters to 963.
+
 ## Done when
 
 Every Podverse item has an approved action, applied. `RESULTS.md` changes log updated.

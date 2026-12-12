@@ -327,6 +327,7 @@ expected effect.
 | 2026-12-12 | 09 | podverse | [podverse #759](https://github.com/podverse/podverse/pull/759) | Batch 2. Nested `apps/mobile/AGENTS.md` (9,674) and `apps/mcp/AGENTS.md` (5,206) deleted. Web and management-web nested files kept for the Next.js blocks: 2,305 to 1,055 and 2,040 to 1,066. |
 | 2026-12-12 | 09 | podverse | [podverse #759](https://github.com/podverse/podverse/pull/759) | Batch 3. `mobile-screen-layout` leaves the screen-file glob (39,000 bytes). Two skill descriptions add 296 characters. `mobile-list-virtualization` gains a glob. Twelve already-scoped mobile rules stay. |
 | 2026-12-12 | 09 | podverse | [podverse #759](https://github.com/podverse/podverse/pull/759) | Batch 4. Seventeen already-globbed mobile rules stay. No byte change. |
+| 2026-12-12 | 09 | podverse | [podverse #759](https://github.com/podverse/podverse/pull/759) | Batch 5. Eight mobile skill descriptions 2,052 to 963 characters. Five large bodies move to `reference.md` and load only when that file is opened. |
 
 ## Benchmark after (plan 14)
 

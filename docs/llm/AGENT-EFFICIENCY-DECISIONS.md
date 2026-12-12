@@ -1048,3 +1048,27 @@ in the workspace the operator uses.
   `mobile-surface-async-errors`, `mobile-swipe-down-dismiss`, `mobile-tab-layout`,
   `mobile-tab-stack-isolation`.
 
+### Mobile skill descriptions shrink to one sentence
+
+- Who: operator, approving batch 5 as written
+- Decision: eight mobile skill descriptions become one sentence that still says when. The five
+  largest bodies (`mobile-playback`, `mobile-master-plan-phasing`, `mobile-reusable-components`,
+  `mobile-expo-monorepo`, `mobile-e2e-screenshots`) move to `reference.md`. Eight smaller mobile
+  skills stay as they are. The E2E skills are not merged in this batch.
+- Alternative: leave the 2,052 characters of descriptions, or paste each large body into
+  `SKILL.md`.
+- Why: a description is paid on every turn. The body is paid only when the skill is opened.
+  Those eight descriptions were 2,052 characters and are now 963.
+- Evidence: the eight `SKILL.md` files and the five `reference.md` files.
+
+### The short skill keeps the ban
+
+- Who: agent, inside the approved split
+- Decision: each short `SKILL.md` keeps the rule that fails if missed: no
+  `react-native-track-player`, no new Phase 1 steps, no `@podverse/ui` on mobile, no bare
+  `npx expo`, and no Playwright or `make e2e_*` for mobile. The rest is `reference.md`.
+- Alternative: a pointer only, with every sentence in `reference.md`.
+- Why: a pointer can be skipped. The ban is the sentence the next edit has to get right before
+  the long file is opened.
+- Evidence: the five short `SKILL.md` files.
+
