@@ -256,6 +256,18 @@ until the skill is loaded. The same skill is not also linked into `.cursor/skill
 symlink, and left the body out. A skill with `disable-model-invocation: true` was hidden from
 both.
 
+## Decision: commands
+
+Each explicit command is one skill in `.agents/skills`. The description is a single line that
+says when the message invokes it ("Read this when the message says abcplan").
+`disable-model-invocation` stays off, so both harnesses show that line. There is no file in
+`.cursor/commands` or `.opencode/commands`.
+
+The 21 `abc*` descriptions are about 5 KB today, and the bodies are about 219 KB. Both
+harnesses load the description on every turn and leave the body out until the skill is read.
+One line each is about 1.7 KB, around 400 tokens, outside the root `AGENTS.md` budget. The
+scripted runs did not expand a command-directory file.
+
 ## Changes log
 
 One line per merged change that should move the numbers: date, plan, repo, pull request link,
