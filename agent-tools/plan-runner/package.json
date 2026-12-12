@@ -8,6 +8,6 @@
     "node": ">=22.13"
   },
   "dependencies": {
-    "@cursor/sdk": "1.0.38"
+    "@cursor/sdk": "1.5.6"
   }
 }
