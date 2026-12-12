@@ -31,12 +31,14 @@ async function dispose(agent) {
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
-/** Billed usage can lag the run. Poll briefly; later `--refresh-usage` fills in what is still missing. */
+export const hasBilledUsage = (u) => (u?.cost?.rawCostCents ?? 0) > 0 || (u?.usage?.totalTokens ?? 0) > 0;
+
+/** Billed usage lags the run and reads as zeros until it lands. `--refresh-usage` fills in the rest. */
 export async function fetchAgentUsage(agentId, attempts = 4) {
   for (let i = 0; i < attempts; i++) {
     try {
       const usage = await Agent.getUsage(agentId);
-      if (usage?.cost || i === attempts - 1) return usage;
+      if (hasBilledUsage(usage) || i === attempts - 1) return usage;
     } catch (err) {
       if (i === attempts - 1) return { error: err.message };
     }

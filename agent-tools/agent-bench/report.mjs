@@ -31,7 +31,7 @@ const range = (xs, fmt) => {
   if (s.length === 0) return '—';
   const lo = Math.min(...s);
   const hi = Math.max(...s);
-  return lo === hi ? fmt(lo) : `${fmt(lo)}–${fmt(hi)}`;
+  return fmt(lo) === fmt(hi) ? fmt(lo) : `${fmt(lo)}–${fmt(hi)}`;
 };
 const k = (n) => `${Math.round(n / 1000)}k`;
 const usd = (cents) => `$${(cents / 100).toFixed(2)}`;

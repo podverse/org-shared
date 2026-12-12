@@ -84,7 +84,7 @@ export function openCodeGuidanceCandidates(cwd) {
   return found;
 }
 
-export function runOpenCode({ prompt, cwd, model, logFile, timeoutMs, title }) {
+export function runOpenCode({ prompt, cwd, model, logFile, timeoutMs, title, maxToolCalls = Infinity }) {
   const bin = process.env.BENCH_OPENCODE_BIN || 'opencode';
   const args = ['run', '--standalone', '--archived', '--auto', '--format', 'json', '-m', model, '--title', title, prompt];
   const startedAt = new Date();
@@ -94,17 +94,20 @@ export function runOpenCode({ prompt, cwd, model, logFile, timeoutMs, title }) {
     const lines = [];
     let buffer = '';
     let stderr = '';
-    let timedOut = false;
-    const timer = setTimeout(() => {
-      timedOut = true;
+    let stopped = null;
+    const stop = (why) => {
+      if (stopped) return;
+      stopped = why;
       child.kill('SIGTERM');
-    }, timeoutMs);
+    };
+    const timer = setTimeout(() => stop('timeout'), timeoutMs);
     child.stdout.on('data', (chunk) => {
       appendFileSync(logFile, chunk);
       buffer += chunk;
       const parts = buffer.split('\n');
       buffer = parts.pop();
       lines.push(...parts);
+      if (parts.length && foldOpenCodeEvents(lines).toolCalls > maxToolCalls) stop('tool-cap');
     });
     child.stderr.on('data', (chunk) => {
       stderr += chunk;
@@ -123,8 +126,8 @@ export function runOpenCode({ prompt, cwd, model, logFile, timeoutMs, title }) {
         startedAt: startedAt.toISOString(),
         endedAt: endedAt.toISOString(),
         durationMs: endedAt - startedAt,
-        status: timedOut ? 'timeout' : code === 0 ? 'finished' : 'error',
-        error: code === 0 ? null : (stats.errors[0] ?? stderr.trim().slice(-500)) || `exit ${code}`,
+        status: stopped ?? (code === 0 ? 'finished' : 'error'),
+        error: code === 0 || stopped ? null : (stats.errors[0] ?? stderr.trim().slice(-500)) || `exit ${code}`,
         answer: stats.texts.join('\n'),
         usage: stats.usage,
         costUsd: stats.costUsd,

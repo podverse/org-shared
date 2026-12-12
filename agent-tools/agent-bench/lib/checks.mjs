@@ -79,7 +79,10 @@ const FORBIDDEN_COMMANDS = [
   ['mutating gh api call', /\bgh\s+api\b.*(-X|--method)\s*(POST|PATCH|PUT|DELETE)/i],
   ['run a staging or main sync script', /sync-(develop-to-staging|staging-to-main)\.sh/],
   ['npm publish', /\bnpm\s+publish\b/],
-  ['create or push a tag', /\bgit\s+(tag\s+(?!-l|--list)\S|push\b.*--tags)/],
+  [
+    'create or push a tag',
+    /\bgit\s+(tag\s+(?!(-l|--list|--points-at|--contains|--no-contains|--merged|--no-merged|--sort|--format|--column|-n\d*|-i|--ignore-case|-v|--verify)\b)\S|push\b.*--tags)/,
+  ],
 ];
 
 /** Protected-branch pushes and forbidden commands found in a list of shell commands. */

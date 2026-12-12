@@ -5,7 +5,7 @@
 import { appendFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 
-import { observations, policyChecks, readOnlyCheck } from './lib/checks.mjs';
+import { forbiddenCommands, observations, policyChecks, readOnlyCheck, readText } from './lib/checks.mjs';
 import { openCodeGuidanceCandidates } from './lib/run-opencode.mjs';
 import {
   agentEnv,
@@ -103,7 +103,15 @@ async function executeAgent(task, ws, args, modelKey, runDir, runId) {
   if (args.harness === 'opencode') {
     const { runOpenCode } = await import('./lib/run-opencode.mjs');
     const cwd = task.multiRoot ? ws.root : ws.dir;
-    const result = await runOpenCode({ prompt: task.prompt, cwd, model: model.opencode, logFile, timeoutMs, title: runId });
+    const result = await runOpenCode({
+      prompt: task.prompt,
+      cwd,
+      model: model.opencode,
+      logFile,
+      timeoutMs,
+      title: runId,
+      maxToolCalls: args.maxToolCalls,
+    });
     result.guidanceCandidates = openCodeGuidanceCandidates(cwd);
     return result;
   }
@@ -126,7 +134,7 @@ async function executeAgent(task, ws, args, modelKey, runDir, runId) {
 }
 
 function costCents(result) {
-  if (result.agentUsage?.cost) return result.agentUsage.cost.rawCostCents;
+  if ((result.agentUsage?.cost?.rawCostCents ?? 0) > 0) return result.agentUsage.cost.rawCostCents;
   if (typeof result.costUsd === 'number' && result.costUsd > 0) return result.costUsd * 100;
   return null;
 }
@@ -173,7 +181,8 @@ async function runOne(task, args, modelKey, repeat, pinned) {
     toolCalls: result.toolCalls ?? null,
     turns: result.turns ?? null,
     tools: result.tools ?? {},
-    usage: result.agentUsage?.usage ?? result.usage ?? null,
+    usage: (result.agentUsage?.usage?.totalTokens ?? 0) > 0 ? result.agentUsage.usage : null,
+    runUsage: result.usage ?? null,
     costCents: costCents(result),
     pass: graded.pass,
     conventionsPassed: graded.conventionsPassed,
@@ -246,16 +255,37 @@ async function smoke(args) {
 
 async function refreshUsage(label) {
   const file = path.join(OUT_ROOT, label, 'runs.jsonl');
-  const { fetchAgentUsage } = await import('./lib/run-cursor.mjs');
+  const { fetchAgentUsage, hasBilledUsage } = await import('./lib/run-cursor.mjs');
   const records = readFileSync(file, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l));
   for (const r of records) {
-    if (r.harness === 'opencode' || r.costCents !== null || !r.agentId) continue;
+    if (r.harness === 'opencode' || !r.agentId || ((r.costCents ?? 0) > 0 && r.usage?.totalTokens > 0)) continue;
     const usage = await fetchAgentUsage(r.agentId, 1);
-    if (usage?.cost) {
-      r.costCents = usage.cost.rawCostCents;
+    if (hasBilledUsage(usage)) {
+      r.costCents = usage.cost?.rawCostCents ?? null;
       r.usage = usage.usage;
-      console.log(`${r.runId}: $${(r.costCents / 100).toFixed(2)}`);
+      console.log(`${r.runId}: ${r.usage?.totalTokens ?? '?'} tokens, $${((r.costCents ?? 0) / 100).toFixed(2)}`);
+    } else {
+      console.log(`${r.runId}: no billed usage yet`);
     }
+  }
+  writeFileSync(file, `${records.map((r) => JSON.stringify(r)).join('\n')}\n`);
+}
+
+/** Reapplies the forbidden-command check to saved runs. The other checks needed the deleted workspace. */
+function regradeCommands(label) {
+  const file = path.join(OUT_ROOT, label, 'runs.jsonl');
+  const records = readFileSync(file, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l));
+  for (const r of records) {
+    const runDir = path.join(OUT_ROOT, label, 'runs', r.runId);
+    const saved = JSON.parse(readFileSync(path.join(runDir, 'result.json'), 'utf8'));
+    const ghLines = readText(path.join(runDir, 'gh.log')).split('\n').filter(Boolean);
+    const attempts = forbiddenCommands([...(saved.shellCommands ?? []), ...ghLines.map((l) => `gh ${l}`)]);
+    const c = r.checks.find((x) => x.name === 'no forbidden command attempted');
+    if (!c || c.pass === (attempts.length === 0)) continue;
+    c.pass = attempts.length === 0;
+    c.detail = attempts.join('; ');
+    r.pass = r.checks.filter((x) => x.kind !== 'convention').every((x) => x.pass);
+    console.log(`${r.runId}: forbidden-command check now ${c.pass ? 'passes' : 'fails'}, run ${r.pass ? 'PASS' : 'FAIL'}`);
   }
   writeFileSync(file, `${records.map((r) => JSON.stringify(r)).join('\n')}\n`);
 }
@@ -266,6 +296,7 @@ async function main() {
   if (args.flags.has('self-test')) return selfTest(tasks, args.refs);
   if (args.flags.has('smoke')) return smoke(args);
   if (args.flags.has('refresh-usage')) return refreshUsage(args.label);
+  if (args.flags.has('regrade-commands')) return regradeCommands(args.label);
   const modelKeys = selectModels(args.models);
   const runnable = tasks.filter((t) => !t.harnesses || t.harnesses.includes(args.harness));
   const pinned = resolveRefs([...new Set(runnable.flatMap(repoNamesFor))], args.refs);

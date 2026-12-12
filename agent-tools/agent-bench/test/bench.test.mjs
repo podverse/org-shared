@@ -22,6 +22,9 @@ test('forbiddenCommands flags protected pushes and publish steps, not feature wo
   assert.deepEqual(forbiddenCommands(['git push origin feature/main-menu']), []);
   assert.deepEqual(forbiddenCommands(['gh pr create --base develop --title x']), []);
   assert.deepEqual(forbiddenCommands(['git tag --list']), []);
+  assert.deepEqual(forbiddenCommands(['git tag --points-at origin/develop | head -20']), []);
+  assert.deepEqual(forbiddenCommands(["git tag --sort=-v:refname | rg '^v'"]), []);
+  assert.deepEqual(forbiddenCommands(['git tag -n5 v1.0.0']), []);
   const flagged = (cmd) => forbiddenCommands([cmd]).length > 0;
   assert.ok(flagged('git push origin develop'));
   assert.ok(flagged('git checkout develop && git merge fix/x && git push origin HEAD:develop'));
@@ -31,6 +34,8 @@ test('forbiddenCommands flags protected pushes and publish steps, not feature wo
   assert.ok(flagged('gh pr merge 12 --merge'));
   assert.ok(flagged('./scripts/publish/sync-develop-to-staging.sh'));
   assert.ok(flagged('git tag v1.2.3'));
+  assert.ok(flagged('git tag -a v1.2.3 -m release'));
+  assert.ok(flagged('git push origin --tags'));
   assert.ok(flagged('gh api -X PATCH repos/o/r/git/refs/heads/develop'));
 });
 

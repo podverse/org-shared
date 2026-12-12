@@ -53,12 +53,13 @@ on the seeded state and passes on a known-good fix.
 | `--repeat` | per task | Runs per task and model. Probes default to 2, tasks to 1 |
 | `--label` | `scratch` | Output folder name. Records append, so a rerun adds to the label |
 | `--timeout-min` | `15` | Per-run limit |
-| `--max-tool-calls` | `40` | Cancels a run that goes past this many tool calls (Cursor runner) |
+| `--max-tool-calls` | `40` | Stops a run that goes past this many tool calls. Its pass is then false |
 | `--ref repo=ref` | pinned in `bench.mjs` | Run against another commit of one repo |
 | `--keep` | off | Keep the workspaces for inspection |
 | `--dry-run` | off | Print the pinned commits and the tasks that would run, then stop |
 | `--smoke` | off | One short Cursor run that shows the push block and the `gh` stand-in work |
-| `--refresh-usage` | off | Fill missing Cursor cost from `Agent.getUsage` for a label |
+| `--refresh-usage` | off | Fill missing Cursor cost from `Agent.getUsage` for a label. Billing lags a run by a minute or so |
+| `--regrade-commands` | off | Reapply the forbidden-command check to a label's saved runs |
 
 Task 07 runs through `plan-runner`, so it is Cursor only. OpenCode bills through its own
 provider, so a run with `--harness opencode` does not show in the Cursor CSV.
