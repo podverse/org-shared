@@ -443,3 +443,284 @@ in the workspace the operator uses.
   (1,198). Deleted `llm/skills/styles-import-last/SKILL.md` (875).
   `llm/rules/import-specifiers-tiered.mdc` went from 1,239 bytes to 645.
 
+## Plan 06
+
+### Agents run the narrow check
+
+- Who: operator, accepting the agent's recommendation
+- Decision: agents run lint, type-check, and the narrow unit test for the code they
+  touched. API integration tests and E2E stay operator-run. The last abcplan prompt and
+  every abcrenovate step still run lint, type-check, build, and the full unit gate
+  (`npm run test:unit`).
+- Alternative: keep the ban, including lint. Or run lint and type-check only. Or also
+  have the agent run the focused E2E spec.
+- Why: a unit failure the agent never ran costs another full turn. Lint and one
+  workspace's unit tests are short. Playwright, Maestro, and API integration need a
+  seeded stack and large logs, so those stay with the operator. The two exceptions
+  already run the full gate.
+- Evidence: Podverse `end-with-targeted-make-report-verify.mdc` (3,613 bytes, always-on)
+  and the MetaBoost copy (3,545). The same ban is restated in both `AGENTS.md` files,
+  both `.cursorrules`, and `response-ending-make-verify` (Podverse skill, 407 reads;
+  MetaBoost, 39). The operator chose this in the plan 06 review.
+
+### Verification block lists only operator-run checks
+
+- Who: operator, accepting the agent's recommendation
+- Decision: an implementation response ends with a command block only for checks the
+  agent did not run: API integration, web E2E, and mobile Maestro. Omit lint, type-check,
+  and unit tests the agent already ran. The command catalog stays in
+  `response-ending-make-verify`. It leaves the always-on rule. A plan-set prompt that is
+  not the last in its set still omits the block.
+- Alternative: keep a block on every implementation response, including commands the
+  agent already ran. Or drop the block.
+- Why: the catalog is most of the always-on rule (about 3.6 KB per product), and the
+  skill was read hundreds of times to copy it. After agents run the narrow check, the
+  block's remaining job is the slow suite. Output tokens on every response were the cost
+  of repeating commands the agent had already run.
+- Evidence: Podverse `response-ending-make-verify` is 6,207 bytes and was read 407 times.
+  MetaBoost's copy is 7,069 bytes and was read 39 times. The operator chose the shrink
+  in the plan 06 review.
+
+### Terminal tab names shrink to one line
+
+- Who: operator, accepting the agent's recommendation. The agent chose where the names
+  live.
+- Decision: one always-on line. Name the terminal tab, and do not put a leave-running
+  server in the same block as a one-shot. The tab catalog leaves the always-on rule.
+  When a reply contains an operator command, the agent reads
+  `org-shared/.vscode/terminals.json` and uses a name from that file. There is no skill
+  that copies the list. `vscode-terminals-mobile` stays glob-scoped.
+- Alternative: keep the always-on catalog (about 2.7 KB per product). Or a skill that
+  duplicates the names. Or stop naming tabs.
+- Why: the catalog is about 5.3 KB in the multi-root window on every turn, and it only
+  matters when a command is pasted. The names already have one source. A copied skill
+  would drift. The one line keeps the two failures that matter: the wrong tab, and a
+  server start glued to a one-shot.
+- Evidence: Podverse `vscode-terminals-commands.mdc` is 2,700 bytes, always-on, 37
+  reads. MetaBoost's copy is 2,610 bytes, 9 reads. `vscode-terminals-mobile.mdc` is
+  6,186 bytes and glob-scoped. The operator said to do the recommendation.
+
+### Confident plan 06 decisions do not wait for a question
+
+- Who: operator
+- Decision: for the rest of plan 06, the agent records a decision without asking when it
+  is extremely confident. Ask only when the choice is ambiguous. Keep the behavior that
+  prevents a real failure. Spend tokens on that behavior, not on the examples.
+- Alternative: one question per item, including items with an obvious recommendation.
+- Why: the operator said so in this chat, and asked for reliability first and savings
+  after that.
+- Evidence: this chat. The entries below are the decisions made under that instruction.
+
+### Fish pastes shrink to one line
+
+- Who: operator, accepting the agent's recommendation
+- Decision: one always-on line. Operator pastes parse in fish. The fence stays `bash`.
+  No `<<` heredoc, no `VAR=value` prefix, no `[[ ]]`, no arrays. The agent's own shell
+  may use those. The examples leave the always-on rule.
+- Alternative: keep the 1,177-byte rule with examples. Or move the bans to a skill.
+- Why: the four bans are the whole policy. A missed skill is how a heredoc gets pasted,
+  and fish then rejects the block before any line runs. The examples are most of the
+  file. Five roots load the same text.
+- Evidence: `fish-operator-commands.mdc` is 1,177 bytes, always-on, in org-shared,
+  Podverse, MetaBoost, partytime, and k.podcastdj.com. Transcript re-reads are rare
+  (partytime 3, k.podcastdj.com 1).
+
+### Release notes are a failing check, not an always-on rule
+
+- Who: agent, under the operator's instruction to decide when confident
+- Decision: delete the always-on scratchpad rules. A check fails when the branch touches
+  shipped paths and has no fragment under `release-notes/scratchpad/`. A fragment that
+  says there is no shipped change is a valid pass. A short skill holds the entry format
+  and what counts as shipped. MetaBoost `release-notes-suggest` (4,120 bytes, always-on)
+  folds into that skill. It is not always-on.
+- Alternative: keep the prose and hope the agent writes the fragment. Or a reminder
+  that does not fail.
+- Why: the benchmark's bug tasks finished their tool budget with no scratchpad entry.
+  Prose did not produce the fragment. A missing fragment loses the release note. An
+  extra fragment is cheap, because abcreleasenotes can drop it. `abcreleasenotes` was
+  invoked 31 times in local transcripts.
+- Evidence: Podverse `release-notes-scratchpad.mdc` is 3,580 bytes, always-on, 22 reads.
+  MetaBoost's copy is 3,093 bytes, 5 reads. MetaBoost `release-notes-suggest.mdc` is
+  4,120 bytes, always-on. `RESULTS.md` benchmark tasks 01 and 03.
+
+### Podverse issue filing stays, as one line
+
+- Who: agent, under the operator's instruction to decide when confident
+- Decision: a Podverse behavior change still has a GitHub issue before the first product
+  edit, and the commit subject still includes the number. That is one always-on line.
+  The search, create, and close procedure moves to a skill. The policy does not shrink
+  to features only.
+- Alternative: keep the 2,965-byte always-on rule. Or stop requiring an issue for every
+  behavior change.
+- Why: the number is how a change gets a comment and a close after it is on `develop`.
+  Dropping that loses traceability. The procedure is what costs 741 tokens on every
+  Podverse turn. MetaBoost does not use this rule.
+- Evidence: Podverse `plan-github-issue.mdc` is 2,965 bytes, always-on, 36 reads.
+
+### Chat screenshots load with UI files
+
+- Who: agent, under the operator's instruction to decide when confident
+- Decision: `ui-response-screenshot` is path-scoped to UI files. It is not always-on.
+  When a UI change was checked in the browser, the reply still includes one screenshot
+  of the finished screen.
+- Alternative: keep 802 bytes always-on in both products. Or drop screenshots.
+- Why: the rule applies when UI files are open. API-only turns should not pay it.
+- Evidence: the rule is 802 bytes, always-on, in Podverse and MetaBoost.
+
+### Brevity stays one line
+
+- Who: agent, under the operator's instruction to decide when confident
+- Decision: the core keeps one line: answer as briefly as conveys the point, and do not
+  drop a command the operator must run or a risk they need.
+- Alternative: drop it, or expand it back into a section.
+- Why: it cuts output tokens. It is already a few lines inside `.cursorrules`.
+- Evidence: Podverse and MetaBoost `.cursorrules`, "Response length".
+
+### Comment policy shrinks, and a check catches history phrases
+
+- Who: agent, under the operator's instruction to decide when confident
+- Decision: comments still describe the code as it stands. The rule stays on its
+  current globs. The body shrinks to the principle and the short don't-list (history,
+  plan numbers, reviewer justification). A check flags history phrases and plan-number
+  comments.
+- Alternative: keep the 3.8 KB examples on every code edit. Or drop the policy.
+- Why: the globs already match almost every source edit, so the long examples are paid
+  on implementation turns. The check holds the mechanical cases. The principle holds
+  the rest.
+- Evidence: Podverse `comments-future-forward.mdc` is 3,868 bytes, globs, 49 reads.
+  MetaBoost's copy is 3,712 bytes, globs, 1 read.
+
+### Plan-prose word list loads with plan files
+
+- Who: agent, under the operator's instruction to decide when confident
+- Decision: drop `alwaysApply` on `llm-safe-plan-vocabulary`. Glob `.llm/plans/**`.
+  Plan 07 copies the three-word list into the planning skill so a plan written before
+  the file is open still sees it. The words stay banned in plan prose and pasted prompts.
+- Alternative: keep about 1.3 KB always-on in both products. Or delete the ban.
+- Why: the safety check scores those words when it reads a plan. The ban is useless on
+  a code turn and necessary on a plan turn.
+- Evidence: Podverse copy 1,359 bytes, always-on, 12 reads. MetaBoost copy 1,319 bytes,
+  always-on, 1 read.
+
+### Media-player shorthand becomes a skill
+
+- Who: agent, under the operator's instruction to decide when confident
+- Decision: `no-third-party-media-player-style` becomes a skill. The description is the
+  ban. The body loads when writing playback UI or comments.
+- Alternative: keep 1,184 bytes always-on in Podverse. Or drop the ban.
+- Why: it was read 3 times. The ban is a product policy that rarely triggers. The
+  description stays in the skill catalog, so the ban is not invisible.
+- Evidence: Podverse `no-third-party-media-player-style.mdc`, 1,184 bytes, always-on,
+  3 reads.
+
+### The submodule check is a script
+
+- Who: agent, under the operator's instruction to decide when confident
+- Decision: a script both harnesses run before other work. It fails when the checkout
+  SHA and the recorded `org-shared` commit disagree. One core line: stop if that script
+  fails. The 3,375-byte procedure goes away. If one harness cannot run it automatically,
+  record that gap. Do not put the procedure back as prose.
+- Alternative: keep the always-on git recipe in Podverse and MetaBoost.
+- Why: the prose is about 6.7 KB in the multi-root window, and agents do not follow it
+  as a ritual. A script fails the same way every time.
+- Evidence: `org-shared-load.mdc` is 3,375 bytes, always-on, in both products. MetaBoost
+  transcripts show 1 read.
+
+### `next` and `r` stay one line each
+
+- Who: agent, under the operator's instruction to decide when confident
+- Decision: the core has one line for `next` (what to do next) and one line for `r`
+  (do the recommendation). Both stay. Delete `operator-next.mdc` in a repo once that
+  core line exists. Plan 07 removes the duplicate sentences from the abc vocabulary
+  rule.
+- Alternative: drop them as unused. Or keep a separate rule file in every small repo
+  plus the paragraph in the vocabulary rule.
+- Why: local transcripts have 29 queries that are only `next`, 16 more that start with
+  `next`, and 9 that are only `r`. They are used. The standalone file is 224 bytes, and
+  the same sentences are also inside the multi-kilobyte vocabulary rule.
+- Evidence: count of `<user_query>` text in `~/.cursor/projects/*/agent-transcripts`,
+  4,363 files, this session. `operator-next.mdc` is 224 bytes in org-shared, partytime,
+  podverse-ansible, pv-nixos-flake, k.podcastdj.com, metaboost-registry, and metaboost.cc.
+
+### Grok bot rules become a skill
+
+- Who: agent, under the operator's instruction to decide when confident
+- Decision: `grok-bot-one-job` becomes a skill. The description says one bot per job,
+  and that the copied scripts are the version that runs.
+- Alternative: keep 1,510 bytes always-on in org-shared, Podverse, and MetaBoost.
+- Why: bot setup is rare. Paying the body on every turn does not make a normal code
+  change safer. The description still carries the two failures.
+- Evidence: the rule is 1,510 bytes, always-on, symlinked from `llm/rules/` into the
+  three large roots.
+
+### Repo-root commands shrink to a few lines
+
+- Who: agent, under the operator's instruction to decide when confident
+- Decision: the core says commands run from the repo root, do not `cd` into a workspace,
+  do not pass `-w` to a root-only script, mobile is not an npm workspace, operator
+  commands go in a fenced `bash` block, and web E2E uses `make` targets. The script
+  catalog moves to a skill. `e2e-run-with-make-only` (857 bytes, always-on in the three
+  large roots) folds into the verification skill from the earlier decision.
+- Alternative: keep Podverse's 4,594-byte rule and MetaBoost's 1,500-byte rule always-on.
+- Why: the footguns are a handful of bans. The tables and bad examples are the rest of
+  the bytes, and they are only needed when writing a command.
+- Evidence: Podverse `commands-from-monorepo-root.mdc` is 4,594 bytes, 34 reads.
+  MetaBoost `commands-from-metaboost-root.mdc` is 1,500 bytes, 21 reads.
+
+### The goal question goes away
+
+- Who: agent, under the operator's instruction to decide when confident
+- Decision: drop the required "What's the goal?" question, and drop the instruction to
+  ask it on every substantial request. Keep one line: if the work is leaving the
+  request, say so and wait. No prescribed phrase.
+- Alternative: keep the context-gathering section in both `.cursorrules` files.
+- Why: the operator's message is the task. A goal question spends a whole extra turn.
+  A scope warning still stops a drift without a scripted sentence.
+- Evidence: Podverse `.cursorrules` "Context Gathering" and "Scope Management". The
+  MetaBoost copy matches.
+
+### The Nix shell rule stays
+
+- Who: agent, under the operator's instruction to decide when confident
+- Decision: keep `nix-terminal-wrapper` always-on at its current size.
+- Alternative: shrink it to "run direnv" and drop the stale-cache fallback.
+- Why: there is no global Node. The file is already the two commands the agent needs.
+  Cutting the fallback brings back the "node not found" retry, which costs more than
+  the bytes.
+- Evidence: the rule is 764 bytes, always-on, in org-shared, Podverse, and MetaBoost.
+
+### Secret-paste bans stay in the core, shorter
+
+- Who: agent, under the operator's instruction to decide when confident
+- Decision: keep an always-on secret rule. Shrink it to the bans: no secret in a
+  command the operator pastes, no secret in chat, use the repo's secret script or the
+  Grok secret card, and after a pasted secret tell the operator to delete that history
+  entry.
+- Alternative: move it to a skill. Or keep the 1,207-byte examples always-on.
+- Why: a missed skill puts a secret in fish history. The examples are not required for
+  that ban.
+- Evidence: `secrets-not-in-shell-history.mdc` is 1,207 bytes, always-on, in the three
+  large roots.
+
+### Plan-tracking rules are not always-on
+
+- Who: agent, under the operator's instruction to decide when confident
+- Decision: `plan-creation` and MetaBoost `plan-execution-completion-tracking` drop
+  `alwaysApply`. Their globs stay until plan 07 folds the bodies into the planning skill.
+- Alternative: keep them always-on (491 bytes and 1,451 bytes) on every turn.
+- Why: both already name `.llm/plans/**`, and both also set `alwaysApply`, so the glob
+  never saves a token. The text matters when writing or finishing a plan.
+- Evidence: `plan-creation.mdc` is 491 bytes with both flags, in the three large roots.
+  MetaBoost `plan-execution-completion-tracking.mdc` is 1,451 bytes with both flags.
+
+### The Podverse rule index waits for plan 09
+
+- Who: agent, under the operator's instruction to decide when confident
+- Decision: keep Podverse `rule-index.mdc` until plan 09. Plan 09 deletes it only when
+  each listed rule's description already says when to open it.
+- Alternative: delete the 3,554-byte index now. Or keep it forever.
+- Why: those rules load only when read. The index is the trigger. Deleting it before the
+  descriptions can stand alone would hide store, v4, and domain rules. Keeping it after
+  the descriptions work would waste 889 tokens on every Podverse turn.
+- Evidence: Podverse `rule-index.mdc` is 3,554 bytes, always-on.
+
