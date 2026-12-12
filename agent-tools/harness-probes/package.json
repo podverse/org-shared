@@ -1,0 +1,15 @@
+{
+  "name": "harness-probes",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Canary probes for what Cursor and OpenCode load from a repo.",
+  "engines": {
+    "node": ">=22.13"
+  },
+  "scripts": {
+    "probe": "node probe.mjs",
+    "self-test": "node probe.mjs --self-test",
+    "test": "node --test test/*.test.mjs"
+  }
+}

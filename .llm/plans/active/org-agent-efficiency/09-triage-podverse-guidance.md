@@ -1,0 +1,41 @@
+# 09: Triage Podverse guidance
+
+## Goal
+
+Triage Podverse repo-only guidance with the same method as plan 08: about 106 rules
+(~400 KB) and 80 skills that are not symlinks, plus `AGENTS.md`, `.cursorrules`,
+`docs/development/AGENTS-REFERENCE.md`, and `.cursor/prompts/`.
+
+## Method
+
+Same as plan 08: inventory, proposed action per row, batches of about 15, one question per
+batch, apply. Group batches by area so each batch is coherent: mobile, web, API and
+management, workers, infra and k8s, release and deploy, testing and E2E, planning and process.
+
+## Podverse-specific notes
+
+- Mobile guidance is large. Most of it should be path-scoped to `apps/mobile/**` (nested
+  `AGENTS.md` or globs per plan 03), not always-on or catalog-wide.
+- `rule-index.mdc` should not survive. Once routing works, it has no job.
+- Legacy and v4 migration guidance (`legacy-app-reference`, `v4-backend-reference`, finished
+  overnight-pass prompts) is likely history now. Ask before deleting anything tied to
+  migration work that is still open.
+- The E2E skill family (`e2e-*`, about ten skills) likely merges into two or three.
+- `.cursorrules` and `AGENTS.md` overlap. Their content folds into the new core per plan 12.
+
+## Git
+
+Follow **Git for this set** in `00-INDEX.md`. Commit and push Podverse
+`llm/org-agent-efficiency` into `develop`. Lint config from this set stays on that branch.
+Do not open another pull request. Do not merge.
+
+## Decision log
+
+Before this plan is done, append every noteworthy decision to
+`docs/llm/AGENT-EFFICIENCY-DECISIONS.md`. Include decisions the agent made without asking.
+Each entry records the decision, the alternative, why, and who decided (operator or agent).
+Leave earlier entries as they were written.
+
+## Done when
+
+Every Podverse item has an approved action, applied. `RESULTS.md` changes log updated.

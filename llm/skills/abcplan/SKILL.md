@@ -5,6 +5,10 @@ description: Requires the repo word (`abcplan podverse`). Turn an operator reque
 
 # `abcplan`
 
+Run this skill only when the operator explicitly says `abcplan` or `/abcplan`. A request to
+plan, to save plans, or to hand work to other chats in the same window does not invoke it.
+Stop and leave the checkout as it is. The default is one Cursor window and the checkout that
+already holds the plan. See **abcmemory-vocabulary** § One window.
 
 ## Repo
 
