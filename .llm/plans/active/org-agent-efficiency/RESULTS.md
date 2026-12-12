@@ -328,6 +328,7 @@ expected effect.
 | 2026-12-12 | 09 | podverse | [podverse #759](https://github.com/podverse/podverse/pull/759) | Batch 3. `mobile-screen-layout` leaves the screen-file glob (39,000 bytes). Two skill descriptions add 296 characters. `mobile-list-virtualization` gains a glob. Twelve already-scoped mobile rules stay. |
 | 2026-12-12 | 09 | podverse | [podverse #759](https://github.com/podverse/podverse/pull/759) | Batch 4. Seventeen already-globbed mobile rules stay. No byte change. |
 | 2026-12-12 | 09 | podverse | [podverse #759](https://github.com/podverse/podverse/pull/759) | Batch 5. Eight mobile skill descriptions 2,052 to 963 characters. Five large bodies move to `reference.md` and load only when that file is opened. |
+| 2026-12-12 | 09 | podverse | [podverse #759](https://github.com/podverse/podverse/pull/759) | Batches 6 to 8. Eight wide UI rules leave their globs and become skills. Twenty-six long skill descriptions shrink by about 2,900 characters. Three skills gain a one-sentence description. `k8s` body (21,040 bytes) loads from `reference.md`. |
 
 ## Benchmark after (plan 14)
 

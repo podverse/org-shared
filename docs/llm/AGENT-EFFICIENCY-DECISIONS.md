@@ -1072,3 +1072,66 @@ in the workspace the operator uses.
   the long file is opened.
 - Evidence: the five short `SKILL.md` files.
 
+### Later batches are approved unless the choice is ambiguous
+
+- Who: operator
+- Decision: the agent approves a triage batch and applies it. Ask only when the choice is
+  genuinely unclear.
+- Alternative: one question per batch, including a batch whose action is already determined.
+- Why: the operator said so after batch 5.
+- Evidence: this chat.
+
+### Wide UI rules become skills
+
+- Who: agent, under that instruction
+- Decision: eight rules that match almost every UI file become skills:
+  `reuse-beyond-components`, `even-content-spacing`, `screen-reader-accessibility`,
+  `filter-sort-persistence`, `ui-copy-casing`, `i18n-user-facing-strings`,
+  `form-eyebrow-placeholder`, `shared-ui-i18n`. Seven already-narrow web and management-web
+  rules stay globs. The other scoped Podverse rules stay globs too, including
+  `v4-backend-reference` and `legacy-app-reference`.
+- Alternative: leave the wide rules on their globs.
+- Why: those globs fired on almost every UI edit. A scoped glob already stays off unrelated
+  turns. Migration rules stay because the guided path is still open.
+- Evidence: the eight new skills. The kept rule files were not deleted.
+
+### Comment examples leave the rule, and there is no phrase check
+
+- Who: agent, applying the plan 06 shrink
+- Decision: `comments-future-forward` keeps its glob and its don't-list. The example blocks
+  are gone. No script flags words such as "now" or "currently".
+- Alternative: add a comment linter, or leave the examples.
+- Why: the don't-list already names the phrases. A word list would flag comments that are
+  true of the code as it stands.
+- Evidence: `.cursor/rules/comments-future-forward.mdc`.
+
+### Rules that never loaded become skills or gain globs
+
+- Who: agent
+- Decision: `domain-terms`, `server-managed-copy`, and `react-components-as-elements` are
+  skills. `typescript-express` is globbed to `apps/api` and `apps/management-api`.
+  `operator-only-git-operations-podverse` stays the pointer it already was.
+- Alternative: leave the three files with no glob, where OpenCode never sees them.
+- Why: a description with no file match does not load in OpenCode. The Express return type
+  belongs on the API files.
+- Evidence: the three skills and `.cursor/rules/typescript-express.mdc`.
+
+### Long skill descriptions shrink, and parallel agents need worktrees
+
+- Who: agent
+- Decision: skill descriptions that were more than one sentence become one sentence that
+  still says when. Symlinks into org-shared were not edited, including
+  `unit-tests-security-authz-template`.
+  `release-notes` keeps both old names in its description. `parallel-plan-execution` says two
+  agents do not share a checkout. The `k8s` body moved to `reference.md`. `global`,
+  `media-player-architecture`, and `header-hero-image-sources` gained a description. The E2E
+  skills stay separate. Prompts under `.cursor/prompts/`, including the migration prompts,
+  stay. `docs/development/AGENTS-REFERENCE.md` stays. Root `AGENTS.md` and `.cursorrules`
+  stay for plan 12.
+- Alternative: merge the E2E skills, or delete the finished migration prompt.
+- Why: each E2E skill names a different matrix. A prompt is not loaded until it is opened, so
+  deleting the migration record saves nothing on a normal turn. The symlink skills are the
+  shared copies, and editing them here would change every product.
+- Evidence: the shortened `description` lines. `.cursor/skills/parallel-plan-execution/SKILL.md`.
+  `.cursor/skills/k8s/reference.md`.
+

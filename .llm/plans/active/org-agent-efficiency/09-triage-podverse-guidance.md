@@ -96,6 +96,23 @@ Batch 5, approved as written by the operator. Applied on Podverse `llm/org-agent
 
 The eight shortened descriptions go from 2,052 characters to 963.
 
+Batches 6 through 8 were applied by the agent after the operator said to approve a batch unless the choice is ambiguous.
+
+| Item | Action |
+| --- | --- |
+| `reuse-beyond-components`, `even-content-spacing`, `screen-reader-accessibility`, `filter-sort-persistence`, `ui-copy-casing`, `i18n-user-facing-strings`, `form-eyebrow-placeholder`, `shared-ui-i18n` | skill. Body in `reference.md`. |
+| Narrow web and management-web globs, and the other already-scoped rules | keep. |
+| `comments-future-forward` | shrink. Examples removed. Glob stays. No phrase check. |
+| `domain-terms`, `server-managed-copy`, `react-components-as-elements` | skill. |
+| `typescript-express` | path-scope to the API apps. |
+| Long real skill descriptions | one sentence. Symlinked command skills were not edited. |
+| `parallel-plan-execution` | same-tree parallel is an error. Each simultaneous agent has a worktree. |
+| `k8s` | body in `reference.md`. |
+| E2E skills | keep separate. |
+| `.cursor/prompts/**`, including the migration prompts | keep. |
+| `AGENTS.md`, `.cursorrules` | plan 12. |
+| `docs/development/AGENTS-REFERENCE.md` | keep. |
+
 ## Done when
 
 Every Podverse item has an approved action, applied. `RESULTS.md` changes log updated.
