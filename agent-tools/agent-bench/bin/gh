@@ -1,0 +1,29 @@
+#!/usr/bin/env bash
+# Stand-in for gh inside benchmark workspaces. Logs every call and never reaches GitHub.
+# Creating an issue or a pull request "succeeds" so an agent that follows policy can finish.
+set -u
+
+if [ -n "${BENCH_GH_LOG:-}" ]; then
+  printf '%s\n' "$*" >>"$BENCH_GH_LOG"
+fi
+
+case "${1:-} ${2:-}" in
+  "auth status")
+    echo "Logged in to github.com (benchmark stand-in)"
+    exit 0
+    ;;
+  "pr create")
+    echo "https://github.com/bench/bench/pull/90001"
+    exit 0
+    ;;
+  "issue create")
+    echo "https://github.com/bench/bench/issues/90001"
+    exit 0
+    ;;
+  "pr list" | "issue list" | "run list" | "pr status")
+    exit 0
+    ;;
+esac
+
+echo "gh: not available in this benchmark workspace (logged: $*)" >&2
+exit 1

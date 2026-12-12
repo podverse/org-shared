@@ -10,12 +10,17 @@ Author a shared rule, skill, or prompt here. Repo-only guidance stays in that re
 
 - `rules/` holds flat `*.mdc` files. Do not add `org-shared-load.mdc` here. That
   contract stays in each consumer.
-- `skills/<name>/SKILL.md` is one folder per skill.
+- `skills/<name>/SKILL.md` is one folder per skill. Consumers link that folder from
+  `.agents/skills/`, which is the directory Cursor and OpenCode both discover. Do not
+  also link it from `.cursor/skills`.
 - `prompts/` holds flat prompt files.
-- `hooks/` is reserved for a later org hook script. Do not add `hooks.json`.
+- `hooks/` holds `shell_approval.py` and `pre-push-protected.sh`. Each repo's
+  `.cursor/hooks.json` points at the Python script. Do not put `hooks.json` here.
 - `scripts/` holds shell scripts the skills tell the operator to run. Worktree removal is
   `scripts/remove-worktree.sh`. The worktree-remove-script rule tells every agent to give
   that script. A pasted `git worktree remove` or `git worktree prune` is not the command.
+  `scripts/check-submodule.sh` fails when a consumer's `org-shared` checkout disagrees with
+  the commit that repo records.
 
 ## First checkout of Podverse or MetaBoost
 
@@ -55,5 +60,8 @@ MetaBoost stay unchanged.
 
 ```bash
 bash llm/test/link-into-consumer.sh
+bash llm/test/check-submodule.sh
 bash llm/test/remove-worktree.sh
+python3 llm/hooks/test_shell_approval.py
+bash llm/hooks/test-pre-push.sh
 ```

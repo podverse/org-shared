@@ -1,24 +1,25 @@
 ---
 name: abcremember
-description: Save what the operator just said as standing agent guidance, then follow it. Use when the operator runs /abcremember or says abcremember.
+description: Read this when the message says abcremember or abcmemory, or when adding agent guidance.
 ---
 
-# `abcremember`
+# Adding guidance
 
-## Where it is written
+Before adding guidance, ask whether a linter, script, hook, or test can enforce it. If it can, do that instead.
 
-There is no repo word. Choose the tree from the instruction.
+Path-scope an instruction that applies only to some files. Make it a skill when it applies only to some tasks. Always-on text is for what nearly every task needs and no tool can enforce.
 
-- Write `org-shared` when the instruction is about how agents work, or should stay the same
-  across the monorepos. Those files live under `llm/`. A body edit there still needs a
-  submodule pointer update in each consumer. A new or removed file also needs
-  `./org-shared/llm/link-into-consumer.sh` in each consumer.
-- Write `podverse` or `metaboost` when the instruction is about that product's behavior, files,
-  or domain. Those write that repo's `.cursor/`, `.cursorrules`, or `.cursorignore`.
+Write the instruction. Leave the story of why it was added out of the file.
 
-Ask when the destination is not clear. Do not guess a product repo for guidance that should
-apply to both.
+## Where it goes
 
-Read [abcmemory](/.cursor/skills/abcmemory/SKILL.md) and follow its § abcremember workflow and
-§ How to abcremember (placement guide). Search and edit only the tree you chose.
-That skill is the only copy of the process.
+| Need | Place |
+| --- | --- |
+| Nearly every task | The root `AGENTS.md`, inside that repo's always-on budget |
+| Some files | A `.cursor/rules` file with globs |
+| Some tasks, or a command | `.agents/skills/<name>/SKILL.md` |
+| A hook | `.cursor/hooks.json` |
+
+Org-wide guidance lives under `org-shared/llm/` and is linked into each consumer. Product guidance lives in that product repo. Ask when the destination is not clear.
+
+Do not also link a skill under `.cursor/skills`. `.llm/` holds plans, not standing guidance.

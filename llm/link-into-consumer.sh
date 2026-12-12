@@ -5,13 +5,14 @@
 # The consumer must contain .cursor. The store must contain MARKER and must sit inside
 # the consumer checkout, so every symlink target stays inside the workspace.
 #
-# Links flat rules/*.mdc except org-shared-load.mdc, each skills/<name> directory that
-# contains SKILL.md, and each regular file in prompts/ except .gitkeep. A destination
-# that already exists and is not a symlink is left unchanged and reported as a conflict.
-# A symlink under .cursor/rules, .cursor/skills, or .cursor/prompts whose target contains
-# llm-guidance (the previous store path) or this store's path is removed when this run
-# did not link it or keep it as a conflict. Other files stay in place. Does not edit
-# hooks.json, .cursorrules, or .cursorignore.
+# Links flat rules/*.mdc except org-shared-load.mdc into .cursor/rules, each
+# skills/<name> directory that contains SKILL.md into .agents/skills, and each regular
+# file in prompts/ except .gitkeep into .cursor/prompts. A destination that already
+# exists and is not a symlink is left unchanged and reported as a conflict.
+# A symlink under .cursor/rules, .cursor/skills, .agents/skills, or .cursor/prompts whose
+# target contains llm-guidance (the previous store path) or this store's path is removed
+# when this run did not link it or keep it as a conflict. Other files stay in place.
+# Does not edit hooks.json or .cursorignore.
 # Exits 1 when a requirement is missing or any conflict was recorded. Exits 0 otherwise.
 set -euo pipefail
 
@@ -42,7 +43,7 @@ store_rel="${STORE#"${CONSUMER}/"}"
 conflict=0
 remembered=""
 
-mkdir -p .cursor/rules .cursor/skills .cursor/prompts
+mkdir -p .cursor/rules .cursor/prompts .agents/skills
 
 remember() {
   remembered="${remembered}|${1}|"
@@ -80,7 +81,7 @@ for skill_dir in "${STORE}"/skills/*/; do
   if [[ ! -f "${skill_dir}/SKILL.md" ]]; then
     continue
   fi
-  link_item ".cursor/skills/${name}" "../../${store_rel}/skills/${name}"
+  link_item ".agents/skills/${name}" "../../${store_rel}/skills/${name}"
 done
 
 for src in "${STORE}"/prompts/*; do
@@ -94,7 +95,10 @@ for src in "${STORE}"/prompts/*; do
   link_item ".cursor/prompts/${base}" "../../${store_rel}/prompts/${base}"
 done
 
-for dir in .cursor/rules .cursor/skills .cursor/prompts; do
+for dir in .cursor/rules .cursor/skills .cursor/prompts .agents/skills; do
+  if [[ ! -d "${dir}" ]]; then
+    continue
+  fi
   for entry in "${dir}"/*; do
     if [[ ! -L "${entry}" ]]; then
       continue

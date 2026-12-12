@@ -75,7 +75,7 @@ seed_samples() {
 expect_samples() {
   local prefix="../../${STORE_REL}"
   expect_link '.cursor/rules/alpha.mdc' "${prefix}/rules/alpha.mdc"
-  expect_link '.cursor/skills/beta' "${prefix}/skills/beta"
+  expect_link '.agents/skills/beta' "${prefix}/skills/beta"
   expect_link '.cursor/prompts/gamma.md' "${prefix}/prompts/gamma.md"
 }
 
@@ -149,4 +149,18 @@ if [[ "${run_status}" -ne 1 ]]; then
 fi
 if [[ -L "${CONSUMER}/.cursor/rules/alpha.mdc" || -e "${CONSUMER}/.cursor/rules/alpha.mdc" ]]; then
   fail 'case 5 created a symlink without a marker'
+fi
+
+# 6. A skill links under .agents/skills. A stale .cursor/skills store link is removed.
+make_consumer 'llm'
+seed_samples
+mkdir -p "${CONSUMER}/.cursor/skills"
+ln -s '../../llm/skills/beta' "${CONSUMER}/.cursor/skills/beta"
+run_link
+if [[ "${run_status}" -ne 0 ]]; then
+  fail "case 6 expected exit 0, got ${run_status}: ${run_out}"
+fi
+expect_link '.agents/skills/beta' '../../llm/skills/beta'
+if [[ -L "${CONSUMER}/.cursor/skills/beta" || -e "${CONSUMER}/.cursor/skills/beta" ]]; then
+  fail 'case 6 left the .cursor/skills store link in place'
 fi

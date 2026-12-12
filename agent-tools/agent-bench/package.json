@@ -1,0 +1,19 @@
+{
+  "name": "agent-bench",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Runs fixed agent tasks in Cursor and OpenCode and records tokens, cost, time, and pass or fail.",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "bench": "node bench.mjs",
+    "self-test": "node bench.mjs --self-test",
+    "report": "node report.mjs",
+    "test": "node --test test/*.test.mjs"
+  },
+  "dependencies": {
+    "@cursor/sdk": "1.0.38"
+  }
+}

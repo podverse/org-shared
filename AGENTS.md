@@ -1,45 +1,77 @@
 # AGENTS.md
 
-## Changes
+## Git and publish
 
-This repo has no `develop` branch. A change is still an issue, a worktree, and a pull
-request into `main`. Do not commit on `main`.
+A change is an issue, a worktree, a `<type>/<slug>` branch, and a pull request into
+`develop`, or into `main` when that is the trunk. This repo's trunk is `main`. Agents
+commit, push that branch, and open the pull request. Name the branch in the push. The
+refspec is that name.
 
-Agents commit, push, and open the pull request on the working branch. `main` is protected.
-Do not push it unless the current message or the plan names that push.
+Never merge, publish, or push a protected branch unless the current message or the active
+command's skill says so. The harness asks before those commands. Protected branches are
+`develop`, `staging`, and `main`, and `master` where that is the trunk.
 
-## Naming
+Operator commands are a fenced `bash` block that parses in fish. No `<<` heredoc, no
+`VAR=value` prefix, no `[[ ]]`, and no arrays. The agent's own shell may use those.
 
-Follow `org-naming`. Org-wide repos, packages, docs, and tabs are `org-*`. "Podverse" or "PV"
-means only the Podverse monorepo. npm packages are `@podverse/org-*`.
+## Operator shorthand
 
-## Plans
+**next** means what to do next. A message that is only `r` means do the previous
+recommendation. Do not ask again.
+
+One Cursor window. Do not open another window, create a worktree, or run abcplan unless
+the message says abcplan. abcwtpr uses a worktree only when named.
+
+These need an explicit word. Ask and stop when it is missing. `abcdeploysteps` and
+`abcdeployrun`: `podverse` or `metaboost`, then `alpha`, `beta`, or `production`.
+`abcreleasenotes`: `podverse` or `metaboost`. `abcworktreesclean`: the GitHub org or
+username. `abcplan` and `abctestall`: the checkout that has the work. Ask when more than
+one fits.
+
+## Nix
+
+Node, npm, make, kubectl, and other tools come from the Nix flake. There is no global
+Node. From the repo root, once per shell:
+
+```bash
+eval "$(direnv export zsh)" && node --version
+```
+
+If `node` is still missing, prefix with `./scripts/nix/with-env`. That starts `nix develop`.
+Request full permissions so Nix can write `~/.cache/nix`. Commands for the operator stay
+plain.
+
+## Secrets
+
+Treat every repository as public. Do not commit a private key, token, password,
+service-account file, real `.env` value, decrypted secret, database dump, or a person's
+email, name, phone, address, or account id. Counts and timings are fine. A product
+identifier such as an app id or a team id is fine. When unsure, leave it out.
+
+Do not put a password, token, or key in a command the operator pastes, or in chat. Use the
+repo's secret script or the secret card. The script reads the value with `read -r -s` and
+does not echo it. After a pasted secret, tell the operator to delete that history entry.
+
+## Checks
+
+Before other work, run `./llm/scripts/check-submodule.sh`. Stop if it fails.
+
+Answer as briefly as conveys the point. Do not drop a command the operator must run or a
+risk they need. If the work is leaving the request, say so and wait.
+
+## Naming and packages
+
+Follow `org-naming`. Org-wide names are `org-*`. "Podverse" or "PV" means only the Podverse
+monorepo. npm packages are `@podverse/org-*`.
+
+Read `org-packages-release` before changing a package under `packages/` or a dependency on
+`@podverse/org-*`. When an agent changes a package, that agent runs the package's own build
+and tests.
+
+## This repo
 
 Plans live in `.llm/plans/active/` and move to `.llm/plans/completed/` when done.
+`org-shared-later` is present and does not run until its gate is open.
 
-`org-shared-now` is finished. It is in `.llm/plans/completed/org-shared-now/`.
-
-One set is active:
-
-- `org-shared-later` — present, and not to be run until its gate is open
-
-## Local dev stack
-
-`dev-env/` is the local-only corpus, stand-in directory, and bring-up Makefile for Podverse and
-MetaBoost. Run it from this checkout, which sits beside those two repos. It is not an npm
-package and it does not publish. Its checks are `make -C dev-env test`.
-
-## Packages
-
-Packages under `packages/` publish to npm as `@podverse/org-*` when a pull request merges
-into `main`. Leave `version` unchanged for a patch. Set it above the version on npm for a
-minor or major. CI publishes that version, or the next patch, and pushes the tag. It does
-not commit the patch bump. Agents never publish. See `org-packages-release`.
-
-When an agent changes a package, that agent runs the package's own build and tests.
-`node --test scripts/publish/test/*.test.mjs` checks the release plan.
-
-## Operator commands
-
-Operator commands are fish-safe and go in fenced `bash` blocks. See
-`.cursor/rules/fish-operator-commands.mdc`.
+`dev-env/` is the local Podverse and MetaBoost stack. Read the `dev-env` skill before
+changing it. It does not publish. Checks: `make -C dev-env test`.

@@ -1,6 +1,6 @@
 ---
 name: abcissuesclose
-description: Sweep open GitHub issues in the Podverse next-generation repositories and close one when the work is done or the issue no longer applies. Use when the operator runs /abcissuesclose or says abcissuesclose.
+description: Read this when the message says abcissuesclose.
 ---
 
 # `abcissuesclose`

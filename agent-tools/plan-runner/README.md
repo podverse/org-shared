@@ -76,7 +76,9 @@ node ../org-shared/agent-tools/plan-runner/run-plan-set.mjs add-by-rss-cross-dev
 What happens:
 
 - Prompts run in COPY-PASTA order, one at a time, each in a new local agent with the repo's rules,
-  skills, and `AGENTS.md` loaded.
+  skills, and `AGENTS.md` loaded. A prompt with no model line uses Cursor Grok 4.7 at medium
+  reasoning. Write **low** for a mechanical edit, **high** for judgment, and Opus 5.5 only
+  when that prompt needs it.
 - Each agent ends with `RUNNER-STATUS: DONE` or `RUNNER-STATUS: BLOCKED — reason`. On DONE the
   runner ticks the checkbox and starts the next prompt.
 - Every final message is saved to `.artifacts/plan-runner/<set>/<NN>.md` in that repo, with a log
@@ -84,10 +86,7 @@ What happens:
 - When the last prompt archives the set, the runner stops and prints where its final message is.
   That message holds the cumulative verification to run.
 
-`--parallel` runs prompts under the same Phase heading together. Use it only when
-`00-EXECUTION-ORDER.md` gives them separate files; both agents edit the same working tree.
-
-`--worktrees` runs that same heading across one worktree per `**Worktree:**` branch. Prompts
+`--worktrees` runs one heading across one worktree per `**Worktree:**` branch. Prompts
 that share a branch run in file order in that worktree. Different branches run at the same time.
 A blocked lane does not cancel the other lanes in the heading. The next heading does not start
 while any lane is blocked.

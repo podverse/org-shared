@@ -1,0 +1,15 @@
+{
+  "alwaysOnBytes": {
+    "org-shared": 4096,
+    "podverse": 4096,
+    "metaboost": 4096,
+    "partytime": 2048,
+    "podverse-ansible": 0,
+    "pv-nixos-flake": 0,
+    "metaboost-registry": 0,
+    "renovate-config": 0,
+    "k.podcastdj.com": 0,
+    "metaboost.cc": 0
+  },
+  "skillBytesWithoutReference": 12288
+}

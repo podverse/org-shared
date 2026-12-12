@@ -3,3 +3,6 @@ dist/
 storybook-static/
 .direnv/
 .DS_Store
+.artifacts/
+__pycache__/
+*.pyc

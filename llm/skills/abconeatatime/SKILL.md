@@ -1,6 +1,6 @@
 ---
 name: abconeatatime
-description: Walk the operator through every open question left in the session, one at a time, then confirm before finishing the work. Use when the operator runs /abconeatatime or says abconeatatime.
+description: Read this when the message says abconeatatime.
 ---
 
 # `abconeatatime`
