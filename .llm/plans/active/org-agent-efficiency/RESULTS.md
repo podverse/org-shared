@@ -211,6 +211,24 @@ Naming a path did not add the glob body for Cursor, and did not add the nested `
 OpenCode. Attaching `apps/web/page.txt` with `--file` succeeded and did not load the nested
 `AGENTS.md`. The corrected OpenCode matrix was about $0.22. The Cursor matrix was about $0.12.
 
+## Decision: source of truth
+
+Symlinks into the org-shared submodule. One copy of the bytes lives in `org-shared/llm/`.
+Each consumer commits a relative symlink, the same shape `link-into-consumer.sh` already
+writes (`../../org-shared/llm/...` from `.cursor/rules` and `.cursor/skills`).
+
+That works with sibling worktrees. A new worktree does not populate the submodule, and the
+symlinks are already committed, so they dangle until `git submodule update --init --recursive`
+in that worktree. That command is already the worktree setup. After it, the link resolves
+inside that worktree's own `org-shared` checkout, not the primary checkout. Absolute links,
+and a link from a worktree back to the primary checkout's submodule, are out.
+
+Shared always-on text is a root `AGENTS.md`, which both harnesses load and both follow as a
+symlink. Shared skills are linked into `.agents/skills`, which both harnesses load and both
+follow as a symlink. Cursor-only globs stay `.mdc` files, also symlinks into the same store.
+OpenCode does not load those. Generating a second copy into the product repo would let a
+worktree disagree with the submodule commit it checked out.
+
 ## Changes log
 
 One line per merged change that should move the numbers: date, plan, repo, pull request link,
