@@ -10,6 +10,17 @@ and an always-on budget per repo. Write the decision. Do not migrate yet (plan 1
 Docs and memory about harness behavior go stale. The layout must rest on what each harness
 does today, tested with canary files.
 
+## Already measured (plan 02)
+
+On Dec 12 the benchmark sent the same no-tool prompt in org-shared, Podverse, MetaBoost, and
+the multi-root workspace. OpenCode used 8,920 tokens in every one. Cursor used 29k, 56k, 54k,
+and 84k. The identical OpenCode total means that run did not load each repo's rules or
+`AGENTS.md`. Treat that as the thing to explain, not as the layout decision. Canary files still
+decide which paths each harness reads.
+
+Probe OpenCode with `opencode run --standalone`, the same command `agent-bench` uses. Plan 14
+measures that command. If the OpenCode TUI loads more than `opencode run` does, record both.
+
 ## Probes
 
 Create a scratch repo under `org-shared/.artifacts/agent-efficiency/probes/` (or a temp dir)
