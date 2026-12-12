@@ -38,7 +38,4 @@ that instruction to every prompt.
 - Keep it one dependency-light script. No build step.
 - Format with Prettier (`.prettierrc.json`: single quotes, 100 columns).
 - Pin `@cursor/sdk` to an exact version and update it deliberately; the SDK is in beta.
-- Commit, push, and open a pull request on a non-protected branch. `main` is protected.
-  Do not push it, and do not publish a release, unless the current message or the plan
-  names that step. A change is an issue, a worktree, and a pull request into org-shared
-  `main`.
+- Git and publish follow the root `AGENTS.md`.

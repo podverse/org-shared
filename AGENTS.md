@@ -1,12 +1,18 @@
 # AGENTS.md
 
-## Changes
+## Git and publish
 
-This repo has no `develop` branch. A change is still an issue, a worktree, and a pull
-request into `main`. Do not commit on `main`.
+A change is an issue, a worktree, a `<type>/<slug>` branch, and a pull request into
+`develop`, or into `main` when that is the trunk. This repo's trunk is `main`. Agents
+commit, push that branch, and open the pull request. Name the branch in the push. The
+refspec is that name.
 
-Agents commit, push, and open the pull request on the working branch. `main` is protected.
-Do not push it unless the current message or the plan names that push.
+Never merge, publish, or push a protected branch unless the current message or the active
+command's skill says so. The harness asks before those commands. Protected branches are
+`develop`, `staging`, and `main`, and `master` where that is the trunk.
+
+Operator commands must parse in fish. Branch types, pull request titles, and publish steps
+are skills. Read the skill before that work.
 
 ## Naming
 
@@ -31,13 +37,10 @@ package and it does not publish. Its checks are `make -C dev-env test`.
 
 ## Packages
 
-Packages under `packages/` publish to npm as `@podverse/org-*` when a pull request merges
-into `main`. Leave `version` unchanged for a patch. Set it above the version on npm for a
-minor or major. CI publishes that version, or the next patch, and pushes the tag. It does
-not commit the patch bump. Agents never publish. See `org-packages-release`.
-
-When an agent changes a package, that agent runs the package's own build and tests.
-`node --test scripts/publish/test/*.test.mjs` checks the release plan.
+Read the `org-packages-release` skill before changing a package under `packages/` or a
+dependency on `@podverse/org-*`. When an agent changes a package, that agent runs the
+package's own build and tests. `node --test scripts/publish/test/*.test.mjs` checks the
+release plan.
 
 ## Operator commands
 

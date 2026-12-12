@@ -40,8 +40,8 @@ Invoking `abcwtpr` authorizes, on the new branch only:
   created is not protected.
 
 Run the commit, the push of this branch, and `gh pr create`. Do not paste those for the
-operator. Return the pull request URL. **operator-only-git-operations** still blocks a push
-or merge of the protected base.
+operator. Return the pull request URL. The root `AGENTS.md` still forbids a push or
+merge of the protected base.
 
 Still forbidden:
 
@@ -124,8 +124,8 @@ After the gate exits 0:
    of the commit.
 2. Commit on the new branch. The agent runs the commit.
 3. `git push -u origin <branch>` with the real branch name in the command.
-4. `gh pr create` with base `develop`, or `main` when the repo has no `develop`. Title and body follow **github**. End the title with
-   the issue numbers from **operator-only-git-operations**: `(#621)` or `(#621, #622)`.
-   Return the pull request URL.
+4. `gh pr create` with base `develop`, or `main` when the repo has no `develop`. Title and
+   body follow **github**. End the title with the issue numbers from the `branch-naming`
+   skill: `(#621)` or `(#621, #622)`. Return the pull request URL.
 5. Stop there. Do not merge. Say what to wait for after merge when this repo's pipeline
    has a next step (CI, image publish).

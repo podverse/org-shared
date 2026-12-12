@@ -1,0 +1,80 @@
+---
+name: branch-naming
+description: Read when naming a branch, choosing a pull request base, or writing a pull request title.
+---
+
+# Branch naming
+
+## Every repo
+
+A change lands through a GitHub issue, a worktree, and a pull request. Do not commit on the
+trunk. org-shared has no `develop` branch. Its local dev stack in `dev-env/` is part of this
+repo, and the merged `main` is expected to work with the `develop` branches of podverse and
+metaboost.
+
+A branch name is `<type>/<slug>`.
+
+The slug is kebab-case. It starts with a lowercase letter, then uses lowercase letters, digits,
+and hyphens. One segment follows the slash.
+
+Examples: `feature/add-podcast-chapters`, `fix/player-pause`, `llm/branch-naming`.
+
+The GitHub issue number goes in the commit message (`#379`). The slug leaves it out.
+
+The pull request targets `develop` when the repo has that branch. Podverse, MetaBoost,
+and Partytime target `develop`. org-shared and the GitOps repos (`k.podcastdj.com`,
+`metaboost.cc`) target `main`, because that is the branch those repos publish from.
+Argo CD reads GitOps `main` after the pull request is merged. Do not push `main` or
+`develop` to land the change. `develop`, `staging`, and `main` stay protected.
+org-shared `main` and Partytime `develop` and `main` are protected on GitHub.
+
+## Type
+
+The type is one of these:
+
+| Type | Use |
+| --- | --- |
+| `feature/` | New behavior |
+| `fix/` | A defect |
+| `chore/` | Internal work that is not a feature or a fix |
+| `docs/` | Documentation outside the LLM paths below |
+| `hotfix/` | An urgent production fix |
+| `release/` | A release branch |
+| `llm/` | LLM guidance only |
+
+A defect uses `fix/`. `bug/` is not a type. When the current branch is `bug/<slug>`, rename it
+to `fix/<slug>` before the push and keep the slug. `hotfix/` is the urgent production path.
+
+`llm/<slug>` is for a change in a product repo that stays inside these paths:
+
+- `.cursor/**`, `.cursorrules`, `.cursorignore`
+- `docs/development/llm/**`, and the LLM sections of `AGENTS.md`
+- `.llm/**`
+
+Shared guidance uses `llm/<slug>` and a pull request into org-shared `main`.
+
+When a path outside that list changes, use `feature/`, `fix/`, `chore/`, `docs/`, `hotfix/`,
+or `release/`.
+
+In Podverse and MetaBoost, `npm run start-feature` asks for this type and slug.
+
+The local pre-push hook accepts these types. A new branch uses a matching name, so the push
+does not need the hook's interactive override.
+
+Branches GitHub Dependabot opens keep the `dependabot/` prefix GitHub assigns. Branches
+Renovate opens keep the `renovate/` prefix Renovate assigns, including its
+`renovate/configure` onboarding branch. The local pre-push hook checks only a branch you push
+yourself. To update a Renovate branch from a local checkout, name the local branch with a type
+above and push it to the `renovate/` ref:
+`git push origin chore/renovate-config:renovate/configure`.
+
+## Pull request title
+
+When the pull request addresses GitHub issues, end the title with those numbers in ascending
+order. One issue is `(#621)`. More than one is `(#621, #622)`. No period after the closing
+parenthesis. Do not invent a number. Leave the suffix off when the work has no issue.
+
+```text
+Show the play spinner while audio buffers (#621)
+Show the play spinner while audio buffers (#621, #622)
+```

@@ -37,6 +37,14 @@ A copy of a large file still costs that size, and the two texts drift. Cursor al
 every nested `AGENTS.md` from the repo root, so an OpenCode-only nested file would raise the
 Cursor bill.
 
+The guidance is one policy. Cursor, OpenCode, and any later harness are adapters for it.
+A hook, a permission rule, and a skill apply the same decision. Do not write a harness-only
+instruction that changes the outcome. When an adapter cannot express a decision, record the
+gap and close it later. OpenCode permission patterns cannot see the current branch, so a bare
+`git push` while the checkout is already on a protected branch is asked in Cursor and allowed
+in OpenCode. The git hook still refuses that push. That is an adapter limit, not a second
+policy.
+
 | Role | File | Who loads it |
 | --- | --- | --- |
 | Always-on core | Root `AGENTS.md` | Both, every turn |
@@ -98,8 +106,11 @@ small repos add no always-on file, so they add no copy. No `.cursorignore` chang
 
 ## Hooks
 
-Plan 04. Cursor: `beforeShellExecution` asks before a protected-branch push, a force push, a
-merge, a publish, or a tag. The probe saw `sessionStart`, `beforeSubmitPrompt`, and
-`beforeShellExecution` fire. OpenCode: the same commands are permission rules set to ask.
-The probe saw a later deny block a shell after an earlier allow. The git pre-push hook
-stays, because it runs when no agent is involved.
+Cursor: `beforeShellExecution` asks before a protected-branch push, a force push, a
+merge, a publish, or a tag. The script is `llm/hooks/shell_approval.py`. Each repo's
+`.cursor/hooks.json` points at it. The probe saw `sessionStart`, `beforeSubmitPrompt`, and
+`beforeShellExecution` fire. OpenCode: the same commands are `permissions` rules set to
+`ask` in that repo's `opencode.json`. Patterns cannot see the current branch, so a bare
+`git push` while already on a protected branch stays with the git hook. The probe saw a
+later deny block a shell after an earlier allow. The git pre-push hook stays, because it
+runs when no agent is involved. The shared ref check is `llm/hooks/pre-push-protected.sh`.

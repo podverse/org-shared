@@ -39,8 +39,8 @@ paste. Run them.
 ## What this command allows
 
 Invoking `abcmcfix <pull-request-url>` fixes that pull request's head branch. Commit and
-push that non-protected branch. **operator-only-git-operations** still blocks a merge of
-the pull request and a push of a protected branch.
+push that non-protected branch. The root `AGENTS.md` still forbids a merge of the pull
+request and a push of a protected branch.
 
 Allowed, on that pull request's head branch only, after `git status` shows that
 branch and no other:

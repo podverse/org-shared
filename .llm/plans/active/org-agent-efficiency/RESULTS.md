@@ -295,6 +295,7 @@ expected effect.
 | Date | Plan | Repo | Pull request | Expected effect |
 | --- | --- | --- | --- | --- |
 | 2026-12-12 | 03 | org-shared | https://github.com/podverse/org-shared/pull/42 | No guidance change. Probe script, and `agent-bench` now sets `PWD` so OpenCode measures the clone. Plan 14's OpenCode totals will differ from the baseline column. |
+| 2026-12-12 | 04 | org-shared, podverse, metaboost | https://github.com/podverse/org-shared/pull/42 | Always-on git and publish prose. Before: shared rules plus the vocabulary permission list, 23,414 bytes, loaded in each repo. Podverse also had a 3,159-byte exception file (26,573). MetaBoost also had a 1,540-byte exception file (24,954). After: the root `AGENTS.md` section is 686 bytes in org-shared, 829 in Podverse, and 795 in MetaBoost. The long rules are skills. |
 
 ## Benchmark after (plan 14)
 

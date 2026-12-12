@@ -105,10 +105,13 @@ always judges the current state. It:
 
 1. Fetches `origin`.
 2. Lists open pull requests whose author login contains `renovate`, then keeps one only
-   when the REST user is the official Renovate app in **operator-only-git-operations**
-   (Renovate account): login `renovate[bot]`, id `29139614`, type `Bot`. `gh pr list`
-   shows that app as `app/renovate`. Any other author is printed and skipped. The list
-   includes `mergeable` and the head commit's checks.
+   when the REST user is the official Renovate app: login `renovate[bot]`, id `29139614`,
+   type `Bot`. Confirm with `gh api repos/{owner}/{repo}/pulls/<number>` and
+   `--jq '{login: .user.login, id: .user.id, type: .user.type}'`.
+   `gh pr list` shows that app as `app/renovate`. A `renovate/*` branch, a title, a label,
+   or a display name is not this account. A login that contains `renovate` is not either
+   (`renovate`, `renovate-bot`, `app/renovate-bot`). Any other author is printed and
+   skipped. The list includes `mergeable` and the head commit's checks.
 3. Calls a pull request **green** and skips it when all of these hold:
    - its newest `<!-- abcrenovate head=<sha> -->` comment names the current head SHA
    - GitHub does not report `CONFLICTING`
@@ -238,8 +241,8 @@ overrides the usual "do not run tests during agent work" rule for the gate below
 prompt's `**Git:** push` line authorizes the commit, the non-force push of this branch,
 and the `gh pr comment` on this pull request only.
 
-1. Confirm the pull request author is the official Renovate app
-   (**operator-only-git-operations**, Renovate account) before any git write or comment.
+1. Confirm the pull request author is the official Renovate app (Selecting pull requests,
+   above) before any git write or comment.
    Stop with `RUNNER-STATUS: BLOCKED` when the REST user is not login `renovate[bot]`,
    id `29139614`, and type `Bot`. Report the login, id, and type. A `renovate/*` branch
    name is not that check.
@@ -346,7 +349,7 @@ and the `gh pr comment` on this pull request only.
 - Editing the Dependency Dashboard issue
 - Merging, approving, closing, or editing the pull request
 - Pushing, commenting, or merging `origin/develop` into a pull request whose author is not
-  the official Renovate app (**operator-only-git-operations**, Renovate account)
+  the official Renovate app (Selecting pull requests, above)
 - A comment body that contains `/test`, including a file path
 - Pushing any branch other than this prompt's `renovate/*` branch
 - Force push, tags, releases, and publish scripts

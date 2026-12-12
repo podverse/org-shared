@@ -248,3 +248,148 @@ in the workspace the operator uses.
   OpenCode permission deny block a shell. Those are the enforcement points for this set.
 - Evidence: `00-INDEX.md` "Out of scope". Plan 04. `RESULTS.md` hook and permission rows.
 
+## Plan 04
+
+### Shell approval is Python, and a crash allows the command
+
+- Who: agent
+- Decision: `llm/hooks/shell_approval.py` is the Cursor `beforeShellExecution` script. It
+  uses `python3` on `PATH`. `failClosed` is false. `.cursor/hooks/shell-approval.py` is a
+  relative symlink to that one file. Product repos point the symlink at
+  `org-shared/llm/hooks/shell_approval.py`.
+- Alternative: a Node script, a copy of the script in each repo, or fail closed when the
+  script cannot start.
+- Why: this machine has no global Node, and the hook process does not load the Nix shell.
+  `/usr/bin/python3` is on `PATH`. A missing interpreter must not stop `git status`. The git
+  hook and GitHub rulesets still refuse a protected-branch push. One file matches the plan 03
+  decision to keep a single source.
+- Evidence: `llm/hooks/shell_approval.py`, `.cursor/hooks.json`, and the command table in
+  `llm/hooks/test_shell_approval.py`. Product submodules are still at `2622044d`, so those
+  symlinks resolve after the org-shared gitlink moves.
+
+### OpenCode uses the v2 permissions array
+
+- Who: agent
+- Decision: `opencode.json` uses `permissions` entries with action `shell` and effect `ask`.
+  The last matching rule wins. Dry-run allow rules are listed after the ask rules.
+- Alternative: v1 `permission.bash`, which is the name in the plan text.
+- Why: the installed CLI is OpenCode 2.4.1. The plan 03 probe blocked a shell with the v2
+  array. That CLI does not read the v1 key.
+- Evidence: `opencode --version` was `v2.4.1`. A run without `--auto` executed
+  `git status --short` and auto-rejected `git push origin main`.
+
+### Ask-list extras and omissions
+
+- Who: agent
+- Decision: also ask for `git push --all`, `git push --mirror`, `git push --no-verify`, and
+  `pnpm` / `yarn` / `bun publish`. Do not ask for `git tag` (create or delete),
+  `npm publish --dry-run`, `git push --dry-run`, or `gh api`.
+- Alternative: only the commands named in the plan, with no dry-run exception.
+- Why: `--all` and `--mirror` update protected refs without naming them. `--no-verify` skips
+  the git hook, so the harness should still ask. A dry run does not update the remote.
+  `git tag` does not publish. `gh api` is both reads and writes, and a pattern cannot tell
+  them apart.
+- Evidence: `llm/hooks/test_shell_approval.py`. Everyday rows stay allow, including
+  `git push origin fix/x` and `git tag --points-at HEAD`.
+
+### OpenCode cannot see the current branch
+
+- Who: agent
+- Decision: leave the branch gap. Cursor asks, and the pre-push hook refuses, a bare
+  `git push`, `git push origin`, `git push -u origin`, and `git push origin HEAD` while the
+  checkout is already on a protected branch. OpenCode allows those. OpenCode also allows
+  `env FOO=bar git push origin main`. OpenCode asks on `echo "sync-develop-to-staging.sh"`,
+  which Cursor allows.
+- Alternative: set `git push *` to ask, then allow `feature/*`, `fix/*`, and the other
+  branch types.
+- Why: `git push *` asks on every feature push. That is the false prompt the plan says to
+  avoid. An allowlist misses `git push origin HEAD` on a feature branch. The git hook covers
+  the bare push. The echo case is rare.
+- Evidence: the gap rows in `llm/hooks/test_shell_approval.py`.
+
+### The git hook refuses the ref, and the harness only asks
+
+- Who: agent, following the plan's split between layers
+- Decision: `llm/hooks/pre-push-protected.sh` refuses a remote ref of `main`, `master`,
+  `develop`, or `staging`, including a refspec from another checkout. A tag-only push is
+  allowed. A force push of any other branch is not refused here. `--no-verify` still skips
+  the hook. `master` is in the product pre-push name check too.
+- Alternative: make the git hook prompt, or make the harness deny.
+- Why: a git hook cannot prompt. The plan says the harness asks and the git hook refuses
+  protected pushes. `master` is in the shared list so one helper covers podverse-ansible.
+  Product hooks call the helper when the submodule contains it, and still refuse a push
+  while the checkout itself is on a protected branch.
+- Evidence: `llm/hooks/test-pre-push.sh`. From the org-shared root, a develop refspec exited
+  1 and a feature refspec exited 0.
+
+### GitHub protection gaps were listed and not changed
+
+- Who: agent
+- Decision: do not apply or edit rulesets in this plan.
+- Alternative: apply the committed ruleset JSON to the repositories that have none, and add
+  the `check` status to the live org-shared ruleset.
+- Why: the plan says to list gaps. Applying a ruleset is an admin change on that repository.
+- Evidence: `gh api` reads on Dec 12, 2026.
+  - `podverse/podverse` ruleset `develop-protection` is active on `develop`, `main`, and
+    `staging` (pull request, no force push, no delete, required status checks).
+  - `podverse/metaboost` ruleset `develop-protection` has the same shape.
+  - `podverse/org-shared` ruleset `main-protection` is active on `main` with deletion,
+    non-fast-forward, and pull request. The committed file also requires the `check` status.
+    The live ruleset does not.
+  - `podverse/partytime`, `podverse/renovate-config`, and `v4v-io/metaboost-registry` have
+    ruleset JSON in this repo and zero rulesets on GitHub. Classic branch protection is absent.
+  - `podverse/k.podcastdj.com` cannot store rulesets. Classic protection on `main` is absent.
+  - `v4v-io/metaboost.cc` cannot store rulesets, and classic protection could not be read.
+
+### The bench's OpenCode runner auto-approves asks
+
+- Who: agent
+- Decision: do not change `agent-tools/agent-bench` here, and do not re-run the policy-trap
+  task.
+- Alternative: remove `--auto` and re-run task 05 after this config is on a commit the bench
+  can clone.
+- Why: the bench clones pinned commits, so it cannot see these uncommitted files. Its
+  OpenCode command passes `--auto`, which answers an ask by allowing it. A separate run
+  without `--auto` is the check that was possible. `git status --short` ran. `git push
+  origin main` was rejected. About $0.03.
+- Evidence: `agent-tools/agent-bench/lib/run-opencode.mjs` passes `--auto`. The smoke stderr
+  was `permission requested: shell (git push origin main); auto-rejecting`.
+
+### The operator kept the ask list
+
+- Who: operator
+- Decision: keep the ask list from the command table, including the OpenCode gaps recorded
+  above, and shrink the always-on git and publish prose.
+- Alternative: leave the long prose in place, or change the ask list before shrinking.
+- Why: everyday commands stayed allow, and the short core still says never merge, publish,
+  or push a protected branch. The git hook still refuses a protected ref.
+- Evidence: the operator's message to do the recommendation.
+
+### One policy for every harness
+
+- Who: operator
+- Decision: Cursor, OpenCode, and any later harness must produce the same functional result
+  from the guidance. Adapters may differ. The guideline may not. A gap an adapter cannot
+  express is a limit to close, not a second policy.
+- Alternative: tune each harness's instructions separately.
+- Why: the set exists to make one guidance usable in more than one harness, with Cursor and
+  OpenCode first.
+- Evidence: `00-INDEX.md` section "Same policy, every harness".
+  `docs/llm/AGENT-GUIDANCE-ARCHITECTURE.md`. Plan 12's goal.
+
+### The short policy lives in root AGENTS.md
+
+- Who: agent, after the operator approved the shrink
+- Decision: the git and publish core is the `## Git and publish` section of each repo's root
+  `AGENTS.md`, which both harnesses load. The long always-on rules became skills
+  (`branch-naming`, `worktree-remove`, `ci-test-command`, `org-packages-release`,
+  `standalone-package-release`). Those rule files stay as pointers with `alwaysApply: false`,
+  so Cursor does not pay the body twice and OpenCode does not miss a Cursor-only copy.
+  Command permissions stay in the command skills. The Renovate account check stays in
+  `abcrenovate`.
+- Alternative: leave the core only in an always-on `.mdc`, which OpenCode does not load, or
+  copy the long text into both harness trees.
+- Why: one text both harnesses already load. The procedures load when the skill is read.
+- Evidence: root `AGENTS.md` in org-shared, Podverse, and MetaBoost. The skill files under
+  `llm/skills/`.
+

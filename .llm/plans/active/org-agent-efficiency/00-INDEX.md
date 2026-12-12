@@ -5,6 +5,16 @@ the same guidance work in Cursor and OpenCode. Cursor stays the primary harness 
 Opus 5.5). OpenCode is a hard requirement, with no meaningful quality loss in Cursor. Claude
 Code is out of scope.
 
+## Same policy, every harness
+
+The guidance is one policy. Cursor, OpenCode, and any later harness are adapters. A hook, a
+permission rule, and a skill apply the same decision. They are not three policies.
+
+Do not write a second guideline so one harness can do something another must not. When an
+adapter cannot express a decision, record the gap and close it later. Do not paper over it
+with a harness-only instruction that changes the outcome. Plan 12 moves files so both
+harnesses load the same text. It does not invent a Cursor copy and an OpenCode copy.
+
 The set lives in org-shared because it is org-wide. It runs from the org-shared checkout.
 
 ## How this set runs
@@ -35,6 +45,7 @@ The set lives in org-shared because it is org-wide. It runs from the org-shared 
 | Workspace | Keep the multi-root `org.code-workspace`. Podverse and MetaBoost work often overlaps. |
 | Runners | Plan-runner steps are fresh `@cursor/sdk` agents with `cwd` in one repo. Each repo opened alone must be self-sufficient. |
 | Harness | OpenCode is a hard requirement. Cursor quality must not drop meaningfully. |
+| One policy | The same functional result in every harness. Adapters differ. The guideline does not. A remaining gap is an adapter limit to close, not a second policy. |
 | Safety policy | Replace most git and publish prose with mechanical enforcement. Protected-branch pushes, merges, publishes, and force pushes prompt for approval (ask), not a hard block. Per-command exceptions move into the command's skill. |
 | Pruning | Script-assisted triage. The agent proposes keep, lint, script, path-scope, skill, merge, or delete in tables. The operator approves in batches. Lean on linters and scripts; no prose for anything a tool can enforce. |
 | Measurement | Scripted before-and-after benchmark plus Cursor usage CSV exports. Running record in `RESULTS.md`. |

@@ -4,7 +4,10 @@
 
 Move the guidance that survived plans 08 to 11 into the layout decided in plan 03, and write
 the final always-on core for org-shared, Podverse, and MetaBoost. After this plan, Cursor and
-OpenCode load the same guidance.
+OpenCode load the same text and follow the same policy. The move is an adapter change. Do not
+leave a procedure only on a Cursor path, and do not write a second copy for OpenCode. A gap
+an adapter cannot express stays recorded as a limit to close. It does not become a different
+rule for that harness.
 
 ## Why after triage
 
