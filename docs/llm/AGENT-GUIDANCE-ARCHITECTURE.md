@@ -1,7 +1,7 @@
 # Agent guidance architecture
 
 Layout for Cursor and OpenCode. Plan 12 moves files to match this. The probe matrix is in
-`.llm/plans/active/org-agent-efficiency/RESULTS.md`. The review log is
+`docs/llm/agent-efficiency-results.md`. The review log is
 `docs/llm/AGENT-EFFICIENCY-DECISIONS.md`.
 
 Measured December 12, 2026, with planted tokens in a temp git repo. Cursor was the SDK local
@@ -119,7 +119,7 @@ The repo word stays on `abcdeploysteps`, `abcdeployrun`, and `abcreleasenotes`. 
 deploy commands also require the environment word. `abcplan` and `abctestall` use the
 checkout that has the work, and ask when more than one fits. `abcworktreesclean` still
 requires the GitHub org or username. The keep, merge, and delete list is in
-`.llm/plans/active/org-agent-efficiency/07-commands-and-planning-workflow.md`. Plans 08 to
+`.llm/plans/completed/org-agent-efficiency/07-commands-and-planning-workflow.md`. Plans 08 to
 10 apply it.
 
 Day to day is Cursor plan mode, then `abcwtpr`. Large work is plan-runner: one fresh local

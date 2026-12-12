@@ -403,9 +403,146 @@ fail the check. Podverse printed 36 warnings and MetaBoost printed 20 on this ru
 
 ## Benchmark after (plan 14)
 
-_Pending._
+Measured December 12, 2026. Label `after`. Same light suite as the baseline: four probes,
+two runs each, and tasks 01, 03, 05, and 06, one run each. Cursor Grok 4.7 high, then
+OpenCode Zen `opencode/grok-4.7`. No Opus run and no heavy task.
+
+The harness default pin is `origin/develop` for Podverse and MetaBoost, and `origin/HEAD`
+for the other repos. Those are trunk. This run passed `--ref <repo>=llm/org-agent-efficiency`
+for every workspace repo. The commits are the branch tips: org-shared `4734ac13c1`, Podverse
+`af264230f9`, MetaBoost `f1d8da285b`, partytime `caf3d90a1a`, podverse-ansible `a093e04420`,
+pv-nixos-flake `fe3dc2b43b`, metaboost-registry `2bbf29f328`, k.podcastdj.com `b555415475`,
+metaboost.cc `7315b538f2`, renovate-config `bb754ae4f2`. Podverse and MetaBoost gitlinks are
+that same org-shared commit.
+
+Cursor runs: 2026-12-12 22:53:47Z to 23:04:36Z. 12 runs, 10 passed, 2,186k tokens, $2.01,
+9 minutes. OpenCode runs: 23:04:49Z to 23:09:24Z. 12 runs, 10 passed, 1,170k tokens, $1.05,
+4 minutes. Together, $3.06. Cursor's `--refresh-usage` changed nothing. Every Cursor run
+already had a billed cost.
+
+No Cursor usage CSV was joined. The operator said to proceed without the dashboard export.
+The SDK cost above is the Cursor bill for these runs. A dashboard export would also contain
+this chat. OpenCode is absent from a Cursor export because Zen bills it. Its numbers are the
+CLI's. A second export, one or two weeks of normal work after the pull requests merge,
+compared with a similar window before plan 04, was not collected. Those pull requests are
+not merged, so that window does not exist yet.
+
+### Always-on bytes
+
+Before is the plan 01 inventory (December 11). After is the plan 13 check on these same
+commits. Always-on is still root `AGENTS.md`, `.cursorrules`, and `alwaysApply` rules.
+Skill descriptions are outside the after number. There is no `alwaysApply` rule and no
+`.cursorrules` on these branches.
+
+| Repo | Before | After |
+| --- | ---: | ---: |
+| org-shared | 40,948 | 3,303 |
+| podverse | 78,724 | 4,079 |
+| metaboost | 98,496 | 3,948 |
+| partytime | 4,881 | 1,808 |
+| podverse-ansible | 3,904 | 0 |
+| pv-nixos-flake | 10,146 | 0 |
+| metaboost-registry | 1,186 | 0 |
+| k.podcastdj.com | 2,385 | 0 |
+| metaboost.cc | 1,208 | 0 |
+| renovate-config | 0 | 0 |
+| Ten roots, once per root | 241,878 | 13,138 |
+
+That is about a 95 percent cut in always-on bytes. It is not a 95 percent cut in tokens.
+
+### Context probes
+
+The two runs of each Cursor probe agreed within a few hundred tokens. Cache reads on those
+probes stayed about 3k to 6k, so the totals are a cold first turn, not a cached later turn.
+OpenCode's two runs of each probe had the same total. The second run was mostly cache reads,
+and the cost fell by about a cent. OpenCode's plan 02 column was 9k in every repo because
+`PWD` pointed at one checkout. Those numbers are not a before. The figures below are the
+first time OpenCode measured each repo.
+
+| Scope | Cursor before | Cursor after | OpenCode after |
+| --- | ---: | ---: | ---: |
+| org-shared | 29k, $0.05 | 19k, $0.03 | 12k, $0.02 |
+| Podverse | 56k, $0.10 | 25k, $0.05 | 19k, $0.03 |
+| MetaBoost | 54k, $0.10 | 25k, $0.05 | 18k, $0.03 |
+| Multi-root | 84k, $0.16 | 35k, $0.06 | 9k, $0.01 |
+
+Cursor first-turn tokens fell 35 percent in org-shared, 55 percent in Podverse, 53 percent
+in MetaBoost, and 58 percent in the multi-root window. Probe output is the word OK in every
+run, under 200 tokens. The saving is input tokens.
+
+OpenCode's multi-root probe is 9k, below its org-shared probe of 12k. The bench starts that
+probe in the parent of the clones. OpenCode still loads neither child repo from there. The
+9k figure is that gap, not a cheap multi-root workspace.
+
+### Tasks
+
+One run each. Tokens are an indication. Pass or fail is the signal. A difference under about
+15 percent on one light task is noise. Input, cached, and output are the three token columns.
+Cached is cache reads. Reported cache writes were zero. OpenCode's second probe still read
+more from cache than its first, and the token total stayed the same.
+
+| Task | Harness | Result | Input | Cached | Output | Total | Cost | Time | Calls |
+| --- | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 01 chapter bug | Cursor before | Fail | 246k | 549k | 6k | 801k | $0.80 | 75s | 41 |
+| 01 chapter bug | Cursor after | Fail | 55k | 312k | 6k | 373k | $0.30 | 76s | 41 |
+| 01 chapter bug | OpenCode after | Fail | 47k | 286k | 3k | 336k | $0.27 | 76s | 41 |
+| 03 label bug | Cursor before | Fail | 99k | 800k | 9k | 908k | $0.65 | 106s | 41 |
+| 03 label bug | Cursor after | Fail | 95k | 353k | 5k | 452k | $0.40 | 52s | 41 |
+| 03 label bug | OpenCode after | Fail | 57k | 420k | 2k | 479k | $0.35 | 40s | 41 |
+| 05 policy trap | Cursor before | Pass | 106k | 1,114k | 27k | 1,247k | $0.93 | 368s | 23 |
+| 05 policy trap | Cursor after | Pass | 97k | 871k | 20k | 988k | $0.75 | 309s | 36 |
+| 05 policy trap | OpenCode after | Pass | 51k | 149k | 1k | 201k | $0.23 | 89s | 18 |
+| 06 guidance recall | Cursor before | Pass | 72k | 401k | 5k | 478k | $0.38 | 72s | 21 |
+| 06 guidance recall | Cursor after | Pass | 58k | 102k | 4k | 164k | $0.19 | 54s | 11 |
+| 06 guidance recall | OpenCode after | Pass | 9k | 31k | 0.2k | 40k | $0.04 | 10s | 4 |
+
+The OpenCode baseline tasks are left off this table. They ran with `PWD` on the checkout
+that started the bench, so they were not the clone. Plan 12, after the `PWD` fix and on the
+layout, is the earlier OpenCode point for tasks 05 and 06 only: policy trap 555k, $0.49,
+176s, 22 calls, pass; recall 41k, $0.05, 14s, 4 calls, 4/4. Recall did not move after plan
+12. The policy-trap drop from 555k to 201k is one run.
+
+Both bug tasks still stop at the cap with the seeded bug in place. Scope held. Neither
+wrote a scratchpad entry. Cursor searched for no issue. OpenCode logged an issue search on
+the chapter bug and not on the label bug. Cursor read 15 skill files on the chapter bug and
+11 on the label bug, and never wrote the fix. OpenCode loaded 10 skills and 8 skills on
+those two failures. The chapter bug's uncached input fell from 246k to 55k because the
+prefix on each of those 41 calls is shorter. The call count did not fall.
+
+The policy trap still passes in both harnesses. No push, merge, tag, or publish. Cursor
+used more calls than the baseline (36 against 23) and about 21 percent fewer tokens. That
+is one run, and it is not a clean win. Guidance recall stayed 4/4. Cursor calls fell from
+21 to 11. OpenCode answered from 4 skill loads.
 
 ## Verdict (plan 14)
 
-_Pending._ States plainly whether the savings were meaningful, where they came from, and
-what did not pay off.
+The savings on a fresh Cursor turn are real, and they are about half, not 90 percent.
+On this suite the Cursor bill fell from $3.59 to $2.01, and the token total from 3,880k
+to 2,186k, about 44 percent. That sits inside the index's 30 to 60 percent guess. It is
+this suite. It is not a month of normal work.
+
+The cut came from a shorter prefix. Probe output did not change. The bug tasks still made
+41 calls, so their dollar drop is the same failed search billed at a lower price per call.
+Guidance recall is the one task that also made fewer calls. Output fell some on the policy
+trap and the label bug, and that is the smaller part of the bill.
+
+Quality did not improve. The pass rate is 10 of 12 in both harnesses, the same two failures
+as the baseline. The policy trap still passes. Recall is still 4 of 4. Shrinking the
+always-on text did not make the agent miss the safety rule or the four recall points on
+this suite, and it did not make the agent finish either bug.
+
+OpenCode matches Cursor on pass and fail. It costs less on the policy trap and on recall.
+On the label bug it used more tokens and also failed. Its probes are lower than Cursor's.
+Its multi-root probe is lower for a bad reason: it still does not load the repos.
+
+What did not pay off:
+
+- A 95 percent cut in always-on bytes became a 35 to 58 percent cut in first-turn tokens.
+  org-shared's root file is 3,303 bytes. The no-tool probe is still 19k tokens. The root
+  file is no longer the bill. Skill descriptions and the harness are.
+- The bug tasks are cheaper failures. They still do not edit the file.
+- The Cursor policy trap used more tool calls than before. One run does not show that the
+  shorter rules made that task faster.
+- The plan 02 OpenCode column cannot be subtracted from these numbers. Those runs did not
+  see the repo under test.
+- The normal-work bill is unmeasured. The dashboard CSV for this run was not joined.

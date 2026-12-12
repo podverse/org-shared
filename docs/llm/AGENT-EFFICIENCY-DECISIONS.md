@@ -1491,3 +1491,52 @@ in the workspace the operator uses.
 - Why: the guide is under about 2 KB and is not always-on.
 - Evidence: `llm/skills/abcremember/SKILL.md` is 1,067 bytes.
 
+## Plan 14
+
+### The benchmark pins the efficiency branch, not trunk
+
+- Who: agent
+- Decision: pass `--ref <repo>=llm/org-agent-efficiency` for all ten workspace repos.
+  The label is `after`.
+- Alternative: the harness default, which is `origin/develop` for Podverse and MetaBoost
+  and `origin/HEAD` for the rest.
+- Why: the plan says the benchmark runs on `llm/org-agent-efficiency`. The default refs
+  are trunk. A dry run showed those trunk commits. Every worktree was clean and matched
+  its remote, so nothing was held for the operator.
+- Evidence: `docs/llm/agent-efficiency-results.md`, section "Benchmark after". The recorded
+  SHAs match those branch tips.
+
+### The finished OpenCode run is the after run
+
+- Who: agent
+- Decision: do not run OpenCode again. The 12 runs already in label `after` are the
+  plan 14 OpenCode result.
+- Alternative: start a second OpenCode suite after the operator asked to complete OpenCode.
+- Why: those runs had already finished, 2026-12-12 23:04:49Z to 23:09:24Z, 10 of 12 passed.
+  The harness appends. A second suite would double the bill and mix two samples in one label.
+  OpenCode does not appear in a Cursor usage CSV because Zen bills it. That sentence was
+  about the export, not a skipped run.
+- Evidence: `.artifacts/agent-efficiency/bench/after/runs.jsonl` has 12 `opencode` records.
+
+### The verdict uses the SDK cost, without a dashboard CSV
+
+- Who: agent, after the operator said to proceed
+- Decision: write the verdict from `Agent.getUsage` and from OpenCode's `step_finish`
+  events. Do not wait for `cursor-usage/after.csv`.
+- Alternative: stop until the operator exports the Cursor dashboard CSV and the join
+  script runs.
+- Why: every Cursor run already had a billed cost. `--refresh-usage` changed nothing.
+  Plan 02 recorded the same choice. The dashboard file was not on disk.
+- Evidence: `docs/llm/agent-efficiency-results.md`, the paragraph that begins "No Cursor
+  usage CSV was joined."
+
+### The post-merge usage window waits
+
+- Who: agent, after the operator said to proceed
+- Decision: do not ask to block the verdict on a one-to-two-week CSV of normal work.
+  Record that the comparison is still open.
+- Alternative: wait to commit until the operator defers that question in words.
+- Why: the plan asks for a window after the pull requests merge, compared with a window
+  before plan 04. The pull requests are not merged. That window does not exist yet.
+- Evidence: the same paragraph in the results file. Pull requests are open and unmerged.
+

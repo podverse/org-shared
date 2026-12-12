@@ -31,8 +31,8 @@ The set lives in org-shared because it is org-wide. It runs from the org-shared 
 - **Stops.** Each plan lists its stops. A stop that needs data from the operator (Cursor usage
   CSV, OpenCode login) says exactly what to provide and where to put it.
 - **Git.** One branch and one pull request per repo for the whole set. See **Git for this set**.
-- **Results.** `RESULTS.md` in this directory is the running before-and-after record. Every plan
-  that measures something appends to it. Raw exports stay in gitignored `.artifacts/`.
+- **Results.** The finished record is `docs/llm/agent-efficiency-results.md`. While this set
+  was active it was `RESULTS.md` in this directory. Raw exports stay in gitignored `.artifacts/`.
 - **Decision log.** `docs/llm/AGENT-EFFICIENCY-DECISIONS.md` is the review log. Every plan
   appends noteworthy decisions, including decisions the agent made without asking. After plan
   14, other agents read that file and say whether each decision was a good one. Do not rewrite
@@ -48,7 +48,7 @@ The set lives in org-shared because it is org-wide. It runs from the org-shared 
 | One policy | The same functional result in every harness. Adapters differ. The guideline does not. A remaining gap is an adapter limit to close, not a second policy. |
 | Safety policy | Replace most git and publish prose with mechanical enforcement. Protected-branch pushes, merges, publishes, and force pushes prompt for approval (ask), not a hard block. Per-command exceptions move into the command's skill. |
 | Pruning | Script-assisted triage. The agent proposes keep, lint, script, path-scope, skill, merge, or delete in tables. The operator approves in batches. Lean on linters and scripts; no prose for anything a tool can enforce. |
-| Measurement | Scripted before-and-after benchmark plus Cursor usage CSV exports. Running record in `RESULTS.md`. |
+| Measurement | Scripted before-and-after benchmark plus Cursor usage CSV exports. Record in `docs/llm/agent-efficiency-results.md`. |
 | Cost of this set | Every prompt runs on Cursor Grok 4.7. The benchmark is a light suite on Grok 4.7 only: context probes plus four small tasks, a few dollars per run, not $30 to $80. Indicative, not precise. |
 | Conventions | Every workflow ritual (verification block, tab names, fish syntax, release-notes scratchpad, issue filing, screenshots, no-tests rule, abc family) gets a one-by-one critique in plan 06. |
 | Planning flow | Day to day: Cursor plan mode, then `abcwtpr`. Large work: a CLI runner that runs agents in parallel. Both stay in some form; plan 07 decides the form. |
@@ -94,7 +94,7 @@ Other facts:
   measure. The benchmark checks pass rates, not only tokens.
 - **Unverified guess:** 30 to 60 percent lower total spend for the same work, mostly from
   first-turn cost, output tokens, and fewer turns. Plan 14 replaces this guess with numbers.
-  If the numbers say otherwise, `RESULTS.md` says so.
+  If the numbers say otherwise, `docs/llm/agent-efficiency-results.md` says so.
 
 ## Git for this set
 
