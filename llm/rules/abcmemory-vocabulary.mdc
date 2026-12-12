@@ -1,82 +1,25 @@
 ---
-description: User vocabulary abcmemory and abcremember for Cursor guidance files
+description: next, r, one window, and the commands that still need an explicit word
 alwaysApply: true
 ---
 
-# abcmemory / abcremember vocabulary
+# Operator shorthand
 
-## abcmemory
+**next** means what to do next in the current task.
 
-**abcmemory** means the committed agent guidance: `.cursor/skills/**`, `.cursor/rules/**`,
-`.cursor/prompts/**`, `.cursor/hooks/**` and `.cursor/hooks.json`, `.cursorrules`, and
-`.cursorignore`. `.llm/` is a planning workspace, not abcmemory; neither are `docs/` or `.github/`
-unless the operator says so.
-
-## abcremember
-
-`abcremember` creates or updates the best-fit abcmemory file, preferring an existing one, then
-follows it. Choose the tree from the instruction. Write `org-shared` when it is about how
-agents work or should stay the same across the monorepos. Those files live under `llm/`.
-Write `podverse` or `metaboost` when it is about that product's behavior, files, or domain.
-Ask when the destination is not clear.
-Do not write to `.llm/` unless asked. Process in `.cursor/skills/abcmemory/SKILL.md`.
-
-## next
-
-**next** means "what next": answer with the operator's next step in the current task.
-
-## r
-
-A message that is only the character `r` means "do what you recommend." Take the recommendation
-from the previous turn and carry it out. Do not ask again.
-
-## One window
+A message that is only `r` means do what you recommended on the previous turn. Do not ask again.
 
 The operator stays in one Cursor window and switches Agent chats there. Do not open another
 Cursor window, create a worktree, or run **abcplan** unless the current message explicitly says
-abcplan.
+abcplan. A request to plan, or to hand work to other chats in this window, is not abcplan.
+**abcwtpr** still uses a worktree, and only when the operator says abcwtpr.
 
-A request to plan, to save plans, or to hand each bug to its own chat is not abcplan. Leave the
-request in the checkout that already has it. When several requests should proceed together, give
-one pasteable prompt per request for a new Agent chat in this window. Each chat writes only its
-own plan directory.
+These commands need an explicit word. Do not guess. Ask and stop when it is missing.
 
-The worktree and new-window steps in **abcplan** and **git-worktree-sibling** apply only after
-an explicit abcplan. **abcwtpr** still uses a worktree, and only when the operator says abcwtpr.
+- `abcdeploysteps` and `abcdeployrun`: the repo word `podverse` or `metaboost`, then the
+  environment `alpha`, `beta`, or `production`.
+- `abcreleasenotes`: the repo word `podverse` or `metaboost`.
+- `abcworktreesclean`: the GitHub organization or username.
 
-## abc* commands
-
-Every abc command is a skill at `.cursor/skills/abc<name>/SKILL.md`. The operator runs it as
-`/abc<name>` from the slash menu, which loads the skill. A plain `abc<name>` in a message,
-resume text, or plan-runner prompt means the same thing: read that skill in full before acting.
-A new command is a new skill whose `name` matches its folder, not a `.cursor/commands/` file.
-
-These commands require the repo word `podverse` or `metaboost` immediately after the command.
-Do not infer it. If that word is missing, or it is not one of those two, ask and stop.
-
-- **abcplan**
-- **abcrenovate**
-- **abctestall**
-- **abctestdeferred**
-- **abcreleasenotes**
-- **abcdeploysteps** — the next word is the environment (`alpha`, `beta`, or `production`).
-  Never guess the repo or the environment.
-- **abcdeployrun** — the next word is the environment. Never guess the repo or the environment.
-
-`abcmcfix` has no repo word. It takes a pull request URL, and that URL identifies the checkout.
-`abcagentoptimize` has no repo word.
-`abccomplete` has no repo word. The session is this chat. Do not ask which checkout.
-`abcissuesclose` has no repo word. It sweeps the Podverse next-generation repositories.
-Do not ask which checkout.
-`abcworktreesclean` has no repo word. The next word is a GitHub organization or username.
-Do not infer it. If that word is missing, ask and stop.
-`abcresetandpreparepodverse` has no repo word. It wipes and reseeds the local Podverse and
-MetaBoost stack from org-shared `dev-env`. Do not ask which checkout.
-`abcpodversemetaboostalphadeploy` has no repo word. It deploys Podverse and MetaBoost to alpha.
-Do not ask which checkout.
-
-The other commands infer the checkout from the chat, the issue URL, the plan, the pasted
-output, or which checkout has the work. Ask when more than one checkout fits, or none does.
-
-Read the skill in full before acting. What that command may commit, push, merge, or publish
-is written in the skill.
+`abcplan` and `abctestall` use the checkout that has the work. Ask when more than one checkout
+fits, or none does.

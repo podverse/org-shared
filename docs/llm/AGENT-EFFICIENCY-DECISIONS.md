@@ -845,3 +845,73 @@ in the workspace the operator uses.
   `DEFAULT_REASONING`. Podverse and MetaBoost `copy-pasta-recommend-model.mdc` eligible
   models table.
 
+## Plan 08
+
+### A shared policy is a skill or a core line
+
+- Who: operator, approving the rules batches
+- Decision: shared guidance that both harnesses must follow is a skill or a short
+  always-on line. A glob rule stays only when the files are rare and a miss is cheap
+  or already fails a build: `dependency-updates` and `app-internal-import-aliases`.
+- Alternative: turn every glob into a skill, or leave the wide globs as Cursor-only
+  rules.
+- Why: OpenCode does not load glob rules. A skill description is loaded on every turn,
+  so a new skill is worth it when the glob is wide (`**/*.ts`, Kubernetes YAML, test
+  files) or the miss ships (`config/index.ts` defaults, an OpenAPI drift). A narrow
+  glob costs less than a permanent description.
+- Evidence: plan 03 architecture doc. Inventory at the start of this plan. The operator
+  approved batch 1 as written and said to apply the later recommendations.
+
+### Duplicates were deleted instead of rewritten
+
+- Who: operator, accepting the recommendation
+- Decision: delete a shared rule when a skill already states it. That covered env file
+  quotes, the UI promotion order, startup-validation order, build order, E2E suite
+  titles, expiration names, semicolons, the schema-only phase rule, and the stale
+  documentation-updates path. Markdown formatting merged into `documentation-conventions`.
+- Alternative: keep the glob as a second copy so Cursor loads it with the file.
+- Why: two copies drift, and the skill is the copy OpenCode can see.
+- Evidence: the product skills named in the plan 08 decision tables.
+
+### Plan 07 command list applied
+
+- Who: operator in plan 07, applied here after a confirm
+- Decision: delete `abcrenovate` and `abcagentoptimize`. Merge `abctestdeferred` into
+  `abctestall`, `abcmemory` into `abcremember`, and `abcresume` into `abcplan`. The old
+  words still load the surviving skill. `abcplan` and `abctestall` use the checkout
+  that has the work. Deploy, release notes, and worktree cleanup still require their
+  explicit word. A long command body moved to `reference.md`.
+- Alternative: keep a skill file per word.
+- Why: the description is the every-turn cost. One skill can name two words. The
+  procedure is read only when the command runs.
+- Evidence: plan 07 decision table. `llm/skills/abcplan/reference.md` and
+  `llm/skills/abctestall/reference-deferred.md`.
+
+### The submodule check fails on any disagreement
+
+- Who: agent, inside the approved "script plus one core line" action
+- Decision: `llm/scripts/check-submodule.sh` exits 0 when the repo records no
+  org-shared commit, or the checkout matches it. It exits 1 when the checkout is
+  missing, behind, ahead, or diverged. The always-on rule is the command and "stop
+  if it fails."
+- Alternative: exit 0 when the checkout is ahead, and tell the operator in prose, which
+  is what the old rule said.
+- Why: the approved action was a failing check, not a paragraph. An ahead checkout is
+  still a disagreement, and the script says to leave it and update the pointer when
+  that is the task.
+- Evidence: `llm/scripts/check-submodule.sh` and `llm/test/check-submodule.sh`.
+
+### The other shared skills stay
+
+- Who: operator, accepting the recommendation
+- Decision: keep the remaining shared skills. Shorten the `prefer-named-exports` and
+  `ui-component-promotion` descriptions to one sentence. `parallel-plan-execution` is
+  not in this tree. Plans 09 and 10 still stop it from running two agents in one
+  checkout.
+- Alternative: delete the smaller skills because their bodies are short.
+- Why: those bodies load only when the skill is read. Deleting one drops a policy.
+  The descriptions were already about as many bytes as the shorter set: 7,012 across
+  34 skills, 7,028 across 40.
+- Evidence: the last skills batch in this chat. Description byte counts from the
+  skill frontmatter before and after.
+

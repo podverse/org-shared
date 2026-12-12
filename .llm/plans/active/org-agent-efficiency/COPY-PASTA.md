@@ -100,7 +100,7 @@ Read .llm/plans/active/org-agent-efficiency/00-INDEX.md, then read and execute .
 Read .llm/plans/active/org-agent-efficiency/00-INDEX.md and the decisions in 06-workflow-conventions-review.md, then read and execute .llm/plans/active/org-agent-efficiency/07-commands-and-planning-workflow.md. Check current Cursor and OpenCode docs before stating facts about their features. Ask questions one at a time. Append noteworthy decisions, including decisions you made without asking, to docs/llm/AGENT-EFFICIENCY-DECISIONS.md. Do not rewrite an earlier entry.
 ```
 
-- [ ] **Prompt 08**
+- [x] **Prompt 08**
 
 Before pasting: prompts 03 to 05 are committed on `llm/org-agent-efficiency`.
 

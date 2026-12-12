@@ -1,6 +1,6 @@
 ---
 name: documentation-conventions
-description: Documentation file naming conventions for this repo. Use when creating or modifying documentation files, README files, or any markdown documentation.
+description: Use when creating or editing markdown docs. Covers file names, the single README, plan paths, and Prettier. Files under .llm/plans/ are exempt from line width and table padding.
 ---
 
 # Documentation Conventions
@@ -146,6 +146,12 @@ with a leading `/` (GitHub resolves these from the repository root):
 - **Do not** use machine-absolute paths (`/Users/...`).
 - **Avoid** `../../../` (or longer) for cross-tree targets; use `/path/from/repo/root` instead.
 - Preserve URL fragments: `/docs/FOO.md#section`.
+
+## Formatting
+
+Prettier formats markdown. Files under `.llm/plans/` are exempt: `.prettierignore` skips that
+tree. Plan tables need valid pipes, not padded columns. Elsewhere, pad table cells so the
+pipes line up, and wrap prose near 100 characters. Code blocks, URLs, and tables may be longer.
 
 ### Migration Note
 

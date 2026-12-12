@@ -287,6 +287,31 @@ unique lines move into the root file, inside that repo's budget.
 
 The architecture spec is `docs/llm/AGENT-GUIDANCE-ARCHITECTURE.md`.
 
+## Triage shared guidance (plan 08)
+
+Measured Dec 12, 2026 in this checkout. Before is `HEAD` at the start of the plan, which
+already includes plans 04 and 05. After is the working tree. Shared bytes are every file
+under `llm/rules`, `llm/skills`, and `llm/prompts` except `.gitkeep`, including
+`reference.md`. Always-on bytes are the inventory definition: `alwaysApply` rules, root
+`AGENTS.md`, and `.cursorrules`.
+
+| | Before | After |
+| --- | ---: | ---: |
+| Shared guidance files | 76 files, 312,457 bytes | 68 files, 245,278 bytes |
+| Shared rules | 38 files, 49,998 bytes | 16 files, 8,879 bytes |
+| Shared skills, all files | 262,459 bytes | 236,399 bytes |
+| Skill descriptions (every turn) | 34 skills, 7,012 bytes | 40 skills, 7,028 bytes |
+| org-shared always-on | 13 files, 17,320 bytes | 9 files, 5,708 bytes |
+
+Podverse and MetaBoost always-on in the same inventory stayed 78,724 and 98,496 bytes.
+Those checkouts do not load this working tree. Multi-root went from 218,250 to 206,638
+bytes. That drop is the org-shared root only, counted once.
+
+The skill-description total stayed flat. Six new skills replaced long descriptions on the
+deleted command skills. The body savings are the deleted skills and the shorter rules.
+Moving a command procedure into `reference.md` does not shrink the bytes read when that
+command runs.
+
 ## Changes log
 
 One line per merged change that should move the numbers: date, plan, repo, pull request link,
@@ -297,6 +322,7 @@ expected effect.
 | 2026-12-12 | 03 | org-shared | https://github.com/podverse/org-shared/pull/42 | No guidance change. Probe script, and `agent-bench` now sets `PWD` so OpenCode measures the clone. Plan 14's OpenCode totals will differ from the baseline column. |
 | 2026-12-12 | 04 | org-shared, podverse, metaboost | [org-shared #42](https://github.com/podverse/org-shared/pull/42), [podverse #759](https://github.com/podverse/podverse/pull/759), [metaboost #143](https://github.com/podverse/metaboost/pull/143) | Always-on git and publish prose. Before: shared rules plus the vocabulary permission list, 23,414 bytes, loaded in each repo. Podverse also had a 3,159-byte exception file (26,573). MetaBoost also had a 1,540-byte exception file (24,954). After: the root `AGENTS.md` section is 686 bytes in org-shared, 829 in Podverse, and 795 in MetaBoost. The long rules are skills. |
 | 2026-12-12 | 05 | org-shared, podverse, metaboost | [org-shared #42](https://github.com/podverse/org-shared/pull/42), [podverse #759](https://github.com/podverse/podverse/pull/759), [metaboost #143](https://github.com/podverse/metaboost/pull/143) | Always-on: delete `format-submodule-checkout.mdc` (1,198 bytes) and short `.cursorrules` bullets (453 bytes in Podverse, 421 in MetaBoost). Glob-only deletions, saved when those files are in context: strict equality 780, separate type imports 1,017, CSS `var()` rule 1,100, Podverse CSS skill 1,458, styles-last skill 875. Import-specifier rule 1,239 to 645 on its globs. Large rules stay commented for later pull requests. |
+| 2026-12-12 | 08 | org-shared | [org-shared #42](https://github.com/podverse/org-shared/pull/42) | Shared guidance 312,457 to 245,278 bytes. org-shared always-on 17,320 to 5,708 bytes. Skill descriptions stayed about 7 KB. Podverse and MetaBoost always-on are unchanged until their org-shared pointer moves. |
 
 ## Benchmark after (plan 14)
 

@@ -1,11 +1,6 @@
 ---
 name: prefer-named-exports
-description: >-
-  Prefer named exports in TypeScript/ESM modules; avoid default exports when a named export
-  is sufficient. Avoid re-export renaming (export { X as Y }) unless migration or barrel constraints
-  require it—import the canonical name from the source package instead. Use in this repo
-  when adding or editing modules, barrel files, worker commands, packages, and app code.
-  Framework-required defaults are the exception.
+description: Use when adding or editing a TypeScript module. Prefer a named export. A framework-required default is the exception.
 version: 1.1.0
 ---
 
