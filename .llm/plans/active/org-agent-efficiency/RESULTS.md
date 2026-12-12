@@ -247,6 +247,15 @@ OpenCode does not load `.mdc` files, so it does not see those glob bodies. Text 
 must see on demand is a skill in `.agents/skills`. An OpenCode `instructions` glob loads at
 startup, so it is always-on and counts against the budget. It is not a path scope.
 
+## Decision: skills
+
+One folder, `.agents/skills`, symlinked from `org-shared/llm/`. A skill is a short `SKILL.md`.
+The description says when to use it. The body and any reference file stay out of the prompt
+until the skill is loaded. The same skill is not also linked into `.cursor/skills` or
+`.opencode/skills`. Both harnesses loaded descriptions from `.agents/skills`, followed the
+symlink, and left the body out. A skill with `disable-model-invocation: true` was hidden from
+both.
+
 ## Changes log
 
 One line per merged change that should move the numbers: date, plan, repo, pull request link,
