@@ -260,7 +260,11 @@ function classifyRel(rel) {
   ) {
     return 'rule';
   }
-  if (rel.startsWith('.cursor/skills/') || rel.startsWith('llm/skills/')) {
+  if (
+    rel.startsWith('.cursor/skills/') ||
+    rel.startsWith('.agents/skills/') ||
+    rel.startsWith('llm/skills/')
+  ) {
     if (base === 'SKILL.md') return 'skill';
     if (TEXT_EXT.has(path.posix.extname(base))) return 'skill-reference';
     return null;
@@ -288,7 +292,14 @@ function classifyRel(rel) {
 }
 
 function pathRank(rel) {
-  if (rel.startsWith('.cursor/') || rel === 'AGENTS.md' || rel === '.cursorrules') return 0;
+  if (
+    rel.startsWith('.cursor/') ||
+    rel.startsWith('.agents/') ||
+    rel === 'AGENTS.md' ||
+    rel === '.cursorrules'
+  ) {
+    return 0;
+  }
   if (!rel.includes('/')) return 1;
   if (rel.startsWith('llm/')) return 2;
   return 1;

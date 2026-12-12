@@ -1,4 +1,9 @@
-# AGENTS.md
+---
+name: dev-env
+description: Read when changing org-shared dev-env, the local Podverse and MetaBoost stack.
+---
+
+# dev-env
 
 Guidance for coding agents in `org-shared/dev-env`.
 

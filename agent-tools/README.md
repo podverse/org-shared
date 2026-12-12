@@ -17,6 +17,7 @@ From a Podverse or MetaBoost checkout, this directory is the sibling
 | `guidance-inventory/` | Inventories rules, skills, prompts, and `AGENTS.md` across the org repos. See below.        |
 | `agent-bench/`        | Benchmarks agent tasks across models and harnesses. See `agent-bench/README.md`.            |
 | `harness-probes/`     | Canary probes for which files Cursor and OpenCode load. See below.                          |
+| `portable-layout/`    | Moves skills to `.agents/skills` and prints the file map. Dry-run unless `--apply`.        |
 
 A later operator program goes in its own directory here. Each tool has its own `package.json`.
 Install from a product repo:

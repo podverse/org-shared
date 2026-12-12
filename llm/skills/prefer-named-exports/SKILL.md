@@ -35,4 +35,4 @@ version: 1.1.0
 
 ## Related
 
-- ESM: `.js` extension in import paths (see repo `tsconfig` / `.cursorrules` stack notes).
+- ESM: `.js` extension in import paths (see the repo `tsconfig` and the root `AGENTS.md`).

@@ -1,3 +1,8 @@
+---
+name: plan-runner
+description: Read when changing agent-tools/plan-runner or a COPY-PASTA.md the runner executes.
+---
+
 # AI Agent Context
 
 `plan-runner` is one Node script, `run-plan-set.mjs`, that runs a plan set's `COPY-PASTA.md`

@@ -1285,3 +1285,98 @@ in the workspace the operator uses.
 - Evidence: `argocd-yaml-schema-ops-filename` 363 characters to 120.
   `argo-autosync-kubectl-apply` 263 to 84.
 
+## Plan 12
+
+### The dry-run map was applied in this run
+
+- Who: agent. The operator's prompt said to show the map before moving, and to stop
+  only if the quality check regressed.
+- Decision: print the move map, then apply it. Skills leave `.cursor/skills` for
+  `.agents/skills`. Repo-only skill directories move. Shared skills stay in `llm/skills`
+  and are linked from `.agents/skills`. `alwaysApply` is turned off on the rules whose
+  text is now in the root `AGENTS.md`.
+- Alternative: stop after the map and wait for a yes.
+- Why: the destinations were already chosen in plan 03. The map is that choice applied
+  to the files that survived triage.
+- Evidence: `agent-tools/portable-layout/migrate.mjs`. Dry-run counts: org-shared 40
+  skill links, Podverse 34 links and 98 directory moves, MetaBoost 34 links and 90
+  directory moves, k.podcastdj.com 2 directory moves. The other six repos had no skills
+  to move.
+
+### Command skills stay visible
+
+- Who: agent, following the plan 03 command decision
+- Decision: do not set `disable-model-invocation`. Shorten each `abc*` description to
+  one line that names the word that should load the skill.
+- Alternative: hide the skills, which both harnesses support, or leave the longer
+  descriptions.
+- Why: the flag hides the trigger in both harnesses. The longer descriptions were
+  about 3.9 KB. One line each is the size plan 03 budgeted outside the root file.
+- Evidence: the `description` line in each `llm/skills/abc*/SKILL.md`.
+
+### OpenCode config does not add a second copy
+
+- Who: agent
+- Decision: do not add an `instructions` entry and do not add command files.
+  `opencode.json` stays the permission list from plan 04. Partytime and the six small
+  repos already have that file. Root `AGENTS.md` is the instruction text.
+- Alternative: set `instructions` to `AGENTS.md`, or add `.opencode/commands`.
+- Why: OpenCode already loads root `AGENTS.md`. An instructions entry would bill that
+  text twice. Plan 03 found that `opencode run` does not expand a command file, and
+  the operator chose one-line skill triggers instead.
+- Evidence: `docs/llm/AGENT-GUIDANCE-ARCHITECTURE.md` rows for root `AGENTS.md`,
+  `opencode.json` instructions, and command files. Existing `opencode.json` files.
+
+### Next.js nested AGENTS.md stays
+
+- Who: agent, following the plan 09 decision
+- Decision: leave `apps/web/AGENTS.md` and `apps/management-web/AGENTS.md` in Podverse
+  and MetaBoost. They hold only the blocks `next dev` writes. They are not part of the
+  4 KB root budget. Cursor still loads them from the repo root. OpenCode does not, unless
+  that directory is current or a file there is read.
+- Alternative: delete them. `next dev` writes them back.
+- Why: plan 09 kept them for that reason. Deleting them does not stick.
+- Evidence: plan 09 entry "Nested app guides leave the repo root." The two files in
+  each product.
+
+### dev-env and plan-runner leave the always-on path
+
+- Who: agent
+- Decision: `dev-env/AGENTS.md` and `agent-tools/plan-runner/AGENTS.md` become skills.
+  The three always-on rules under `agent-tools/plan-runner/.cursor/rules/` are deleted.
+  `operator-next.mdc` at the org-shared root is deleted. The root file has the `next` line.
+- Alternative: leave the nested files. Cursor loads every nested `AGENTS.md` and every
+  nested `alwaysApply` rule from the repo root, which would keep those bytes on every
+  org-shared turn.
+- Why: the text is needed when someone changes those directories, not on every turn.
+  OpenCode started inside one of those directories no longer loads it automatically.
+  The skill description is the trigger. That is the same gap as a Cursor glob.
+- Evidence: `llm/skills/dev-env/SKILL.md` and `llm/skills/plan-runner/SKILL.md`.
+
+### Podverse root file drops two lines to fit 4 KB
+
+- Who: agent
+- Decision: the Podverse root file does not repeat the Node version, and it does not
+  repeat the plan-set exception (a prompt that is not the last in its set omits the
+  operator block). The exception stays in `response-ending-make-verify`. The file keeps
+  the issue line, the migration path, `make db_regen_linear_baseline`, the web E2E make
+  target, and the rehearsal-account rule.
+- Alternative: drop the rehearsal-account lines or the migration path.
+- Why: the file was 4,860 bytes after the fold. The budget is 4,096. The Node version
+  is in `.nvmrc`. The plan-set exception is rare and already in the skill. A wrong
+  migration path or a wrong E2E command is what the guidance-recall check grades.
+- Evidence: Podverse `AGENTS.md` byte size after the cut. `.nvmrc`.
+  `.agents/skills/response-ending-make-verify/SKILL.md`.
+
+### Shared rules that triage already removed are not flipped
+
+- Who: agent
+- Decision: Podverse and MetaBoost still symlink `grok-bot-one-job`, `org-naming`,
+  `architecture-tier-dependencies`, and `plan-creation` rules at the old org-shared
+  commit. Those rule files are not on this branch. The linker removes the stale
+  symlinks when the gitlink moves. The skills with those names stay.
+- Alternative: recreate the rule files so the old symlinks resolve.
+- Why: plan 08 deleted the rule bodies that are now a skill or a line in `AGENTS.md`.
+  Recreating them would put the text back on the always-on path.
+- Evidence: `llm/rules/` on this branch. `llm/link-into-consumer.sh` stale-link removal.
+

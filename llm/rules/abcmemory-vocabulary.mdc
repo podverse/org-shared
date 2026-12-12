@@ -1,6 +1,6 @@
 ---
 description: next, r, one window, and the commands that still need an explicit word
-alwaysApply: true
+alwaysApply: false
 ---
 
 # Operator shorthand

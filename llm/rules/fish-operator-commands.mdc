@@ -1,6 +1,6 @@
 ---
 description: Commands the operator pastes must parse in fish
-alwaysApply: true
+alwaysApply: false
 ---
 
 # Operator commands are fish

@@ -1,6 +1,6 @@
 ---
 name: abcpodversemetaboostalphadeploy
-description: Deploy Podverse and MetaBoost to alpha. Publish images, update release notes, pin GitOps, and confirm both clusters. No repo word. Never publishes production.
+description: Read this when the message says abcpodversemetaboostalphadeploy.
 ---
 
 # `abcpodversemetaboostalphadeploy`

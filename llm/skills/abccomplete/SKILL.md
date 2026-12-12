@@ -1,6 +1,6 @@
 ---
 name: abccomplete
-description: Say whether this chat is finished and safe to archive, or name the next step. Use when the operator runs /abccomplete or says abccomplete.
+description: Read this when the message says abccomplete.
 ---
 
 # `abccomplete`

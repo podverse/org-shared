@@ -195,7 +195,7 @@ step per area, numbered 02, 03, … in wave order. Each step uses the template's
 an unticked checkbox line with a bold `NN — Plan <area>` title, a
 `**Cursor model:** … · **Reasoning:** …` line, then a fenced prompt that says, in order:
 
-- "You are step NN of abcplan planning run <set>. Follow .cursor/skills/abcplan/SKILL.md
+- "You are step NN of abcplan planning run <set>. Follow .agents/skills/abcplan/SKILL.md
   § Planning steps and § Area plan."
 - "Your area is <area>. Your rows are R…, R…. Your plan number block is NN–NN."
 - "You depend on steps NN, NN (plans NN–NN)." or "You depend on no other step."

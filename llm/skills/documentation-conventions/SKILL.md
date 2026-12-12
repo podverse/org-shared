@@ -133,14 +133,14 @@ with a leading `/` (GitHub resolves these from the repository root):
 
 ```markdown
 ✅ Cross-tree:
-[media-player-architecture skill](/.cursor/skills/media-player-architecture/SKILL.md)
+[media-player-architecture skill](/.agents/skills/media-player-architecture/SKILL.md)
 [QUICKSTART](/docs/QUICKSTART.md)
 
 ✅ Same subtree (e.g. both under docs/):
 [LOCAL-ENV-OVERRIDES](development/LOCAL-ENV-OVERRIDES.md)
 
 ❌ Deep parent-relative chains:
-`../../../../../.cursor/skills/media-player-architecture/SKILL.md`
+`../../../../../.agents/skills/media-player-architecture/SKILL.md`
 ```
 
 - **Do not** use machine-absolute paths (`/Users/...`).

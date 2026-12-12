@@ -1,7 +1,7 @@
 ---
 description: Load the Nix flake environment before running node/npm and other flake tools in the agent shell
 globs: []
-alwaysApply: true
+alwaysApply: false
 ---
 
 # Nix environment (agent shell)

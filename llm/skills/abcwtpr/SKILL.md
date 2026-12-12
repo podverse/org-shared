@@ -1,6 +1,6 @@
 ---
 name: abcwtpr
-description: Implement the plan this chat just wrote in a new sibling worktree, run the lint and build gate, commit, and open a pull request. The base is develop, or main when the repo has no develop. Use when the operator runs /abcwtpr or says abcwtpr.
+description: Read this when the message says abcwtpr.
 ---
 
 # `abcwtpr`

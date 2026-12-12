@@ -47,7 +47,7 @@ to `fix/<slug>` before the push and keep the slug. `hotfix/` is the urgent produ
 
 `llm/<slug>` is for a change in a product repo that stays inside these paths:
 
-- `.cursor/**`, `.cursorrules`, `.cursorignore`
+- `.cursor/**`, `.agents/skills/**`, `.cursorignore`, root `AGENTS.md`
 - `docs/development/llm/**`, and the LLM sections of `AGENTS.md`
 - `.llm/**`
 

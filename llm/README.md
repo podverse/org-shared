@@ -10,7 +10,9 @@ Author a shared rule, skill, or prompt here. Repo-only guidance stays in that re
 
 - `rules/` holds flat `*.mdc` files. Do not add `org-shared-load.mdc` here. That
   contract stays in each consumer.
-- `skills/<name>/SKILL.md` is one folder per skill.
+- `skills/<name>/SKILL.md` is one folder per skill. Consumers link that folder from
+  `.agents/skills/`, which is the directory Cursor and OpenCode both discover. Do not
+  also link it from `.cursor/skills`.
 - `prompts/` holds flat prompt files.
 - `hooks/` holds `shell_approval.py` and `pre-push-protected.sh`. Each repo's
   `.cursor/hooks.json` points at the Python script. Do not put `hooks.json` here.

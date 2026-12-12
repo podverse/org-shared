@@ -1,6 +1,6 @@
 ---
 description: Web and management-web end-to-end runs use make targets
-alwaysApply: true
+alwaysApply: false
 ---
 
 # E2E commands use make

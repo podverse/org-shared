@@ -1,6 +1,6 @@
 ---
 name: abccommitmsg
-description: Draft a commit message for the current pending work. Use when the operator runs /abccommitmsg or says abccommitmsg. Staged files only when the index is non-empty; otherwise every unstaged change.
+description: Read this when the message says abccommitmsg.
 ---
 
 # `abccommitmsg`

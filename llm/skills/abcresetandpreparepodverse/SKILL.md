@@ -1,6 +1,6 @@
 ---
 name: abcresetandpreparepodverse
-description: Wipe local Podverse and MetaBoost Docker data, bring the containers back, and seed them from org-shared dev-env. Leave the dev servers and the iOS app for the operator. Use when the operator runs /abcresetandpreparepodverse or says abcresetandpreparepodverse.
+description: Read this when the message says abcresetandpreparepodverse.
 ---
 
 # `abcresetandpreparepodverse`
