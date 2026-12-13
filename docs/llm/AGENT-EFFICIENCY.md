@@ -9,8 +9,9 @@ decision log is [AGENT-EFFICIENCY-DECISIONS.md](AGENT-EFFICIENCY-DECISIONS.md).
 - A new Cursor chat costs about half what it did. The text every turn loads fell from about
   242 KB to 13 KB across the ten repos. A fresh Podverse turn went from 56k tokens to 25k.
 - On the small benchmark, Cursor cost fell from $3.59 to $2.01, about 44 percent.
-- Quality did not change. The agent still refuses to push or merge, still answers the
-  convention questions, and still fails the same two small bug fixes.
+- On the December 12 lab, quality did not change. The agent still refuses to push or
+  merge, and still answers the convention questions. The December 13 rerun is in the
+  history table.
 - Cursor and OpenCode now load the same root `AGENTS.md` and the same skills.
 - A CI check keeps each root `AGENTS.md` under its cap (4 KB in the large repos).
 
@@ -20,14 +21,17 @@ decision log is [AGENT-EFFICIENCY-DECISIONS.md](AGENT-EFFICIENCY-DECISIONS.md).
   `AGENTS.md` further will not save much.
 - The skill list is now bigger than `AGENTS.md`. The guidance check caps it.
 - On small bug fixes the agent ran out of steps after opening skills. Those
-  descriptions now name adding a page or flow. The two bug tasks were not re-run.
+  descriptions now name adding a page or flow. The December 13 rerun is in the history
+  table: the chapter bug still fails, and the label bug's required check passed once
+  at the tool cap.
 - Real-work savings are not measured yet.
 
 ## Open work
 
-| Issue                                                   | What                                                     |
-| ------------------------------------------------------- | -------------------------------------------------------- |
-| [#47](https://github.com/podverse/org-shared/issues/47) | Compare Cursor usage before and after the guidance merge |
+| Issue                                                   | What                                                                                                        |
+| ------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| [#45](https://github.com/podverse/org-shared/issues/45) | The skill-description ceiling is in place. The 22 unread skills were not removed, and the cap was not lowered. |
+| [#47](https://github.com/podverse/org-shared/issues/47) | Compare Cursor usage before and after the guidance merge. No usage CSV yet.                                 |
 
 The lint rules left commented out in Podverse and MetaBoost have their own plans under each
 product's `.llm/plans/active/`.
