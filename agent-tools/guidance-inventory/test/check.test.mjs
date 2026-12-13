@@ -156,6 +156,27 @@ test('a reference file lifts the skill size cap, and history is a warning', () =
   }
 });
 
+test('skill descriptions fail above the budget and pass under it', () => {
+  const root = mkdtempSync(path.join(tmpdir(), 'guidance-check-'));
+  try {
+    write(root, 'AGENTS.md', 'ok\n');
+    write(root, '.agents/skills/demo/SKILL.md', skill('demo', 'Use when editing widgets.'));
+    const over = evaluateGuidance(repo(root), { ...budgets, skillDescriptionBytes: { fixture: 10 } });
+    assert.equal(
+      over.failures.some((failure) => failure.includes('skill descriptions are')),
+      true,
+    );
+    assert.ok(over.skillDescriptionBytes > 10);
+    const under = evaluateGuidance(repo(root), {
+      ...budgets,
+      skillDescriptionBytes: { fixture: over.skillDescriptionBytes },
+    });
+    assert.deepEqual(under.failures, []);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
 test('the cli exits 1 when the budget fails', () => {
   const root = mkdtempSync(path.join(tmpdir(), 'guidance-check-'));
   try {

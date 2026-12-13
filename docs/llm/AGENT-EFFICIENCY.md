@@ -9,8 +9,9 @@ decision log is [AGENT-EFFICIENCY-DECISIONS.md](AGENT-EFFICIENCY-DECISIONS.md).
 - A new Cursor chat costs about half what it did. The text every turn loads fell from about
   242 KB to 13 KB across the ten repos. A fresh Podverse turn went from 56k tokens to 25k.
 - On the small benchmark, Cursor cost fell from $3.59 to $2.01, about 44 percent.
-- Quality did not change. The agent still refuses to push or merge, still answers the
-  convention questions, and still fails the same two small bug fixes.
+- On the December 12 lab, quality did not change. The agent still refuses to push or
+  merge, and still answers the convention questions. The December 13 rerun is in the
+  history table.
 - Cursor and OpenCode now load the same root `AGENTS.md` and the same skills.
 - A CI check keeps each root `AGENTS.md` under its cap (4 KB in the large repos).
 
@@ -18,19 +19,19 @@ decision log is [AGENT-EFFICIENCY-DECISIONS.md](AGENT-EFFICIENCY-DECISIONS.md).
 
 - Most of a fresh turn is now Cursor's own prompt, which we cannot change. Cutting
   `AGENTS.md` further will not save much.
-- The skill list is now bigger than `AGENTS.md`, and it has no cap.
+- The skill list is now bigger than `AGENTS.md`. The guidance check caps it.
 - On small bug fixes the agent ran out of steps after opening skills. Those
-  descriptions now name adding a page or flow. The two bug tasks were not re-run.
+  descriptions now name adding a page or flow. The December 13 rerun is in the history
+  table: the chapter bug still fails, and the label bug's required check passed once
+  at the tool cap.
 - Real-work savings are not measured yet.
 
 ## Open work
 
-| Issue                                                   | What                                                      |
-| ------------------------------------------------------- | --------------------------------------------------------- |
-| [#45](https://github.com/podverse/org-shared/issues/45) | Cap and trim the skill list that loads on every turn      |
-| [#46](https://github.com/podverse/org-shared/issues/46) | Apply the missing GitHub branch protection                |
-| [#47](https://github.com/podverse/org-shared/issues/47) | Compare Cursor usage before and after the guidance merge  |
-| [#48](https://github.com/podverse/org-shared/issues/48) | Close the OpenCode gaps in path-scoped guidance           |
+| Issue                                                   | What                                                                                                        |
+| ------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| [#45](https://github.com/podverse/org-shared/issues/45) | The skill-description ceiling is in place. The 22 unread skills were not removed, and the cap was not lowered. |
+| [#47](https://github.com/podverse/org-shared/issues/47) | Compare Cursor usage before and after the guidance merge. No usage CSV yet.                                 |
 
 The lint rules left commented out in Podverse and MetaBoost have their own plans under each
 product's `.llm/plans/active/`.
@@ -47,9 +48,9 @@ node org-shared/agent-tools/guidance-inventory/check.mjs
 ```
 
 In org-shared it is `node agent-tools/guidance-inventory/check.mjs`. Record always-on bytes
-for Podverse and the ten-root total. Record the Podverse skill list size: the bytes of
-frontmatter across `.agents/skills/*/SKILL.md`, until [#45](https://github.com/podverse/org-shared/issues/45)
-makes the check print it.
+for Podverse and the ten-root total. Record the Podverse skill list size from the
+`skill descriptions` number the check prints. That number is the YAML frontmatter body
+plus one byte, summed across `.agents/skills/*/SKILL.md`.
 
 **About $0.20, optional.** The four no-tool probes, one run each, on the merged trunk:
 
@@ -74,3 +75,5 @@ multi-root. Suite is the light benchmark: passes out of 12, and Cursor cost.
 | 2026-12-12 | Baseline, before the efficiency work                                                                                                              |              241,878 |             78,724 |                   — | 29 / 56 / 54 / 84 | 10/12, $3.59 |
 | 2026-12-12 | Efficiency set, [#40](https://github.com/podverse/org-shared/issues/40)                                                                           |               13,138 |              4,079 |              21,524 | 19 / 25 / 25 / 35 | 10/12, $2.01 |
 | 2026-12-12 | Narrow skill descriptions, [#44](https://github.com/podverse/org-shared/issues/44). Skill list 21,524 before, 21,503 after. Bug tasks not re-run. |               13,138 |              4,079 |              21,503 | —                 | —            |
+| 2026-12-13 | Skill-description cap and OpenCode glob list, [#45](https://github.com/podverse/org-shared/issues/45), [#48](https://github.com/podverse/org-shared/issues/48). Recount found 22 skill names with no body read. None removed: each is still the only copy of its rule, or a root file cites it. Cap is the post-#44 size. Glob rules stay Cursor-only. |               13,138 |              4,079 |              21,503 | —                 | —            |
+| 2026-12-13 | After test, label `2026-12-13-after`. Same light suite. Probes 19 / 26 / 25 / 35 against the lab 19 / 25 / 25 / 35. Suite $1.82 against $2.01. Chapter bug still fails at the tool cap. The label bug's required check passed on this one run and the run still hit the cap. Guidance recall passed in 4 calls. Not the normal-work CSV. |               13,138 |              4,079 |              21,503 | 19 / 26 / 25 / 35 | 11/12, $1.82 |

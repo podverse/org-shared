@@ -1198,12 +1198,20 @@ export function countTranscripts(root, files) {
         result.toolUses += 1;
         if (item.name !== 'Read' && item.name !== 'ReadFile') continue;
         const readPath = item.input?.path || item.input?.target_file || '';
-        for (const match of matchRead(readPath, index)) {
-          const key = `${match.repo}:${match.path}`;
-          result.reads[key] = (result.reads[key] ?? 0) + 1;
-          const name = match.skillName || path.posix.basename(match.path);
-          byName.set(name, (byName.get(name) ?? 0) + 1);
+        const matches = matchRead(readPath, index);
+        if (matches.length > 0) {
+          for (const match of matches) {
+            const key = `${match.repo}:${match.path}`;
+            result.reads[key] = (result.reads[key] ?? 0) + 1;
+            const name = match.skillName || path.posix.basename(match.path);
+            byName.set(name, (byName.get(name) ?? 0) + 1);
+          }
+          continue;
         }
+        // Skills moved from .cursor/skills to .agents/skills. Older transcripts
+        // still name the old path, and that file is gone, so the realpath misses.
+        const named = skillNameFromRead(readPath);
+        if (named) byName.set(named, (byName.get(named) ?? 0) + 1);
       }
     }
   }
@@ -1272,6 +1280,12 @@ function indexReads(files) {
     byReal.get(file.realpath).push(file);
   }
   return { byReal, files };
+}
+
+function skillNameFromRead(readPath) {
+  const norm = String(readPath).replaceAll('\\', '/');
+  const match = norm.match(/\/skills\/([^/]+)\/SKILL\.md$/);
+  return match ? match[1] : null;
 }
 
 function matchRead(readPath, index) {

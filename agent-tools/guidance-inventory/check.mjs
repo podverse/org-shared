@@ -201,15 +201,47 @@ export function evaluateGuidance(repo, budgets) {
     warnings.push(`${row.path} repeats enforced lint rule ${row.ruleId}`);
   }
 
-  return { failures, warnings, alwaysOnBytes: totalAlways };
+  const skillList = skillDescriptionBytes(files);
+  const skillCaps = budgets.skillDescriptionBytes;
+  if (skillCaps && Object.hasOwn(skillCaps, repo.name) && skillList.bytes > skillCaps[repo.name]) {
+    failures.push(
+      `${repo.name} skill descriptions are ${skillList.bytes} bytes. The budget is ${skillCaps[repo.name]}`,
+    );
+  }
+
+  return {
+    failures,
+    warnings,
+    alwaysOnBytes: totalAlways,
+    skillDescriptionBytes: skillList.bytes,
+  };
+}
+
+// The skill list every turn loads. This is the YAML frontmatter body plus one
+// byte, summed across harness-loaded skills. docs/llm/AGENT-EFFICIENCY.md records
+// the same number.
+export function skillDescriptionBytes(files) {
+  const seen = new Set();
+  let bytes = 0;
+  for (const file of files) {
+    if (file.kind !== 'skill' || !file.harnessLoaded || file.broken || !file.text) continue;
+    const key = file.realpath || `${file.repo}:${file.path}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    const match = file.text.match(/^---\r?\n([\s\S]*?)\r?\n---/);
+    if (!match) continue;
+    bytes += Buffer.byteLength(match[1]) + 1;
+  }
+  return { bytes };
 }
 
 function printReport(name, report) {
+  process.stdout.write(`guidance: ${name} skill descriptions ${report.skillDescriptionBytes} bytes\n`);
   for (const failure of report.failures) process.stdout.write(`guidance fail: ${name}: ${failure}\n`);
   for (const warning of report.warnings) process.stdout.write(`guidance warn: ${name}: ${warning}\n`);
   if (report.failures.length === 0) {
     process.stdout.write(
-      `guidance ok: ${name} always-on ${report.alwaysOnBytes} bytes, ${report.warnings.length} warning(s)\n`,
+      `guidance ok: ${name} always-on ${report.alwaysOnBytes} bytes, skill descriptions ${report.skillDescriptionBytes} bytes, ${report.warnings.length} warning(s)\n`,
     );
   }
 }

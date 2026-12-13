@@ -11,5 +11,10 @@
     "k.podcastdj.com": 0,
     "metaboost.cc": 0
   },
-  "skillBytesWithoutReference": 12288
+  "skillBytesWithoutReference": 12288,
+  "skillDescriptionBytes": {
+    "org-shared": 5817,
+    "podverse": 21503,
+    "metaboost": 19385
+  }
 }

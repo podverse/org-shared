@@ -132,3 +132,129 @@ agent.
 A prompt with no model line runs as Cursor Grok 4.7 at medium reasoning. Authors still
 write the line: low for a mechanical edit, high for judgment, Opus 5.5 only when that
 prompt needs it. Fast stays off.
+
+## Where to start OpenCode
+
+OpenCode is started inside one repo, not in the parent folder. A parent directory that is
+not a git repo loads neither repo's `AGENTS.md`. Cursor's multi-root window still loads
+each root.
+
+## Cursor-only glob rules
+
+A glob rule stays Cursor-only unless OpenCode would do the wrong thing without it and no
+skill already covers that case. None of the rules below became a skill. Where a skill
+already has the same job, OpenCode reads that skill. The rest are path-scoped notes.
+Podverse mobile rules and `pv-nixos-flake`'s `nixos-host.mdc` are in that set.
+`podverse-ansible` has no glob rules. `partytime`, `k.podcastdj.com`, `metaboost.cc`,
+`metaboost-registry`, and `renovate-config` have no `.cursor/rules` files. The glob is
+each file's frontmatter.
+
+Shared, linked into the product repos:
+
+- `app-internal-import-aliases.mdc`
+- `dependency-updates.mdc`
+- `import-specifiers-tiered.mdc`
+
+Podverse:
+
+- `about-summary-web-mobile-alignment.mdc`
+- `add-by-rss-client-held-credentials.mdc`
+- `add-by-rss-data-contracts.mdc`
+- `api-key-route-access.mdc`
+- `app-routes-shared-constants.mdc`
+- `avoid-reexport-wrappers.mdc`
+- `billing-one-time-purchases.mdc`
+- `billing-processor-adapters.mdc`
+- `button-stable-bounds.mdc`
+- `comments-future-forward.mdc`
+- `copy-pasta-recommend-model.mdc`
+- `cross-surface-change-impact.mdc`
+- `custom-themes-operator-sample-sync.mdc`
+- `deferred-feature-placeholders.mdc`
+- `dto-changes-are-device-data-migrations.mdc`
+- `e2e-problematic-assertions.mdc`
+- `e2e-seed-id-text-limits.mdc`
+- `extensions-env.mdc`
+- `font-preloads-route-aware.mdc`
+- `generic-login-required-copy.mdc`
+- `global-default-apply-to-existing.mdc`
+- `i18n-catalog-layers.mdc`
+- `i18n-management.mdc`
+- `input-rate-control.mdc`
+- `large-file-reading.mdc`
+- `legacy-app-reference.mdc`
+- `linear-baseline-0004.mdc`
+- `llm-safe-plan-vocabulary.mdc`
+- `maestro-adb-port-reservation.mdc`
+- `management-web-form-eyebrow.mdc`
+- `management-web-prefer-shared-ui.mdc`
+- `management-web-tables.mdc`
+- `mcp-app-boundaries.mdc`
+- `membership-expiry-seeds-need-grant.mdc`
+- `mobile-account-scoped-data.mdc`
+- `mobile-anonymous-vs-account-features.mdc`
+- `mobile-auth-refresh-terminates.mdc`
+- `mobile-carplay-android-auto.mdc`
+- `mobile-chapter-artwork.mdc`
+- `mobile-deep-links-and-prod-cutover.mdc`
+- `mobile-fdroid-drift.mdc`
+- `mobile-image-loading.mdc`
+- `mobile-ios-simulator.mdc`
+- `mobile-list-virtualization.mdc`
+- `mobile-modal-presentation-lifecycle.mdc`
+- `mobile-navigate-known-state.mdc`
+- `mobile-next-store-identity.mdc`
+- `mobile-offline-mode.mdc`
+- `mobile-overlays-in-tree.mdc`
+- `mobile-pending-content-spinner.mdc`
+- `mobile-perf-measured-claims.mdc`
+- `mobile-player-fixed-region.mdc`
+- `mobile-progress-ux-and-notification-channels.mdc`
+- `mobile-queue-row-gesture-contract.mdc`
+- `mobile-react-native.mdc`
+- `mobile-row-render-cost.mdc`
+- `mobile-section-chrome-cache.mdc`
+- `mobile-settings-option-density.mdc`
+- `mobile-store-builds-on-demand.mdc`
+- `mobile-surface-async-errors.mdc`
+- `mobile-swipe-down-dismiss.mdc`
+- `mobile-sync-orchestration.mdc`
+- `mobile-tab-layout.mdc`
+- `mobile-tab-stack-isolation.mdc`
+- `navbar-sticky-chrome.mdc`
+- `no-membership-expiry-notifications.mdc`
+- `notifications-inbox-flat-list.mdc`
+- `plan-lifecycle.mdc`
+- `playback-meaningful-events.mdc`
+- `playback-timestamp-format.mdc`
+- `podcast-namespace-proposals.mdc`
+- `popularity-listener-id-separation.mdc`
+- `reinstall-node-modules-after-linux-npm.mdc`
+- `taste-profile-shared-influence.mdc`
+- `typescript-express.mdc`
+- `ui-change-e2e-screenshot-report.mdc`
+- `ui-response-screenshot.mdc`
+- `v4-backend-reference.mdc`
+- `vscode-terminals-mobile.mdc`
+- `web-detail-route-not-found.mdc`
+- `web-ssr-session-and-parallel-fetch.mdc`
+
+MetaBoost:
+
+- `api-no-pii-credentials-in-responses.mdc`
+- `avoid-reexport-wrappers.mdc`
+- `comments-future-forward.mdc`
+- `copy-pasta-recommend-model.mdc`
+- `cross-surface-change-impact.mdc`
+- `deferred-feature-placeholders.mdc`
+- `e2e-seed-id-text-limits.mdc`
+- `e2e-suite-title-auth-mode.mdc`
+- `i18n-locale-language.mdc`
+- `input-rate-control.mdc`
+- `llm-safe-plan-vocabulary.mdc`
+- `path-casing-imports.mdc`
+- `reinstall-node-modules-after-linux-npm.mdc`
+- `single-readme.mdc`
+- `ui-response-screenshot.mdc`
+
+`pv-nixos-flake`: `nixos-host.mdc`.
