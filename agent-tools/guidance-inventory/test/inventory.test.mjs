@@ -270,3 +270,40 @@ test('transcript mode counts skill reads and abc commands', () => {
     rmSync(root, { recursive: true, force: true });
   }
 });
+
+test('a read of the old .cursor/skills path still counts', () => {
+  const root = mkdtempSync(path.join(tmpdir(), 'guidance-transcripts-'));
+  try {
+    const skill = path.join(root, 'repo/.agents/skills/demo-skill/SKILL.md');
+    write(root, 'repo/.agents/skills/demo-skill/SKILL.md', '# Demo\n');
+    const missing = path.join(root, 'repo/.cursor/skills/demo-skill/SKILL.md');
+    const linePad = JSON.stringify({
+      role: 'user',
+      message: { content: [{ type: 'text', text: '<user_query>\nhello\n</user_query>' }] },
+    });
+    const lineTool = JSON.stringify({
+      role: 'assistant',
+      message: {
+        content: [{ type: 'tool_use', name: 'Read', input: { path: missing } }],
+      },
+    });
+    const pad = Array.from({ length: 8 }, () => linePad).join('\n');
+    write(root, 'proj/agent-transcripts/chat.jsonl', `${pad}\n${lineTool}\n`);
+    const files = [
+      {
+        repo: 'org-shared',
+        repoRoot: path.join(root, 'repo'),
+        path: '.agents/skills/demo-skill/SKILL.md',
+        realpath: skill,
+        kind: 'skill',
+        skillName: 'demo-skill',
+      },
+    ];
+    const result = countTranscripts(root, files);
+    assert.equal(result.reliable, true);
+    assert.deepEqual(result.skillsWithNoReads, []);
+    assert.equal(result.topReads[0].name, 'demo-skill');
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
