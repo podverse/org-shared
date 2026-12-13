@@ -1,6 +1,6 @@
 ---
 name: ui-component-promotion
-description: Use when adding or changing UI in apps/web or apps/management-web. Check packages/ui first, and use the web visual baseline when both apps share a control.
+description: Use when adding a page or a shared control in apps/web or apps/management-web. Check packages/ui first, and use the web visual baseline when both apps share a control.
 version: 1.0.0
 ---
 

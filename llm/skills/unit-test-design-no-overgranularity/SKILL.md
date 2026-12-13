@@ -1,6 +1,6 @@
 ---
 name: unit-test-design-no-overgranularity
-description: Keep tests behavior-focused and avoid low-value complexity. Use when writing or reviewing unit tests.
+description: Use when adding unit tests for a new page or flow. Keep tests behavior-focused and avoid low-value complexity.
 version: 1.0.0
 ---
 
