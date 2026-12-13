@@ -1,6 +1,6 @@
 ---
 name: prefer-named-exports
-description: Use when adding or editing a TypeScript module. Prefer a named export. A framework-required default is the exception.
+description: Use when adding a TypeScript module. Prefer a named export. A framework-required default is the exception.
 version: 1.1.0
 ---
 

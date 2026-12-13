@@ -1,6 +1,6 @@
 ---
 name: avoid-type-assertions
-description: Use when writing or editing TypeScript. Prefer a type, a type guard, or narrowing over `as`. `as const` and import aliases stay.
+description: Use when adding a TypeScript page, module, or component. Prefer a type, a type guard, or narrowing over `as`. `as const` and import aliases stay.
 ---
 
 # Avoid type assertions
