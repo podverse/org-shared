@@ -1,6 +1,6 @@
 ---
 name: hermes-one-job
-description: Use when creating or editing a Hermes agent job. One profile and one Element room per job, and the copied runner files stay at that version.
+description: Use when creating or editing a Hermes agent job. One profile and one Element room per job.
 ---
 
 # One job per room
