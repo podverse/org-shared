@@ -18,7 +18,8 @@ An unauthorized `/test` fails the gate job and does not set the required status.
 - **Podverse and MetaBoost.** Checks run when a writer comments `/test`. They do
   not run on every pull request. Do not comment `/test` after opening a pull
   request. The required status is `validate`. End-to-end suites stay out of this
-  workflow.
+  workflow. A pull request that changes guidance paths also runs the guidance
+  budget check, without `/test`. That workflow is `guidance.yml`.
 - **Partytime.** Checks run on every pull request whose head branch is in
   `podverse/partytime`. A fork pull request runs when a writer comments `/test`.
   An agent may comment `/test` to re-run. The required status is `validate`,
