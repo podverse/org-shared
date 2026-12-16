@@ -118,9 +118,7 @@ operator types, and it is a string that does not appear in ordinary prompts.
 The repo word stays on `abcdeploysteps`, `abcdeployrun`, and `abcreleasenotes`. The two
 deploy commands also require the environment word. `abcplan` and `abctestall` use the
 checkout that has the work, and ask when more than one fits. `abcworktreesclean` still
-requires the GitHub org or username. The keep, merge, and delete list is in
-`.llm/plans/completed/org-agent-efficiency/07-commands-and-planning-workflow.md`. Plans 08 to
-10 apply it.
+requires the GitHub org or username. Plans 08 to 10 applied the keep, merge, and delete list.
 
 Day to day is Cursor plan mode, then `abcwtpr`. Large work is plan-runner: one fresh local
 Cursor agent per prompt, in order, with resume on a blocked prompt. `--worktrees` is the

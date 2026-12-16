@@ -1,7 +1,7 @@
 # Org-shared later: copy-paste prompts
 
 Plans 01 through 05 are done. `@podverse/org-react-web@0.1.0` is on npm, and both
-products adopted it. The plan files are under `.llm/plans/completed/org-shared-later/`.
+products adopted it. Those plan files are not kept.
 Prompt 06A runs the plan 06 package step. Prompt 07 stays gated.
 
 - Shared web components (05) are done.
@@ -71,7 +71,7 @@ Before pasting: the integration branches are merged in both monorepos, and plan 
 **Cursor model:** Cursor Grok 4.7 · **Reasoning:** extra high
 
 ```text
-Read and execute plan 04 from the org-shared checkout. It now lives under .llm/plans/completed/org-shared-later/.
+Plan 04 is done. Its file is not kept.
 
 Follow Clean branches. Podverse and MetaBoost edits go in new worktrees from origin/develop (chore/org-dev-env in each), each with its own pull request into develop. Do not edit the primary checkouts. Stop after Part A and wait for the operator. After Part B, commit, push, and merge each pull request into develop. org-shared uses a pull request into main. Do not commit on main. No force push.
 ```
@@ -83,7 +83,7 @@ Before pasting: plan 03 and `org-shared-now` plan 05 are merged.
 **Cursor model:** Cursor Grok 4.7 · **Reasoning:** extra high
 
 ```text
-Read .llm/plans/completed/org-shared-later/05-shared-web-components.md from the org-shared checkout.
+Plan 05 is done. Its file is not kept.
 
 This is a future plan. Write the detailed plan it describes in its place. That plan follows Clean branches: one worktree from origin/develop and one pull request into develop per repo, and the implementing agent commits, pushes, and merges. Open a pull request into org-shared main for the detailed plan. Do not commit on main. Do not implement the work it describes.
 ```
