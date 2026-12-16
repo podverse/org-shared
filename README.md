@@ -30,5 +30,4 @@ Renovate pull request for `@podverse/org-*`.
 
 ## Plans
 
-- [org-shared-now](.llm/plans/completed/org-shared-now/00-INDEX.md) — finished
 - [org-shared-later](.llm/plans/active/org-shared-later/00-INDEX.md) — do not run until its gate is open

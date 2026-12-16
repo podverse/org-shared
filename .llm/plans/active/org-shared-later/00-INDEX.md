@@ -2,7 +2,7 @@
 
 Plans 01 through 05 are done. `@podverse/org-react-web@0.1.0` is on npm, and Podverse
 and MetaBoost both render Divider, LoadingSpinner, and the shared button variants from
-it. Plan 05 lives under `.llm/plans/completed/org-shared-later/`. Prompt 06A runs
+it. Plan 05 is done. Prompt 06A runs
 the plan 06 package step. Prompt 07 stays gated.
 
 - Shared web components (05) are done. The package is `@podverse/org-react-web@0.1.0`.
@@ -15,32 +15,30 @@ the plan 06 package step. Prompt 07 stays gated.
 
 This directory stays at `.llm/plans/active/org-shared-later/` in the org-shared checkout.
 
-Background that does not change (naming, which repos are in scope, label and token decisions)
-is in `.llm/plans/completed/org-shared-now/00-INDEX.md`.
+Naming, which repos are in scope, and the label and token decisions stay as they are in this repo.
 
 ## What this set does
 
 Podverse adopts `@podverse/org-tokens`. Consumers swap the `llm-guidance` submodule for
 `org-shared` and point their plan-runner scripts at `org-shared/agent-tools`. The shared
-dev stack lives in this repo at `dev-env/`. Plan 05 is done and lives under
-`completed/`. Plan 06's package step is cleared above. Plan 07 stays gated.
+dev stack lives in this repo at `dev-env/`. Plan 05 is done. Plan 06's package step is cleared above. Plan 07 stays gated.
 
 ## Phase order
 
 | Plan | File                                    | Depends on                                      |
 | ---- | --------------------------------------- | ----------------------------------------------- |
-| 01   | `01-swap-llm-guidance-submodule.md` (completed/) | gate open, `org-shared-now` plan 06 on `main`   |
-| 02   | `02-point-consumers-at-agent-tools.md` (completed/) | 01 merged, `org-shared-now` plan 07 on `main`   |
-| 03   | `03-podverse-adopt-tokens.md` (completed/) | gate open, 01 merged, package on npm            |
-| 04   | completed                               | 01 merged, integration branch merged, 03 clean  |
-| 05   | `05-shared-web-components.md` (completed/) | `@podverse/org-react-web@0.1.0` is on npm. Both products adopted it |
+| 01   | `01-swap-llm-guidance-submodule.md` (done) | gate open, `org-shared-now` plan 06 on `main`   |
+| 02   | `02-point-consumers-at-agent-tools.md` (done) | 01 merged, `org-shared-now` plan 07 on `main`   |
+| 03   | `03-podverse-adopt-tokens.md` (done) | gate open, 01 merged, package on npm            |
+| 04   | done                                    | 01 merged, integration branch merged, 03 clean  |
+| 05   | `05-shared-web-components.md` (done) | `@podverse/org-react-web@0.1.0` is on npm. Both products adopted it |
 | 06   | `06-shared-react-native.md`             | Package step cleared. Theme runtime and three primitives |
 | 07   | `07-org-constants.md`                   | Stays gated until two repos copy the same value |
 
 Plan 01 is first so later Podverse edits land on the `org-shared` submodule. The history import
 already happened in `org-shared-now` plan 06. Plan 03 rewrote Podverse manifests and both
 lockfiles. Plan 05 is done. `@podverse/org-react-web@0.1.0` is on npm and both products
-adopted it. The files are under `completed/`. Plan 06's package step is cleared above and
+adopted it. Those plan files are not kept. Plan 06's package step is cleared above and
 runs as prompt 06A. Plan 07 stays gated. Do not publish an empty constants package.
 
 ## Clean branches
@@ -102,7 +100,7 @@ org-shared uses the same commit, push, and pull request, with `--base main`.
 
 Plans 06 and 07 name the branch, the worktree path, and the pull request for each
 repo they edit. The implementing agent commits, pushes, and opens the pull request. It
-does not merge. Plan 05 is in `completed/`. Plan 06's package step is cleared above
+does not merge. Plan 05 is done. Plan 06's package step is cleared above
 and runs as prompt 06A. Plan 07 stays gated.
 
 ## Rules for every plan in this set
