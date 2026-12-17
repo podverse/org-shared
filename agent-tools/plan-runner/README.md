@@ -47,20 +47,20 @@ catalog. When it picks the wrong id, pin it in `models.json` in this directory a
 so every computer uses the same picks. Keys are the model name or `"<model> · <reasoning>"`; copy ids and
 values from `--models`.
 
-The committed `models.json` pins all three eligible models. Cursor Grok 4.7 has one entry per
+The committed `models.json` pins both eligible models. Cursor Grok 4.7 has one entry per
 reasoning level (low, medium, high, extra high), each with `fast=false`, so the COPY-PASTA line
-picks the level and Fast stays off. Opus 5.5 and Codex 5.3 pin only the id, so their reasoning
-still comes from the COPY-PASTA line.
+picks the level and Fast stays off. Opus 5.5 pins only the id, so its reasoning still comes from
+the COPY-PASTA line.
 
-**Fast is always off.** A model's default variant can have Fast on (Codex 5.3's does), so the
-runner sends `fast=false` for every model that offers it. A pin with `params` replaces that
-selection entirely, so every pin with `params` must list `fast=false` itself. Check with
-`--dry-run`: every step's model should read `fast=false`. The shape of an entry:
+**Fast is always off.** A model's default variant can have Fast on, so the runner sends
+`fast=false` for every model that offers it. A pin with `params` replaces that selection
+entirely, so every pin with `params` must list `fast=false` itself. Check with `--dry-run`:
+every step's model should read `fast=false`. The shape of an entry:
 
 ```json
 {
   "Opus 5.5": { "id": "REPLACE_WITH_ID_FROM_MODELS" },
-  "Codex 5.3 · high": {
+  "Opus 5.5 · high": {
     "id": "REPLACE_WITH_ID_FROM_MODELS",
     "params": [{ "id": "REPLACE_WITH_PARAM_ID", "value": "high" }]
   }
