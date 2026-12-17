@@ -226,7 +226,7 @@ function resolveModel(catalog, overrides, modelName, reasoning) {
   const value = param?.values.find(
     (v) => words.includes(norm(v.value)) || words.includes(norm(v.displayName)),
   );
-  // A model's default variant may have Fast on (Codex 5.3 does), so an unset `fast` is not off.
+  // A model's default variant may have Fast on, so an unset `fast` is not off.
   // Fast costs more and an unattended run does not need the speed; only a models.json pin turns it on.
   const params = value ? [{ id: param.id, value: value.value }] : [];
   if (match.parameters?.some((p) => p.id === 'fast')) params.push({ id: 'fast', value: 'false' });
