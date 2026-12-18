@@ -41,6 +41,11 @@ and does not need `HEAD` to be `develop`.
 The agent runs the commands. Do not hand a step that is allowed and succeeding to the operator
 as a paste. A stop names the blocker and the one human step.
 
+Cursor's shell hook allows this command's product `develop` push, `sync-develop-to-staging.sh`,
+and `gh pr merge` without `--admin`. It still asks for every other risky command, including
+`main`, force-push, and `sync-staging-to-main.sh`. A missing transcript keeps the ask. OpenCode
+still asks. Beta and production stay out of this command.
+
 ## Log
 
 Write `/tmp/abcpodversemetaboostalphadeploy/<YYYYMMDD-HHMM>.md` at the start. Append after each
