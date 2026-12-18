@@ -6,6 +6,11 @@ Cursor runs this on beforeShellExecution. Stdin is a JSON object with
 or {"permission":"allow"}. A command that does not match is allowed. A payload
 that is not JSON is allowed, so a harness change does not stop every command.
 
+When the current conversation invoked abcpodversemetaboostalphadeploy, Cursor
+allows that skill's alpha writes: a product develop fast-forward, the staging
+sync script, and a pull request merge without --admin. Every other ask stays.
+A missing transcript keeps the ask. OpenCode cannot see the skill.
+
 OpenCode cannot run this script. opencode_config() is the same policy as
 permission patterns. Patterns cannot see the current git branch.
 """
@@ -22,6 +27,22 @@ PROTECTED_BRANCHES = frozenset({"main", "master", "develop", "staging"})
 
 VERSION_REF = re.compile(r"^v?\d+\.\d+\.\d+")
 SYNC_SCRIPT = re.compile(r"^sync-.+-to-.+\.sh$")
+USER_QUERY = re.compile(r"<user_query>\s*(.*?)\s*</user_query>", re.DOTALL)
+
+ALPHA_DEPLOY_SKILL = "abcpodversemetaboostalphadeploy"
+ALPHA_DEPLOY_CONTINUATIONS = frozenset({"next", "r"})
+ALPHA_DEPLOY_PRODUCT_REPOS = frozenset({"podverse", "metaboost"})
+ALPHA_DEPLOY_MERGE_REPOS = frozenset(
+    {
+        "podverse",
+        "metaboost",
+        "org-shared",
+        "partytime",
+        "k.podcastdj.com",
+        "metaboost.cc",
+    }
+)
+STAGING_SYNC_SCRIPT = "sync-develop-to-staging.sh"
 
 PUBLISHERS = frozenset({"npm", "pnpm", "yarn", "bun"})
 NPM_VALUE_FLAGS = frozenset(
@@ -660,6 +681,241 @@ def read_branch(cwd):
     return name
 
 
+def repo_name_from_url(url):
+    text = url.strip()
+    if text.endswith(".git"):
+        text = text[:-4]
+    text = text.rstrip("/")
+    if text.startswith("git@") and ":" in text:
+        text = text.split(":", 1)[1]
+    return os.path.basename(text.replace("\\", "/"))
+
+
+def read_origin_repo(cwd):
+    try:
+        result = subprocess.run(
+            ["git", "remote", "get-url", "origin"],
+            cwd=cwd or None,
+            check=False,
+            capture_output=True,
+            text=True,
+            timeout=2,
+        )
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    if result.returncode != 0:
+        return None
+    name = repo_name_from_url(result.stdout)
+    if name == "":
+        return None
+    return name
+
+
+def git_dash_c(argv):
+    index = 1
+    while index < len(argv):
+        arg = argv[index]
+        if arg == "--":
+            break
+        if arg == "-C" and index + 1 < len(argv):
+            return argv[index + 1]
+        option_name = arg.split("=", 1)[0]
+        if arg in GIT_GLOBAL_VALUES:
+            index += 2
+            continue
+        if option_name in GIT_GLOBAL_VALUES:
+            index += 1
+            continue
+        if arg in GIT_GLOBAL_BOOLS:
+            index += 1
+            continue
+        if arg.startswith("-") and not arg.startswith("--") and all(char in "pP" for char in arg[1:]):
+            index += 1
+            continue
+        break
+    return None
+
+
+def gh_repo_name(argv):
+    tokens = argv[1:]
+    index = 0
+    while index < len(tokens):
+        arg = tokens[index]
+        if arg in ("-R", "--repo") and index + 1 < len(tokens):
+            return tokens[index + 1].rstrip("/").split("/")[-1]
+        if arg.startswith("--repo="):
+            return arg.split("=", 1)[1].rstrip("/").split("/")[-1]
+        index += 1
+    return None
+
+
+def command_repo(argv, cwd):
+    base = os.path.basename(argv[0]) if argv else ""
+    if base == "git":
+        named_cwd = git_dash_c(argv)
+        if named_cwd:
+            return read_origin_repo(named_cwd)
+    if base in ("gh", "gh.exe"):
+        named = gh_repo_name(argv)
+        if named:
+            return named
+    return read_origin_repo(cwd)
+
+
+def staging_sync_invocation(argv):
+    shells = {"bash", "sh", "zsh", "dash"}
+    script_index = None
+    if os.path.basename(argv[0]) == STAGING_SYNC_SCRIPT:
+        script_index = 0
+    elif os.path.basename(argv[0]) in shells:
+        for index, token in enumerate(argv[1:], start=1):
+            if token.startswith("-"):
+                continue
+            if os.path.basename(token) == STAGING_SYNC_SCRIPT:
+                script_index = index
+                break
+    if script_index is None:
+        return False
+    extras = argv[script_index + 1 :]
+    return extras == [] or extras == ["--dry-run"]
+
+
+def develop_push_allowed(argv, branch):
+    subcommand, rest = git_command(argv)
+    if subcommand != "push":
+        return False
+    flags, positionals = parse_push_args(rest)
+    if flags["force"] or flags["delete"] or flags["tags"] or flags["all"] or flags["mirror"]:
+        return False
+    if flags["dry_run"]:
+        return True
+    _remote, refs = split_remote(positionals)
+    saw_develop = False
+    uses_head = False
+    for kind, name in refs:
+        if kind == "head":
+            uses_head = True
+            continue
+        if kind == "branch" and name == "develop":
+            saw_develop = True
+            continue
+        return False
+    if uses_head or not refs:
+        return branch == "develop"
+    return saw_develop
+
+
+def merge_allowed(argv):
+    tokens = argv[1:]
+    if "--admin" in tokens:
+        return False
+    for index in range(len(tokens) - 1):
+        if tokens[index] == "pr" and tokens[index + 1] == "merge":
+            return True
+    return False
+
+
+def alpha_segment_allowed(segment, branch, cwd):
+    argv = strip_wrappers(tokenize(segment))
+    if not argv:
+        return False
+    repo = command_repo(argv, cwd)
+    if staging_sync_invocation(argv):
+        return repo in ALPHA_DEPLOY_PRODUCT_REPOS
+    base = os.path.basename(argv[0])
+    if base == "git" and develop_push_allowed(argv, branch):
+        return repo in ALPHA_DEPLOY_PRODUCT_REPOS
+    if base in ("gh", "gh.exe") and merge_allowed(argv):
+        return repo in ALPHA_DEPLOY_MERGE_REPOS
+    return False
+
+
+def alpha_deploy_covers(command, branch, cwd):
+    asked = False
+    for segment in split_segments(command):
+        reason = classify_segment(segment, branch)
+        if reason is None:
+            continue
+        asked = True
+        if not alpha_segment_allowed(segment, branch, cwd):
+            return False
+    return asked
+
+
+def message_text(entry):
+    message = entry.get("message") if isinstance(entry, dict) else None
+    if not isinstance(message, dict):
+        return ""
+    content = message.get("content")
+    if isinstance(content, str):
+        return content
+    if not isinstance(content, list):
+        return ""
+    parts = []
+    for item in content:
+        if isinstance(item, dict) and item.get("type") == "text" and isinstance(item.get("text"), str):
+            parts.append(item["text"])
+    return "\n".join(parts)
+
+
+def user_query_text(text):
+    match = USER_QUERY.search(text)
+    if match:
+        return match.group(1).strip()
+    return text.strip()
+
+
+def invokes_alpha_deploy(query):
+    text = query.strip()
+    if text.startswith("/"):
+        text = text[1:].lstrip()
+    if text == ALPHA_DEPLOY_SKILL:
+        return True
+    return (
+        text.startswith(ALPHA_DEPLOY_SKILL + " ")
+        or text.startswith(ALPHA_DEPLOY_SKILL + "\n")
+        or text.startswith(ALPHA_DEPLOY_SKILL + "\t")
+    )
+
+
+def conversation_allows_alpha_deploy(path):
+    if not path:
+        return False
+    try:
+        with open(path, encoding="utf-8") as handle:
+            lines = handle.readlines()
+    except OSError:
+        return False
+    queries = []
+    for line in lines:
+        stripped = line.strip()
+        if stripped == "":
+            continue
+        try:
+            entry = json.loads(stripped)
+        except json.JSONDecodeError:
+            continue
+        if not isinstance(entry, dict) or entry.get("role") != "user":
+            continue
+        queries.append(user_query_text(message_text(entry)))
+    for query in reversed(queries):
+        if query.strip() in ALPHA_DEPLOY_CONTINUATIONS:
+            continue
+        return invokes_alpha_deploy(query)
+    return False
+
+
+def transcript_path_from(payload):
+    if isinstance(payload, dict):
+        value = payload.get("transcript_path")
+        if isinstance(value, str) and value != "":
+            return value
+    env = os.environ.get("CURSOR_TRANSCRIPT_PATH")
+    if isinstance(env, str) and env != "":
+        return env
+    return None
+
+
 def respond(permission, reason):
     if permission == "ask":
         payload = {
@@ -693,6 +949,12 @@ def main():
     if command and needs_current_branch(command):
         branch = read_branch(cwd)
     permission, reason = decide(command, branch)
+    if (
+        permission == "ask"
+        and conversation_allows_alpha_deploy(transcript_path_from(payload))
+        and alpha_deploy_covers(command, branch, cwd)
+    ):
+        permission, reason = "allow", None
     respond(permission, reason)
     return 0
 

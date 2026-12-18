@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import json
+import os
 import subprocess
 import sys
 import tempfile
@@ -158,13 +159,171 @@ class CommandTableTest(unittest.TestCase):
                 self.assertEqual(path.read_text(), rendered, str(path))
 
 
+class AlphaDeployAllowTest(unittest.TestCase):
+    def setUp(self):
+        self.script = Path(__file__).resolve().parent / "shell_approval.py"
+        self.tmpdir = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmpdir.cleanup)
+        self.root = Path(self.tmpdir.name)
+        self.podverse = make_origin_repo(self.root / "podverse", "podverse", "develop")
+        self.org_shared = make_origin_repo(self.root / "org-shared", "org-shared", "main")
+        self.gitops = make_origin_repo(self.root / "k.podcastdj.com", "k.podcastdj.com", "main")
+        self.transcript = self.root / "transcript.jsonl"
+
+    def test_skill_allows_product_develop_push_and_staging_sync(self):
+        write_transcript(self.transcript, ["/abcpodversemetaboostalphadeploy"])
+        allowed_push = run_hook(
+            self.script,
+            {
+                "command": "git push --no-verify origin develop",
+                "cwd": str(self.podverse),
+                "transcript_path": str(self.transcript),
+            },
+        )
+        self.assertEqual(allowed_push["permission"], "allow")
+        allowed_sync = run_hook(
+            self.script,
+            {
+                "command": "./scripts/publish/sync-develop-to-staging.sh",
+                "cwd": str(self.podverse),
+                "transcript_path": str(self.transcript),
+            },
+        )
+        self.assertEqual(allowed_sync["permission"], "allow")
+
+    def test_skill_allows_merge_in_deploy_repos(self):
+        write_transcript(self.transcript, ["abcpodversemetaboostalphadeploy"])
+        for repo in (self.podverse, self.org_shared, self.gitops):
+            allowed = run_hook(
+                self.script,
+                {
+                    "command": "gh pr merge --merge 12",
+                    "cwd": str(repo),
+                    "transcript_path": str(self.transcript),
+                },
+            )
+            self.assertEqual(allowed["permission"], "allow", str(repo))
+
+    def test_skill_keeps_asking_for_production_and_force(self):
+        write_transcript(self.transcript, ["/abcpodversemetaboostalphadeploy"])
+        still_ask = [
+            "git push origin main",
+            "git push origin staging",
+            "git push --force origin develop",
+            "bash ./scripts/publish/sync-staging-to-main.sh",
+            "npm publish",
+            "gh pr merge --admin 12",
+            "git worktree remove ../foo",
+            "git push --no-verify origin fix/x",
+        ]
+        for command in still_ask:
+            asked = run_hook(
+                self.script,
+                {
+                    "command": command,
+                    "cwd": str(self.podverse),
+                    "transcript_path": str(self.transcript),
+                },
+            )
+            self.assertEqual(asked["permission"], "ask", command)
+
+    def test_later_unrelated_message_ends_the_exception(self):
+        write_transcript(
+            self.transcript,
+            ["/abcpodversemetaboostalphadeploy", "make the hook changes"],
+        )
+        asked = run_hook(
+            self.script,
+            {
+                "command": "git push origin develop",
+                "cwd": str(self.podverse),
+                "transcript_path": str(self.transcript),
+            },
+        )
+        self.assertEqual(asked["permission"], "ask")
+
+    def test_next_keeps_the_exception(self):
+        write_transcript(self.transcript, ["/abcpodversemetaboostalphadeploy", "next"])
+        allowed = run_hook(
+            self.script,
+            {
+                "command": "git push origin develop",
+                "cwd": str(self.podverse),
+                "transcript_path": str(self.transcript),
+            },
+        )
+        self.assertEqual(allowed["permission"], "allow")
+
+    def test_question_about_the_skill_still_asks(self):
+        write_transcript(
+            self.transcript,
+            ["Can abcpodversemetaboostalphadeploy skip the hook?"],
+        )
+        asked = run_hook(
+            self.script,
+            {
+                "command": "git push origin develop",
+                "cwd": str(self.podverse),
+                "transcript_path": str(self.transcript),
+            },
+        )
+        self.assertEqual(asked["permission"], "ask")
+
+    def test_missing_transcript_still_asks(self):
+        asked = run_hook(
+            self.script,
+            {"command": "git push origin develop", "cwd": str(self.podverse)},
+        )
+        self.assertEqual(asked["permission"], "ask")
+
+    def test_org_shared_develop_push_still_asks(self):
+        write_transcript(self.transcript, ["/abcpodversemetaboostalphadeploy"])
+        asked = run_hook(
+            self.script,
+            {
+                "command": "git push origin develop",
+                "cwd": str(self.org_shared),
+                "transcript_path": str(self.transcript),
+            },
+        )
+        self.assertEqual(asked["permission"], "ask")
+
+
+def make_origin_repo(path, repo_name, branch):
+    path.mkdir()
+    subprocess.check_call(["git", "init", "-q", "-b", branch], cwd=path)
+    subprocess.check_call(
+        ["git", "remote", "add", "origin", "git@github.com:podverse/%s.git" % repo_name],
+        cwd=path,
+    )
+    return path
+
+
+def write_transcript(path, queries):
+    lines = []
+    for query in queries:
+        text = "<user_query>\n%s\n</user_query>" % query
+        lines.append(
+            json.dumps(
+                {
+                    "role": "user",
+                    "message": {"content": [{"type": "text", "text": text}]},
+                }
+            )
+        )
+    path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+
 def run_hook(script, payload):
+    env = os.environ.copy()
+    env.pop("CURSOR_TRANSCRIPT_PATH", None)
     result = subprocess.run(
         [sys.executable, str(script)],
         input=json.dumps(payload),
         text=True,
         capture_output=True,
         check=False,
+        env=env,
     )
     if result.returncode != 0:
         raise AssertionError(result.stderr)

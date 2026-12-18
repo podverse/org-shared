@@ -103,12 +103,17 @@ small repos add no always-on file, so they add no copy. No `.cursorignore` chang
 
 Cursor: `beforeShellExecution` asks before a protected-branch push, a force push, a
 merge, a publish, or a tag. The script is `llm/hooks/shell_approval.py`. Each repo's
-`.cursor/hooks.json` points at it. The probe saw `sessionStart`, `beforeSubmitPrompt`, and
+`.cursor/hooks.json` points at it. When the conversation invoked
+`abcpodversemetaboostalphadeploy`, that script allows the skill's product `develop`
+push, `sync-develop-to-staging.sh`, and `gh pr merge` without `--admin`. Other asks
+stay, including `main`, force-push, and `sync-staging-to-main.sh`. A missing transcript
+keeps the ask. The probe saw `sessionStart`, `beforeSubmitPrompt`, and
 `beforeShellExecution` fire. OpenCode: the same commands are `permissions` rules set to
-`ask` in that repo's `opencode.json`. Patterns cannot see the current branch, so a bare
-`git push` while already on a protected branch stays with the git hook. The probe saw a
-later deny block a shell after an earlier allow. The git pre-push hook stays, because it
-runs when no agent is involved. The shared ref check is `llm/hooks/pre-push-protected.sh`.
+`ask` in that repo's `opencode.json`. Patterns cannot see the current branch or the
+skill, so a bare `git push` while already on a protected branch stays with the git hook,
+and OpenCode still asks during the alpha deploy skill. The probe saw a later deny block
+a shell after an earlier allow. The git pre-push hook stays, because it runs when no
+agent is involved. The shared ref check is `llm/hooks/pre-push-protected.sh`.
 
 ## Commands and planning
 
