@@ -11,7 +11,8 @@ It owns three things and nothing else:
   `podcast:metaBoost` tag on most content feeds) plus `manifest.json`, which lists every feed URL,
   podcast GUID, item GUID, directory id, and MetaBoost bucket id.
 - **One local server on port 4300.** It serves the feeds, artwork, a short silent audio file, and a
-  stand-in Podcast Index API at `/api/1.0`. Podverse needs no Podcast Index keys.
+  stand-in Podcast Index API at `/api/1.0`. Corpus jobs need no Podcast Index keys. Search uses
+  the public Podcast Index and needs real keys.
 - **A Makefile** that calls each repo's own make targets in order.
 
 Both products read the same manifest: Podverse parses the feeds through the stand-in directory, and
@@ -124,10 +125,11 @@ org-dev-env writes only `dev-env.env` in each home overrides directory
 (`~/.config/podverse/local-env-overrides/` and `~/.config/metaboost/local-env-overrides/`). Your
 other override files and any real keys in them are left alone.
 
-- **Podverse** (`ORG_DEV_ENV_DIRECTORY_URL`): the host API and workers use the stand-in directory,
-  empty Podcast Index keys get placeholders the stand-in ignores, outbound fetches may reach
-  loopback (`OUTBOUND_ALLOW_LOOPBACK`), and `http://localhost` MetaBoost tags are kept
-  (`PARSER_ALLOW_INSECURE_HTTP_METABOOST`).
+- **Podverse** (`ORG_DEV_ENV_DIRECTORY_URL`): the host API and workers use the stand-in directory
+  for corpus feed ids and catalog jobs. Search uses the public Podcast Index
+  (`PODCAST_INDEX_PUBLIC_BASE_URL`). Empty Podcast Index keys get placeholders the stand-in
+  ignores. Search needs real keys. Outbound fetches may reach loopback (`OUTBOUND_ALLOW_LOOPBACK`),
+  and `http://localhost` MetaBoost tags are kept (`PARSER_ALLOW_INSECURE_HTTP_METABOOST`).
 - **MetaBoost** (`API_RSS_ALLOW_LOOPBACK`): the host API may fetch RSS from loopback so corpus feeds
   verify and sync.
 
@@ -136,10 +138,11 @@ and private network ranges stay blocked.
 
 ## Swapping the directory
 
-Podverse reaches a directory only through `PODCAST_INDEX_BASE_URL`, which is the stand-in while
-linked. The stand-in answers the Podcast Index endpoints Podverse calls (`/podcasts/*`,
-`/episodes/*`, `/recent/data`, `/search/*`) from the manifest, in `src/server/directory.mjs`.
-Another directory would be another handler there behind the same URL.
+While linked, corpus lookups use `PODCAST_INDEX_BASE_URL`, which is the stand-in. Search and
+live feed ids use `PODCAST_INDEX_PUBLIC_BASE_URL`. The stand-in answers the Podcast Index
+endpoints Podverse calls (`/podcasts/*`, `/episodes/*`, `/recent/data`, `/search/*`) from the
+manifest, in `src/server/directory.mjs`. Another directory would be another handler there
+behind the same URL.
 
 Directory ids start at 2,000,000,001, below the range Podverse reserves for its own mocks.
 
