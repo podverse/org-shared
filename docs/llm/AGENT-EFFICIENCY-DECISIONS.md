@@ -1582,3 +1582,21 @@ in the workspace the operator uses.
   table with fixed columns lets a later change compare against both earlier rows.
 - Evidence: the "Recording a change" and "History" sections of that file.
 
+## After plan 14
+
+### Higher-end model is Gemini 4 Neon
+
+- Who: operator
+- Decision: keep Cursor Grok 4.7 as the default. Use Gemini 4 Neon wherever guidance
+  previously sent work to Opus 5.5. COPY-PASTA name is Gemini 4 Neon. Cursor id is
+  `gemini-4-neon`. Reasoning stays high, extra high only for billing, concurrency, or
+  safety-critical design. Fast stays off. This entry overturns the Opus 5.5 half of
+  "Model default is Cursor Grok 4.7 at medium".
+- Alternative: keep Opus 5.5, or move the higher-end slot to another model.
+- Why: leave Anthropic models without raising list price. Gemini 4 Neon is the higher-end
+  replacement.
+- Evidence: `node agent-tools/plan-runner/run-plan-set.mjs --models` lists `gemini-4-neon`
+  as Gemini Neon, with `reasoning_effort` and no Fast parameter.
+  `agent-tools/plan-runner/models.json` pins that id. Issue
+  [#62](https://github.com/podverse/org-shared/issues/62).
+

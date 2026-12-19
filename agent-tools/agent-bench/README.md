@@ -15,7 +15,7 @@ The default suite is sized for a small budget: Cursor Grok 4.7 only, about a doz
 - **Heavy tasks** (`02`, `04`, `07`): run only when named with `--tasks`.
 
 Token counts for the same guidance are the same on every model, so a Grok-only suite still shows
-what a guidance change saves on Opus. It does not show Opus pass rates.
+what a guidance change saves on Gemini 4 Neon. It does not show Gemini 4 Neon pass rates.
 
 Each run gets a throwaway clone of the repos it needs, under the system temp directory. The
 clones borrow objects from your local checkouts, so they cost seconds and little disk. Their

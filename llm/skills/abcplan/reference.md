@@ -202,7 +202,7 @@ an unticked checkbox line with a bold `NN — Plan <area>` title, a
 - One sentence on where to start in the code.
 
 Choose each step's model by how much design the **planning** needs, using the
-**copy-pasta-recommend-model** table: Opus 5.5 when the area leaves architecture or behavior open
+**copy-pasta-recommend-model** table: Gemini 4 Neon when the area leaves architecture or behavior open
 or spans surfaces; Cursor Grok 4.7 when the area follows an existing pattern. Do not tick any
 checkbox.
 

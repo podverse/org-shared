@@ -10,16 +10,15 @@
     "planRunner": { "model": "Cursor Grok 4.7", "reasoning": "high" },
     "opencode": "opencode/grok-4.7"
   },
-  "opus-5.5-high": {
+  "gemini-4-neon-high": {
     "optIn": true,
     "cursor": {
-      "id": "claude-opus-5-5",
+      "id": "gemini-4-neon",
       "params": [
-        { "id": "effort", "value": "high" },
-        { "id": "fast", "value": "false" }
+        { "id": "reasoning_effort", "value": "high" }
       ]
     },
-    "planRunner": { "model": "Opus 5.5", "reasoning": "high" },
-    "opencode": "opencode/claude-opus-5-5"
+    "planRunner": { "model": "Gemini 4 Neon", "reasoning": "high" },
+    "opencode": "opencode/gemini-4-neon"
   }
 }

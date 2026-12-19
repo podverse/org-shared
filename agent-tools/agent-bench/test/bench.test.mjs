@@ -64,17 +64,17 @@ test('usage CSV rows join to the run whose window and model match', () => {
   const csv = [
     'Date,User,Kind,Model,Max Mode,Input (w/ Cache Write),Input (w/o Cache Write),Cache Read,Output Tokens,Total Tokens,Cost',
     '"2026-12-12T08:00:30Z",someone,Included,grok-4.7,No,0,1000,5000,100,6100,$0.05',
-    '"2026-12-12T08:01:00Z",someone,Included,claude-opus-5-5,No,0,2000,0,50,2050,"$1,000.10"',
-    '"2026-12-12T08:30:00Z",someone,Included,claude-opus-5-5,No,0,10,0,1,11,$0.01',
+    '"2026-12-12T08:01:00Z",someone,Included,gemini-4-neon,No,0,2000,0,50,2050,"$1,000.10"',
+    '"2026-12-12T08:30:00Z",someone,Included,gemini-4-neon,No,0,10,0,1,11,$0.01',
   ].join('\n');
   assert.equal(parseCsv(csv)[2][10], '$1,000.10');
   const rows = usageRows(csv);
   assert.equal(rows[1].costUsd, 1000.1);
-  assert.equal(modelFamily('claude-opus-5-5'), 'opus');
+  assert.equal(modelFamily('gemini-4-neon'), 'neon');
   const runs = [
     { runId: 'g', modelId: 'grok-4.7', startedAt: '2026-12-12T08:00:00Z', endedAt: '2026-12-12T08:00:40Z' },
-    { runId: 'o', modelId: 'claude-opus-5-5', startedAt: '2026-12-12T08:00:45Z', endedAt: '2026-12-12T08:01:30Z' },
-    { runId: 'late', modelId: 'claude-opus-5-5', startedAt: '2026-12-12T08:40:00Z', endedAt: '2026-12-12T08:41:00Z' },
+    { runId: 'o', modelId: 'gemini-4-neon', startedAt: '2026-12-12T08:00:45Z', endedAt: '2026-12-12T08:01:30Z' },
+    { runId: 'late', modelId: 'gemini-4-neon', startedAt: '2026-12-12T08:40:00Z', endedAt: '2026-12-12T08:41:00Z' },
   ];
   const { matched, stray } = joinRuns(runs, rows);
   assert.equal(matched.get('g').tokens, 6100);

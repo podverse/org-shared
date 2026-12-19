@@ -69,7 +69,7 @@ export default {
     writeFileSync(path.join(setDir, '01-type-param.md'), PLAN);
     writeFileSync(
       path.join(setDir, 'COPY-PASTA.md'),
-      copyPasta(model?.planRunner ?? { model: 'Opus 5.5', reasoning: 'high' }),
+      copyPasta(model?.planRunner ?? { model: 'Gemini 4 Neon', reasoning: 'high' }),
     );
   },
 
