@@ -163,7 +163,10 @@ before creating the job. A file missing from `linear_migration_history` is pendi
 `<pinned-tag>..origin/develop` does not add it. Create the matching migrate job once, wait
 for it, and read the log for an `APPLY` line for each pending filename. `Migrations: none`
 means skip the job. `unconfirmed` means stop. Then the public apps synced and Healthy, then
-the four smoke curls.
+the four smoke curls. Do not wait for `podverse-alpha-cron` to become Healthy, and do not
+poll until a later CronJob fires. A job that already ran on the new tag and failed is a stop.
+Name each CronJob whose last run failed on the previous tag and whose next schedule is later.
+Leave those runs to the schedule.
 
 A timeout, a failed job, or a pod stuck in `Init:` is a stop. Read the log the skill names.
 Do not create the job again. One web or management-web restart from the sidecar race is
@@ -180,5 +183,6 @@ Public hosts, after both public waits return:
 
 When the run finishes, say whether alpha is serving the new tag or why it stopped. Include the
 tag, the GitOps commit, the `APPLY` lines for each pending migration, smoke status codes when
-they ran, and the log path. A reply that stops at the pin while migrations are pending is not
-finished. Mention mobile only to say this command did not build it.
+they ran, and the log path. Name each leftover CronJob whose last run failed on the previous
+tag and whose next schedule is later. A reply that stops at the pin while migrations are
+pending is not finished. Mention mobile only to say this command did not build it.
