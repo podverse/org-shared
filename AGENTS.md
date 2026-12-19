@@ -24,9 +24,9 @@ the message says abcplan. abcwtpr uses a worktree only when named.
 
 These need an explicit word. Ask and stop when it is missing. `abcdeploysteps` and
 `abcdeployrun`: `podverse` or `metaboost`, then `alpha`, `beta`, or `production`.
-`abcreleasenotes`: `podverse` or `metaboost`. `abcworktreesclean`: the GitHub org or
-username. `abcplan` and `abctestall`: the checkout that has the work. Ask when more than
-one fits.
+`abcreleasenotes`: `podverse` or `metaboost`. `abcparityreview`: the repo word. Today that
+word is `podverse`. `abcworktreesclean`: the GitHub org or username. `abcplan` and
+`abctestall`: the checkout that has the work. Ask when more than one fits.
 
 ## Nix
 

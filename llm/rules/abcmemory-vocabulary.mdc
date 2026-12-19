@@ -19,6 +19,7 @@ These commands need an explicit word. Do not guess. Ask and stop when it is miss
 - `abcdeploysteps` and `abcdeployrun`: the repo word `podverse` or `metaboost`, then the
   environment `alpha`, `beta`, or `production`.
 - `abcreleasenotes`: the repo word `podverse` or `metaboost`.
+- `abcparityreview`: the repo word. Today that word is `podverse`.
 - `abcworktreesclean`: the GitHub organization or username.
 
 `abcplan` and `abctestall` use the checkout that has the work. Ask when more than one checkout
