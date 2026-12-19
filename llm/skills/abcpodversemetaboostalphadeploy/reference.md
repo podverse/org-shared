@@ -285,8 +285,19 @@ One web or management-web restart from the sidecar race is expected. More than o
 Manual `argocd app sync` only when an application is stuck, one app at a time, in the wave
 order that skill lists.
 
-The deploy is confirmed only when the apps are synced to the pin commit and Healthy, each
-pending migration logged an `APPLY` line, and the smoke curls returned success.
+The deploy is confirmed when `db` and `ops` are synced to the pin commit and Healthy, each
+pending migration logged an `APPLY` line, the public apps are synced to the pin commit and
+Healthy, and the smoke curls returned success.
+
+Do not wait for `podverse-alpha-cron` to become Healthy. That app stays Degraded while any
+CronJob's last run failed, including a last run on the previous tag whose next schedule is
+hours or a day later. Do not poll until a later CronJob fires, and do not add a wait that
+returns only when every CronJob has succeeded on the new tag.
+
+After the new tag is live, read CronJobs whose last run is after the pin. A job that already
+ran on the new tag and failed is a stop. Read the log. Name each CronJob whose last run
+failed on the previous tag and whose next schedule is later. Leave those runs to the
+schedule.
 
 ## When a pipeline fails
 
@@ -311,7 +322,8 @@ Do not skip a test, disable a check, or empty the scratchpad without writing the
 
 For each product, say one of: alpha is serving the new tag, the product was skipped because
 nothing shipped, or why it stopped. Include the tag, the GitOps commit, migration `APPLY`
-lines when they ran, smoke status codes, and the log path. Name mobile only to say this
-command did not build it. Name a partytime staging publish when one happened, and say partytime
-`main` was not merged. A reply that stops at the pin while migrations are pending is not
-finished.
+lines when they ran, smoke status codes, and the log path. Name each leftover CronJob whose
+last run failed on the previous tag and whose next schedule is later. Name mobile only to say
+this command did not build it. Name a partytime staging publish when one happened, and say
+partytime `main` was not merged. A reply that stops at the pin while migrations are pending is
+not finished.

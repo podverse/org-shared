@@ -663,8 +663,13 @@ kubectl logs -n podverse-alpha <new-pod> -c <waiting-init-container> --tail=15
 
 A cron pod in `wait-app-migrations` or `wait-management-migrations` is the same wait as the
 API: it holds until the matching migrate Job finishes, or until its deadline fails the Job.
-An API or web pod parked in `Init:` for more than a few minutes is still a blocker. A cron
-Job that has already failed is a separate report.
+An API or web pod parked in `Init:` for more than a few minutes is still a blocker.
+
+Do not wait for `podverse-alpha-cron` to become Healthy, and do not add a wait that returns
+only when every CronJob has succeeded on the new tag. Confirmation is `db`, `ops`, the public
+apps, migrations, and smoke. After the new tag is live, a job that already ran on that tag
+and failed is a stop. Read the log. A CronJob whose last run failed on the previous tag, and
+whose next schedule is later, is named in the reply and left to that schedule.
 
 One web or management-web restart is expected right now. The `web` container can start before
 its `runtime-config` sidecar listens on 3001. The log then shows `An error occurred while loading
