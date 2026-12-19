@@ -81,8 +81,8 @@ export function usageRows(text) {
     .filter((r) => Number.isFinite(r.time));
 }
 
-/** grok-4.7 -> grok, claude-opus-5-5 -> opus: enough to tell the two benchmark models apart. */
-export const modelFamily = (id) => (/grok/i.test(id) ? 'grok' : /opus/i.test(id) ? 'opus' : String(id).toLowerCase());
+/** grok-4.7 -> grok, gemini-4-neon -> neon: enough to tell the two benchmark models apart. */
+export const modelFamily = (id) => (/grok/i.test(id) ? 'grok' : /neon/i.test(id) ? 'neon' : String(id).toLowerCase());
 
 /**
  * Assigns each CSV row to the run whose [start - before, end + after] window holds it and whose

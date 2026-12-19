@@ -28,5 +28,5 @@
       { "id": "fast", "value": "false" }
     ]
   },
-  "Opus 5.5": { "id": "claude-opus-5-5" }
+  "Gemini 4 Neon": { "id": "gemini-4-neon" }
 }

@@ -42,25 +42,26 @@ node ../org-shared/agent-tools/plan-runner/run-plan-set.mjs add-by-rss-cross-dev
 `[x]` is ticked. `[~]` means the plan file is already in `completed/`; the runner ticks it and
 skips it. `[ ]` will run. A note in brackets means the reasoning level could not be set.
 
-The runner matches the COPY-PASTA model name ("Opus 5.5", "Cursor Grok 4.7") against your model
+The runner matches the COPY-PASTA model name ("Gemini 4 Neon", "Cursor Grok 4.7") against your model
 catalog. When it picks the wrong id, pin it in `models.json` in this directory and commit it,
 so every computer uses the same picks. Keys are the model name or `"<model> · <reasoning>"`; copy ids and
 values from `--models`.
 
 The committed `models.json` pins both eligible models. Cursor Grok 4.7 has one entry per
 reasoning level (low, medium, high, extra high), each with `fast=false`, so the COPY-PASTA line
-picks the level and Fast stays off. Opus 5.5 pins only the id, so its reasoning still comes from
-the COPY-PASTA line.
+picks the level and Fast stays off. Gemini 4 Neon pins only the id, so its reasoning still comes from
+the COPY-PASTA line. That model has no Fast parameter.
 
 **Fast is always off.** A model's default variant can have Fast on, so the runner sends
 `fast=false` for every model that offers it. A pin with `params` replaces that selection
 entirely, so every pin with `params` must list `fast=false` itself. Check with `--dry-run`:
-every step's model should read `fast=false`. The shape of an entry:
+every Grok step's model should read `fast=false`. Gemini 4 Neon steps show `reasoning_effort`
+and no Fast field. The shape of an entry:
 
 ```json
 {
-  "Opus 5.5": { "id": "REPLACE_WITH_ID_FROM_MODELS" },
-  "Opus 5.5 · high": {
+  "Gemini 4 Neon": { "id": "REPLACE_WITH_ID_FROM_MODELS" },
+  "Gemini 4 Neon · high": {
     "id": "REPLACE_WITH_ID_FROM_MODELS",
     "params": [{ "id": "REPLACE_WITH_PARAM_ID", "value": "high" }]
   }
@@ -77,7 +78,7 @@ What happens:
 
 - Prompts run in COPY-PASTA order, one at a time, each in a new local agent with the repo's rules,
   skills, and `AGENTS.md` loaded. A prompt with no model line uses Cursor Grok 4.7 at medium
-  reasoning. Write **low** for a mechanical edit, **high** for judgment, and Opus 5.5 only
+  reasoning. Write **low** for a mechanical edit, **high** for judgment, and Gemini 4 Neon only
   when that prompt needs it.
 - Each agent ends with `RUNNER-STATUS: DONE` or `RUNNER-STATUS: BLOCKED — reason`. On DONE the
   runner ticks the checkbox and starts the next prompt.

@@ -133,7 +133,7 @@ subagent. It does not run an ordered plan file, checkbox state, or resume of a b
 agent.
 
 A prompt with no model line runs as Cursor Grok 4.7 at medium reasoning. Authors still
-write the line: low for a mechanical edit, high for judgment, Opus 5.5 only when that
+write the line: low for a mechanical edit, high for judgment, Gemini 4 Neon only when that
 prompt needs it. Fast stays off.
 
 ## Where to start OpenCode
