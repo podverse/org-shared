@@ -48,6 +48,18 @@ feature branch: `develop` when the repository has that branch, and `main` otherw
 `podverse/podverse` has two lockfiles. Sweep the root `package.json` and
 `apps/mobile/package.json`. One pull request covers both when either changes.
 
+## History
+
+Read `docs/NPM-OVERRIDE-HISTORY.md` in the `org-shared` repository before judging any
+override. Consumers see it at `org-shared/docs/NPM-OVERRIDE-HISTORY.md`. It records removed
+pins, reverted removals, and manual checks that have not run yet. Do not remove a pin whose
+history says its removal failed or whose cover check is still open.
+
+Update that file in the same command for every override you remove, keep after a trial, or
+restore. Record the repository, dependency chain, advisory or failure, what was verified,
+what manual check is still open, and the condition to revisit. Keep old entries after a pin
+is gone.
+
 ## What counts
 
 In scope:
@@ -71,8 +83,9 @@ When you cannot tell why an override exists, leave it and list it under Unsure.
 
 For each in-scope override, read the current pin, the lockfile, and why it was added.
 Use the repository docs that record the pin. In Podverse that includes
-`docs/development/security/NPM-AUDIT-ALLOWLIST.md`. Use `git log -p` on the manifest
-when the docs are silent. Then:
+`docs/development/security/NPM-AUDIT-ALLOWLIST.md`; in MetaBoost
+`docs/development/NPM-AUDIT-ALLOWLIST.md`. Use `git log -p` on the manifest when the docs
+are silent. Then:
 
 1. Record the baseline: `npm ls <package> --all`, the nested copies the override names,
    and the audit result that repository already uses.
@@ -127,8 +140,11 @@ why.
 ## Change
 
 In a repository that has a safe removal, edit the manifests, refresh the lockfile, and
-update the docs that record why the pin existed. Drop a removed pin from that doc. Leave
-unrelated dirty files where they are.
+update the docs that record why the pin existed. Drop a removed pin from that doc and keep
+its past decision in `docs/NPM-OVERRIDE-HISTORY.md` in `org-shared`. Leave unrelated dirty
+files where they are.
+
+When a manual check named in the history has not run, keep the override until it passes.
 
 A Podverse dependency-only removal does not need a new GitHub issue. When supporting
 code changes alter behavior, follow that repository's issue rule before the first
@@ -151,10 +167,16 @@ safe removal:
 One pull request per repository. Put every safe removal for that repository on that
 pull request. Skip a repository with nothing safe to remove.
 
+When `docs/NPM-OVERRIDE-HISTORY.md` changes, open a separate pull request into
+`org-shared` `main` on a `docs/<slug>` branch, even when no other org-shared file changes.
+In any consumer pull request opened by this command, update its `org-shared` pointer to
+that history commit.
+
 Do not commit on the trunk. Do not merge. Do not force-push. Do not comment `/test`.
 
 ## Reply
 
 For each repository: the pull request URL, or that there was nothing safe to remove.
 List the overrides that pull request drops. Then list in-scope overrides you kept, with
-one line on why. Then list any Unsure override, with what you could not confirm.
+one line on why. Then list any Unsure override, with what you could not confirm. Include
+the `org-shared` history pull request URL when one was opened.
