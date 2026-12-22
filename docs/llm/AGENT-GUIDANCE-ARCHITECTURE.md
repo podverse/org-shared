@@ -105,8 +105,9 @@ Cursor: `beforeShellExecution` asks before a protected-branch push, a force push
 merge, a publish, or a tag. The script is `llm/hooks/shell_approval.py`. Each repo's
 `.cursor/hooks.json` points at it. When the conversation invoked
 `abcpodversemetaboostalphadeploy`, that script allows the skill's product `develop`
-push, `sync-develop-to-staging.sh`, and `gh pr merge` without `--admin`. Other asks
-stay, including `main`, force-push, and `sync-staging-to-main.sh`. A missing transcript
+push, `sync-develop-to-staging.sh`, and `gh pr merge` without `--admin`. That merge
+allow includes the partytime release pull request into `main`. Other asks stay,
+including a `main` push, force-push, and `sync-staging-to-main.sh`. A missing transcript
 keeps the ask. The probe saw `sessionStart`, `beforeSubmitPrompt`, and
 `beforeShellExecution` fire. OpenCode: the same commands are `permissions` rules set to
 `ask` in that repo's `opencode.json`. Patterns cannot see the current branch or the

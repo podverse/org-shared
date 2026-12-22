@@ -14,13 +14,18 @@ to skip, and when to stop.
 Alpha only. These are out of this command even when a pipeline is failing:
 
 - Product `main`, `sync-staging-to-main.sh`, a `:latest` tag, or `bump-version.sh`
-- Partytime `main`, and `scripts/publish/open-release-pr.sh`
 - A production GitOps overlay, EAS, TestFlight, Play, or a mobile store build
 - `make alpha_*` (local Docker, not the live cluster)
+- A partytime `staging` prerelease, a partytime `main` push, and `npm publish`
 
 org-shared `main` is allowed when a shipping product needs an unpublished `@podverse/org-*`
-package. Those packages are shared libraries, not a customer-facing release. Partytime stops
-at `develop`, which publishes the npm `staging` dist-tag.
+package. Those packages are shared libraries, not a customer-facing release.
+
+Partytime has no alpha track. Podverse consumes the npm `latest` dist-tag. When Podverse will
+continue and partytime `origin/develop` has `src/`, `package.json`, or `package-lock.json`
+changes since the newest stable `vX.Y.Z` tag, this command publishes that stable version.
+That partytime `latest` publish is the only production publish this command may do. It lands
+by merging the release pull request into partytime `main`. Do not push partytime `main`.
 
 Mobile changes are named in the log. This command does not build or submit them.
 
@@ -42,8 +47,9 @@ The agent runs the commands. Do not hand a step that is allowed and succeeding t
 as a paste. A stop names the blocker and the one human step.
 
 Cursor's shell hook allows this command's product `develop` push, `sync-develop-to-staging.sh`,
-and `gh pr merge` without `--admin`. It still asks for every other risky command, including
-`main`, force-push, and `sync-staging-to-main.sh`. A missing transcript keeps the ask. OpenCode
+and `gh pr merge` without `--admin`. That merge allow includes the partytime release pull
+request into `main`. It still asks for every other risky command, including a `main` push,
+force-push, and `sync-staging-to-main.sh`. A missing transcript keeps the ask. OpenCode
 still asks. Beta and production stay out of this command.
 
 ## Log
@@ -53,7 +59,8 @@ phase: what ran, the SHA or tag, and the result. No secrets and no decrypted env
 
 On a later run, read the newest log and the git and Actions state. Continue the unfinished
 phase. Do not start a second publish for a SHA that already has a staging tag or an in-progress
-`publish-staging.yml` run.
+`publish-staging.yml` run. Do not start a second partytime stable publish for a SHA that
+already has a stable tag or an in-progress `publish.yml` run on partytime `main`.
 
 ## Stop before any write
 
@@ -83,10 +90,15 @@ Stop that product before any write when:
   `metaboost-alpha`). Do not switch context.
 - GitOps `main` cannot accept the pin pull request (no push permission, or a review this token
   cannot satisfy). Check before publishing images.
-- Podverse imports a partytime export the locked version lacks, and the current range would
-  not accept a `staging` prerelease. Do not merge partytime `main`. Do not point `develop` at
-  a prerelease. Say that alpha needs either a range that already accepts the staging version,
-  or a stable partytime publish this command will not do.
+- Partytime `develop` is dirty, or local partytime `develop` has diverged from
+  `origin/develop`. This stops Podverse.
+- Partytime `origin/develop` has unpublished package changes, and
+  `release-notes/<computed stable version>.md` cannot be written from the commits since the
+  last stable tag. Do not invent a note. A notes file for a different version is not that
+  publish.
+- The partytime stable version this command would publish, or npm `latest` when that is
+  already ahead of the lock, is outside the range Podverse declares. Do not widen the range.
+  Do not point Podverse `develop` at a prerelease.
 - org-shared needs a new package whose trusted publisher is not registered. Do not merge that
   pull request.
 - An org-shared pull request that would have to merge is not limited to `packages/` and the
@@ -94,14 +106,16 @@ Stop that product before any write when:
 
 A docs-only, test-only, or `.cursor/`-only diff is nothing to ship. Skip that product. Say the
 cluster is already on the pinned tag. Do not publish org-shared or partytime for a product
-that is skipped.
+that is skipped. Unpublished partytime package changes, or npm `latest` ahead of the Podverse
+lock, keep Podverse in this run.
 
 ## Order
 
 1. Preflight, as above. Write the blocker list before any push.
 2. org-shared publish, only for a product that will continue and that needs it.
-3. Partytime `develop` publish, only when Podverse will continue and the range already accepts
-   the staging version.
+3. Partytime stable publish, only when Podverse will continue and partytime `develop` has
+   unpublished package changes. Then bump the Podverse locks when npm `latest` is ahead of
+   the lock and the range accepts it.
 4. Podverse, when it is clear and has server changes: notes, vulnerability fix, local lint,
    `develop` fast-forward, staging sync, GitOps pin, cluster confirm.
 5. MetaBoost, the same way, when it is clear and has server changes.
@@ -114,7 +128,8 @@ clear MetaBoost deploy.
 Last server deploy is the immutable tag pinned in GitOps, not floating `:staging`. Use **What
 changed** in `abcdeploysteps` for that product. Server paths are apps other than mobile,
 packages, Dockerfiles, and `infra/k8s/base/`. When those paths did not change, skip the
-product. MetaBoost has no mobile lane.
+product, unless Podverse still needs a partytime stable publish or a partytime lock bump.
+MetaBoost has no mobile lane. A pending partytime lock bump is a Podverse server change.
 
 ## Release notes
 
@@ -135,7 +150,9 @@ Do not leave the scratchpad occupied. The staging sync refuses while it is.
 ## Owned packages
 
 Run **Owned packages** in `abcdeploysteps` during preflight. A lock that is only behind npm,
-with no missing export, does not publish anything and does not stop the product.
+with no missing export, does not publish anything and does not stop the product. Partytime
+still bumps the Podverse locks when npm `latest` is ahead and the range accepts it, as
+**partytime** below.
 
 ### org-shared
 
@@ -153,12 +170,45 @@ yet have, and that export is on `origin/main` or on one open pull request into `
 
 ### partytime
 
-MetaBoost does not depend on it. For Podverse, merge into partytime `develop` only when the
-locked range already accepts the staging version that will contain the missing export. That
-merge publishes `X.Y.Z-staging.N` on the npm `staging` dist-tag. Wait for that publish. Then
-update the Podverse lock on `develop` the same way as org-shared.
+MetaBoost does not depend on it. Partytime publishes from `develop` as a staging prerelease
+and from `main` as `latest`. Alpha uses `latest` only. Follow **standalone-package-release**
+and partytime `scripts/publish/README.md`.
 
-Do not merge partytime `main`.
+Publish the stable version when Podverse will continue and `git diff --name-only` from the
+newest stable `vX.Y.Z` tag to partytime `origin/develop` includes `src/`, `package.json`, or
+`package-lock.json`. Compute the version with
+`node scripts/publish/plan-release.mjs --channel latest`. Leave `version` unchanged for a
+patch. A notes file for a different version is not that publish.
+
+Do not merge an open partytime pull request unless Podverse `origin/develop` imports an
+export the locked version lacks and that export is only on that pull request. Do not publish
+`staging` for alpha. A merge into partytime `develop` still publishes `staging` on its own.
+This command does not wait for that prerelease and does not point Podverse at it.
+
+When a stable publish is due:
+
+1. Fast-forward the partytime checkout to `origin/develop`. When `origin/main` is not an
+   ancestor of `origin/develop`, merge `origin/main` into a branch from `origin/develop`,
+   open a pull request into `develop`, and `gh pr merge --merge` when checks are green.
+   Then fast-forward `develop` again.
+2. When `release-notes/<computed version>.md` is missing or empty, write it from the commits
+   since the last stable tag. Breaking changes, then added, changed, and fixed. Leave out
+   refactors, tests, and tooling. Never describe a change the commits do not show. Land that
+   file on a branch, open a pull request into partytime `develop`, and merge it when checks
+   are green. A notes-only merge does not publish a prerelease. Partytime's pre-push hook
+   refuses a `develop` push. Do not push partytime `develop`.
+3. From a clean partytime `develop` that matches `origin/develop`, run
+   `./scripts/publish/open-release-pr.sh`. Merge that pull request with `gh pr merge --merge`
+   when checks are green. Do not use `--admin`. Do not push `main`.
+4. Wait for `.github/workflows/publish.yml` on `main`. Confirm npm `latest` is the computed
+   version. When that workflow failed, read the log and use **When a pipeline fails**. Do
+   not run `npm publish`.
+
+When npm `latest` is ahead of the version locked in Podverse `package-lock.json` or
+`apps/mobile/package-lock.json`, and the declared range accepts `latest`, update both locks
+so they resolve that version. Land the bump on a pull request into Podverse `develop` and
+merge it when checks are green. Do not bump unrelated dependencies. A `file:` link is not a
+release. After that bump, Podverse has a server change to ship.
 
 ### metaboost-signing
 
@@ -324,6 +374,6 @@ For each product, say one of: alpha is serving the new tag, the product was skip
 nothing shipped, or why it stopped. Include the tag, the GitOps commit, migration `APPLY`
 lines when they ran, smoke status codes, and the log path. Name each leftover CronJob whose
 last run failed on the previous tag and whose next schedule is later. Name mobile only to say
-this command did not build it. Name a partytime staging publish when one happened, and say
-partytime `main` was not merged. A reply that stops at the pin while migrations are pending is
-not finished.
+this command did not build it. Name a partytime stable publish when one happened, including
+the version, and name the Podverse lock bump when one happened. A reply that stops at the pin
+while migrations are pending is not finished.
