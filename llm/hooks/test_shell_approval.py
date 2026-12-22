@@ -290,6 +290,74 @@ class AlphaDeployAllowTest(unittest.TestCase):
         self.assertEqual(asked["permission"], "ask")
 
 
+class FixAndMergeAllowTest(unittest.TestCase):
+    def setUp(self):
+        self.script = Path(__file__).resolve().parent / "shell_approval.py"
+        self.tmpdir = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmpdir.cleanup)
+        self.root = Path(self.tmpdir.name)
+        self.podverse = make_origin_repo(self.root / "podverse", "podverse", "develop")
+        self.org_shared = make_origin_repo(self.root / "org-shared", "org-shared", "main")
+        self.legacy = make_origin_repo(self.root / "podverse-api", "podverse-api", "master")
+        self.transcript = self.root / "transcript.jsonl"
+
+    def test_skill_allows_merge_including_admin(self):
+        write_transcript(
+            self.transcript,
+            ["abcfixandmerge https://github.com/podverse/podverse/pull/12"],
+        )
+        for repo in (self.podverse, self.org_shared):
+            for command in ("gh pr merge --merge 12", "gh pr merge --merge --admin 12"):
+                allowed = run_hook(
+                    self.script,
+                    {
+                        "command": command,
+                        "cwd": str(repo),
+                        "transcript_path": str(self.transcript),
+                    },
+                )
+                self.assertEqual(allowed["permission"], "allow", "%s %s" % (repo, command))
+
+    def test_skill_keeps_asking_for_push_and_legacy_merge(self):
+        write_transcript(
+            self.transcript,
+            ["/abcfixandmerge https://github.com/podverse/podverse/pull/12"],
+        )
+        asked_push = run_hook(
+            self.script,
+            {
+                "command": "git push origin develop",
+                "cwd": str(self.podverse),
+                "transcript_path": str(self.transcript),
+            },
+        )
+        self.assertEqual(asked_push["permission"], "ask")
+        asked_legacy = run_hook(
+            self.script,
+            {
+                "command": "gh pr merge --merge 12",
+                "cwd": str(self.legacy),
+                "transcript_path": str(self.transcript),
+            },
+        )
+        self.assertEqual(asked_legacy["permission"], "ask")
+
+    def test_question_about_the_skill_still_asks(self):
+        write_transcript(
+            self.transcript,
+            ["Can abcfixandmerge skip the hook?"],
+        )
+        asked = run_hook(
+            self.script,
+            {
+                "command": "gh pr merge --merge 12",
+                "cwd": str(self.podverse),
+                "transcript_path": str(self.transcript),
+            },
+        )
+        self.assertEqual(asked["permission"], "ask")
+
+
 def make_origin_repo(path, repo_name, branch):
     path.mkdir()
     subprocess.check_call(["git", "init", "-q", "-b", branch], cwd=path)
