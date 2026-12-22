@@ -167,6 +167,7 @@ class AlphaDeployAllowTest(unittest.TestCase):
         self.root = Path(self.tmpdir.name)
         self.podverse = make_origin_repo(self.root / "podverse", "podverse", "develop")
         self.org_shared = make_origin_repo(self.root / "org-shared", "org-shared", "main")
+        self.partytime = make_origin_repo(self.root / "partytime", "partytime", "develop")
         self.gitops = make_origin_repo(self.root / "k.podcastdj.com", "k.podcastdj.com", "main")
         self.transcript = self.root / "transcript.jsonl"
 
@@ -193,7 +194,7 @@ class AlphaDeployAllowTest(unittest.TestCase):
 
     def test_skill_allows_merge_in_deploy_repos(self):
         write_transcript(self.transcript, ["abcpodversemetaboostalphadeploy"])
-        for repo in (self.podverse, self.org_shared, self.gitops):
+        for repo in (self.podverse, self.org_shared, self.partytime, self.gitops):
             allowed = run_hook(
                 self.script,
                 {
