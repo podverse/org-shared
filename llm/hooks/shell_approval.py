@@ -8,8 +8,10 @@ that is not JSON is allowed, so a harness change does not stop every command.
 
 When the current conversation invoked abcpodversemetaboostalphadeploy, Cursor
 allows that skill's alpha writes: a product develop fast-forward, the staging
-sync script, and a pull request merge without --admin. Every other ask stays.
-A missing transcript keeps the ask. OpenCode cannot see the skill.
+sync script, and a pull request merge without --admin. When the current
+conversation invoked abcfixandmerge, Cursor allows that skill's pull request
+merge, including --admin. Every other ask stays. A missing transcript keeps
+the ask. OpenCode cannot see the skill.
 
 OpenCode cannot run this script. opencode_config() is the same policy as
 permission patterns. Patterns cannot see the current git branch.
@@ -30,6 +32,7 @@ SYNC_SCRIPT = re.compile(r"^sync-.+-to-.+\.sh$")
 USER_QUERY = re.compile(r"<user_query>\s*(.*?)\s*</user_query>", re.DOTALL)
 
 ALPHA_DEPLOY_SKILL = "abcpodversemetaboostalphadeploy"
+FIX_AND_MERGE_SKILL = "abcfixandmerge"
 ALPHA_DEPLOY_CONTINUATIONS = frozenset({"next", "r"})
 ALPHA_DEPLOY_PRODUCT_REPOS = frozenset({"podverse", "metaboost"})
 ALPHA_DEPLOY_MERGE_REPOS = frozenset(
@@ -39,6 +42,21 @@ ALPHA_DEPLOY_MERGE_REPOS = frozenset(
         "org-shared",
         "partytime",
         "k.podcastdj.com",
+        "metaboost.cc",
+    }
+)
+FIX_AND_MERGE_REPOS = frozenset(
+    {
+        "podverse",
+        "org-shared",
+        "partytime",
+        "k.podcastdj.com",
+        "renovate-config",
+        "agent-tools",
+        "pv-nixos-flake",
+        "podverse-feed-examples",
+        "metaboost",
+        "metaboost-registry",
         "metaboost.cc",
     }
 )
@@ -805,9 +823,9 @@ def develop_push_allowed(argv, branch):
     return saw_develop
 
 
-def merge_allowed(argv):
+def merge_allowed(argv, allow_admin=False):
     tokens = argv[1:]
-    if "--admin" in tokens:
+    if "--admin" in tokens and not allow_admin:
         return False
     for index in range(len(tokens) - 1):
         if tokens[index] == "pr" and tokens[index + 1] == "merge":
@@ -865,27 +883,31 @@ def user_query_text(text):
     return text.strip()
 
 
-def invokes_alpha_deploy(query):
+def invokes_skill(query, skill):
     text = query.strip()
     if text.startswith("/"):
         text = text[1:].lstrip()
-    if text == ALPHA_DEPLOY_SKILL:
+    if text == skill:
         return True
     return (
-        text.startswith(ALPHA_DEPLOY_SKILL + " ")
-        or text.startswith(ALPHA_DEPLOY_SKILL + "\n")
-        or text.startswith(ALPHA_DEPLOY_SKILL + "\t")
+        text.startswith(skill + " ")
+        or text.startswith(skill + "\n")
+        or text.startswith(skill + "\t")
     )
 
 
-def conversation_allows_alpha_deploy(path):
+def invokes_alpha_deploy(query):
+    return invokes_skill(query, ALPHA_DEPLOY_SKILL)
+
+
+def conversation_queries(path):
     if not path:
-        return False
+        return None
     try:
         with open(path, encoding="utf-8") as handle:
             lines = handle.readlines()
     except OSError:
-        return False
+        return None
     queries = []
     for line in lines:
         stripped = line.strip()
@@ -898,11 +920,45 @@ def conversation_allows_alpha_deploy(path):
         if not isinstance(entry, dict) or entry.get("role") != "user":
             continue
         queries.append(user_query_text(message_text(entry)))
+    return queries
+
+
+def conversation_invokes_skill(path, skill):
+    queries = conversation_queries(path)
+    if queries is None:
+        return False
     for query in reversed(queries):
         if query.strip() in ALPHA_DEPLOY_CONTINUATIONS:
             continue
-        return invokes_alpha_deploy(query)
+        return invokes_skill(query, skill)
     return False
+
+
+def conversation_allows_alpha_deploy(path):
+    return conversation_invokes_skill(path, ALPHA_DEPLOY_SKILL)
+
+
+def conversation_allows_fix_and_merge(path):
+    return conversation_invokes_skill(path, FIX_AND_MERGE_SKILL)
+
+
+def fix_and_merge_covers(command, cwd):
+    asked = False
+    for segment in split_segments(command):
+        reason = classify_segment(segment, None)
+        if reason is None:
+            continue
+        asked = True
+        argv = strip_wrappers(tokenize(segment))
+        if not argv:
+            return False
+        base = os.path.basename(argv[0])
+        if base not in ("gh", "gh.exe") or not merge_allowed(argv, allow_admin=True):
+            return False
+        repo = command_repo(argv, cwd)
+        if repo not in FIX_AND_MERGE_REPOS:
+            return False
+    return asked
 
 
 def transcript_path_from(payload):
@@ -949,10 +1005,17 @@ def main():
     if command and needs_current_branch(command):
         branch = read_branch(cwd)
     permission, reason = decide(command, branch)
+    transcript_path = transcript_path_from(payload)
     if (
         permission == "ask"
-        and conversation_allows_alpha_deploy(transcript_path_from(payload))
+        and conversation_allows_alpha_deploy(transcript_path)
         and alpha_deploy_covers(command, branch, cwd)
+    ):
+        permission, reason = "allow", None
+    if (
+        permission == "ask"
+        and conversation_allows_fix_and_merge(transcript_path)
+        and fix_and_merge_covers(command, cwd)
     ):
         permission, reason = "allow", None
     respond(permission, reason)

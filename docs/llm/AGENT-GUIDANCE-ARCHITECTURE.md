@@ -106,7 +106,9 @@ merge, a publish, or a tag. The script is `llm/hooks/shell_approval.py`. Each re
 `.cursor/hooks.json` points at it. When the conversation invoked
 `abcpodversemetaboostalphadeploy`, that script allows the skill's product `develop`
 push, `sync-develop-to-staging.sh`, and `gh pr merge` without `--admin`. That merge
-allow includes the partytime release pull request into `main`. Other asks stay,
+allow includes the partytime release pull request into `main`. When the conversation
+invoked `abcfixandmerge`, that script allows `gh pr merge`, including `--admin`, in
+the next-generation organization repositories. Other asks stay,
 including a `main` push, force-push, and `sync-staging-to-main.sh`. A missing transcript
 keeps the ask. The probe saw `sessionStart`, `beforeSubmitPrompt`, and
 `beforeShellExecution` fire. OpenCode: the same commands are `permissions` rules set to
