@@ -9,9 +9,9 @@ There is no repo word. The repository set below is fixed. Do not ask which check
 
 ## What this command does
 
-Read every open GitHub issue in the Podverse next-generation repositories. Comment and
-close an issue when the work is done or the issue is no longer relevant. Leave the rest
-open.
+Read every open GitHub issue in the Podverse next-generation repositories and the
+MetaBoost repositories. Comment and close an issue when the work is done or the issue is
+no longer relevant. Leave the rest open.
 
 ## Repositories
 
@@ -39,12 +39,17 @@ Split-era v5, replaced by the monorepo:
 - `podverse/podverse-qa`
 - `podverse/podverse-workers`
 
+MetaBoost:
+
+- `podverse/metaboost`
+- `v4v-io/metaboost-registry`
+- `v4v-io/metaboost.cc`
+
 Skip a repository whose issues are disabled. Skip archived repositories.
 
 Do not open v4 / OGen / Legacy repositories. That includes `podverse-api`, `podverse-web`,
 `podverse-rn`, `podverse-fdroid`, `podverse-shared`, `podverse-ops`, `podverse-ansible`,
-`webln-v4v`, and `lovegaoshi-react-native-track-player`. Do not open MetaBoost
-repositories (`metaboost`, `metaboost-registry`, `metaboost.cc`).
+`webln-v4v`, and `lovegaoshi-react-native-track-player`.
 
 ## Close when
 
