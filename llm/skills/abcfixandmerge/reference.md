@@ -18,8 +18,8 @@ The URL path is `https://github.com/<owner>/<name>/pull/<number>`. That `owner/n
 the repository. Find the local checkout whose `origin` remote is that repository: look
 through the open workspace folders and their sibling checkouts, and compare
 `git remote get-url origin` (ignore a trailing `.git`, and treat `https://` and `git@`
-as the same host). Prefer the primary checkout, the one whose `.git` is a directory,
-over a linked worktree. When none match, stop and name `owner/name`. Do not clone.
+as the same host). Keep the primary checkout read-only; work happens in a sibling
+worktree. When none match, stop and name `owner/name`. Do not clone.
 
 ## What the operator is asking
 
@@ -76,8 +76,8 @@ Allowed, on that pull request's head branch only, after `git status` shows that
 branch and no other:
 
 - Fetch `origin` for the head branch and the base branch
-- Check that branch out in a sibling worktree (**git-worktree-sibling**), or use the
-  checkout that already has it when that checkout is clean
+- Use or create a sibling worktree for the head branch (**git-worktree-sibling**). The
+  primary checkout stays read-only
 - Fast-forward that local branch to `origin/<head>` when it is behind and the
   fast-forward is possible
 - `git merge --no-commit --no-ff origin/<base>` when the pull request conflicts with
@@ -106,7 +106,7 @@ Still forbidden:
 
 ## Pull request
 
-From the matching primary checkout, read the pull request:
+From the matching primary checkout (read-only), read the pull request:
 
 ```bash
 gh pr view <url> --json number,url,state,isCrossRepository,headRefName,baseRefName,title,body,files
@@ -146,6 +146,8 @@ git worktree add --track -b <head> ../<checkout>_<slug> origin/<head>
 
    When the local branch exists and is not checked out, add a worktree for that
    branch, then fast-forward it the same way.
+   When the primary checkout has the head branch checked out, stop and ask the operator
+   to move it; do not switch or edit the primary checkout.
 5. When the checkout has `.gitmodules`, run `git submodule update --init --recursive`
    from the worktree root. When that checkout uses `org-shared`, `org-shared/llm/MARKER`
    must be readable before edits.

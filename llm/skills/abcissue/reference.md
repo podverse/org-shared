@@ -10,10 +10,11 @@ and repository name are the identifier. If the path does not name one checkout, 
 
 Read the issue. Do not post it, close it, or create a second issue.
 
-Plan it with **abcplan**'s metaboost section. Stay on the current branch unless the operator
-asked for a worktree in that message. A worktree uses `metaboost_<branch_slug>`,
-`make local_env_setup`, and `npm run deps:init`. Podverse's worktree path and
-`make local_env_worktree_setup` stay in the podverse section.
+Plan it with **abcplan**'s metaboost section. Planning artifacts may stay on the current
+branch unless the operator asked for a worktree in that message. Implementation uses a
+sibling worktree. A worktree uses `metaboost_<branch_slug>`, `make local_env_setup`, and
+`npm run deps:init`. Podverse's worktree path and `make local_env_worktree_setup` stay in
+the podverse section.
 
 ## podverse
 
@@ -34,8 +35,9 @@ Read the issue before asking or planning. For GitHub, `gh issue view <number> --
 file path, read the file. For another tracker, fetch the page. Read the comments. They are who
 the reply is for.
 
-Write the set in the checkout this chat is editing, on the current branch. Do not add it to a
-worktree that belongs to another issue.
+Write the planning set in the checkout this chat is editing, on the current branch. This is
+planning-only; do not make product edits there. Do not add it to a worktree that belongs to
+another issue.
 
 ## Ask first
 
@@ -54,11 +56,11 @@ plans after the answers, or in the same turn when nothing is open.
 Same split as **abcplan**.
 
 - **Small** — one or two plans you can write from the issue and a short look at the code. Write
-  the set here. The operator implements it in a chat on this branch. Do not give
-  `./scripts/abcplan/run.sh`.
+  the set here. The operator implements it later in a chat, in a sibling worktree per
+  **git-worktree-sibling**. Do not give `./scripts/abcplan/run.sh`.
 - **Large** — several surfaces, several unrelated asks, or a research pass. Write only
-  `00-REQUEST.md` and give the plan command for this checkout. Planning and implementation then
-  run as **abcplan** in this checkout. **abcplan**'s fresh-worktree step does not apply.
+  `00-REQUEST.md` and give the plan command for this checkout. Planning stays in this
+  checkout. Implementation runs in a sibling worktree per **git-worktree-sibling**.
 
 Issues that could ship separately get separate slugs. Give the plan command for each slug. Do
 not open a worktree per slug unless the operator asked for worktrees.
@@ -75,18 +77,18 @@ number stays in the plan folder. The branch slug leaves it out.
 - One numbered plan per change. One change per plan. Use the **abcplan** § Area plan headings
   (model line, `## Files`, `## Tests`, `## Issue` with this issue's URL) plus `## Ticket reply`
   as specified below.
-- `COPY-PASTA.md`, one prompt per plan, for pasting into a chat on this branch. Each prompt
-  starts with `Read and execute .llm/plans/active/<slug>/<plan>.md`, then: if a product choice
-  is still open, stop and ask; draft the ticket reply; do not post it; do not recommend posting
-  or closing until the change is merged into `develop`; do not run tests. The
-  prompt ends with the operator verify commands (**response-ending-make-verify**). The plan's
+- `COPY-PASTA.md`, one prompt per plan, for pasting into a chat in the plan's worktree. Each
+  prompt starts with `Read and execute .llm/plans/active/<slug>/<plan>.md`, then: if a product
+  choice is still open, stop and ask; draft the ticket reply; do not post it; do not recommend
+  posting or closing until the change is merged into `develop`; do not run tests. The prompt
+  ends with the operator verify commands (**response-ending-make-verify**). The plan's
   `## Tests` names the specs and has no command block.
 
 Follow **copy-pasta-recommend-model**, **llm-safe-plan-vocabulary**, and
 **feature-implementation-testing**.
 
-Tell the operator to paste the first prompt into a chat on this branch. One agent per prompt.
-Paste the next after any prompt it shares files with has finished.
+Tell the operator to paste the first prompt into a chat in the plan's worktree. One agent per
+prompt. Paste the next after any prompt it shares files with has finished.
 
 ## Large set
 
@@ -103,8 +105,8 @@ Give this command for the **Root** tab of this window. Do not create a worktree 
 ./scripts/abcplan/run.sh plan <number>-<slug>
 ```
 
-After that planning run, the operator reviews the set, then runs `run` the way **abcplan**
-describes, still in this checkout.
+After that planning run, the operator reviews the set. Implementation uses a sibling worktree
+per **git-worktree-sibling**, not this checkout.
 
 ## Ticket reply
 
@@ -124,15 +126,17 @@ A decline, with no plan set, is the reply in the chat only.
 
 ## Worktree
 
-Stay on the current branch. Do not create a worktree, and do not give the worktree command
-blocks, unless the operator asks for a worktree in that message.
+Planning artifacts stay on the current branch. Do not create a worktree for planning and do
+not give worktree command blocks unless the operator asks for one.
 
-When they do, read **git-worktree-sibling** § Plan sets in a worktree and give those two blocks.
-Lead with **Fresh worktree required**. If a worktree or branch for this issue already exists
-(`git worktree list` and `git branch -a`), say so and do not open a second one.
+When the operator asks to implement or asks for a worktree, read **git-worktree-sibling**
+§ Plan sets in a worktree and give those two blocks. Lead with **Fresh worktree required**.
+If a worktree or branch for this issue already exists (`git worktree list` and
+`git branch -a`), say so and do not open a second one.
 
 ```bash
-git worktree add -b feature/<slug> ../podverse_feature_<slug_underscored> develop
+git fetch origin develop
+git worktree add -b feature/<slug> ../podverse_feature_<slug_underscored> origin/develop
 ```
 
 Use the same type in the branch and the directory (`fix/<slug>` becomes
@@ -154,8 +158,9 @@ describes.
 ## Related
 
 - **abcplan** — large issues, and the plan headings a small set still uses. Its worktree step
-  applies only when the operator asked for a worktree.
-- **git-worktree-sibling** — the two command blocks, only after the operator asks for a worktree
+  applies to implementation as well as planning runs.
+- **git-worktree-sibling** — the two command blocks when the operator asks to implement or
+  open a worktree; implementation always runs in a sibling worktree
 - **github** — issue shape. The operator posts the reply and closes the issue after the change
   is on `develop`
 - **plan-github-issue** — product work that did not start from a pasted issue. Commit

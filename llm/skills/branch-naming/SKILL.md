@@ -56,7 +56,8 @@ Shared guidance uses `llm/<slug>` and a pull request into org-shared `main`.
 When a path outside that list changes, use `feature/`, `fix/`, `chore/`, `docs/`, `hotfix/`,
 or `release/`.
 
-In Podverse and MetaBoost, `npm run start-feature` asks for this type and slug.
+In Podverse and MetaBoost, `npm run start-feature` asks for this type and slug and creates
+a sibling worktree.
 
 The local pre-push hook accepts these types. A new branch uses a matching name, so the push
 does not need the hook's interactive override.

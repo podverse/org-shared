@@ -42,8 +42,10 @@ The steps are in [all-COPY-PASTA.md](/.cursor/prompts/abctest/all-COPY-PASTA.md)
 that template into a fresh set under `.llm/plans/active/` in this checkout and continues an open
 run instead of starting a second one.
 
-This sweep stays in the current checkout on the current branch. Do not create a git worktree and
-do not move the plan set.
+This sweep runs in the selected sibling worktree on its branch. If this chat's checkout is the
+primary checkout, create a sibling worktree from `origin/develop` (or the committed branch
+that has the work) per **git-worktree-sibling** and run there. Do not run the sweep in the
+primary checkout, do not switch its branch, and do not move the plan set.
 
 The rest of this section is what each runner step follows.
 
@@ -52,8 +54,9 @@ The rest of this section is what each runner step follows.
 A step runs only the tier its prompt names, from the monorepo root. This step overrides the usual
 "do not run tests during agent work" rule for those commands.
 
-- Stay in this checkout on the current branch. Do not create a git worktree. Do not run `git add`,
-  `git commit`, or `git push`. Leave every product and test fix unstaged.
+- Stay in the selected worktree on its branch. Do not switch branches or create another
+  worktree. Do not run `git add`, `git commit`, or `git push`. Leave every product and test
+  fix unstaged.
 - Read the previous step's final message in `.artifacts/plan-runner/<set>/` first, for services
   already started and notes for later steps.
 - A test failure never blocks the run. Fix what is clear, defer the rest as § metaboost, Failures,
@@ -147,8 +150,10 @@ The steps are in [all-COPY-PASTA.md](/.cursor/prompts/abctest/all-COPY-PASTA.md)
 that template into a fresh set under `.llm/plans/active/` in this checkout and continues an open
 run instead of starting a second one.
 
-This sweep stays in the current checkout on the current branch. Do not create a git worktree and
-do not move the plan set.
+This sweep runs in the selected sibling worktree on its branch. If this chat's checkout is the
+primary checkout, create a sibling worktree from `origin/develop` (or the committed branch
+that has the work) per **git-worktree-sibling** and run there. Do not run the sweep in the
+primary checkout, do not switch its branch, and do not move the plan set.
 
 The rest of this skill is what each runner step follows.
 
@@ -157,8 +162,9 @@ The rest of this skill is what each runner step follows.
 A step runs only the tier or areas its prompt names, from the monorepo root. This step overrides
 the usual "do not run tests during agent work" rule for those commands.
 
-- Stay in this checkout on the current branch. Do not create a git worktree. Do not run `git add`,
-  `git commit`, or `git push`. Leave every product and test fix unstaged.
+- Stay in the selected worktree on its branch. Do not switch branches or create another
+  worktree. Do not run `git add`, `git commit`, or `git push`. Leave every product and test
+  fix unstaged.
 - Read the previous step's final message in `.artifacts/plan-runner/<set>/` first, for services
   already started and notes for later steps.
 - A test failure never blocks the run. Fix what is clear, defer the rest as § Failures describes,
