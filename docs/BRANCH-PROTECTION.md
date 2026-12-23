@@ -86,9 +86,12 @@ gh api "repos/<owner>/<repo>/branches?per_page=100" --paginate --jq '.[] | selec
 
 `abcworktreesclean` may delete a remote branch only when the repository appears in the
 **Protected repos** table above and GitHub's protected branch set is non-empty and exactly
-matches that row: no missing branch and no extra branch. A repository absent from that
+matches that row: no missing branch and no extra branch, and each branch carries the
+`deletion`, `non_fast_forward`, and `pull_request` rules. A repository absent from that
 table, including one in **Private repos on GitHub Free**, has no qualifying protected set
 and blocks every remote branch deletion in that repository.
-`llm/scripts/remove-remote-branch.sh` enforces this check. It skips the local pre-push hook
-because that hook refuses any push from a protected primary checkout; the GitHub ruleset
-and the script's own protected-branch check still apply.
+`llm/scripts/remove-remote-branch.sh` enforces this check. It also verifies that the remote
+URL matches `--repo`, fetches and resolves the trunk, refuses open pull requests, and
+deletes only a tip that is on the trunk or matches a merged pull request into the trunk
+branch. It skips the local pre-push hook because that hook refuses any push from a
+protected primary checkout; the GitHub ruleset and the script's own checks still apply.

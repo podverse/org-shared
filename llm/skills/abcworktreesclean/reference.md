@@ -164,38 +164,43 @@ argument. Confirm the head still exists with one `git ls-remote --heads <remote>
 remote. Skip a remote-tracking ref the remote no longer has. Skip a keeper, and do not
 mention those names in the reply.
 
-Before deleting any remote branch in a repository, run the protected-branch check. Read
-GitHub's protected branch names with:
-
-```bash
-gh api "repos/<owner>/<repo>/branches?per_page=100" --paginate --jq '.[] | select(.protected) | .name'
-```
+Before deleting any remote branch in a repository, run the protected-branch check. The
+remove script runs it again and refuses every deletion in that repository when it fails:
 
 - Read the **Protected repos** table in `docs/BRANCH-PROTECTION.md` from the org-shared
   checkout. The repository's row lists the required protected branches. A repository
   absent from that table, including one in **Private repos on GitHub Free**, fails the
   check.
-- The GitHub protected branch names must be non-empty and exactly equal the documented
-  list: no missing branch and no extra branch.
+- GitHub's protected branch names must be non-empty and exactly equal the documented
+  list: no missing branch and no extra branch. Read them with:
 
-When `gh` fails, there are no protected branches, or the sets differ, delete no remote
-branch in that repository. Keep them all and list them under Do not delete with the
-reason. Do not loosen the check.
+```bash
+gh api "repos/<owner>/<repo>/branches?per_page=100" --paginate --jq '.[] | select(.protected) | .name'
+```
+
+- Each documented protected branch must have `deletion`, `non_fast_forward`, and
+  `pull_request` rules. Read them with
+  `gh api repos/<owner>/<repo>/rules/branches/<branch>`.
+
+When `gh` fails, there are no protected branches, a required rule is missing, or the sets
+differ, delete no remote branch in that repository. Keep them all and list them under Do
+not delete with the reason. Do not loosen the check.
 
 A remote head is safe to delete only when every point below is true:
 
-- `git fetch` and `gh` succeeded for the repository.
+- `git fetch` and `gh` succeeded for the repository, and the remote URL belongs to the
+  repository passed as `--repo`.
 - The protected-branch check passed for the repository.
 - No pull request for that head is `OPEN`.
-- The remote tip is already on the trunk, by the same ancestor or merged-pull-request
-  check as a local branch.
+- The remote tip is already on the trunk: either an ancestor of the trunk, or the head of
+  a `MERGED` pull request in the trunk repository whose base is the trunk branch.
 - No worktree is on that branch, and this sweep did not keep a local branch of the same
   name.
 
 Anything else stays. That includes an open pull request, commits that are not on the
-trunk, a closed pull request that did not merge, a remote tip that moved past the merged
-SHA, a local branch this sweep kept, a missing or mismatched protected-branch set, and a
-lookup you could not finish.
+trunk, a closed pull request that did not merge, a merged pull request into another base,
+a remote tip that moved past the merged SHA, a local branch this sweep kept, a missing or
+mismatched protected-branch set, and a lookup you could not finish.
 
 Delete safe remote branches from the primary checkout with the remove script:
 
@@ -205,11 +210,12 @@ Delete safe remote branches from the primary checkout with the remove script:
 
 From the org-shared primary the script is `llm/scripts/remove-remote-branch.sh`. Pass
 `--repo <owner>/<repo>` for that remote and all safe branches on one command. The script
-repeats the protected-branch check, refuses a keeper, protected, checked-out, or locally
-retained branch, requires the fetched remote tip to still match, then deletes the rest.
-Do not run `git push --delete` directly. Do not pass `--force`, do not delete a remote
-branch that did not pass the safe checks, and do not push anything else. When the script
-refuses a branch or repository, leave it and list it with the script's reason.
+checks the remote URL, protected branches and their required rules, fetches origin and
+upstream, resolves the trunk, and enforces the open-PR, merged-PR base, worktree, local
+branch, and fetched-tip checks above. It refuses a keeper or protected branch. Do not run
+`git push --delete` directly. Do not pass `--force`, do not delete a remote branch that did
+not pass the safe checks, and do not push anything else. When the script refuses a branch
+or repository, leave it and list it with the script's reason.
 
 ## Reply
 
