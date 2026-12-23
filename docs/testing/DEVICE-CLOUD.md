@@ -1,0 +1,337 @@
+# Device and browser cloud testing
+
+This document covers the device-cloud decision for Podverse and org-wide adopters: the vendor
+comparison, the active BrowserStack open-source plan setup, cost and call guardrails, the
+provider-neutral adapter contract, and the prepared Phase B spike runbook.
+
+Status:
+
+- **Phase A (this document):** complete pending review.
+- **BrowserStack OSS plan:** already confirmed for Podverse. Do not submit another application,
+  start a trial, or buy a paid plan.
+- **Phase B spike:** prepared only, not run. Live BrowserStack calls are blocked until the
+  operator supplies credentials and confirms the plan limits in
+  [Plan limits to confirm](#plan-limits-to-confirm).
+- **Phase C adapter and workflow integration:** not implemented. Start only after plan 04 is
+  merged and the spike records a go decision.
+
+GitHub-hosted Linux runners remain the default for web and API smoke and nightly jobs; no device
+cloud is needed for those. Local Maestro remains the developer debugging path. The cloud is for
+unattended CI coverage and real-device confidence.
+
+## Vendor comparison
+
+Approximate public list prices checked December 2026; re-check them only if the existing
+BrowserStack OSS plan later becomes unavailable. Never treat this table as a purchase decision
+or hard-code a stale price into automation.
+
+| Option                              | Approximate cost                                                                                | Maestro fit                                    | Notes                                                                                                                                                                           |
+| ----------------------------------- | ----------------------------------------------------------------------------------------------- | ---------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| GitHub-hosted Ubuntu runner         | Free for public repositories on standard runners                                                | Web/API yes; Android emulator possible; iOS no | Default for web and API smoke and nightly. macOS runner needed for iOS simulator builds/runs.                                                                                   |
+| Local operator Mac/simulators       | Existing hardware, $0 marginal                                                                  | Full local fit                                 | Not unattended or reliable for nightly; ties up the operator computer.                                                                                                          |
+| BrowserStack App Automate           | **OSS plan already confirmed for Podverse**; otherwise about $175–$199/mo per parallel (annual) | Supports Maestro on real devices               | Use the existing OSS plan. REST API and CI integration avoid dashboard work. Confirm plan limits and set API-key secrets. Needs a reachable backend/tunnel or standalone build. |
+| AWS Device Farm                     | About $0.17/device-minute or about $250/mo per slot                                             | No first-class Maestro; custom environment     | Pay-as-you-go is useful at low volume, but integration work is heavier and iOS Maestro is simulator-oriented.                                                                   |
+| Maestro Cloud                       | About $250/device/mo                                                                            | Native Maestro                                 | Convenient, but one parallel already costs about $250/mo.                                                                                                                       |
+| Sauce Labs                          | About $149–$199/mo per parallel                                                                 | Device cloud; verify current Maestro support   | Enterprise-oriented; not cheaper than BrowserStack at list price.                                                                                                               |
+| TestMu AI / LambdaTest / TestingBot | About $29–$199/mo per parallel depending on tier                                                | Verify current Maestro support                 | Lower entry price; smaller device matrix or less familiarity than BrowserStack.                                                                                                 |
+
+The fallback is local or self-hosted Maestro. If the existing OSS plan's credentials or limits
+block the spike, pause and keep self-hosted nightly mobile; do not purchase paid capacity
+without measured need.
+
+## Active BrowserStack OSS plan
+
+The BrowserStack open-source plan is already confirmed for Podverse. Remaining setup is
+credentials, plan-limit confirmation, and a bounded Phase B spike.
+
+### Credentials and storage
+
+Use only these names in docs, scripts, and workflow references. Never commit values, paste them
+into chat or pull requests, echo them in logs, or include them in reports or artifacts.
+
+| Name                            | Purpose and locations                                                                                                                                                                                                             |
+| ------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `BROWSERSTACK_USERNAME`         | BrowserStack account username from the confirmed OSS plan. Store in the operator's local Hermes environment for the spike and in GitHub environment secrets `nightly-e2e` and `pr-e2e`. Later optional OpenBao KV key `username`. |
+| `BROWSERSTACK_ACCESS_KEY`       | BrowserStack access key from the confirmed OSS plan. Store in the operator's local Hermes environment for the spike and in GitHub environment secrets `nightly-e2e` and `pr-e2e`. Later optional OpenBao KV key `access_key`.     |
+| `BROWSERSTACK_LOCAL_IDENTIFIER` | Non-secret tunnel identifier used only to match a Local Testing connection to a build; optional for the spike.                                                                                                                    |
+
+The future OpenBao path is `secret/ci/podverse/providers/browserstack` (KV v2 API path
+`/v1/secret/data/ci/podverse/providers/browserstack`) with logical keys `username` and
+`access_key`. OpenBao is optional; GitHub environment secrets remain the MVP fallback. Only the
+provider module owns BrowserStack environment variable names and credential mapping.
+
+EAS login and app signing stay in EAS for the `internal` profile: the operator signs in to the
+Podverse Expo account and uses the existing iOS certificate/provisioning profile and Android
+keystore. Do not put those credentials in the repository or the BrowserStack variables.
+
+### Plan limits to confirm
+
+**All values below are deliberately unverified placeholders.** Do not guess a value or copy a
+limit from another account. The operator must confirm each row from the BrowserStack account or
+plan details before any live BrowserStack call. Update this table with the verified values as
+part of Phase B; keeping a row `TBD — UNVERIFIED` blocks the spike.
+
+| Limit or entitlement                              | Verified value     | Verification note                                                                              |
+| ------------------------------------------------- | ------------------ | ---------------------------------------------------------------------------------------------- |
+| Parallel App Automate sessions                    | `TBD — UNVERIFIED` | Confirm on the account/plan page or ask BrowserStack support.                                  |
+| Included device minutes or usage allowance        | `TBD — UNVERIFIED` | Confirm whether the plan is metered, capped, or unlimited.                                     |
+| OSS attribution or logo requirements              | `TBD — UNVERIFIED` | Confirm required footer/badge or reporting wording.                                            |
+| Registered project/org for the OSS plan           | `TBD — UNVERIFIED` | Confirm that `podverse` / `org-shared` is the registered project.                              |
+| Maestro framework support and version constraints | `TBD — UNVERIFIED` | Confirm Maestro is enabled for this account and which version is the default.                  |
+| Local Testing tunnel allowance                    | `TBD — UNVERIFIED` | Confirm Local Testing is available and whether it has a separate limit.                        |
+| Automate browser sessions under the same plan     | `TBD — UNVERIFIED` | Optional for plans 08a/08b's web-cloud selector; do not block the mobile spike on this answer. |
+
+### Usage rules and call guards
+
+- Keep one parallel/session for CI and bound usage to measured nightly, smoke, and PR runs.
+- Scheduled cloud runs must use the plan 04 mobile change gate: compare against the last commit
+  where mobile jobs actually ran, and skip unchanged, docs-only, or web-only nights before any
+  BrowserStack API call. Manual dispatch is the explicit override.
+- PR/on-demand cloud runs reuse the same provider and tunnel with the plans 08a/08b authorized
+  selector gate. Unauthorized, unchanged, docs-only, or empty selections make zero provider
+  calls.
+- Confirm the gate, credentials, selector caps, and required operator approval before uploading
+  an app, starting a tunnel, or calling any BrowserStack endpoint.
+- Always tear down Local Testing tunnels after a run. Upload only fixture data; redact logs and
+  artifacts according to [TEST-REPORTING.md](TEST-REPORTING.md). Keep artifact retention short
+  (14 days for smoke/PR, 30 days for nightly).
+- A BrowserStack outage or API failure is an infrastructure handoff, not a product bug.
+
+### Fallback
+
+If the existing plan's credentials or limits block the spike, keep local or self-hosted Maestro,
+pause BrowserStack automation, and report the blocker. Do not re-apply, start a trial, or
+purchase a paid plan.
+
+## Provider-neutral interface (Phase C contract)
+
+Phase C adds these files in Podverse; this document defines the boundary they must keep:
+
+- `scripts/ci/device-cloud.mjs` — provider-neutral CLI and orchestration.
+- `scripts/ci/device-cloud-manifest.json` — single source of truth for suites, platforms,
+  devices/browsers, spec/flow references, provider capabilities, and selection caps. Plan 08a
+  references the target IDs from this manifest instead of duplicating vendor details.
+- `scripts/ci/providers/browserstack.mjs` — the first provider adapter for App Automate
+  (mobile) and Automate (optional web).
+- Colocated unit tests using fixture JSON only; no network calls.
+
+### CLI contract
+
+The provider-neutral CLI should expose these operations and accept JSON for automation:
+
+| Command     | Inputs                                                                      | Output and behavior                                                                                                                                              |
+| ----------- | --------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `plan`      | Suite, platform, selector(s), optional target ID                            | Validates manifest capabilities and selection caps and prints the planned runs/call count. Makes no network call. Fail closed on unknown or over-cap selections. |
+| `run`       | A plan or equivalent suite/selector/target arguments, plus output directory | Checks gates and credentials, invokes the selected provider, and writes the normalized result and downloaded artifacts.                                          |
+| `cancel`    | Provider-neutral run ID                                                     | Asks the selected provider to stop the build/session.                                                                                                            |
+| `fetch`     | Provider-neutral run ID and output directory                                | Downloads screenshots, video, and logs by API without dashboard interaction.                                                                                     |
+| `normalize` | Raw provider response fixture and context                                   | Converts provider output into the shared report contract; used by fixture tests and by `run`.                                                                    |
+
+Normalized results use the shared report contract in [TEST-REPORTING.md](TEST-REPORTING.md):
+suite, platform, selector, status, counts, duration, provider-neutral run reference, failure
+fragments/fingerprints where available, and local artifact paths. Provider-specific response
+shapes, status names, and artifact URLs stay inside the provider module.
+
+### Provider contract and path rules
+
+The provider module exports a common adapter shape. Names may follow repository style, but the
+responsibility split is fixed:
+
+- **Capabilities and credentials:** capabilities declare mobile App Automate and optional web
+  Automate support; the provider declares its own credential environment names and maps logical
+  keys (`username`, `access_key`) for optional secret loading.
+- **Run lifecycle:** validate target/device references, start/upload build inputs, start a run,
+  poll status, cancel, and fetch artifacts.
+- **Result conversion:** normalize provider statuses and test results, classify provider/infra
+  failures separately from test failures, and return artifact file paths.
+- **Core isolation:** `device-cloud.mjs`, report conversion, manifest policy, and workflows
+  must not import vendor URLs, env names, or response fields. Only
+  `scripts/ci/providers/browserstack.mjs` knows BrowserStack details.
+- **Additive vendors:** a future provider adds `scripts/ci/providers/<vendor>.mjs`, fixture
+  tests, a manifest capability/target entry, and (optionally) the OpenBao path
+  `secret/ci/podverse/providers/<provider>`; policy, gates, and workflow structure do not
+  change.
+- **Shared flows, no fork:** cloud automation runs the existing Maestro YAML under
+  `apps/mobile/e2e/` and existing Playwright specs. Do not fork the mobile suite. Any small
+  shared flow/config change proven necessary by the spike is made once in the suite.
+- **Web capability:** the manifest and adapter expose optional `web`/browser targets for plans
+  08a/08b's cloud web selector. Local Playwright on the runner remains the default fast web
+  path; cloud browser sessions require an explicit cloud selector.
+
+## Phase B spike runbook (prepared, not run)
+
+**Operator gate — stop before live calls.** This runbook is prepared for one smoke flow only:
+`hello-world`. Do not call BrowserStack, upload an app, or start a tunnel until the operator
+provides all of the following:
+
+1. `BROWSERSTACK_USERNAME` and `BROWSERSTACK_ACCESS_KEY` from the confirmed OSS plan in the
+   local Hermes environment (use a secure prompt or out-of-repo secret store; never paste values
+   into chat, a PR, commit, or shell output).
+2. Confirmation of every row in [Plan limits to confirm](#plan-limits-to-confirm), including
+   parallel sessions, device minutes/usage, attribution/logo requirements, registered project,
+   Local Testing, Maestro support, and the optional Automate browser answer.
+3. Confirmed target device IDs from BrowserStack's device list for one iOS device and one
+   Android device. The placeholders `<UNVERIFIED_IOS_DEVICE>` and
+   `<UNVERIFIED_ANDROID_DEVICE>` must be replaced from that list; do not guess device strings.
+4. Operator EAS login and permission to use the existing `internal` profile signing credentials
+   to build dev-client binaries for iOS and Android.
+5. Explicit approval to make the time-boxed live calls after items 1–4 are confirmed.
+
+Scope and time-box: one flow (`hello-world`) on one device per platform, one tunnel, one
+parallel. Do not run the full mobile suite or add paid capacity during the spike. Record wall
+clock, failure clarity, flake rate, whether local API/fixtures/test-assets behave the same on
+real devices, whether a simple web spec can use the same tunnel/provider, and a go/no-go
+decision in this document. If the dev-client/tunnel path fails for this core flow or needs a
+large rewrite, stop and report the blocker; keep self-hosted Maestro.
+
+### 1. Build candidate binaries
+
+Use the existing EAS `internal` profile: it is a development-client, internal-distribution build
+for real devices (Android APK, iOS device build). `eas.json` has no dedicated standalone E2E
+profile; do not invent one or use store profiles as test binaries. For this dev-client path,
+`EXPO_PUBLIC_MOBILE_E2E=1` is supplied at JS-bundle time by `npm run mobile:dev:e2e` when Metro
+serves the bundle. A standalone E2E build would need that flag baked in at build time; revisit
+that only if the dev-client/tunnel path fails and a small shared change is proven necessary.
+
+From the Podverse worktree root, sign in if needed and build/download each platform (commands
+are interactive and use existing EAS credentials; outputs land in `.artifacts/mobile-builds/`):
+
+```bash
+make mobile_eas_login
+bash scripts/mobile/eas-store.sh build --platform ios --profile internal
+bash scripts/mobile/eas-store.sh build --platform android --profile internal
+```
+
+Confirm the build profile uses EAS environment `development` and that any required non-secret
+`EXPO_PUBLIC_*` values exist in that EAS environment. Never add signing files or keys to the
+repository.
+
+### 2. Establish Metro reachability through a tunnel
+
+`hello-world` is UI-only, so the first spike needs only the Metro bundle, not the API or
+test-assets server. Start the E2E Metro server on the host and leave it running:
+
+```bash
+npm run mobile:dev:e2e
+```
+
+Download the BrowserStack Local binary from BrowserStack's official releases, keep it out of the
+repository, and start one tunnel with the tunnel identifier used by the build request:
+
+```bash
+./BrowserStackLocal --key "$BROWSERSTACK_ACCESS_KEY" --local-identifier podverse-spike
+```
+
+Do not echo the key or run this with logging that prints it. On a BrowserStack device,
+`localhost` and `127.0.0.1` resolve to the device itself. Use `bs-local.com` with the same port
+to reach the host through the tunnel (`http://bs-local.com:8081` for Metro). The existing
+`apps/mobile/e2e/shared/connect-dev-client-launcher.yaml` hardcodes `localhost:8081` for iOS
+and `10.0.2.2:8081` for Android, so the spike needs the smallest spike-only change to point the
+dev-client connection at `http://bs-local.com:8081` (for example via a temporary env-driven
+Metro URL in that shared flow; keep the change local and uncommitted until the spike proves it is
+a small shared change worth keeping). Check that the app permits cleartext traffic to
+`bs-local.com`; Android's base network config allows cleartext, while iOS transport security
+must be verified on the real build. If this needs a broad native change, stop and report it.
+
+For a later `api-health` spike (not part of this runbook), `EXPO_PUBLIC_MOBILE_API_BASE_URL_IOS`
+and `EXPO_PUBLIC_MOBILE_API_BASE_URL_ANDROID` must point at the reachable tunnel host
+(`http://bs-local.com:4230/api/v2`) and the API/test-assets services must be reachable through
+the same tunnel. Those local values must not use `localhost` or `10.0.2.2` on cloud devices.
+
+### 3. Prepare and upload the single-flow test suite
+
+BrowserStack expects a zip with one parent folder; flow paths in `execute` are relative to that
+parent folder. From the Podverse worktree root:
+
+```bash
+mkdir -p .artifacts/spike/maestro-suite
+cp apps/mobile/e2e/hello-world.yaml .artifacts/spike/maestro-suite/
+cp -R apps/mobile/e2e/shared .artifacts/spike/maestro-suite/shared
+cd .artifacts/spike
+zip -r maestro-suite.zip maestro-suite
+cd ../..
+```
+
+Upload the app binaries and suite with API credentials from the environment. Save only the
+returned `bs://...` references; do not print credentials.
+
+```bash
+curl -sS -u "$BROWSERSTACK_USERNAME:$BROWSERSTACK_ACCESS_KEY" \
+  -X POST "https://api-cloud.browserstack.com/app-automate/maestro/v2/app" \
+  -F "file=@.artifacts/mobile-builds/<internal-ios-build>.ipa"
+
+curl -sS -u "$BROWSERSTACK_USERNAME:$BROWSERSTACK_ACCESS_KEY" \
+  -X POST "https://api-cloud.browserstack.com/app-automate/maestro/v2/app" \
+  -F "file=@.artifacts/mobile-builds/<internal-android-build>.apk"
+
+curl -sS -u "$BROWSERSTACK_USERNAME:$BROWSERSTACK_ACCESS_KEY" \
+  -X POST "https://api-cloud.browserstack.com/app-automate/maestro/v2/test-suite" \
+  -F "file=@.artifacts/spike/maestro-suite.zip"
+```
+
+### 4. Start the smoke build and collect artifacts by API
+
+Start one build per platform with the saved app and suite references. Set the timeout
+variables from `apps/mobile/e2e/shared/timeouts.env` through `setEnvVariables`; the flows
+reference `${TIMEOUT_*}`. Use the confirmed device ID and `local: "true"` with the matching
+`localIdentifier`.
+
+```bash
+curl -sS -u "$BROWSERSTACK_USERNAME:$BROWSERSTACK_ACCESS_KEY" \
+  -X POST "https://api-cloud.browserstack.com/app-automate/maestro/v2/ios/build" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "app": "<IOS_APP_URL>",
+    "testSuite": "<TEST_SUITE_URL>",
+    "devices": ["<UNVERIFIED_IOS_DEVICE>"],
+    "local": "true",
+    "localIdentifier": "podverse-spike",
+    "project": "podverse-device-cloud-spike",
+    "execute": ["hello-world.yaml"],
+    "networkLogs": true,
+    "deviceLogs": true,
+    "setEnvVariables": {
+      "TIMEOUT_FASTEST": "2000",
+      "TIMEOUT_FASTER": "3000",
+      "TIMEOUT_FAST": "5000",
+      "TIMEOUT_SLOW": "8000",
+      "TIMEOUT_SLOWER": "12000",
+      "TIMEOUT_SLOWEST": "20000"
+    }
+  }'
+```
+
+Repeat against
+`https://api-cloud.browserstack.com/app-automate/maestro/v2/android/build` with
+`<ANDROID_APP_URL>` and `<UNVERIFIED_ANDROID_DEVICE>`. Each response returns a `build_id`.
+
+Poll the build without opening the dashboard:
+
+```bash
+curl -sS -u "$BROWSERSTACK_USERNAME:$BROWSERSTACK_ACCESS_KEY" \
+  "https://api-cloud.browserstack.com/app-automate/maestro/v2/builds/$BUILD_ID"
+```
+
+Fetch session details and media/log URLs from
+`/app-automate/maestro/v2/builds/$BUILD_ID/sessions/$SESSION_ID` (video, test cases, and test
+IDs), then download artifacts under `.artifacts/device-cloud-spike/` (gitignored). Per-test logs
+are at `GET /app-automate/maestro/v2/builds/$BUILD_ID/sessions/tests/$TEST_ID/devicelogs`,
+`GET /app-automate/maestro/builds/$BUILD_ID/sessions/tests/$TEST_ID/commandlogs`, and
+`GET /app-automate/maestro/builds/$BUILD_ID/sessions/tests/$TEST_ID/networklogs`. Cancel a stuck
+build with `POST` to `/app-automate/maestro/builds/$BUILD_ID/stop`. Stop the Local Testing
+tunnel when done.
+
+### 5. Spike record to fill
+
+| Field                                     | Result                               |
+| ----------------------------------------- | ------------------------------------ |
+| Date and Podverse commit                  | `pending`                            |
+| App build references (iOS/Android)        | `pending`                            |
+| Device IDs and OS versions                | `pending`                            |
+| Wall clock per platform                   | `pending`                            |
+| Result and flake attempts                 | `pending`                            |
+| Failure clarity (if any)                  | `pending`                            |
+| API/fixtures/test-assets behavior check   | `not run — hello-world is UI-only`   |
+| Simple web spec tunnel check              | `pending`                            |
+| Artifact download check (no dashboard)    | `pending`                            |
+| Go/no-go decision and flow changes needed | `pending — blocked on operator gate` |
