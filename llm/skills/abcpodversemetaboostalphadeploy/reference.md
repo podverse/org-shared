@@ -37,11 +37,12 @@ root. Partytime, org-shared, `k.podcastdj.com`, and `metaboost.cc` use those che
 `podverse/metaboost`. Partytime ends with `partytime.git`. org-shared ends with
 `org-shared.git`. GitOps origins end with `k.podcastdj.com.git` and `metaboost.cc.git`.
 
-Use the primary checkout, not a feature worktree. Release-note and lockfile commits land on
-`develop`. When that checkout is clean and `HEAD` is not `develop`, `git switch develop` and
-fast-forward it from `origin/develop`. When it is dirty, or the switch would drop commits,
-stop that product. The sync script itself publishes `origin/develop` from a temporary worktree
-and does not need `HEAD` to be `develop`.
+Use a sibling worktree for every commit or edit. Never switch the primary checkout's branch
+or write in it. Release-note and lockfile commits land on `develop`: create a sibling
+worktree from `origin/develop`, make the commit there, and push `HEAD:develop` only when it
+is a fast-forward. When that worktree is dirty, or the push would not be a fast-forward,
+stop that product. The sync script itself publishes `origin/develop` from a temporary
+worktree and does not need a primary checkout `HEAD` to be `develop`.
 
 The agent runs the commands. Do not hand a step that is allowed and succeeding to the operator
 as a paste. A stop names the blocker and the one human step.
@@ -142,8 +143,8 @@ missing or empty for the root `package.json` version:
 
 - Follow `abcreleasenotes` for that repo. Podverse also writes the store and web files that
   skill requires when those surfaces changed. This command still does not build mobile.
-- Commit on `develop`: `Write release notes for X.Y.Z from the release scratchpad.`
-- `git push origin develop` only when that push is a fast-forward.
+- Commit in that `develop` worktree: `Write release notes for X.Y.Z from the release scratchpad.`
+- `git push origin HEAD:develop` only when that push is a fast-forward.
 
 Do not leave the scratchpad occupied. The staging sync refuses while it is.
 

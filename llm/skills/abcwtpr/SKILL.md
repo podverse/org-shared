@@ -28,8 +28,8 @@ is the later permission to implement.
 
 Invoking `abcwtpr` authorizes, on the new branch only:
 
-- `git worktree add -b <branch> …` from `develop`, or from `main` when the repo has no
-  `develop`, then the submodule init and env setup below
+- `git worktree add -b <branch> …` from `origin/develop`, or `origin/main` when the repo
+  has no `develop`, then the submodule init and env setup below
 - `git add` and `git commit` of this plan's changes
 - `git push -u origin <branch>` with the real branch name, no force
 - `gh pr create` with base `develop`, or `main` when the repo has no `develop`
@@ -67,15 +67,16 @@ Follow **git-worktree-sibling**. The agent runs the commands.
    `docs/`, `hotfix/`, or `llm/`). One kebab-case slug. Do not ask the operator to name it.
 2. The directory is `<repo>_<branch_slug>` beside the primary checkout. Replace each `/`
    and each `-` in the branch name with `_`.
-3. From the primary checkout, create the worktree from the trunk. That is `develop`, or
-   `main` when the repo has no `develop`. Leave the primary checkout on its current branch.
+3. From the primary checkout, create the worktree from the remote trunk. That is
+   `origin/develop`, or `origin/main` when the repo has no `develop`. Do not switch the
+   primary checkout's branch.
 
 ```bash
 git fetch origin develop
-git worktree add -b <type>/<slug> ../<repo>_<type>_<slug_underscored> develop
+git worktree add -b <type>/<slug> ../<repo>_<type>_<slug_underscored> origin/develop
 ```
 
-org-shared uses `origin/main` in place of `develop` in those two commands.
+org-shared uses `origin/main` in place of `origin/develop` in those two commands.
 
 When that branch or directory already exists, stop and name the collision. Do not invent a
 second slug.

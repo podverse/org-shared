@@ -40,6 +40,14 @@ CASES = [
     ("git tag -d v1.2.3", FEATURE, "allow", "allow"),
     ("git worktree list", FEATURE, "allow", "allow"),
     ("git worktree add ../x feature/y", FEATURE, "allow", "allow"),
+    ("git checkout -b feature/x", FEATURE, "allow", "ask"),
+    ("git -C /tmp/repo checkout -b feature/x", FEATURE, "allow", "ask"),
+    ("git switch develop", FEATURE, "allow", "ask"),
+    ("git -C /tmp/repo switch develop", FEATURE, "allow", "ask"),
+    ("git stash push -u", FEATURE, "allow", "ask"),
+    ("git reset --hard", FEATURE, "allow", "ask"),
+    ("git clean -fd", FEATURE, "allow", "ask"),
+    ("git restore file.ts", FEATURE, "allow", "ask"),
     ('echo "git push origin main"', FEATURE, "allow", "allow"),
     ('git commit -m "push main"', FEATURE, "allow", "allow"),
     ("git push origin HEAD", FEATURE, "allow", "allow"),
@@ -121,10 +129,68 @@ class CommandTableTest(unittest.TestCase):
         script = Path(__file__).resolve().parent / "shell_approval.py"
         with tempfile.TemporaryDirectory() as repo:
             subprocess.check_call(["git", "init", "-q", "-b", "develop"], cwd=repo)
-            asked = run_hook(script, {"command": "git push", "cwd": repo})
-            self.assertEqual(asked["permission"], "ask")
-            allowed = run_hook(script, {"command": "git push origin fix/x", "cwd": repo})
+            make_commit(repo)
+            worktree = make_linked_worktree(repo, "feature/x")
+            allowed = run_hook(script, {"command": "git push", "cwd": worktree})
             self.assertEqual(allowed["permission"], "allow")
+            primary_asked = run_hook(
+                script, {"command": "git push origin feature/x", "cwd": repo}
+            )
+            self.assertEqual(primary_asked["permission"], "ask")
+            self.assertIn("primary checkout", primary_asked["user_message"])
+
+    def test_primary_checkout_is_read_only(self):
+        script = Path(__file__).resolve().parent / "shell_approval.py"
+        with tempfile.TemporaryDirectory() as base:
+            repo = Path(base) / "repo"
+            repo.mkdir()
+            subprocess.check_call(["git", "init", "-q", "-b", "develop"], cwd=repo)
+            make_commit(str(repo))
+            worktree = make_linked_worktree(str(repo), "feature/x")
+            for command in (
+                "git checkout feature/x",
+                "git switch feature/x",
+                "git add file.ts",
+                "git commit -m work",
+                "git stash push -u",
+                "git reset --hard",
+                "git merge origin/develop",
+                "git rebase origin/develop",
+                "git cherry-pick abc123",
+                "git clean -fd",
+                "git restore file.ts",
+                "git pull --ff-only",
+                "git branch -m fix/x",
+                "git branch feature/x",
+                "git submodule update --init --recursive",
+                "git push origin feature/x",
+            ):
+                asked = run_hook(script, {"command": command, "cwd": str(repo)})
+                self.assertEqual(asked["permission"], "ask", command)
+                self.assertEqual(
+                    asked["user_message"], shell_approval.PRIMARY_CHECKOUT_REASON, command
+                )
+            for command in (
+                "git status",
+                "git diff",
+                "git log -1",
+                "git branch --show-current",
+                "git worktree list",
+                "git worktree add -b feature/y ../repo_feature_y origin/develop",
+                "git fetch origin develop",
+                "git submodule status",
+            ):
+                allowed = run_hook(script, {"command": command, "cwd": str(repo)})
+                self.assertEqual(allowed["permission"], "allow", command)
+            allowed_commit = run_hook(
+                script, {"command": "git commit -m work", "cwd": worktree}
+            )
+            self.assertEqual(allowed_commit["permission"], "allow")
+            allowed_dash_c = run_hook(
+                script,
+                {"command": "git -C %s commit -m work" % worktree, "cwd": str(repo)},
+            )
+            self.assertEqual(allowed_dash_c["permission"], "allow")
 
     def test_bad_payload_allows(self):
         script = Path(__file__).resolve().parent / "shell_approval.py"
@@ -173,7 +239,17 @@ class AlphaDeployAllowTest(unittest.TestCase):
 
     def test_skill_allows_product_develop_push_and_staging_sync(self):
         write_transcript(self.transcript, ["/abcpodversemetaboostalphadeploy"])
+        worktree = make_linked_worktree(str(self.podverse), "feature/x")
         allowed_push = run_hook(
+            self.script,
+            {
+                "command": "git push --no-verify origin develop",
+                "cwd": worktree,
+                "transcript_path": str(self.transcript),
+            },
+        )
+        self.assertEqual(allowed_push["permission"], "allow")
+        primary_ask = run_hook(
             self.script,
             {
                 "command": "git push --no-verify origin develop",
@@ -181,7 +257,10 @@ class AlphaDeployAllowTest(unittest.TestCase):
                 "transcript_path": str(self.transcript),
             },
         )
-        self.assertEqual(allowed_push["permission"], "allow")
+        self.assertEqual(primary_ask["permission"], "ask")
+        self.assertEqual(
+            primary_ask["user_message"], shell_approval.PRIMARY_CHECKOUT_REASON
+        )
         allowed_sync = run_hook(
             self.script,
             {
@@ -245,11 +324,12 @@ class AlphaDeployAllowTest(unittest.TestCase):
 
     def test_next_keeps_the_exception(self):
         write_transcript(self.transcript, ["/abcpodversemetaboostalphadeploy", "next"])
+        worktree = make_linked_worktree(str(self.podverse), "feature/y")
         allowed = run_hook(
             self.script,
             {
                 "command": "git push origin develop",
-                "cwd": str(self.podverse),
+                "cwd": worktree,
                 "transcript_path": str(self.transcript),
             },
         )
@@ -361,11 +441,39 @@ class FixAndMergeAllowTest(unittest.TestCase):
 def make_origin_repo(path, repo_name, branch):
     path.mkdir()
     subprocess.check_call(["git", "init", "-q", "-b", branch], cwd=path)
+    make_commit(str(path))
     subprocess.check_call(
         ["git", "remote", "add", "origin", "git@github.com:podverse/%s.git" % repo_name],
         cwd=path,
     )
     return path
+
+
+def make_commit(repo):
+    subprocess.check_call(
+        [
+            "git",
+            "-c",
+            "user.email=test@example.invalid",
+            "-c",
+            "user.name=Test",
+            "commit",
+            "--allow-empty",
+            "-q",
+            "-m",
+            "init",
+        ],
+        cwd=repo,
+    )
+
+
+def make_linked_worktree(repo, branch):
+    worktree = Path(repo).parent / ("%s_%s" % (Path(repo).name, branch.replace("/", "_")))
+    subprocess.check_call(
+        ["git", "worktree", "add", "-q", "-b", branch, str(worktree)],
+        cwd=repo,
+    )
+    return str(worktree)
 
 
 def write_transcript(path, queries):

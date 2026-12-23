@@ -183,6 +183,18 @@ ASK_PATTERNS = (
     "*sync-*-to-*.sh*",
     "git worktree remove *",
     "git * worktree remove *",
+    "git checkout *",
+    "git * checkout *",
+    "git switch *",
+    "git * switch *",
+    "git stash *",
+    "git * stash *",
+    "git reset *",
+    "git * reset *",
+    "git clean *",
+    "git * clean *",
+    "git restore *",
+    "git * restore *",
 )
 
 ALLOW_PATTERNS = (
@@ -194,6 +206,71 @@ ALLOW_PATTERNS = (
     "yarn publish --dry-run *",
     "bun publish --dry-run *",
 )
+
+PRIMARY_CHECKOUT_REASON = (
+    "This changes the primary checkout. Create or use a sibling worktree instead."
+)
+PRIMARY_WRITE_SUBCOMMANDS = frozenset(
+    {
+        "add",
+        "am",
+        "apply",
+        "checkout",
+        "cherry-pick",
+        "clean",
+        "commit",
+        "merge",
+        "mv",
+        "pull",
+        "push",
+        "rebase",
+        "reset",
+        "restore",
+        "revert",
+        "rm",
+        "stash",
+        "switch",
+    }
+)
+BRANCH_WRITE_FLAGS = frozenset(
+    {
+        "-m",
+        "-M",
+        "-d",
+        "-D",
+        "-c",
+        "-C",
+        "-f",
+        "--move",
+        "--delete",
+        "--copy",
+        "--force",
+    }
+)
+BRANCH_READ_FLAGS = frozenset(
+    {
+        "-a",
+        "-l",
+        "-r",
+        "-v",
+        "-vv",
+        "--all",
+        "--list",
+        "--contains",
+        "--no-contains",
+        "--merged",
+        "--no-merged",
+        "--points-at",
+        "--show-current",
+        "--remotes",
+        "--verbose",
+        "--column",
+        "--no-column",
+        "--color",
+        "--no-color",
+    }
+)
+SUBMODULE_READ_SUBCOMMANDS = frozenset({"", "status", "summary"})
 
 
 def opencode_config():
@@ -253,13 +330,77 @@ def _opencode_rules():
         yield pattern, "allow"
 
 
-def decide(command, branch):
+def decide(command, branch, cwd=None):
     """Return (permission, reason). branch is the checkout name, or None."""
     for segment in split_segments(command):
-        reason = classify_segment(segment, branch)
+        reason = classify_segment(segment, branch, is_primary_segment(segment, cwd))
         if reason is not None:
             return "ask", reason
     return "allow", None
+
+
+def is_primary_segment(segment, cwd):
+    argv = strip_wrappers(tokenize(segment))
+    if not argv or os.path.basename(argv[0]) != "git":
+        return False
+    named_cwd = git_dash_c(argv)
+    path = named_cwd or cwd
+    if not path:
+        return False
+    if cwd and not os.path.isabs(path):
+        path = os.path.join(cwd, path)
+    return is_primary_checkout(path)
+
+
+def is_primary_checkout(path):
+    if not path or not os.path.isdir(path):
+        return False
+    git_dir = git_absolute_path(path, "--git-dir")
+    common_dir = git_absolute_path(path, "--git-common-dir")
+    if not git_dir or not common_dir:
+        return False
+    return os.path.realpath(git_dir) == os.path.realpath(common_dir)
+
+
+def git_absolute_path(path, flag):
+    try:
+        result = subprocess.run(
+            ["git", "-C", path, "rev-parse", "--path-format=absolute", flag],
+            check=False,
+            capture_output=True,
+            text=True,
+            timeout=2,
+        )
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    if result.returncode != 0:
+        return None
+    value = result.stdout.strip()
+    return value or None
+
+
+def git_mutates_primary(subcommand, rest):
+    if subcommand in PRIMARY_WRITE_SUBCOMMANDS:
+        if subcommand == "push":
+            flags, _positionals = parse_push_args(rest)
+            return not flags["dry_run"]
+        return True
+    if subcommand == "branch":
+        if any(arg in BRANCH_WRITE_FLAGS for arg in rest):
+            return True
+        if any(
+            arg in BRANCH_READ_FLAGS
+            or arg.startswith("--format")
+            or arg.startswith("--sort")
+            or arg.startswith("--set-upstream-to")
+            for arg in rest
+        ):
+            return any(arg.startswith("--set-upstream-to") for arg in rest)
+        return any(not arg.startswith("-") for arg in rest)
+    if subcommand == "submodule":
+        first = rest[0] if rest else ""
+        return first not in SUBMODULE_READ_SUBCOMMANDS
+    return False
 
 
 def needs_current_branch(command):
@@ -283,7 +424,7 @@ def needs_current_branch(command):
     return False
 
 
-def classify_segment(segment, branch):
+def classify_segment(segment, branch, primary=False):
     argv = strip_wrappers(tokenize(segment))
     if not argv:
         return None
@@ -291,7 +432,7 @@ def classify_segment(segment, branch):
         return "This runs a publish sync script."
     base = os.path.basename(argv[0])
     if base == "git":
-        return classify_git(argv, branch)
+        return classify_git(argv, branch, primary)
     if base in ("gh", "gh.exe"):
         return classify_gh(argv)
     if base in PUBLISHERS:
@@ -314,8 +455,10 @@ def sync_script(argv):
     return False
 
 
-def classify_git(argv, branch):
+def classify_git(argv, branch, primary=False):
     subcommand, rest = git_command(argv)
+    if primary and git_mutates_primary(subcommand, rest):
+        return PRIMARY_CHECKOUT_REASON
     if subcommand == "worktree" and rest and rest[0] == "remove":
         return "This removes a git worktree."
     if subcommand != "push":
@@ -1004,16 +1147,18 @@ def main():
     branch = None
     if command and needs_current_branch(command):
         branch = read_branch(cwd)
-    permission, reason = decide(command, branch)
+    permission, reason = decide(command, branch, cwd)
     transcript_path = transcript_path_from(payload)
     if (
         permission == "ask"
+        and reason != PRIMARY_CHECKOUT_REASON
         and conversation_allows_alpha_deploy(transcript_path)
         and alpha_deploy_covers(command, branch, cwd)
     ):
         permission, reason = "allow", None
     if (
         permission == "ask"
+        and reason != PRIMARY_CHECKOUT_REASON
         and conversation_allows_fix_and_merge(transcript_path)
         and fix_and_merge_covers(command, cwd)
     ):

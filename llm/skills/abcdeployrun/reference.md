@@ -60,9 +60,10 @@ submit.
 ## Where the work runs
 
 Podverse commands run at the Podverse repo root. GitOps commands run at the `k.podcastdj.com`
-checkout. Confirm `origin` before any push: Podverse's origin contains `podverse/podverse`, and
-the GitOps origin ends with `k.podcastdj.com.git`. If either checkout is missing or dirty in a
-way the preflight does not allow, stop.
+checkout. The primary checkout is read-only for every repo; use a sibling worktree for every
+edit, commit, and branch. Confirm `origin` before any push. Podverse's origin contains
+`podverse/podverse`, and the GitOps origin ends with `k.podcastdj.com.git`. If either primary
+checkout is dirty, stop.
 
 The agent runs the commands in its own shell. Do not hand the running steps to the operator as
 a paste. A stopped run tells them why and the single next human step.
@@ -115,10 +116,12 @@ Only these writes, and only after preflight passes:
 2. Podverse: `./scripts/publish/sync-develop-to-staging.sh` with no flags. That script pushes
    `staging` and waits until **Publish (staging)** finishes. Do not pass `--dry-run` on a real
    run. Do not push `staging` any other way.
-3. `k.podcastdj.com`: one commit on `chore/pin-podverse-alpha` whose only change is the alpha
-   pin described under **Env and pin**, then `git push -u origin chore/pin-podverse-alpha`
-   and a pull request into `main`. Do not push `main`. Stop if that branch is not based on
-   current `origin/main`. The kubectl waits start after the operator merges the pull request.
+3. `k.podcastdj.com`: in a sibling worktree from `origin/main`, one commit on
+   `chore/pin-podverse-alpha` whose only change is the alpha pin described under
+   **Env and pin**, then `git push -u origin chore/pin-podverse-alpha` and a pull request
+   into `main`. Never switch the primary checkout's branch or edit it. Do not push `main`.
+   Stop if that branch is not based on current `origin/main`. The kubectl waits start after
+   the operator merges the pull request.
 4. The kubectl reads, waits, and `create job --from=cronjob/...` commands in the GitOps section
    of `abcdeploysteps`. Create each manual job once. Manual `argocd app sync` only when an
    application is stuck, one app at a time, in the wave order that skill lists.

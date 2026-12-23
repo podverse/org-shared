@@ -3,6 +3,7 @@ description: Git and publish policy is the Git and publish section of the root A
 alwaysApply: false
 ---
 
-The policy text is in the root `AGENTS.md`. Read that section. This file is not a second copy.
-Branch types and pull request titles are the `branch-naming` skill. Publish steps are
-`org-packages-release` and `standalone-package-release`.
+The policy text is in the root `AGENTS.md`. Read its **Git and publish** and **Primary
+checkout** sections. This file is not a second copy. Branch types and pull request titles are
+the `branch-naming` skill. Publish steps are `org-packages-release` and
+`standalone-package-release`.

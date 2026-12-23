@@ -11,6 +11,30 @@ Never merge, publish, or push a protected branch unless the current message or t
 command's skill says so. The harness asks before those commands. Protected branches are
 `develop`, `staging`, and `main`, and `master` where that is the trunk.
 
+## Primary checkout
+
+The primary checkout is read-only for agents. Reading files and running read-only git or gh
+commands there is fine. Do not edit files, stage, commit, stash, reset, clean, push a branch,
+or change its branch. That includes `git checkout`, `git switch`, `git add`, `git commit`,
+`git stash`, `git reset`, `git restore`, `git merge`, `git rebase`, `git cherry-pick`,
+`git clean`, and branch rename or delete commands.
+
+Any write to product, guidance, docs, scripts, tests, or git state starts in a sibling
+worktree on a new `<type>/<slug>` branch from `origin/<trunk>`, following
+**git-worktree-sibling**. Creating a worktree does not switch the primary checkout's branch.
+If the primary checkout is dirty or already has the branch checked out, leave it alone and
+ask the operator. Do not stash, switch, or clean it.
+
+Planning-only artifacts that the operator asked to save under `.llm/plans/active/` may stay
+in the current checkout. Do not write anything else there, and do not create a plan when the
+request can be completed in one shot.
+
+When an implementation is complete and its required checks pass, automatically stage and
+commit in the worktree, push the named branch, and open the pull request into `develop`, or
+`main` when that is the trunk. Return the pull request URL. Ask only when the request is
+ambiguous, a failing check needs a decision, or the next step is operator-only. Unless the
+operator explicitly tells you to work in the current checkout, do not edit or commit there.
+
 Operator commands are a fenced `bash` block that parses in fish. No `<<` heredoc, no
 `VAR=value` prefix, no `[[ ]]`, and no arrays. The agent's own shell may use those.
 
@@ -19,8 +43,9 @@ Operator commands are a fenced `bash` block that parses in fish. No `<<` heredoc
 **next** means what to do next. A message that is only `r` means do the previous
 recommendation. Do not ask again.
 
-One Cursor window. Do not open another window, create a worktree, or run abcplan unless
-the message says abcplan. abcwtpr uses a worktree only when named.
+One Cursor window. Do not open another window or run abcplan unless the message says
+abcplan. Creating a worktree for a write is required by § Primary checkout and does not
+need an explicit command. abcwtpr is used only when named.
 
 These need an explicit word. Ask and stop when it is missing. `abcdeploysteps` and
 `abcdeployrun`: `podverse` or `metaboost`, then `alpha`, `beta`, or `production`.

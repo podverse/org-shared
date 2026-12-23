@@ -41,9 +41,9 @@ Do not open v4 / OGen / Legacy repositories. That includes `podverse-api`, `podv
 `podverse-rn`, `podverse-fdroid`, `podverse-shared`, `podverse-ops`, `podverse-ansible`,
 `webln-v4v`, and `lovegaoshi-react-native-track-player`.
 
-Find each local checkout by `git remote get-url origin`. Prefer the primary checkout, the
-one whose `.git` is a directory, over a linked worktree. Read the trunk, not a dirty
-feature branch: `develop` when the repository has that branch, and `main` otherwise.
+Find each local checkout by `git remote get-url origin`. Use the primary checkout only to
+read; do not edit or switch it. Read the trunk, not a dirty feature branch: `develop` when
+the repository has that branch, and `main` otherwise.
 
 `podverse/podverse` has two lockfiles. Sweep the root `package.json` and
 `apps/mobile/package.json`. One pull request covers both when either changes.
@@ -159,7 +159,7 @@ This command authorizes, on a new `chore/<slug>` branch in each repository that 
 safe removal:
 
 - `git fetch` of the trunk, then a branch from `origin/<trunk>`
-- a sibling worktree when the primary checkout has unrelated uncommitted work
+- a sibling worktree in every repository that changes; the primary checkout stays read-only
 - `git add` and `git commit` of this removal only
 - `git push -u origin <branch>` with the real branch name, no force
 - `gh pr create` with base `develop`, or `main` when the repository has no `develop`

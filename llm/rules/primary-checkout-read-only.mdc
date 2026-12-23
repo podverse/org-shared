@@ -1,0 +1,15 @@
+---
+description: Primary checkout is read-only for agents; worktree writes and open PRs by default
+alwaysApply: true
+---
+
+# Primary checkout is read-only
+
+Read the **Primary checkout** and **Git and publish** sections of the root `AGENTS.md`.
+
+The primary checkout is read-only for agents. Any write, branch change, commit, or push
+happens in a sibling worktree, unless the operator explicitly says to work in the current
+checkout. When an implementation is complete and its checks pass, commit in the worktree,
+push the named branch, and open the pull request without asking.
+
+This file does not repeat the policy. The root `AGENTS.md` is the source.
