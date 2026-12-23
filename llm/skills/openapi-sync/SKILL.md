@@ -1,6 +1,6 @@
 ---
 name: openapi-sync
-description: Use when changing an HTTP route, its request or response, or its auth check. Update the matching OpenAPI spec in the same change.
+description: Use when changing an HTTP route, its request, response, or auth check. Update its OpenAPI spec in the same change.
 ---
 
 # OpenAPI sync
