@@ -2,8 +2,8 @@
 
 Run this skill only when the operator explicitly says `abcplan` or `/abcplan`. A request to
 plan, to save plans, or to hand work to other chats in the same window does not invoke it.
-Stop and leave the checkout as it is. The default is one Cursor window and the checkout that
-already holds the plan. See **abcmemory-vocabulary** § One window.
+Stop and leave the primary checkout as it is. The default is one Cursor window and the
+sibling worktree that holds the plan. See **abcmemory-vocabulary** § One window.
 
 When the operator says `abcresume`, read [reference-resume.md](reference-resume.md) and follow it.
 Do not run the resume commands.
@@ -18,8 +18,8 @@ change under measurement is a change. Leave real function, file, and error names
 
 ## Checkout
 
-There is no repo word. Use the checkout that has the work. Ask when more than one checkout
-fits, or none does.
+There is no repo word. Use the sibling worktree that owns the plan. Never write plan files
+in the primary checkout; a plan-only branch uses `llm/<slug>` and opens a draft PR.
 
 ## metaboost
 
@@ -88,19 +88,22 @@ first-turn cost.
    step files the issue once it is clear.
 1. Decide the size.
    - **Small**: the whole request fits one or two plans you can write from what is already in
-     context. Write the set in this chat (**parallel-plan-execution**, one change per plan per
-     § Area plan), then give the run command.
+     context. Write the set in the plan's sibling worktree (never the primary checkout), open
+     a draft PR, then give the run command.
    - **Large**: anything else, including any request with several surfaces or several unrelated
-     asks. Write only `00-REQUEST.md` (§ Request file) and give the plan command. The planning
-     run does the research, so this chat keeps no more context than the questions needed.
+     asks. Write only `00-REQUEST.md` in the plan worktree, open a draft PR, and give the plan
+     command for that worktree. The planning run does the research, so this chat keeps no more
+     context than the questions needed.
 1. Reply with the commands for the operator to run next, in the two-block worktree format of
-   **git-worktree-sibling** § Plan sets in a worktree. Every set gets a fresh worktree off
-   `develop` before its planning run, so planners research the code the implementers will edit.
-   Block 1 (**Root** tab of this window) creates the worktree, moves only this set's folder into
-   it, allows its `.envrc`, and opens it in a new Cursor window. Block 2 (**Root** tab of the
-   worktree's window) sets up the env and deps and runs the set. When the request holds asks that
-   could ship separately and share no files, recommend separate slugs, one `00-REQUEST.md` and
-   one worktree each, and give every block 1 before any block 2.
+   **git-worktree-sibling** § Plan sets in a worktree. Every set gets a sibling worktree off
+   `develop` before any plan file is written, so planners research the code the implementers
+   will edit and the primary checkout stays clean. A plan-only worktree uses `llm/<slug>` and
+   opens a draft PR. Block 1 (**Root** tab of this window) creates the worktree, allows its
+   `.envrc`, and opens it in a new window. Block 2 (**Root** tab of the worktree's window)
+   sets up the env and deps and runs the set. Never create or move plan files from the primary
+   checkout. When the request holds asks that could ship separately and share no files,
+   recommend separate slugs, one `00-REQUEST.md` and one worktree each, and give every block 1
+   before any block 2.
 
 Large request, last line of block 2:
 

@@ -8,8 +8,10 @@ read-only for agents: read and inspect there, but never edit, stage, commit, sta
 switch/checkout branches, clean, or push from it. Any write starts in a sibling worktree from
 `origin/<trunk>`; creating it does not switch the primary checkout's branch. If the primary
 checkout is dirty or holds the branch, leave it and ask; do not stash or clean it.
-Planning-only files under `.llm/plans/active/` that the operator asked for may stay in the
-current checkout; do not create a plan when one shot suffices.
+Any write, including a planning-only file under `.llm/plans/active/`, starts in a sibling
+worktree from `origin/<trunk>` on a `<type>/<slug>` branch. A plan-only change uses
+`llm/<slug>`, commits the plan there, and opens a draft PR; never leave plan files untracked
+or modified in the primary checkout. Do not create a plan when one shot suffices.
 
 When work is complete and its checks pass, commit in the worktree, push the named branch, and
 open the PR (URL back to the operator); name the branch in the push. Ask only for ambiguity, a
