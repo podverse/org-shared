@@ -1,6 +1,6 @@
 ---
 name: documentation-conventions
-description: Use when creating or editing markdown docs. Covers file names, the single README, plan paths, and Prettier. Files under .llm/plans/ are exempt from line width and table padding.
+description: Use when creating or editing markdown docs. Covers file names, the single README, plan paths, and Prettier; .llm/plans/ is exempt from width/table padding.
 ---
 
 # Documentation Conventions

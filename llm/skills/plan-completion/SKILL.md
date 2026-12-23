@@ -1,7 +1,6 @@
 ---
 name: plan-completion
-description: When you finish a plan file in active/, automatically move it to completed/. If it's the
-  last plan in its set, move the whole set. Use when completing any plan under .llm/plans/active/.
+description: When you finish a plan file in .llm/plans/active/, move it to completed/; move the whole set if it was the last plan.
 ---
 
 # Plan Completion and Archiving
