@@ -2,7 +2,10 @@
 
 **Repo:** podverse (+ org-shared docs only if a policy fix is needed) · **Covers:** R1, R2, R5,
 R6, R7, R9, R12–R15 · **Depends on:** 03, 05 Phase C, 08a (02 report/fingerprint contract via
-08a and 05). Can run in parallel with 06 after 03 and 04/05 Phase C have merged.
+08a and 05), plus OpenBao live, available, and functional (`.llm/plans/active/openbao-platform/`
+and `.llm/plans/active/openbao-browserstack/`) for plan completion. Can run in parallel with 06
+after 03 and 04/05 Phase C have merged. This plan is not complete until OpenBao is live,
+available, and functional and PR/provider secrets load through OpenBao.
 
 ## Goal
 
@@ -34,8 +37,8 @@ videos, and a sanitized demo report.
   manifest; BrowserStack remains the first adapter (App Automate for iOS/Android; Automate for
   optional web cloud) and Playwright on the free Linux runner remains the default fast web
   path. Workflow logic speaks in suites/platforms/devices/selectors, not vendor API fields.
-  Optional OpenBao secret loading is additive and must preserve GitHub environment secret
-  fallback (`pr-e2e`).
+  OpenBao secret loading is required before this plan completes; GitHub environment secret
+  fallback (`pr-e2e`) is transition-only until OpenBao is live, available, and functional.
 - **PR visibility and demo.** One sticky PR comment (hidden marker, updated in place) shows
   resolved selection, devices/browsers, commit SHA, pass/fail counts, duration, failure links,
   workflow/run links, artifact links, and demo links. Generate a sanitized self-contained HTML
@@ -89,9 +92,10 @@ videos, and a sanitized demo report.
 
 - Same-repo branches only for runs with secrets; fork PRs are rejected with a short explanation.
 - Use least-privilege workflow permissions (`contents: read`, `pull-requests: write`, `issues:
-  write` only if needed for comments, `id-token: write` only when OpenBao is enabled), pin
-  third-party actions by SHA, and use protected GitHub environment `pr-e2e` for provider
-  secrets.
+  write` only if needed for comments, `id-token: write` for required OpenBao OIDC), pin
+  third-party actions by SHA, and load provider secrets through OpenBao; protected GitHub
+  environment `pr-e2e` is transition-only fallback until OpenBao is live, available, and
+  functional.
 - Never print secrets or dump env; treat provider logs/reports as untrusted text and redact per
   plan 02. No real personal data or production credentials in the test environment.
 - Cap selection (for example max a few specs/flows), one standard device per platform, one
@@ -120,6 +124,16 @@ Then on a scratch same-repo PR:
    closes, sticky comment links summary/report/demo, and artifacts contain fixture-only data.
 3. Try `/e2e` from an unauthorized account and a fork PR; confirm no run/secret access.
 4. Use a docs-only PR and confirm no-selection response with no provider call.
+5. With OpenBao live, available, and functional, run an authorized same-repo cloud PR E2E and
+   confirm provider/tunnel credentials load through OpenBao OIDC (no fallback), logs/artifacts
+   are clean, and `bao status`/secret-path access are healthy.
+
+## OpenBao completion gate
+
+This plan is not complete until OpenBao is live, available, and functional, and the
+`pr-e2e.yml` provider/tunnel path successfully loads its credentials through OpenBao with
+short-lived OIDC tokens. GitHub environment secrets `pr-e2e` may be used only as transition
+bootstrap or runtime fallback; a mock, sealed, or deferred OpenBao does not satisfy completion.
 
 ## Done when
 
@@ -130,5 +144,7 @@ Then on a scratch same-repo PR:
   and BrowserStack limits are protected by caps/one device.
 - The PR gets one sticky comment with status, links, and demo screenshots/videos/report; docs
   explain local, PR, security, and fallback behavior.
+- OpenBao is live, available, and functional; provider/tunnel credentials load through OpenBao
+  for the PR workflow, with environment-secret fallback only transitional.
 - `/test` and publish/promotion gates from plan 03 remain unchanged and are never satisfied by
   on-demand PR runs.

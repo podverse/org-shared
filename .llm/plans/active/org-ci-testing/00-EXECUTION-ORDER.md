@@ -28,6 +28,9 @@ Do not edit org-shared files from a podverse-only branch.
 The separate OpenBao plan sets can also proceed now: `openbao-platform` edits the cluster repo
 and `openbao-browserstack` edits `scripts/testing/openbao-secrets.*` (disjoint from 02's
 `scripts/testing/test-report/**`). Their workflow integration waits for 05 Phase C and 08b.
+Any plan or PR in this set with a secret/credential step is not completed until OpenBao is
+live, available, and functional; bootstrap GitHub environment secrets/local files do not
+satisfy completion.
 
 ## Lane 2 — after 02 merges (parallel; disjoint files)
 
@@ -56,28 +59,35 @@ main commit containing plan 02; none edits org-shared files from a podverse-only
 
 ## Lane 4 — rollout
 
-9. `07-org-shared-rollout.md` (org-shared; after 02–06, 05 Phase C, 08a/08b, and the OpenBao
-   plan decision/merge or documented defer).
+9. `07-org-shared-rollout.md` (org-shared; after 02–06, 05 Phase C, 08a/08b, and OpenBao live,
+   available, and functional with `openbao-platform` + `openbao-browserstack` merged and
+   verified; no defer satisfies completion).
 
 ## Related plan sets (separate branches/PRs)
 
 - `.llm/plans/active/openbao-platform/` — OpenBao server, TLS, storage, audit, operator access,
-  and GitHub OIDC auth/policies.
-- `.llm/plans/active/openbao-browserstack/` — optional loader/integration for BrowserStack API
-  keys through OpenBao with GitHub environment secret fallback.
+  and GitHub OIDC auth/policies; must be live, available, and functional before completion.
+- `.llm/plans/active/openbao-browserstack/` — required loader/integration for BrowserStack API
+  keys through OpenBao, with GitHub environment secret fallback only transitional.
 
 ## Operator-only checkpoints
 
 - Labels from plan 01 are on org-shared main; apply/sync them if not already on GitHub:
   `./labels/sync-labels.sh --apply`.
 - For 05 Phase A/B: confirm the OSS plan limits and provide BrowserStack API credentials to the
-  spike environment without pasting keys. Store them as GitHub environment secrets (`pr-e2e`,
-  `nightly-e2e`) only after the spike; no new application or purchase is needed.
+  spike environment without pasting keys. Bootstrap secrets may live in GitHub environment
+  secrets (`pr-e2e`, `nightly-e2e`) or local Hermes only until OpenBao is live, available, and
+  functional; populate `secret/ci/podverse/providers/browserstack`, verify OpenBao OIDC loading,
+  and require OpenBao live/available/functional before marking plan 05/related PRs complete.
+- Confirm OpenBao is live, available, and functional before merging/completing secret-bearing
+  plans 05, 06, 07, 08b or their PRs; verify `bao status`, KV paths, OIDC role/policy, and
+  redacted logs/artifacts. A mock, sealed, or deferred OpenBao does not satisfy completion.
 - Confirm the PR E2E triggering team/role and `pr-e2e` environment restrictions before merging
   plan 08b. Same-repo PR branches are the initial supported path; forks get no test secrets.
-- Optionally configure an authenticated short-lived demo/report publisher for 08b; otherwise PR
-  comments link to Actions artifacts and job summaries.
-- Create/install the CI triage GitHub App, place its private key on the Hermes computer, and
-  create the Element room/profile after plan 06 is ready.
+- Store any authenticated short-lived demo/report publisher credentials in OpenBao; otherwise
+  PR comments link to Actions artifacts and job summaries.
+- Create/install the CI triage GitHub App, store its key and Hermes profile secrets in
+  OpenBao, and create the Element room/profile after plan 06 is ready; verify OpenBao loading
+  on the Hermes computer before completion.
 - Update branch protection/rulesets only for required check names already produced by a green
   workflow; verify with `gh api repos/<owner>/<repo>/rules/branches/<branch>`.

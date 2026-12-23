@@ -2,8 +2,9 @@
 
 **Repo:** org-shared + podverse · **Covers:** R1, R2, R5, R7, R9, R12–R15 · **Depends on:** none
 for the selector/command/policy work (plan 01 already merged; plan 02's final report contract is
-only referenced in docs). Can start now alongside 02, 05 Phase A/B, and the separate OpenBao
-plans; files are disjoint. 08b still needs 02, 03, 05 Phase C, and 08a.
+only referenced in docs), plus OpenBao live, available, and functional for plan completion. Can
+start now alongside 02, 05 Phase A/B, and the separate OpenBao plans; files are disjoint. 08b
+still needs 02, 03, 05 Phase C, OpenBao live/available/functional, and 08a.
 
 ## Goal
 
@@ -45,8 +46,9 @@ execution, the ephemeral environment, sticky report/demo, and provider invocatio
 - **Vendor-neutral execution boundary.** BrowserStack remains the first provider adapter in
   plan 05; Playwright on the free Linux runner remains the default fast web path. Policy,
   selector logic, and workflow logic speak in suites/platforms/devices/selectors, not vendor
-  API fields. OpenBao is an optional secret source in the separate OpenBao plan sets, not a
-  dependency of this plan.
+  API fields. OpenBao is required before a secret-bearing dependent plan (08b) is completed:
+  OpenBao must be live, available, and functional, with GitHub environment secrets only as
+  transition/fallback. The selector CLI itself does not read secrets or call a provider.
 - **PR visibility and demo policy.** One sticky PR comment (hidden marker, updated in place)
   shows the resolved selection, devices/browsers, commit SHA, pass/fail counts, duration,
   failure links, workflow/run links, artifact links, and demo links. Generate a sanitized
@@ -56,12 +58,12 @@ execution, the ephemeral environment, sticky report/demo, and provider invocatio
   for PR artifacts. 08b implements the comment and demo publisher.
 - **Security and cost guardrails.** Same-repo branches only for runs with secrets; least
   privilege workflow permissions (`contents: read`, `pull-requests: write`, `id-token: write`
-  only when OpenBao is enabled), pin third-party actions by SHA, protected GitHub environment
-  `pr-e2e` for provider secrets, no secrets or real personal data in the test environment, and
-  no full suite on demand. Cap selection, one standard device per platform, one active run per
-  PR, and cancel/avoid stale duplicate runs to protect BrowserStack OSS limits. Do not move
-  smoke/deploy-blocking requirements into this on-demand path; `/test` and publish/promotion
-  gates remain plan 03.
+  for required OpenBao loading), pin third-party actions by SHA, protected GitHub environment
+  `pr-e2e` for transition/fallback provider secrets, no secrets or real personal data in the
+  test environment, and no full suite on demand. Cap selection, one standard device per
+  platform, one active run per PR, and cancel/avoid stale duplicate runs to protect
+  BrowserStack OSS limits. Do not move smoke/deploy-blocking requirements into this on-demand
+  path; `/test` and publish/promotion gates remain plan 03.
 
 ## Files
 
@@ -109,6 +111,13 @@ node --test scripts/ci/pr-e2e-command.test.mjs
 Check fixture cases for docs-only/no-selection, unknown/ambiguous paths, explicit narrow
 selectors, caps, and unauthorized/invalid comment forms. Do not call any provider.
 
+## OpenBao completion gate
+
+This plan is not complete until OpenBao is live, available, and functional and its policy
+states that secret-bearing dependent work (08b) loads provider/CI secrets through OpenBao with
+short-lived OIDC tokens. GitHub environment secrets remain transition/fallback only; mocked,
+sealed, or deferred OpenBao does not satisfy completion.
+
 ## Done when
 
 - Agents can select the narrowest impacted E2E set locally using the shared manifest/CLI.
@@ -116,5 +125,7 @@ selectors, caps, and unauthorized/invalid comment forms. Do not call any provide
   documented without vendor-specific fields.
 - Selector/command unit tests cover path mapping, explicit selectors, caps, empty selection,
   and invalid comments.
+- OpenBao is live, available, and functional, and the policy requires it before 08b or any
+  secret-bearing E2E plan completes.
 - 08b can add the PR workflow, ephemeral environment, sticky comment, and provider invocation
   without duplicating the selector mapping or device list.

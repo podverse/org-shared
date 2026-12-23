@@ -1,10 +1,12 @@
 # 06 — Hermes test-failure triage and fix proposals
 
 **Repos:** podverse-bots (job behavior + scripts) + org-shared (policy hooks) + podverse (labels
-or report fields if missing) · **Covers:** R7, R8 · **Depends on:** 02, 03, 04. Starts after
-both smoke and nightly reports exist; can then run concurrently with 05 Phase C and 08b. Owns
-podverse-bots files plus the org-shared `docs/testing/TEST-REPORTING.md` edit; does not edit
-Podverse CI workflows or selector/provider files.
+or report fields if missing) · **Covers:** R7, R8 · **Depends on:** 02, 03, 04, plus OpenBao
+live, available, and functional for plan completion. Starts after both smoke and nightly reports
+exist; can then run concurrently with 05 Phase C and 08b. Owns podverse-bots files plus the
+org-shared `docs/testing/TEST-REPORTING.md` edit; does not edit Podverse CI workflows or
+selector/provider files. This plan is not complete until OpenBao is live, available, and
+functional and the triage credential path is verified through OpenBao.
 
 ## Goal
 
@@ -38,10 +40,11 @@ holds keys or calls `gh`.
 - GitHub App: **new** Podverse CI test-triage app installed only on the product repo, separate
   from the alpha alert-triage app. Permissions: Actions read (list/download artifacts), Issues
   read/write, Metadata read. Do not grant contents write in phase 1.
-- App private key lives on the operator computer outside the repo; scripts mint short-lived
-  installation tokens. Config/site file (`TEST_TRIAGE_SITE`) names product/repo/branch/watched
-  workflows; state (`state.json`, `private-findings.md`, `handoffs.md`, cached reports) lives in
-  the Hermes job directory, never in the repo.
+- App private key and profile/operator credentials live in OpenBao for completion (with the
+  operator computer local file only as transition/fallback until OpenBao is verified); scripts
+  mint short-lived installation tokens. Config/site file (`TEST_TRIAGE_SITE`) names
+  product/repo/branch/watched workflows; state (`state.json`, `private-findings.md`,
+  `handoffs.md`, cached reports) lives in the Hermes job directory, never in the repo.
 - Schedule every 30 minutes or daily after nightly plus manual run; only act on new completed
   failed runs since its cursor that actually ran tests. Watch `nightly-e2e.yml` on `develop`
   and deploy-gate failures from `publish-staging.yml` / smoke. On-demand PR `pr-e2e.yml`
@@ -106,9 +109,11 @@ secrets/keys (names only), site/state file paths, decision schema, issue/comment
 rules, and operator setup steps. Update the bots README table and Podverse app notes. Keep the
 room title and profile in sync with the `hermes-one-job` skill.
 
-Operator-only steps: create/install the GitHub App, place the private key/config on the Hermes
-computer, create/subscribe the room, and install the job schedule. Do not put keys, tokens, or
-state in the repo.
+Operator-only steps: create/install the GitHub App, store its private key/config and required
+profile credentials in an operator/bot-scoped OpenBao KV path with least-privilege policy, verify
+`bao status` and secret loading on the Hermes computer, create/subscribe the room, and install
+the job schedule. Use the local Hermes key/config file only during transition until OpenBao is
+live, available, and functional. Do not put keys, tokens, or state in the repo.
 
 ## Verification
 
@@ -124,7 +129,19 @@ python3 scripts/test-triage-digest.py --dry-run
 ```
 
 Operator can run a manual sweep and confirm issue dedupe on a second sweep. Never paste logs with
-secrets into chat.
+secrets into chat. Confirm OpenBao is live, available, and functional, and that the triage
+credential path loads without printing secret values:
+
+```bash
+bao status
+```
+
+## OpenBao completion gate
+
+This plan is not complete until OpenBao is live, available, and functional and the triage
+GitHub App key and Hermes profile secrets load through the verified OpenBao path (with
+short-lived operator/`bao` access; local files only during transition). "Done when" below is not
+satisfied by a mock, sealed, or deferred OpenBao or local-file-only setup.
 
 ## Done when
 
@@ -132,3 +149,5 @@ secrets into chat.
 - Failed nightly/smoke runs produce deduped GitHub issues with classifications and proposed
   fixes, or private/handoff records, and a concise room summary.
 - Duplicate runs do not create duplicate issues; report and state paths stay outside the repo.
+- OpenBao is live, available, and functional, and the triage credential path is verified through
+  OpenBao with no secret values in logs, issues, or room summaries.

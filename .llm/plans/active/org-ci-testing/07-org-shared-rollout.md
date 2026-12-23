@@ -1,7 +1,8 @@
 # 07 — Org rollout and reusable adoption guide
 
 **Repo:** org-shared · **Covers:** R2, R11 · **Depends on:** 02–06, 05 Phase C, 08a/08b, and
-the separate OpenBao plan decision/merge or documented defer (plan 01 is merged).
+OpenBao live, available, and functional with `openbao-platform` and `openbao-browserstack`
+merged and verified (plan 01 is merged).
 
 ## Goal
 
@@ -51,11 +52,12 @@ Document the order a monorepo follows:
    ingress); keep one sticky PR comment with status, run/report links, and sanitized demo
    screenshots/videos; optional authenticated short-lived demo publisher. On-demand PR
    failures stay on the PR, not public triage issues by default.
-8. **Optional OpenBao secret brokerage** — use the separate `openbao-platform` and
-   `openbao-browserstack` plans only after the operator confirms an OpenBao server/role/policy/
-   audit setup; keep GitHub environment secrets (`pr-e2e`, `nightly-e2e`) as the fallback and
-   never log secret values. Do not make local development or PR E2E depend on OpenBao being
-   present.
+8. **OpenBao secret brokerage (required completion gate)** — OpenBao must be live, available,
+   and functional before this rollout or any secret-bearing consumer plan/PR is completed.
+   Populate provider/CI secrets through the `openbao-platform` and `openbao-browserstack`
+   conventions and verify role/policy/short-lived OIDC loading; keep GitHub environment
+   secrets (`pr-e2e`, `nightly-e2e`) only as transition/fallback until cutover, and never log
+   secret values. Mock, sealed, or deferred OpenBao does not satisfy completion.
 9. **Triage job** — only after reports are stable, create the app-specific Hermes profile/room
    and GitHub App with least privilege, add bot scripts/site/state outside repo, and enable
    dedupe/issue filing.
@@ -66,16 +68,20 @@ Document the order a monorepo follows:
 Include a **MetaBoost checklist**: no mobile-app testing yet; start with static + smoke once
 test commands exist, add nightly if the suite is too slow for smoke; reuse the report contract,
 provider-neutral adapter boundary, selector manifest, and triage pattern; do not create an
-empty mobile bot profile or buy device-cloud capacity before a mobile app exists; only add
-OpenBao secret loading if the repo/org has an adopted OpenBao setup. If MetaBoost has existing
-tests, name the repo paths to verify before implementation rather than guessing.
+empty mobile bot profile or buy device-cloud capacity before a mobile app exists; OpenBao must
+be live, available, and functional before a MetaBoost secret-using adoption plan is completed
+(configure least-privilege paths/roles; GitHub environment secrets only transitional). If
+MetaBoost has existing tests, name the repo paths to verify before implementation rather than
+guessing.
 
 Include **operator-only steps** clearly separated: label sync (`./labels/sync-labels.sh
---apply`), GitHub App creation/installation, secret storage, BrowserStack API credentials for
-the already-confirmed Podverse OSS plan (GitHub environment secrets first; OpenBao role/policy
-later), optional authenticated demo/report publisher, protected GitHub environment `pr-e2e`
-plus the authorized org team/role for `/e2e`, branch protection/ruleset updates, and Hermes
-profile/room setup. Agents can prepare docs, scripts, and workflow changes up to those steps.
+--apply`), GitHub App creation/installation, OpenBao KV setup/secret storage, BrowserStack API
+credentials for the already-confirmed Podverse OSS plan loaded through OpenBao (GitHub
+environment secrets only as transition/fallback), optional authenticated demo/report publisher
+credentials stored in OpenBao, protected GitHub environment `pr-e2e` plus the authorized org
+team/role for `/e2e`, branch protection/ruleset updates, and Hermes profile/room setup. Agents
+can prepare docs, scripts, and workflow changes up to those steps. Confirm OpenBao is live,
+available, and functional before marking the rollout complete.
 
 ## Shared guidance edit
 
@@ -90,7 +96,10 @@ Update `llm/skills/ci-test-command/SKILL.md` to say:
   selector/auto selection, no auto-run on PR open/push, no full suite on demand, disposable
   env + tunnel, and a sticky PR report/demo comment. Never ask users to paste vendor secrets.
 - Device/browser cloud calls go through the provider adapter; do not hardcode BrowserStack in
-  policy or product workflow logic. OpenBao is optional secret brokerage, not required.
+  policy or product workflow logic. OpenBao secret brokerage is required for completion:
+  secret-bearing plans/PRs are not complete until OpenBao is live, available, and functional
+  and provider/CI secrets load through it; GitHub environment secrets are transition-only
+  fallback.
 - Do not comment `/test` after opening a PR; agents do not trigger reruns.
 - MetaBoost remains `/test` static/smoke as adopted; do not claim nightly/mobile exist until they
   do.
@@ -115,4 +124,7 @@ new shared skill text, using each consumer's normal PR process. Do not push prot
 - Podverse is named as the reference implementation with links to plans 02–06, 05 Phase C,
   and 08a/08b results (plan 01 is already in the shared policy docs).
 - MetaBoost has a clear no-guess checklist for future adoption, including the provider-neutral
-  adapter, on-demand PR loop, and optional OpenBao path (separate active plan sets).
+  adapter, on-demand PR loop, and required OpenBao completion gate (live, available, and
+  functional before secret-using adoption completes).
+- OpenBao is live, available, and functional; secret-bearing rollout/consumer plans and PRs
+  are not completed on fallback-only or deferred setup.

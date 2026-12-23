@@ -1,6 +1,6 @@
 # 05 — Adopt the confirmed BrowserStack device/browser cloud behind a provider adapter
 
-**Repo:** org-shared (decision/doc) + podverse (spike and adapter) · **Covers:** R2, R5, R6, R9, R11, R15 · **Depends on:** 04 for Phase C (plan 01 is merged). Phase A docs and spike preparation can start immediately; Phase B needs the operator to confirm OSS-plan credentials and limits; Phase C only after 04 merges and the spike returns go.
+**Repo:** org-shared (decision/doc) + podverse (spike and adapter) · **Covers:** R2, R5, R6, R9, R11, R15 · **Depends on:** 04 for Phase C (plan 01 is merged), plus OpenBao live, available, and functional for plan completion (`.llm/plans/active/openbao-platform/` and `.llm/plans/active/openbao-browserstack/`). Phase A docs and spike preparation can start immediately; Phase B needs the operator to confirm OSS-plan credentials and limits; Phase C only after 04 merges and the spike returns go. This plan is not complete until OpenBao is live, available, and functional and BrowserStack credentials load through OpenBao.
 
 ## Goal
 
@@ -53,8 +53,9 @@ Write `docs/testing/DEVICE-CLOUD.md` with the comparison and the active-plan ins
   application or start a trial. Plan 05's remaining setup is:
   1. Operator obtains/stores `BROWSERSTACK_USERNAME` and `BROWSERSTACK_ACCESS_KEY` in GitHub
      environment secrets (`nightly-e2e`, `pr-e2e`) and in the operator's local Hermes
-     environment for the spike. The separate OpenBao BrowserStack plan can later move them
-     behind OpenBao OIDC. Never commit keys or paste them into chat/PRs.
+     environment for the spike as temporary bootstrap. Before plan completion, populate
+     `secret/ci/podverse/providers/browserstack` and load the credentials through OpenBao OIDC.
+     Never commit keys or paste them into chat/PRs.
   2. Confirm the current OSS plan's limits/entitlement (parallel sessions, allowed device
      minutes or unlimited usage, attribution/logo requirements, whether org-shared/Podverse is
      the registered project). Record the verified limits in the doc without guessing; use
@@ -66,6 +67,10 @@ Write `docs/testing/DEVICE-CLOUD.md` with the comparison and the active-plan ins
      commit where mobile jobs actually ran, skip unchanged/docs-only/web-only nights before any
      BrowserStack API call, and let manual dispatch be the explicit override. Plan 08's PR
      command reuses the same provider and tunnel with its own authorized selector gate.
+  4. **OpenBao completion gate:** this plan is not complete until OpenBao is live, available,
+     and functional and the BrowserStack credentials load through OpenBao OIDC in the
+     implemented workflow/local path. GitHub environment secrets and local files are
+     transition-only fallback; mocked or deferred OpenBao does not satisfy completion.
 - Record the fallback: if the existing plan's credentials or limits block the spike, keep
   local/self-hosted Maestro, pause, and do not purchase a paid plan without measured need.
 - Keep the comparison table for context (AWS Device Farm $0.17/device-minute or ~$250/mo per
@@ -88,7 +93,8 @@ Run a time-boxed spike with one or two simple flows (`hello-world`, then `api-he
    host.
 3. Run the flow through BrowserStack's API/CLI using the existing OSS plan's credentials with a
    temporary local env; verify reports, screenshots/video, and logs can be downloaded by API
-   without opening the dashboard. No new application, trial, or purchase is needed.
+   without opening the dashboard. No new application, trial, or purchase is needed. Temporary
+   local credentials are bootstrap only; plan completion still requires the OpenBao path.
 4. Record wall clock, failure clarity, flake rate, and whether local API/fixtures/test-assets data
    behaves the same on real devices. Write findings and any flow changes needed in
    `docs/testing/DEVICE-CLOUD.md`. Also record whether a simple web spec can run through the same
@@ -104,7 +110,9 @@ core flow), stop and keep nightly mobile on the self-hosted runner path; report 
   URL/tunnel config, and output normalized result + report/failure fragments plus downloaded
   screenshots/video/logs. Core orchestration must not import vendor-specific details; only
   `providers/browserstack.mjs` knows BrowserStack env names/API shapes. Future vendors replace
-  the provider module and manifest capabilities, not policy/workflows.
+  the provider module and manifest capabilities, not policy/workflows. Provider credentials
+  must load through the OpenBao wrapper/path (`secret/ci/podverse/providers/browserstack`) for
+  plan completion; GitHub environment secrets remain transition-only fallback.
 - Add unit tests for argument validation, capability checks, API response/failure parsing,
   and report conversion using fixture JSON (no network calls in tests).
 - In `nightly-e2e.yml`, let the mobile matrix choose the cloud adapter when repo
@@ -127,16 +135,21 @@ node agent-tools/guidance-inventory/check.mjs
 node --test scripts/ci/nightly-change-gate.test.mjs scripts/ci/device-cloud.test.mjs scripts/ci/providers/browserstack.test.mjs
 ```
 
-Operator after merge: set `BROWSERSTACK_USERNAME` and `BROWSERSTACK_ACCESS_KEY` from the
-confirmed OSS plan in GitHub environment secrets (`nightly-e2e`, `pr-e2e`), then dispatch
+Operator after merge: confirm OpenBao is live, available, and functional; populate
+`secret/ci/podverse/providers/browserstack` with `BROWSERSTACK_USERNAME` and
+`BROWSERSTACK_ACCESS_KEY` from the confirmed OSS plan (GitHub environment secrets
+`nightly-e2e` and `pr-e2e` are transition-only fallback), then dispatch
 `gh workflow run nightly-e2e.yml --ref develop` and inspect the downloaded `nightly-report`
-artifact. Never paste the keys in chat or commit them.
+artifact. Confirm the provider/tunnel credentials load through OpenBao OIDC with no secret
+values in logs or artifacts. Never paste the keys in chat or commit them.
 
 ## Done when
 
 - The comparison and active-plan setup instructions are documented in org-shared.
 - No re-application or purchase is needed; the existing BrowserStack OSS plan is used via API
-  keys.
+  keys loaded through OpenBao for completion.
+- OpenBao is live, available, and functional; BrowserStack credentials load through OpenBao
+  with short-lived OIDC tokens, and fallback-only deployment is not marked complete.
 - BrowserStack is called only for mobile-relevant changes since the last mobile run (or
   explicit manual dispatch/deploy-gate runs); unchanged, docs-only, and web-only scheduled runs
   make no cloud API calls.
