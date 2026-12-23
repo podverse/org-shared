@@ -23,3 +23,19 @@ Write the instruction. Leave the story of why it was added out of the file.
 Org-wide guidance lives under `org-shared/llm/` and is linked into each consumer. Product guidance lives in that product repo. Ask when the destination is not clear.
 
 Do not also link a skill under `.cursor/skills`. `.llm/` holds plans, not standing guidance.
+
+## Always-on budget
+
+Always-on bytes are capped per repo in `org-shared/agent-tools/guidance-inventory/budgets.json`.
+Root `AGENTS.md` is the always-on file; `alwaysApply` rules and `opencode.json` `instructions`
+entries count too. Do not add another always-on layer to carry policy; keep shared policy in
+the root `AGENTS.md` and move detail to a skill or `reference.md`.
+
+Check the current size before editing always-on text:
+
+- org-shared: `node agent-tools/guidance-inventory/check.mjs --name org-shared`
+- Podverse or MetaBoost: `node org-shared/agent-tools/guidance-inventory/check.mjs --name <repo>`
+
+Fit by tightening the always-on file or moving detail out of it. Do not drop safety rules or
+weaken behavior to make bytes fit. If fitting would cost quality, stop, explain the trade-off,
+and ask the operator before continuing. Do not raise a budget cap without the operator asking.
