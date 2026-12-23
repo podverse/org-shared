@@ -200,7 +200,7 @@ login.
 | [05-mobile-device-cloud.md](05-mobile-device-cloud.md) | org-shared + podverse | Provider-neutral device/browser cloud adapter using the confirmed BrowserStack OSS plan; change-gated runs, tunnel/build spike | Phase A/B can start alongside 02–04 (operator credentials/limits); Phase C after 04 and go decision |
 | [06-test-triage-hermes-job.md](06-test-triage-hermes-job.md) | podverse-bots + org-shared + podverse | Hermes failure-triage job, GitHub App, scripts, issue proposals | 02, 03, 04; runs parallel with 05 Phase C and 08b |
 | [07-org-shared-rollout.md](07-org-shared-rollout.md) | org-shared | Portable rollout docs/templates and MetaBoost checklist | 02–06, 05 Phase C, 08a/08b, OpenBao decision |
-| [08a-pr-e2e-selector-and-policy.md](08a-pr-e2e-selector-and-policy.md) | org-shared + podverse | Selector manifest/CLI, PR command/auth parser, on-demand policy | 02; parallel-safe with 03/04/05 |
+| [08a-pr-e2e-selector-and-policy.md](08a-pr-e2e-selector-and-policy.md) | org-shared + podverse | Selector manifest/CLI, PR command/auth parser, on-demand policy | none — can start now alongside 02/05A/OpenBao |
 | [08b-pr-e2e-workflow-and-demo.md](08b-pr-e2e-workflow-and-demo.md) | podverse | Trusted-comment PR workflow, ephemeral env runner, sticky comment/demo report | 03, 05 Phase C, 08a; parallel-safe with 06 |
 
 OpenBao platform setup and BrowserStack secret integration are split into separate plan sets

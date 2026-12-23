@@ -1,8 +1,9 @@
 # 08a — On-demand PR E2E selector, command contract, and policy
 
-**Repo:** org-shared + podverse · **Covers:** R1, R2, R5, R7, R9, R12–R15 · **Depends on:** 02
-(plan 01 already merged). Can run in parallel with 03, 04, and 05 Phase A/B after 02 merges.
-08b consumes this; do not add the PR workflow or call a provider here.
+**Repo:** org-shared + podverse · **Covers:** R1, R2, R5, R7, R9, R12–R15 · **Depends on:** none
+for the selector/command/policy work (plan 01 already merged; plan 02's final report contract is
+only referenced in docs). Can start now alongside 02, 05 Phase A/B, and the separate OpenBao
+plans; files are disjoint. 08b still needs 02, 03, 05 Phase C, and 08a.
 
 ## Goal
 

@@ -1,6 +1,6 @@
 # 05 — Adopt the confirmed BrowserStack device/browser cloud behind a provider adapter
 
-**Repo:** org-shared (decision/doc) + podverse (spike and adapter) · **Covers:** R2, R5, R6, R9, R11, R15 · **Depends on:** 04 for Phase C (plan 01 is merged). Phase A/B (docs and operator-assisted spike) can start now/alongside 02–04 once the operator confirms OSS-plan credentials and limits; Phase C only after 04 merges and the spike returns go.
+**Repo:** org-shared (decision/doc) + podverse (spike and adapter) · **Covers:** R2, R5, R6, R9, R11, R15 · **Depends on:** 04 for Phase C (plan 01 is merged). Phase A docs and spike preparation can start immediately; Phase B needs the operator to confirm OSS-plan credentials and limits; Phase C only after 04 merges and the spike returns go.
 
 ## Goal
 
