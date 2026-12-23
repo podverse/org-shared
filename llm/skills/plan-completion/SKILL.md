@@ -1,10 +1,7 @@
 ---
 name: plan-completion
-description: >-
-  When you finish a plan file in active/, automatically move it to completed/. If it's the last
-  plan in its set, move the whole set. For a PR that includes plan files with completed work,
-  push them as completed and then delete them from the final tree. Use when completing any plan
-  under .llm/plans/active/.
+description: When you finish a plan file in active/, automatically move it to completed/. If it's the
+  last plan in its set, move the whole set. Use when completing any plan under .llm/plans/active/.
 ---
 
 # Plan Completion and Archiving
