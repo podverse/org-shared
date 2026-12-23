@@ -1,0 +1,82 @@
+# 07 — Org rollout and reusable adoption guide
+
+**Repo:** org-shared · **Covers:** R2, R11 · **Depends on:** 01–06
+
+## Goal
+
+Package the proven Podverse setup so another monorepo can adopt the same tiers, report
+contract, deploy gate, device-cloud choice, and Hermes triage without re-discovering decisions.
+Update shared LLM guidance that currently says E2E stays out of CI. Do not edit MetaBoost's
+product workflows until it has a suite worth gating.
+
+## Files
+
+- `docs/testing/ADOPTION.md` (new — step-by-step per-monorepo rollout)
+- `llm/skills/ci-test-command/SKILL.md` (edit — describe the smoke tier and nightly suites once
+  adopted; keep `/test` gate rules accurate)
+- `docs/testing/TEST-TIERS.md` (edit — link adoption guide and Podverse reference)
+- `README.md` (edit — point to the testing docs if the repo's doc index expects it)
+
+## Adoption guide contents
+
+Document the order a monorepo follows:
+
+1. **Inventory** existing test commands, wall clocks, flaky history, and deploy workflows.
+2. **Policy** — adopt `TEST-TIERS.md` terms and add the repo's labels if not already in the
+   monorepo profile.
+3. **Report contract** — wire the org-shared normalizer scripts into the repo's CI and define
+   which existing reporters produce JSON/failure fragments.
+4. **Smoke gate** — choose a small explicit manifest, run it in `/test`, run it before publish,
+   and check it before production promotion. Record the branch-protection/required-check state.
+5. **Nightly full suite** — schedule at 04:00 `America/Chicago` via the dual-UTC-cron guard,
+   enable manual dispatch, upload artifacts with bounded retention, and write the step summary.
+6. **Mobile provider selection** (only if the repo has a mobile app) — use the org-shared
+   device-cloud comparison; apply to BrowserStack OSS first; run the tunnel/build spike before
+   committing; keep mobile cloud capped at one parallel until measured.
+7. **Triage job** — only after reports are stable, create the app-specific Hermes profile/room
+   and GitHub App with least privilege, add bot scripts/site/state outside repo, and enable
+   dedupe/issue filing.
+8. **Cost/ownership review** — record runner minutes, BrowserStack status, and who owns triage
+   follow-up.
+
+Include a **MetaBoost checklist**: no mobile-app testing yet; start with static + smoke once
+test commands exist, add nightly if the suite is too slow for smoke; reuse the report contract
+and triage pattern; do not create an empty mobile bot profile or buy device-cloud capacity
+before a mobile app exists. If MetaBoost has existing tests, name the repo paths to verify
+before implementation rather than guessing.
+
+Include **operator-only steps** clearly separated: label sync (`./labels/sync-labels.sh
+--apply`), GitHub App creation/installation, secret storage, BrowserStack OSS application,
+branch protection/ruleset updates, and Hermes profile/room setup. Agents can prepare docs,
+scripts, and workflow changes up to those steps.
+
+## Shared guidance edit
+
+Update `llm/skills/ci-test-command/SKILL.md` to say:
+
+- `/test` remains writer-only and not run automatically on every PR.
+- Podverse `/test` includes the smoke tier once plan 03 lands; full Playwright/Maestro stay
+  nightly/dispatch and non-blocking.
+- Do not comment `/test` after opening a PR; agents do not trigger reruns.
+- MetaBoost remains `/test` static/smoke as adopted; do not claim nightly/mobile exist until they
+  do.
+
+Keep both org-shared `llm/skills/ci-test-command/SKILL.md` and any consumer pointers consistent.
+
+## Verification
+
+From the org-shared worktree root:
+
+```bash
+node agent-tools/guidance-inventory/check.mjs
+node --test scripts/testing/test-report/report.test.mjs
+```
+
+After merge, the operator updates the org-shared submodule pointer in consumers that need the
+new shared skill text, using each consumer's normal PR process. Do not push protected branches.
+
+## Done when
+
+- `docs/testing/ADOPTION.md` and updated `/test` guidance are on org-shared `main`.
+- Podverse is named as the reference implementation with links to plans 01–06 results.
+- MetaBoost has a clear no-guess checklist for future adoption.
