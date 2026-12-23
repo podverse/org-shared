@@ -11,7 +11,11 @@ Status:
   start a trial, or buy a paid plan.
 - **Phase B spike:** prepared only, not run. Live BrowserStack calls are blocked until the
   operator supplies credentials and confirms the plan limits in
-  [Plan limits to confirm](#plan-limits-to-confirm).
+  [Plan limits to confirm](#plan-limits-to-confirm). Temporary local Hermes credentials may
+  bootstrap the spike, but they do not satisfy plan completion.
+- **OpenBao completion gate:** this plan and related secret-bearing plans/PRs are not complete
+  until OpenBao is live, available, and functional and BrowserStack credentials load through
+  OpenBao. A mock, sealed, local-only, or deferred OpenBao does not satisfy completion.
 - **Phase C adapter and workflow integration:** not implemented. Start only after plan 04 is
   merged and the spike records a go decision.
 
@@ -57,8 +61,10 @@ into chat or pull requests, echo them in logs, or include them in reports or art
 
 The future OpenBao path is `secret/ci/podverse/providers/browserstack` (KV v2 API path
 `/v1/secret/data/ci/podverse/providers/browserstack`) with logical keys `username` and
-`access_key`. OpenBao is optional; GitHub environment secrets remain the MVP fallback. Only the
-provider module owns BrowserStack environment variable names and credential mapping.
+`access_key`. OpenBao is required for plan completion: GitHub environment secrets and local
+Hermes files are bootstrap/transition fallback only, and plan 05/related PRs are not complete
+until OpenBao is live, available, and functional and the credential path loads through it.
+Only the provider module owns BrowserStack environment variable names and credential mapping.
 
 EAS login and app signing stay in EAS for the `internal` profile: the operator signs in to the
 Podverse Expo account and uses the existing iOS certificate/provisioning profile and Android
@@ -95,13 +101,19 @@ part of Phase B; keeping a row `TBD — UNVERIFIED` blocks the spike.
 - Always tear down Local Testing tunnels after a run. Upload only fixture data; redact logs and
   artifacts according to [TEST-REPORTING.md](TEST-REPORTING.md). Keep artifact retention short
   (14 days for smoke/PR, 30 days for nightly).
+- Before marking this plan complete, confirm OpenBao is live, available, and functional,
+  populate `secret/ci/podverse/providers/browserstack`, and verify a real/staging cloud run
+  loads credentials through OpenBao OIDC with clean logs/artifacts. GitHub environment secrets
+  and local Hermes files are transition-only fallback.
 - A BrowserStack outage or API failure is an infrastructure handoff, not a product bug.
 
 ### Fallback
 
 If the existing plan's credentials or limits block the spike, keep local or self-hosted Maestro,
 pause BrowserStack automation, and report the blocker. Do not re-apply, start a trial, or
-purchase a paid plan.
+purchase a paid plan. This operational fallback does not waive the OpenBao completion gate:
+the plan remains incomplete until OpenBao is live, available, and functional and the credential
+path is verified.
 
 ## Provider-neutral interface (Phase C contract)
 
@@ -134,8 +146,9 @@ shapes, status names, and artifact URLs stay inside the provider module.
 
 ### Provider contract and path rules
 
-The provider module exports a common adapter shape. Names may follow repository style, but the
-responsibility split is fixed:
+Phase C provider execution must use the OpenBao-loaded credential path for completion; GitHub
+environment secrets are transition-only fallback. The provider module exports a common adapter
+shape. Names may follow repository style, but the responsibility split is fixed:
 
 - **Capabilities and credentials:** capabilities declare mobile App Automate and optional web
   Automate support; the provider declares its own credential environment names and maps logical
@@ -177,12 +190,14 @@ provides all of the following:
    to build dev-client binaries for iOS and Android.
 5. Explicit approval to make the time-boxed live calls after items 1–4 are confirmed.
 
-Scope and time-box: one flow (`hello-world`) on one device per platform, one tunnel, one
-parallel. Do not run the full mobile suite or add paid capacity during the spike. Record wall
-clock, failure clarity, flake rate, whether local API/fixtures/test-assets behave the same on
-real devices, whether a simple web spec can use the same tunnel/provider, and a go/no-go
-decision in this document. If the dev-client/tunnel path fails for this core flow or needs a
-large rewrite, stop and report the blocker; keep self-hosted Maestro.
+Phase B may use temporary local Hermes credentials as bootstrap only. Plan completion still
+requires OpenBao live, available, and functional with the BrowserStack credential path verified
+through OpenBao. Scope and time-box: one flow (`hello-world`) on one device per platform, one
+tunnel, one parallel. Do not run the full mobile suite or add paid capacity during the spike.
+Record wall clock, failure clarity, flake rate, whether local API/fixtures/test-assets behave the
+same on real devices, whether a simple web spec can use the same tunnel/provider, and a
+go/no-go decision in this document. If the dev-client/tunnel path fails for this core flow or
+needs a large rewrite, stop and report the blocker; keep self-hosted Maestro.
 
 ### 1. Build candidate binaries
 
