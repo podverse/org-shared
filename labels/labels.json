@@ -164,6 +164,16 @@
         "description": "Opened or updated by the alert triage app."
       },
       {
+        "name": "ci-test-bot",
+        "color": "57534E",
+        "description": "Opened or updated by the CI test triage app."
+      },
+      {
+        "name": "flaky-test",
+        "color": "B45309",
+        "description": "Known flaky test or quarantine/fix tracking."
+      },
+      {
         "name": "env:alpha",
         "color": "818CF8",
         "description": "Affects the alpha environment."
