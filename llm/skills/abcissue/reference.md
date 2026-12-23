@@ -72,8 +72,8 @@ not open a worktree per slug unless the operator asked for worktrees.
 Plan folder: `.llm/plans/active/<number>-<short-slug>/`.
 
 Plan-only work always uses a sibling worktree on an `llm/<slug>` branch per
-**branch-naming**, followed by a PR. The issue number stays in the plan folder. The
-branch slug leaves it out.
+**branch-naming**, followed by a draft PR that stays draft until the work is complete. The
+issue number stays in the plan folder. The branch slug leaves it out.
 
 ## Small set
 
@@ -134,7 +134,7 @@ A decline, with no plan set, is the reply in the chat only.
 
 Planning always uses a sibling worktree on an `llm/<slug>` branch from `origin/develop`.
 Never create or edit plan files in the primary checkout. Commit the plan set there and open
-a PR; keep it draft only under the draft PR rule in the root `AGENTS.md`.
+a draft PR that stays draft until the work is complete.
 
 ```bash
 git fetch origin develop

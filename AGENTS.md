@@ -8,9 +8,9 @@ read-only for agents: inspect only, never edit, stage, commit, stash, reset, swi
 clean, or push from it. Every write starts in a sibling worktree from `origin/<trunk>`; creating
 it does not switch the primary branch. If the primary checkout is dirty or holds the branch,
 leave it and ask; do not stash or clean it.
-Every write, including plans under `.llm/plans/active/`, starts in a sibling worktree from
-`origin/<trunk>` on a `<type>/<slug>` branch. Plan-only work uses `llm/<slug>` and opens a PR;
-never leave plan files in the primary checkout. Do not plan when one shot suffices.
+Plans also start in a sibling worktree on a `<type>/<slug>` branch from `origin/<trunk>`.
+Plan-only work uses `llm/<slug>` and opens a draft PR that stays draft until the work is
+complete; never leave plan files in the primary checkout. Do not plan when one shot suffices.
 
 When done, commit in the worktree, push the branch, and open the PR (URL to the operator).
 Open a draft only when the PR is unsafe to merge as is (incomplete, stacked, or
@@ -21,7 +21,7 @@ work in this checkout, never edit or commit there.
 
 When a PR includes plan files with completed work, the final ready PR must not add or change
 them: before marking it ready, move them to `.llm/plans/completed/`, commit and push, then
-delete them in a second commit and push. They remain in history only. See **plan-completion**.
+delete them in a second commit and push. They stay in history. See **plan-completion**.
 
 Never merge, publish, or push a protected branch unless the message or skill says so.
 Protected: `develop`, `staging`, `main`, `master`, and each repo's default branch; see
