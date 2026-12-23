@@ -1,0 +1,263 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/podverse/org-shared/scripts/testing/test-report/schema.json",
+  "title": "org test-run-summary.json",
+  "description": "Machine-readable contract for one test run summary (schemaVersion 1).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "repo",
+    "ref",
+    "sha",
+    "workflow",
+    "runId",
+    "runUrl",
+    "tier",
+    "branch",
+    "startedAt",
+    "finishedAt",
+    "status",
+    "suites",
+    "failures",
+    "quarantine"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "const": 1
+    },
+    "repo": {
+      "type": "string",
+      "minLength": 1
+    },
+    "ref": {
+      "type": "string",
+      "minLength": 1
+    },
+    "sha": {
+      "type": "string",
+      "minLength": 1
+    },
+    "workflow": {
+      "type": "string",
+      "minLength": 1
+    },
+    "runId": {
+      "type": "string",
+      "minLength": 1
+    },
+    "runUrl": {
+      "type": "string"
+    },
+    "tier": {
+      "enum": ["smoke", "full", "unit"]
+    },
+    "branch": {
+      "type": "string",
+      "minLength": 1
+    },
+    "startedAt": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "finishedAt": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "status": {
+      "enum": ["passed", "failed", "skipped"]
+    },
+    "suites": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/suite"
+      }
+    },
+    "failures": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/failure"
+      }
+    },
+    "quarantine": {
+      "$ref": "#/$defs/quarantine"
+    }
+  },
+  "$defs": {
+    "nonNegativeInteger": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "counts": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["total", "passed", "failed", "skipped", "quarantined"],
+      "properties": {
+        "total": {
+          "$ref": "#/$defs/nonNegativeInteger"
+        },
+        "passed": {
+          "$ref": "#/$defs/nonNegativeInteger"
+        },
+        "failed": {
+          "$ref": "#/$defs/nonNegativeInteger"
+        },
+        "skipped": {
+          "$ref": "#/$defs/nonNegativeInteger"
+        },
+        "quarantined": {
+          "$ref": "#/$defs/nonNegativeInteger"
+        }
+      }
+    },
+    "suite": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "platform",
+        "runner",
+        "status",
+        "counts",
+        "durationMs",
+        "reports"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$"
+        },
+        "platform": {
+          "type": "string",
+          "minLength": 1
+        },
+        "runner": {
+          "type": "string",
+          "minLength": 1
+        },
+        "status": {
+          "enum": ["passed", "failed", "skipped"]
+        },
+        "counts": {
+          "$ref": "#/$defs/counts"
+        },
+        "durationMs": {
+          "type": "number",
+          "minimum": 0
+        },
+        "reports": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    },
+    "failure": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "fingerprint",
+        "suiteId",
+        "platform",
+        "testName",
+        "file",
+        "errorType",
+        "message",
+        "stackExcerpt",
+        "quarantined"
+      ],
+      "properties": {
+        "fingerprint": {
+          "type": "string",
+          "pattern": "^test-failure/[a-z0-9]+(?:-[a-z0-9]+)*/[a-z0-9]+(?:-[a-z0-9]+)*/[0-9a-f]{12}$"
+        },
+        "suiteId": {
+          "type": "string",
+          "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$"
+        },
+        "platform": {
+          "type": "string",
+          "minLength": 1
+        },
+        "testName": {
+          "type": "string",
+          "minLength": 1
+        },
+        "file": {
+          "type": "string"
+        },
+        "errorType": {
+          "type": "string",
+          "minLength": 1
+        },
+        "message": {
+          "type": "string"
+        },
+        "stackExcerpt": {
+          "type": "string"
+        },
+        "quarantined": {
+          "type": "boolean"
+        },
+        "existingIssue": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "quarantineEvent": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "suite", "test", "issue", "expires", "message"],
+      "properties": {
+        "kind": {
+          "enum": ["expiring", "expired", "invalid", "missing-issue"]
+        },
+        "suite": {
+          "type": "string"
+        },
+        "test": {
+          "type": "string"
+        },
+        "issue": {
+          "type": "string"
+        },
+        "expires": {
+          "type": "string"
+        },
+        "message": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "quarantine": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["manifest", "entries", "warnings", "errors"],
+      "properties": {
+        "manifest": {
+          "type": ["string", "null"]
+        },
+        "entries": {
+          "$ref": "#/$defs/nonNegativeInteger"
+        },
+        "warnings": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/quarantineEvent"
+          }
+        },
+        "errors": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/quarantineEvent"
+          }
+        }
+      }
+    }
+  }
+}
