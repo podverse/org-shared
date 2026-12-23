@@ -3,25 +3,25 @@
 ## Git, worktree, and publish
 
 A change is an issue, a `<type>/<slug>` branch in a sibling worktree, and a PR into `develop`
-(or `main` when that is the trunk). This repo's trunk is `main`. The primary checkout is
-read-only for agents: inspect only, never edit, stage, commit, stash, reset, switch branches,
-clean, or push from it. Every write starts in a sibling worktree from `origin/<trunk>`; creating
-it does not switch the primary branch. If the primary checkout is dirty or holds the branch,
-leave it and ask; do not stash or clean it.
-Plans also start in a sibling worktree on a `<type>/<slug>` branch from `origin/<trunk>`.
-Plan-only work uses `llm/<slug>` and opens a draft PR that stays draft until the work is
-complete; never leave plan files in the primary checkout. Do not plan when one shot suffices.
+(or `main` here). The primary checkout is read-only for agents: inspect only; never edit,
+stage, commit, stash, reset, switch branches, clean, or push from it. Every write, including
+plans, starts in a sibling worktree from `origin/<trunk>` on a `<type>/<slug>` branch. Plan-only
+work uses `llm/<slug>` and opens a draft PR that stays draft until work is complete. Never
+leave plan files in the primary checkout; do not plan when one shot suffices.
 
-When done, commit in the worktree, push the branch, and open the PR (URL to the operator).
-Open a draft only when the PR is unsafe to merge as is (incomplete, stacked, or
-checks/live verification owed) or includes unmerged plan changes. The agent marks it ready as
-soon as it is safe; never leave that to the operator or leave a safe PR draft.
-Ask only on ambiguity, a failing check needing a decision, or an operator step. Unless told to
-work in this checkout, never edit or commit there.
+When done, commit, push, and open the PR (URL to the operator). Open a draft only when the
+PR is unsafe to merge as is (incomplete, stacked, or checks/live verification owed) or
+includes unmerged plan changes. The agent marks it ready as soon as it is safe; never leave
+that to the operator or leave a safe PR draft. Ask only on ambiguity, a failing check needing
+a decision, or an operator step. Unless told to work in this checkout, never edit or commit
+there.
 
-When a PR includes plan files with completed work, the final ready PR must not add or change
-them: before marking it ready, move them to `.llm/plans/completed/`, commit and push, then
-delete them in a second commit and push. They stay in history. See **plan-completion**.
+Before a PR with completed plans is ready, move them to `.llm/plans/completed/`, commit and
+push, then delete them in a second commit and push; they stay in history. See **plan-completion**.
+
+Commits must keep the operator's configured Git identity. Never override it (`-c user.name`/
+`user.email`, `--author`, `GIT_AUTHOR_*`, `GIT_COMMITTER_*`) or use an agent/tool name or
+placeholder email. Stop if identity is missing.
 
 Never merge, publish, or push a protected branch unless the message or skill says so.
 Protected: `develop`, `staging`, `main`, `master`, and each repo's default branch; see

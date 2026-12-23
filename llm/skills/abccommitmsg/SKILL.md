@@ -21,6 +21,14 @@ Do not commit.
 Draft one commit message for the pending work, then stop. Do not stage, commit, push, or amend.
 The operator pastes the command.
 
+## Git identity
+
+Commits must use the operator's configured Git identity. Never pass `-c user.name` or
+`-c user.email`, `--author`, `--committer`, or `GIT_AUTHOR_*`/`GIT_COMMITTER_*` environment
+overrides, and never use an agent or tool name (OpenCode, Cursor, AWESOM-O) or placeholder
+email. If the configured identity is missing or wrong, stop and ask the operator. Do not
+include identity flags in the commit command you show.
+
 ## What the message covers
 
 Read `git status --porcelain` from the repo root, then:
