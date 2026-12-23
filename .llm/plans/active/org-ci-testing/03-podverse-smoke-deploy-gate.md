@@ -1,6 +1,7 @@
 # 03 — Podverse deploy-blocking smoke gate
 
-**Repo:** podverse · **Covers:** R1, R2, R3, R6, R7 · **Depends on:** 01, 02
+**Repo:** podverse · **Covers:** R1, R2, R3, R6, R7 · **Depends on:** 02 (plan 01 is merged).
+Can run concurrently with 04 and 08a after 02 merges; see file ownership below.
 
 ## Goal
 
@@ -21,6 +22,15 @@ cloud is required for this plan; mobile smoke becomes a second job once plan 05 
 - `docs/testing/SMOKE-GATE.md` (new — local commands, what blocks deploy, how to add a test)
 - `package.json` (edit — `test:smoke` convenience script if not fully hidden in shell script)
 
+Ownership boundary: this plan owns `.github/workflows/ci.yml`, `publish-staging.yml`,
+`publish-main.yml`, `package.json`, `scripts/testing/smoke-suite.json`, `scripts/ci/run-smoke.sh`,
+publish helper scripts, and `docs/testing/SMOKE-GATE.md`. Do not edit
+`.github/workflows/nightly-e2e.yml`, nightly scripts, or `scripts/e2e-html-steps-reporter.ts`
+(plan 04),
+`scripts/testing/e2e-manifest.json` or `scripts/ci/pr-e2e-command.*` (plan 08a), or provider
+adapter files (plan 05). Keep the `org-shared` submodule pointer at the merged commit containing
+plan 02.
+
 ## Smoke manifest (initial)
 
 `scripts/testing/smoke-suite.json` is the single list; `run-smoke.sh` reads it and does not
@@ -35,8 +45,10 @@ silently add tests.
   `locale-switch-home-smoke`
 
 Budget target: Linux smoke job ≤ 10–15 minutes after dependencies/build; use existing build
-output and Playwright browser caching. Add `--reporter` output to JSON files as needed by the
-shared normalizer in plan 02.
+output and Playwright browser caching. Emit Playwright JSON for the shared normalizer in plan 02
+(for example with Playwright's built-in `json` reporter via `--add-reporter=json` and
+`PLAYWRIGHT_JSON_OUTPUT_NAME`, or an equivalent runner-local command flag) without editing
+`scripts/e2e-html-steps-reporter.ts` (plan 04 owns that reporter sidecar).
 
 ## Workflow changes
 
@@ -64,13 +76,13 @@ shared normalizer in plan 02.
 
 ## Mobile smoke
 
-Plan 03 ships the manifest entries and the separate job shape only. Do not make a mobile job
-required until plan 05 provides a reliable runner (BrowserStack or self-hosted). When available,
-add `.github/workflows/smoke-mobile.yml` or a job that runs the three smoke flows on iOS and
-Android and add it to the publish gate with the same report contract.
+Plan 03 ships the manifest entries only. Do not create `.github/workflows/smoke-mobile.yml` yet
+and do not make a mobile job required until plan 05 Phase C provides a reliable runner
+(BrowserStack or self-hosted) after the spike. Plan 05 Phase C owns the new mobile smoke
+workflow and its report integration once the cloud job is stable.
 
-Plan 08's on-demand `/e2e` PR command is separate from `/test` and never satisfies the deploy
-smoke gate; smoke remains the only blocking automated test tier beyond static checks.
+Plans 08a/08b's on-demand `/e2e` PR command is separate from `/test` and never satisfies the
+deploy smoke gate; smoke remains the only blocking automated test tier beyond static checks.
 
 ## Verification
 

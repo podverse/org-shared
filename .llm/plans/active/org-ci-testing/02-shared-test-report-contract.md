@@ -1,6 +1,8 @@
 # 02 — Shared test report contract and normalizer
 
-**Repo:** org-shared · **Covers:** R7, R8, R11 · **Depends on:** 01
+**Repo:** org-shared · **Covers:** R7, R8, R11 · **Depends on:** none (plan 01 is merged).
+Disjoint from plan 05 Phase A/B docs and the separate OpenBao loader files, so it can run
+concurrently with them in separate worktrees.
 
 ## Goal
 

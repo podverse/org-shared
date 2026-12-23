@@ -1,7 +1,10 @@
 # 06 — Hermes test-failure triage and fix proposals
 
 **Repos:** podverse-bots (job behavior + scripts) + org-shared (policy hooks) + podverse (labels
-or report fields if missing) · **Covers:** R7, R8 · **Depends on:** 02, 04
+or report fields if missing) · **Covers:** R7, R8 · **Depends on:** 02, 03, 04. Starts after
+both smoke and nightly reports exist; can then run concurrently with 05 Phase C and 08b. Owns
+podverse-bots files plus the org-shared `docs/testing/TEST-REPORTING.md` edit; does not edit
+Podverse CI workflows or selector/provider files.
 
 ## Goal
 

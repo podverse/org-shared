@@ -1,6 +1,7 @@
 # 07 — Org rollout and reusable adoption guide
 
-**Repo:** org-shared · **Covers:** R2, R11 · **Depends on:** 01–06, 08
+**Repo:** org-shared · **Covers:** R2, R11 · **Depends on:** 02–06, 05 Phase C, 08a/08b, and
+the separate OpenBao plan decision/merge or documented defer (plan 01 is merged).
 
 ## Goal
 
@@ -111,6 +112,7 @@ new shared skill text, using each consumer's normal PR process. Do not push prot
 ## Done when
 
 - `docs/testing/ADOPTION.md` and updated `/test` guidance are on org-shared `main`.
-- Podverse is named as the reference implementation with links to plans 01–06 and 08 results.
+- Podverse is named as the reference implementation with links to plans 02–06, 05 Phase C,
+  and 08a/08b results (plan 01 is already in the shared policy docs).
 - MetaBoost has a clear no-guess checklist for future adoption, including the provider-neutral
   adapter, on-demand PR loop, and optional OpenBao path (separate active plan sets).

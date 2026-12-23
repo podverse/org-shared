@@ -1,55 +1,78 @@
 # Execution order
 
-One agent per plan, one branch/worktree per plan, PRs into the target repo trunk. Do not run
-plans that edit the same repo files concurrently.
+One agent per plan, one branch/worktree per plan, PRs into the target repo trunk. Run plans
+concurrently only when their file sets are disjoint. Merge each PR into its trunk before
+starting plans that depend on it; then rebase dependent branches onto the updated trunk.
 
-## Wave 1 — org-shared policy and shared report tooling
+Plan 01 is already implemented on org-shared `main` (PR #82: `docs/testing/TEST-TIERS.md`,
+`docs/testing/TEST-REPORTING.md`, and the `ci-test-bot` / `flaky-test` labels). Do not rerun it.
 
-1. `01-define-test-tiers.md` (org-shared)
-2. `02-shared-test-report-contract.md` (org-shared; after 01)
+Podverse branches that consume org-shared files set the `org-shared` submodule pointer to the
+same merged org-shared commit that contains plan 02 (and plan 08a selector files where needed).
+Do not edit org-shared files from a podverse-only branch.
 
-## Wave 2 — Podverse smoke and nightly
+## Lane 1 — start now
 
-Run sequentially because both edit Podverse CI/testing files:
+1. `02-shared-test-report-contract.md` (org-shared; critical path for all Podverse workflow
+   plans). Owns `docs/testing/TEST-REPORT-SCHEMA.md` and `scripts/testing/test-report/**`.
+2. `05-mobile-device-cloud.md` Phase A/B only (org-shared `docs/testing/DEVICE-CLOUD.md` plus
+   the operator-assisted BrowserStack spike in Podverse; start once the operator confirms OSS
+   plan limits/credentials). Disjoint from 02 and can run as a separate draft PR in parallel
+   with 02. Do not add the provider adapter or edit workflows until Phase C.
 
-3. `03-podverse-smoke-deploy-gate.md` (podverse; after 01, 02)
-4. `04-podverse-nightly-full-e2e.md` (podverse; after 01, 02)
+The separate OpenBao plan sets can also proceed now: `openbao-platform` edits the cluster repo
+and `openbao-browserstack` edits `scripts/testing/openbao-secrets.*` (disjoint from 02's
+`scripts/testing/test-report/**`). Their workflow integration waits for 05 Phase C and 08b.
 
-## Wave 3 — device cloud and triage
+## Lane 2 — after 02 merges (parallel; disjoint files)
 
-5. `05-mobile-device-cloud.md` (org-shared doc + podverse spike/provider adapter; after 01, 04)
-6. `06-test-triage-hermes-job.md` (podverse-bots + org-shared edits; after 02, 04; coordinate
-   with 05 if both touch org-shared docs)
+3. `03-podverse-smoke-deploy-gate.md` (podverse: `ci.yml`, `publish-staging.yml`,
+   `publish-main.yml`, `scripts/testing/smoke-suite.json`, `scripts/ci/run-smoke.sh`,
+   `package.json`, publish helper scripts, `docs/testing/SMOKE-GATE.md`).
+4. `04-podverse-nightly-full-e2e.md` (podverse: new `nightly-e2e.yml`, nightly scripts,
+   `scripts/e2e-html-steps-reporter.ts`, `docs/testing/NIGHTLY-E2E.md`). Must not edit
+   `ci.yml`, publish workflows, `package.json`, or smoke scripts; plan 03 owns those. Runs
+   concurrently with 03.
+5. `08a-pr-e2e-selector-and-policy.md` (org-shared `docs/testing/PR-ON-DEMAND-E2E.md` +
+   `scripts/testing/e2e-select.*`; podverse `scripts/testing/e2e-manifest.json`,
+   `scripts/ci/pr-e2e-command.*`, and local selector docs). No workflow or provider call. Can
+   run concurrently with 03 and 04 after 02; merge before 08b.
 
-## Wave 4 — on-demand PR E2E
+## Lane 3 — after 04 merges (parallel; coordinate only where noted)
 
-7. `08-pr-on-demand-browser-e2e.md` (org-shared + podverse; after 02, 03, 05; coordinate with
-   05 on the provider adapter and with 04 on report/demo conventions)
+6. `06-test-triage-hermes-job.md` (podverse-bots + org-shared `TEST-REPORTING.md` edit; starts
+   after 02, 03, and 04 because it reads smoke/nightly reports). Can run concurrently with 05
+   Phase C and 08b.
+7. `05-mobile-device-cloud.md` Phase C only after Phase B returns go and 04 is merged
+   (provider adapter/manifest, nightly cloud mobile jobs, tests/docs). Do not edit 04-owned
+   change-gate/report logic except the mobile job seam; do not edit 03-owned workflow files.
+8. `08b-pr-e2e-workflow-and-demo.md` after 03, 05 Phase C, and 08a (new `pr-e2e.yml`,
+   ephemeral environment runner, sticky comment/demo scripts, `PR-E2E.md` workflow sections).
+   Can run concurrently with 06.
 
-## Wave 5 — rollout docs
+## Lane 4 — rollout
 
-8. `07-org-shared-rollout.md` (org-shared; after 01–06, 08)
+9. `07-org-shared-rollout.md` (org-shared; after 02–06, 05 Phase C, 08a/08b, and the OpenBao
+   plan decision/merge or documented defer).
 
 ## Related plan sets (separate branches/PRs)
 
-OpenBao and BrowserStack secret work is split so it can proceed in parallel with this set:
-
 - `.llm/plans/active/openbao-platform/` — OpenBao server, TLS, storage, audit, operator access,
   and GitHub OIDC auth/policies.
-- `.llm/plans/active/openbao-browserstack/` — optional BrowserStack API key loader/integration
-  through OpenBao with GitHub environment secret fallback.
+- `.llm/plans/active/openbao-browserstack/` — optional loader/integration for BrowserStack API
+  keys through OpenBao with GitHub environment secret fallback.
 
 ## Operator-only checkpoints
 
-- Apply org-shared labels after plan 01 merges: `./labels/sync-labels.sh --apply`.
-- Store BrowserStack API keys from the confirmed OSS plan as GitHub environment secrets
-  (`pr-e2e`, `nightly-e2e`) only after plan 05's spike; never paste keys. No BrowserStack
-  application or purchase is needed.
-- Confirm the PR E2E triggering team/role and repository environment restrictions for `pr-e2e`
-  before merging plan 08. Same-repo PR branches are the initial supported path; forks are not
-  given test secrets.
-- Optionally configure an authenticated short-lived demo/report publisher for PR E2E; otherwise
-  PR comments link to Actions artifacts and job summaries.
+- Labels from plan 01 are on org-shared main; apply/sync them if not already on GitHub:
+  `./labels/sync-labels.sh --apply`.
+- For 05 Phase A/B: confirm the OSS plan limits and provide BrowserStack API credentials to the
+  spike environment without pasting keys. Store them as GitHub environment secrets (`pr-e2e`,
+  `nightly-e2e`) only after the spike; no new application or purchase is needed.
+- Confirm the PR E2E triggering team/role and `pr-e2e` environment restrictions before merging
+  plan 08b. Same-repo PR branches are the initial supported path; forks get no test secrets.
+- Optionally configure an authenticated short-lived demo/report publisher for 08b; otherwise PR
+  comments link to Actions artifacts and job summaries.
 - Create/install the CI triage GitHub App, place its private key on the Hermes computer, and
   create the Element room/profile after plan 06 is ready.
 - Update branch protection/rulesets only for required check names already produced by a green

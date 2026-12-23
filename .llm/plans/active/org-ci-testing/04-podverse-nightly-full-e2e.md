@@ -1,6 +1,7 @@
 # 04 — Podverse nightly full E2E suite
 
-**Repo:** podverse · **Covers:** R1, R2, R4, R7, R9 · **Depends on:** 01, 02
+**Repo:** podverse · **Covers:** R1, R2, R4, R7, R9 · **Depends on:** 02 (plan 01 is merged).
+Can run concurrently with 03 and 08a after 02 merges; see file ownership below.
 
 ## Goal
 
@@ -22,8 +23,13 @@ Hermes triage job can consume.
 - `scripts/e2e-html-steps-reporter.ts` (edit — emit JSON sidecar summary or accept a JSON
   reporter alongside the HTML reporter)
 - `docs/testing/NIGHTLY-E2E.md` (new)
-- `.github/workflows/ci.yml` only if a small shared helper is moved; keep the nightly workflow
-  self-contained.
+
+Ownership boundary: this plan owns `.github/workflows/nightly-e2e.yml`, nightly scripts,
+`scripts/e2e-html-steps-reporter.ts`, and `docs/testing/NIGHTLY-E2E.md`. Do not edit
+`.github/workflows/ci.yml`, publish workflows, `package.json`,
+`scripts/testing/smoke-suite.json`, `scripts/ci/run-smoke.sh`, or publish helper scripts
+(plan 03 owns those). Keep the `org-shared` submodule pointer at the merged commit containing
+plan 02 and use its normalizer rather than duplicating report logic.
 
 ## Schedule and triggers
 
@@ -117,7 +123,7 @@ Hermes triage job can consume.
 - Do not add a required status/check for nightly results.
 - Do not include PayPal sandbox, tablet flows, or any credential-dependent opt-in suite in
   nightly by default.
-- Do not let plan 08 on-demand PR runs replace or satisfy nightly; they reuse the provider
+- Do not let plan 08b on-demand PR runs replace or satisfy nightly; they reuse the provider
   adapter and report contract but are not the scheduled full suite.
 
 ## Verification

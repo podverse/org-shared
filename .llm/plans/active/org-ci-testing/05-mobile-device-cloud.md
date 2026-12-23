@@ -1,6 +1,6 @@
 # 05 — Adopt the confirmed BrowserStack device/browser cloud behind a provider adapter
 
-**Repo:** org-shared (decision/doc) + podverse (spike and adapter) · **Covers:** R2, R5, R6, R9, R11, R15 · **Depends on:** 01, 04
+**Repo:** org-shared (decision/doc) + podverse (spike and adapter) · **Covers:** R2, R5, R6, R9, R11, R15 · **Depends on:** 04 for Phase C (plan 01 is merged). Phase A/B (docs and operator-assisted spike) can start now/alongside 02–04 once the operator confirms OSS-plan credentials and limits; Phase C only after 04 merges and the spike returns go.
 
 ## Goal
 
@@ -9,7 +9,7 @@ evidence: can BrowserStack simplify unattended mobile E2E enough to replace loca
 runs? Record the answer and, if the spike succeeds, implement a provider-neutral adapter with
 BrowserStack as its first provider (App Automate for mobile and Automate for optional web
 cloud sessions). Cloud runs are change-gated: never call BrowserStack for unchanged,
-docs-only, or web-only scheduled mobile runs; PR/on-demand use is gated by plan 08.
+docs-only, or web-only scheduled mobile runs; PR/on-demand use is gated by plans 08a/08b.
 
 Do not apply to the OSS program again, do not buy a paid plan, and do not rewrite the mobile
 suite before the spike passes. The remaining vendor work is configuring API credentials,
@@ -20,21 +20,29 @@ confirming the plan's limits, and validating backend reachability from real devi
 - `docs/testing/DEVICE-CLOUD.md` (new — comparison, active OSS-plan instructions, credential
   names, verified plan limits, cost guardrails, provider-neutral interface and path rules)
 - `scripts/ci/device-cloud.mjs` (new in podverse — provider-neutral CLI/interface for planning,
-  running, cancelling, fetching artifacts, and normalizing results)
+  running, cancelling, fetching artifacts, and normalizing results; Phase C)
 - `scripts/ci/device-cloud.test.mjs` (new — argument/capability validation and normalized
-  report conversion tests)
+  report conversion tests; Phase C)
 - `scripts/ci/providers/browserstack.mjs` (new — BrowserStack REST/CLI adapter for App Automate
-  and Automate)
+  and Automate; Phase C)
 - `scripts/ci/providers/browserstack.test.mjs` (new — fixture tests for response/failure
-  parsing and report/artifact conversion; no network calls)
-- `scripts/ci/device-cloud-manifest.json` (new — provider-neutral suites, platforms,
-  devices/browsers, spec/flow references, selection caps)
-- `.github/workflows/nightly-e2e.yml` (edit in podverse — optional cloud mobile jobs when
-  provider is enabled and the plan 04 mobile change gate says mobile-relevant paths changed)
-- `.github/workflows/smoke-mobile.yml` or `.github/workflows/ci.yml` (edit in podverse — add
-  mobile smoke only after the spike and only when the cloud job is stable)
+  parsing and report/artifact conversion; no network calls; Phase C)
+- `scripts/ci/device-cloud-manifest.json` (new — single source of truth for provider-neutral
+  suites, platforms, devices/browsers, spec/flow references, provider capabilities, and
+  selection caps; plan 08a references these device/browser IDs instead of duplicating them)
+- `.github/workflows/nightly-e2e.yml` (edit in Phase C only, after 04 is merged — optional
+  cloud mobile jobs when provider is enabled and the plan 04 mobile change gate says
+  mobile-relevant paths changed; do not alter 04's report/gate logic beyond the mobile job seam)
+- `.github/workflows/smoke-mobile.yml` (new in Phase C only, after the spike and a stable cloud
+  job — mobile smoke flows; do not edit plan 03's `ci.yml`)
 - `scripts/mobile/e2e-device.sh` / `apps/mobile/e2e/shared/connect-dev-client.yaml` (edit only
   if the spike proves a small, shared flow/config change is needed; do not fork the suite)
+
+Phase ownership: Phase A/B edits only `docs/testing/DEVICE-CLOUD.md` (and local spike notes,
+not product workflows or adapter scripts). Keep the branch as a draft PR until Phase C is
+unblocked. Phase C runs on the same branch after 04 merges and Phase B returns go; rebase onto
+the merged 04 branch and use the plan 02 report contract. Do not edit plan 03's smoke/publish
+files, plan 08a's selector files, or the OpenBao loader files.
 
 ## Phase A — document and proceed with the existing plan (org-shared)
 
@@ -51,8 +59,8 @@ Write `docs/testing/DEVICE-CLOUD.md` with the comparison and the active-plan ins
      minutes or unlimited usage, attribution/logo requirements, whether org-shared/Podverse is
      the registered project). Record the verified limits in the doc without guessing; use
      BrowserStack's account/API or ask the operator for the current plan details. Confirm
-     whether Automate browser sessions are usable under the same plan for plan 08's optional
-     web-cloud path; do not block the mobile spike on that answer.
+     whether Automate browser sessions are usable under the same plan for plans 08a/08b's
+     optional web-cloud path; do not block the mobile spike on that answer.
   3. Choose one parallel/session for CI and keep usage bounded to measured nightly/smoke/pr runs.
      Scheduled cloud runs must use the plan 04 mobile change gate: compare against the last
      commit where mobile jobs actually ran, skip unchanged/docs-only/web-only nights before any
@@ -84,7 +92,7 @@ Run a time-boxed spike with one or two simple flows (`hello-world`, then `api-he
 4. Record wall clock, failure clarity, flake rate, and whether local API/fixtures/test-assets data
    behaves the same on real devices. Write findings and any flow changes needed in
    `docs/testing/DEVICE-CLOUD.md`. Also record whether a simple web spec can run through the same
-   tunnel/provider for plan 08's optional web-cloud selector.
+   tunnel/provider for plans 08a/08b's optional web-cloud selector.
 
 If the spike cannot run reliably without a large rewrite (e.g., dev client/tunnel fails for a
 core flow), stop and keep nightly mobile on the self-hosted runner path; report the blocker.
@@ -136,7 +144,7 @@ artifact. Never paste the keys in chat or commit them.
 - If go: the adapter runs the same Maestro flows through API keys, produces normalized reports,
   keeps BrowserStack details behind the provider module (so another vendor can replace it),
   and the nightly workflow can run mobile in the cloud without manual dashboard steps.
-- The adapter contract is documented with web/browser capability for plan 08's optional cloud
-  web selector; no vendor assumptions leak into policy or orchestration.
+- The adapter contract is documented with web/browser capability for plans 08a/08b's optional
+  cloud web selector; no vendor assumptions leak into policy or orchestration.
 - If no-go: the doc records why, the blocker is reported, and local/self-hosted remains the
   documented path without buying a plan.

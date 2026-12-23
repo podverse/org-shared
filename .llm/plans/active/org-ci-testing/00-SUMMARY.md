@@ -1,9 +1,11 @@
 # Org CI testing, deploy smoke gate, nightly E2E, and failure triage
 
-Status: planning only. Runtime changes later span **org-shared** (policy, shared report/tooling,
-rollout), **podverse** (workflows, smoke gate, nightly suite), and **podverse-bots** (Hermes
-triage job). MetaBoost adopts the process later when it has tests worth gating; this set makes
-the process portable from the start.
+Status: planning only. Plan 01 (test-tier policy, reporting contract, labels) is already
+implemented on org-shared `main` via PR #82. Runtime changes for the remaining plans span
+**org-shared** (shared report/tooling, rollout), **podverse** (workflows, smoke gate, nightly
+suite), and **podverse-bots** (Hermes triage job). MetaBoost adopts the process later when it
+has tests worth gating; this set makes the process portable from the start. Parallel lanes
+and file ownership are in [00-EXECUTION-ORDER.md](00-EXECUTION-ORDER.md).
 
 ## Request ledger
 
@@ -151,6 +153,9 @@ before that spike proves one smoke flow reliably using the existing OSS plan.
 
 ### 6. On-demand PR and local agent verification
 
+Plans 08a (selector manifest/CLI, comment/auth parser, policy) and 08b (PR workflow, ephemeral
+environment, sticky comment/demo) implement this loop.
+
 - Local agents run the narrowest relevant Playwright/Maestro tests for the files they changed
   through one shared selector manifest and selector CLI. The same selector powers the PR
   command, so local debugging and PR verification select the same minimal set.
@@ -180,7 +185,7 @@ sets and draft PRs so they can proceed in parallel with this plan set:
 - `.llm/plans/active/openbao-browserstack/` — optional loader/integration for BrowserStack API
   keys (and other CI secrets) with GitHub environment secret fallback.
 
-Keep plans 05/08 working with GitHub environment secrets alone (`pr-e2e`, `nightly-e2e`).
+Keep plans 05/08b working with GitHub environment secrets alone (`pr-e2e`, `nightly-e2e`).
 Never log secret values or put them in artifacts; local operators use a short-lived `bao`
 login.
 
@@ -188,18 +193,20 @@ login.
 
 | Plan | Repo | Change | Depends on |
 | --- | --- | --- | --- |
-| [01-define-test-tiers.md](01-define-test-tiers.md) | org-shared | Test-tier policy, deploy-gate contract, labels, quarantine/reporting rules | none |
-| [02-shared-test-report-contract.md](02-shared-test-report-contract.md) | org-shared | Shared machine-readable report schema + summary/fingerprint tooling | 01 |
-| [03-podverse-smoke-deploy-gate.md](03-podverse-smoke-deploy-gate.md) | podverse | Fast smoke suite wired into `/test` and publish/promotion gates | 01, 02 |
-| [04-podverse-nightly-full-e2e.md](04-podverse-nightly-full-e2e.md) | podverse | Scheduled 4am Central full E2E workflow with change gating, reports and artifacts | 01, 02 |
-| [05-mobile-device-cloud.md](05-mobile-device-cloud.md) | org-shared + podverse | Provider-neutral device/browser cloud adapter using the confirmed BrowserStack OSS plan; change-gated runs, tunnel/build spike | 01, 04 |
-| [06-test-triage-hermes-job.md](06-test-triage-hermes-job.md) | podverse-bots + org-shared + podverse | Hermes failure-triage job, GitHub App, scripts, issue proposals | 02, 04 |
-| [07-org-shared-rollout.md](07-org-shared-rollout.md) | org-shared | Portable rollout docs/templates and MetaBoost checklist | 01–06, 08 |
-| [08-pr-on-demand-browser-e2e.md](08-pr-on-demand-browser-e2e.md) | org-shared + podverse | Trusted comment-triggered PR browser/device E2E, selector manifest, ephemeral env, demo report | 01, 02, 03, 05 |
+| 01 (done — org-shared PR #82) | org-shared | Test-tier policy, deploy-gate contract, labels, quarantine/reporting rules | none |
+| [02-shared-test-report-contract.md](02-shared-test-report-contract.md) | org-shared | Shared machine-readable report schema + summary/fingerprint tooling | none (01 is done) |
+| [03-podverse-smoke-deploy-gate.md](03-podverse-smoke-deploy-gate.md) | podverse | Fast smoke suite wired into `/test` and publish/promotion gates | 02; parallel-safe with 04 and 08a |
+| [04-podverse-nightly-full-e2e.md](04-podverse-nightly-full-e2e.md) | podverse | Scheduled 4am Central full E2E workflow with change gating, reports and artifacts | 02; parallel-safe with 03 and 08a |
+| [05-mobile-device-cloud.md](05-mobile-device-cloud.md) | org-shared + podverse | Provider-neutral device/browser cloud adapter using the confirmed BrowserStack OSS plan; change-gated runs, tunnel/build spike | Phase A/B can start alongside 02–04 (operator credentials/limits); Phase C after 04 and go decision |
+| [06-test-triage-hermes-job.md](06-test-triage-hermes-job.md) | podverse-bots + org-shared + podverse | Hermes failure-triage job, GitHub App, scripts, issue proposals | 02, 03, 04; runs parallel with 05 Phase C and 08b |
+| [07-org-shared-rollout.md](07-org-shared-rollout.md) | org-shared | Portable rollout docs/templates and MetaBoost checklist | 02–06, 05 Phase C, 08a/08b, OpenBao decision |
+| [08a-pr-e2e-selector-and-policy.md](08a-pr-e2e-selector-and-policy.md) | org-shared + podverse | Selector manifest/CLI, PR command/auth parser, on-demand policy | 02; parallel-safe with 03/04/05 |
+| [08b-pr-e2e-workflow-and-demo.md](08b-pr-e2e-workflow-and-demo.md) | podverse | Trusted-comment PR workflow, ephemeral env runner, sticky comment/demo report | 03, 05 Phase C, 08a; parallel-safe with 06 |
 
 OpenBao platform setup and BrowserStack secret integration are split into separate plan sets
 (`.llm/plans/active/openbao-platform/` and `.llm/plans/active/openbao-browserstack/`) so they
-can proceed in parallel.
+can proceed in parallel; the loader/tests and platform setup can start alongside plan 02, while
+workflow integration waits for 05 Phase C and 08b.
 
 ## Open decisions for the operator
 
@@ -220,9 +227,10 @@ Resolved:
   or public preview ingress).
 - BrowserStack is the first provider adapter, not a policy dependency; web fast-path stays
   local Playwright unless a cloud browser selector is requested.
-- OpenBao is an optional secret broker, not required for plans 05/08; GitHub environment
+- OpenBao is an optional secret broker, not required for plans 05/08b; GitHub environment
   secrets are the MVP fallback. Its platform setup and BrowserStack integration are planned in
-  separate active plan sets so they can proceed in parallel.
+  separate active plan sets so they can proceed in parallel; the loader/tests and platform
+  setup can start alongside plan 02, while workflow wiring waits for 05 Phase C and 08b.
 
 ## Cost guardrails
 
