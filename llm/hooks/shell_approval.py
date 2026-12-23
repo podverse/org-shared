@@ -119,6 +119,14 @@ PUSH_VALUE_FLAGS = frozenset(
     }
 )
 
+# Ordinary pushes to a worktree branch are allowed before the ask rules. The
+# specific protected-ref and risky-push ask rules come after these, so they win
+# when both match. Keep these out of ALLOW_PATTERNS, which renders after asks.
+PUSH_ALLOW_PATTERNS = (
+    "git push *",
+    "git * push *",
+)
+
 # Last matching OpenCode rule wins. Ask rules come first. A dry run is allow
 # and is listed after every ask, so it wins when both match.
 ASK_PATTERNS = (
@@ -151,6 +159,10 @@ ASK_PATTERNS = (
     "git push master *",
     "git push *:master *",
     "git push *refs/heads/master *",
+    "git push *+main *",
+    "git push *+develop *",
+    "git push *+staging *",
+    "git push *+master *",
     "git push *'main'*",
     'git push *"main"*',
     "git push *'develop'*",
@@ -163,6 +175,22 @@ ASK_PATTERNS = (
     "git * push * develop *",
     "git * push * staging *",
     "git * push * master *",
+    "git * push *refs/heads/main *",
+    "git * push *refs/heads/develop *",
+    "git * push *refs/heads/staging *",
+    "git * push *refs/heads/master *",
+    "git * push *+main *",
+    "git * push *+develop *",
+    "git * push *+staging *",
+    "git * push *+master *",
+    "git * push *'main'*",
+    'git * push *"main"*',
+    "git * push *'develop'*",
+    'git * push *"develop"*',
+    "git * push *'staging'*",
+    'git * push *"staging"*',
+    "git * push *'master'*",
+    'git * push *"master"*',
     "git * push *--force*",
     "git * push *--no-verify*",
     "git * push *--delete*",
@@ -276,7 +304,11 @@ SUBMODULE_READ_SUBCOMMANDS = frozenset({"", "status", "summary"})
 
 
 def opencode_config():
-    rules = [{"action": "shell", "resource": pattern, "effect": "ask"} for pattern in ASK_PATTERNS]
+    rules = [
+        {"action": "shell", "resource": pattern, "effect": "allow"}
+        for pattern in PUSH_ALLOW_PATTERNS
+    ]
+    rules.extend({"action": "shell", "resource": pattern, "effect": "ask"} for pattern in ASK_PATTERNS)
     rules.extend(
         {"action": "shell", "resource": pattern, "effect": "allow"} for pattern in ALLOW_PATTERNS
     )
@@ -326,6 +358,8 @@ def opencode_effect(command):
 
 
 def _opencode_rules():
+    for pattern in PUSH_ALLOW_PATTERNS:
+        yield pattern, "allow"
     for pattern in ASK_PATTERNS:
         yield pattern, "ask"
     for pattern in ALLOW_PATTERNS:

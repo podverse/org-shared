@@ -32,6 +32,8 @@ CASES = [
     ("git push origin fix/develop-parser", FEATURE, "allow", "allow"),
     ("git push origin feature/main-nav", FEATURE, "allow", "allow"),
     ("git push origin fix/off-by-one", FEATURE, "allow", "allow"),
+    ("git push -u origin fix/queue-medium-switch-flash", FEATURE, "allow", "allow"),
+    ("git -C /tmp/repo push origin fix/x", FEATURE, "allow", "allow"),
     ("gh pr view 12", FEATURE, "allow", "allow"),
     ("gh pr create --title x --body y", FEATURE, "allow", "allow"),
     ("git tag", FEATURE, "allow", "allow"),
@@ -76,6 +78,10 @@ CASES = [
     ("git push origin HEAD:main", FEATURE, "ask", "ask"),
     ("git push origin feature/x:develop", FEATURE, "ask", "ask"),
     ("git push origin refs/heads/main", FEATURE, "ask", "ask"),
+    ("git push origin +develop", FEATURE, "ask", "ask"),
+    ("git -C /tmp/repo push origin +main", FEATURE, "ask", "ask"),
+    ("git -C /tmp/repo push origin refs/heads/develop", FEATURE, "ask", "ask"),
+    ('git -C /tmp/repo push origin "develop"', FEATURE, "ask", "ask"),
     ("git push --force origin fix/x", FEATURE, "ask", "ask"),
     ("git push --force-with-lease origin fix/x", FEATURE, "ask", "ask"),
     ("git push -f origin fix/x", FEATURE, "ask", "ask"),
@@ -216,6 +222,19 @@ class CommandTableTest(unittest.TestCase):
         )
         self.assertEqual(result.returncode, 0)
         self.assertEqual(json.loads(result.stdout)["permission"], "allow")
+
+    def test_opencode_allows_feature_pushes_before_asks(self):
+        rules = shell_approval.opencode_config()["permissions"]
+        self.assertEqual(
+            rules[: len(shell_approval.PUSH_ALLOW_PATTERNS)],
+            [
+                {"action": "shell", "resource": pattern, "effect": "allow"}
+                for pattern in shell_approval.PUSH_ALLOW_PATTERNS
+            ],
+        )
+        self.assertEqual(rules[len(shell_approval.PUSH_ALLOW_PATTERNS)]["effect"], "ask")
+        self.assertNotIn("git push *", shell_approval.ALLOW_PATTERNS)
+        self.assertNotIn("git * push *", shell_approval.ALLOW_PATTERNS)
 
     def test_rendered_config_matches_ask_patterns(self):
         config = shell_approval.opencode_config()
