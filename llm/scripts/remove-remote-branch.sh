@@ -14,7 +14,8 @@
 # when its fetched tip is an ancestor of the trunk or matches a merged pull
 # request into the trunk. It also refuses keepers, protected branches, branches
 # checked out in a worktree, branches with a retained local branch, and remote
-# tips that moved after fetch.
+# tips that moved after fetch. Deletion uses --force-with-lease on the fetched
+# tip so a concurrent remote update cannot be deleted.
 #
 # The script uses `git push --no-verify` because the local pre-push hook
 # refuses any push while the primary checkout is on a protected branch. Remote
@@ -399,7 +400,9 @@ for branch in "${branches[@]}"; do
     continue
   fi
 
-  if ! git push --no-verify "$remote" --delete "$branch"; then
+  if ! git push --no-verify \
+    --force-with-lease="refs/heads/${branch}:${remote_sha}" \
+    "$remote" --delete "$branch"; then
     printf 'Failed to delete remote branch %s on %s.\n' "$branch" "$remote" >&2
     failed=1
     continue
