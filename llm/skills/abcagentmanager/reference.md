@@ -365,21 +365,29 @@ Review external pull request https://github.com/OWNER/REPO/pull/N in OWNER/REPO 
 ## Reply
 
 - Lead with one line: how many open PRs are in scope, how many are in progress, how many
-  are waiting, and how many are available. Then show the ready prompts; they are the main
-  output.
+  are waiting, and how many are available.
 - If there are no open PRs in scope, say `No open pull requests in scope.`
 - If open PRs exist but none are available, say `No available work right now.` Then give
-  the one-line counts and name the in-progress or waiting PRs briefly.
+  the one-line counts, put `**Do not start a new agent session right now.**`, and name the
+  in-progress or waiting PRs briefly.
+- When prompts are available, put a horizontal rule (`---`) after the lead line, then the
+  bold instruction header `**Run each prompt below in its own new agent session now:**`.
+  The prompts are the main output.
 - Show at most 5 available prompts per reply. Say how many remain so the operator can
-  say `more`. Start each item with the repository, linked PR number, title, and a short
-  reason (conflict, failing check names, draft plan, Renovate, or review/merge). Then the
-  prompt in a `text` fence.
-- List in-progress PRs/plans only briefly, with the active or recent session title. Do not
-  give prompts for them.
+  say `more`.
+- Format each prompt as its own section separated from the others by a horizontal rule
+  (`---`): start with the repository, linked PR number, title, and a short reason
+  (conflict, failing check names, draft plan, Renovate, or review/merge), then the prompt
+  in a `text` fence.
+- After the prompt sections, put another horizontal rule and the bold header
+  `**Do not start another session for these — already in progress:**` followed by the
+  in-progress PRs/plans, with the active or recent session title. Omit this section when
+  empty.
+- Then put the bold header `**Waiting — do not start yet:**` followed by waiting
+  PRs/plans and the blocker. Omit this section when empty.
 - Do not list a plan or phase that is already implemented by a merged or open PR as
   available or waiting; omit it or note it briefly as implemented.
-- Put external PRs under **Needs your call**, with the warning, summary, and question.
-  Do not give a prompt there until the operator says yes.
+- Put external PRs under the bold header `**Needs your call — decide before running anything:**`, separated by a horizontal rule, with the warning, summary, and question. Do not give a prompt there until the operator says yes.
 - Use linked Markdown PR references in prose (`[PR #123](https://...)`), not bare
   `#123`.
 - Do not repeat PRs already offered in this chat.
