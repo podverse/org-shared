@@ -86,9 +86,11 @@ Put the note where it will not be lost:
    implementation PR that will have plan files removed per **plan-completion** before it is
    marked ready.
 
-Only these plan-note edits are authorized: add the deferred note and commit/push it in its
-worktree or update the existing draft plan PR. Do not edit product code, run tests, merge,
-force-push, or push a protected branch. Leave unrelated dirty files untouched.
+Only these edits (and the **plan-completion** move for plans this session finished) are
+authorized: add the deferred note and commit/push it in its worktree or update the existing
+draft plan PR, and add the pointer comment when an open work PR exists. Do not edit product
+code, run tests, merge, force-push, or push a protected branch. Leave unrelated dirty files
+untouched.
 
 ## Reply
 
