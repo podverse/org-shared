@@ -1,9 +1,9 @@
 # OpenBao platform setup and GitHub OIDC access
 
 Status: planning only. Split from the org CI testing plan set so OpenBao platform work can run
-in parallel with BrowserStack secret integration and the rest of CI testing. The companion
-plan `.llm/plans/active/openbao-browserstack/` owns BrowserStack/CI secret loading and uses
-the OpenBao roles/policies created here.
+in parallel with BrowserStack secret integration, org-shared plan 02, and the rest of CI
+testing. The companion plan `.llm/plans/active/openbao-browserstack/` owns BrowserStack/CI secret
+loading and uses the OpenBao roles/policies created here.
 
 ## Requests
 

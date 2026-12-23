@@ -1,7 +1,9 @@
 # 01 — Deploy OpenBao and configure GitHub Actions OIDC
 
 **Repo:** k.podcastdj.com + pv-nixos-flake · **Covers:** O1–O4 · **Depends on:** none (coordinate
-with `.llm/plans/active/openbao-browserstack/` on secret path names)
+with `.llm/plans/active/openbao-browserstack/` on secret path names). Runs in parallel with
+org-shared plan 02 and the BrowserStack loader plan; the platform deployment and tests do not
+edit those repos' product files.
 
 ## Goal
 
