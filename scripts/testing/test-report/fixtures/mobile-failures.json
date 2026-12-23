@@ -1,0 +1,51 @@
+{
+  "runId": "20261223-100000",
+  "partial": false,
+  "durationMs": 45000,
+  "reports": ["reports/mobile/index.html", "reports/mobile/failures.json"],
+  "flows": [
+    {
+      "name": "Hello World Smoke",
+      "slug": "hello-world-smoke",
+      "file": "apps/mobile/.maestro/flows/hello-world.yaml"
+    }
+  ],
+  "slots": {
+    "ios-phone": {
+      "counts": {
+        "total": 3,
+        "passed": 2,
+        "failed": 1,
+        "skipped": 0,
+        "quarantined": 0
+      },
+      "failed": [
+        {
+          "flow": "Hello World Smoke",
+          "slug": "hello-world-smoke",
+          "error": "Assertion is false: id: home-screen is visible",
+          "commandOrdering": "sequence",
+          "failedStep": {
+            "errorMessage": "Assertion is false: id: home-screen is visible",
+            "label": "assertVisible id=home-screen",
+            "sequenceNumber": 12,
+            "status": "failed"
+          },
+          "rawCommands": "ios-phone/20261223-100000/Hello World Smoke/commands.json",
+          "html": "ios-phone/flows/hello-world-smoke/index.html",
+          "screenshot": null
+        }
+      ]
+    },
+    "android-phone": {
+      "counts": {
+        "total": 2,
+        "passed": 2,
+        "failed": 0,
+        "skipped": 0,
+        "quarantined": 0
+      },
+      "failed": []
+    }
+  }
+}

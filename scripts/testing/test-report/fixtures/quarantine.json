@@ -1,0 +1,16 @@
+[
+  {
+    "suite": "web",
+    "test": "smoke > opens a podcast",
+    "issue": "#101",
+    "expires": "2026-12-24",
+    "reason": "Known flaky animation"
+  },
+  {
+    "suite": "api-integration",
+    "test": "apps/api/test/health.e2e-spec.ts",
+    "issue": "#102",
+    "expires": "2026-12-20",
+    "reason": "Expired fixture entry"
+  }
+]

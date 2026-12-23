@@ -1,0 +1,64 @@
+{
+  "config": {
+    "metadata": {}
+  },
+  "suites": [
+    {
+      "title": "smoke",
+      "file": "apps/web/e2e/smoke.spec.ts",
+      "specs": [
+        {
+          "title": "opens the home page",
+          "ok": true,
+          "tests": [
+            {
+              "projectName": "chromium",
+              "expectedStatus": "passed",
+              "status": "expected",
+              "results": [
+                {
+                  "status": "passed",
+                  "duration": 1200,
+                  "errors": []
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "title": "opens a podcast",
+          "ok": false,
+          "tests": [
+            {
+              "projectName": "chromium",
+              "expectedStatus": "passed",
+              "status": "unexpected",
+              "results": [
+                {
+                  "status": "failed",
+                  "duration": 800,
+                  "errors": [
+                    {
+                      "message": "expect(locator).toBeVisible() failed\nLocator: getByText('Podcast')",
+                      "stack": "Error: expect(locator).toBeVisible() failed\n    at /tmp/pw-run-123/smoke.spec.ts:42:5"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "suites": []
+    }
+  ],
+  "errors": [],
+  "stats": {
+    "startTime": "2026-12-23T10:00:00.000Z",
+    "duration": 2000,
+    "expected": 1,
+    "skipped": 0,
+    "unexpected": 1,
+    "flaky": 0
+  }
+}

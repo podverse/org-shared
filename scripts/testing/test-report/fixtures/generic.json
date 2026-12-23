@@ -1,0 +1,28 @@
+{
+  "suiteId": "api-integration",
+  "platform": "linux",
+  "runner": "github-actions",
+  "status": "failed",
+  "counts": {
+    "total": 2,
+    "passed": 1,
+    "failed": 1,
+    "skipped": 0,
+    "quarantined": 0
+  },
+  "durationMs": 3500,
+  "reports": [
+    "reports/api-integration/index.html",
+    "reports/api-integration/results.json"
+  ],
+  "failures": [
+    {
+      "testName": "GET /api/v1/health returns ok",
+      "file": "apps/api/test/health.e2e-spec.ts",
+      "errorType": "assertion",
+      "message": "GET http://localhost:3000/api/v1/health?token=fixture-token-123 failed with password=fixture-password-789 Authorization: Bearer fixture-bearer-456",
+      "stackExcerpt": "AssertionError: expected 500 to be 200\n    at /tmp/api-run-1/health.e2e-spec.ts:18:7",
+      "quarantined": false
+    }
+  ]
+}
