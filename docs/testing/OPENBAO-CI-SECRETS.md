@@ -1,9 +1,12 @@
 # OpenBao-backed CI secrets
 
 BrowserStack API credentials can be delivered to CI and local provider commands through short-lived
-OpenBao tokens instead of long-lived GitHub environment secrets. The path is optional: when OpenBao
-is not configured, the existing GitHub environment secret flow (`pr-e2e`, `nightly-e2e`) remains
-the fallback. A configured OpenBao failure fails closed before the provider command runs.
+OpenBao tokens instead of long-lived GitHub environment secrets. **OpenBao is required for plan
+completion:** any plan or PR with a secret or credential step is not complete until OpenBao is
+live, available, and functional and credentials load through the loader/wrapper path. During
+transition, the GitHub environment secret flow (`pr-e2e`, `nightly-e2e`) remains a transitional
+fallback; fallback-only, mock, sealed, or deferred OpenBao does not satisfy completion. A
+configured OpenBao failure fails closed before the provider command runs.
 
 This document is canonical for the shared loader and provider-wrapper rules. Podverse workflow
 and provider docs link here instead of duplicating them.
@@ -117,7 +120,8 @@ Selection and fallback:
   `secretPath` and `credentials` mapping, injects them only into the child command, and fails closed
   without running the child if the manifest entry, login, or secret read fails.
 - Without `OPENBAO_ADDR`, the wrapper runs the command with the existing environment. This is the
-  GitHub environment secret fallback and makes no network call.
+  transitional GitHub environment secret fallback and makes no network call; it does not satisfy
+  plan completion.
 - In CI, a configured role uses OIDC auth. Without a role (local usage), the wrapper uses local
   `bao` token auth. BrowserStack environment names stay in the provider manifest and adapter, not
   in core workflow logic.
@@ -131,12 +135,12 @@ Workflow and manifest wiring belongs to Podverse plans 05 Phase C and 08b. When 
   workflow branch.
 - Wrap only the provider-adapter/tunnel command in `scripts/ci/with-device-cloud-secrets.mjs` (or
   invoke the shared wrapper from it). Do not load credentials for unrelated test steps.
-- In `.github/workflows/pr-e2e.yml` and `.github/workflows/nightly-e2e.yml`, when non-secret
-  config such as `OPENBAO_ADDR` and `OPENBAO_ROLE` is set, grant `id-token: write` at the narrowest
-  scope and pass the non-secret config through the wrapper. Keep the plan 04 change gate and plans
-  08a/08b selector/actor gates unchanged.
-- Keep GitHub environment secret fallback intact when the OpenBao variables are unset. Do not add
-  placeholder workflows before plans 05 Phase C and 08b land.
+- In `.github/workflows/pr-e2e.yml` and `.github/workflows/nightly-e2e.yml`, grant
+  `id-token: write` at the narrowest scope and load provider secrets through OpenBao; plan
+  completion requires OpenBao live, available, and functional and the workflow using the OpenBao
+  path. Keep GitHub environment secret fallback only for transition when variables are unset.
+  Keep the plan 04 change gate and plans 08a/08b selector/actor gates unchanged.
+- Do not add placeholder workflows before plans 05 Phase C and 08b land.
 
 As of this loader change, Podverse does not yet have `scripts/ci/device-cloud-manifest.json`,
 `.github/workflows/pr-e2e.yml`, or `.github/workflows/nightly-e2e.yml`; workflow wiring stays
@@ -182,16 +186,18 @@ The wrapper uses the local token file in token mode because no OIDC role is set.
 renew`/login as needed outside the repo; never commit or copy the token. Agents must treat the
 token and any provider key as absent from prompts, logs, commits, and reports.
 
-## Fallback and cutover
+## Transition fallback, cutover, and completion
 
 1. Populate the OpenBao KV path with the confirmed provider credentials.
 2. Ensure the OpenBao role/policy can read the path for the intended workflow.
 3. Run a test workflow or local provider command with `OPENBAO_ADDR` configured and inspect logs
    and artifacts for clean redaction. Never paste keys into verification commands.
 4. Only after successful verification, remove duplicated values from the GitHub environment
-   secrets (`pr-e2e`, `nightly-e2e`) if the operator chooses to fully cut over.
-5. If the integration is deferred or declined, leave GitHub environment secrets in place and
-   record the decision; no provider or workflow capability depends on OpenBao being present.
+   secrets (`pr-e2e`, `nightly-e2e`).
+5. Confirm OpenBao is live, available, and functional (`bao status`, OIDC/secret read verified)
+   before marking any secret-bearing plan or PR complete. GitHub environment secrets are
+   transition/fallback only. A mock, sealed, local-only, or deferred OpenBao does not satisfy
+   completion; no dependent plan is complete on fallback-only setup.
 
 ## Tests
 

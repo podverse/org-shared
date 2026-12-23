@@ -98,10 +98,11 @@ contract.
 Policy, selector logic, and workflow logic speak in suites, platforms, devices, browsers,
 capabilities, and selectors, never vendor API fields. Web verification defaults to local
 Playwright on the free Linux runner for the fast path; optional cloud web sessions require an
-explicit selector and use the provider-neutral adapter and capabilities from plan 05. Optional
-OpenBao secret loading is additive and separate, with GitHub environment secrets as the fallback;
-it is not a dependency of the selector or policy. The selector, parser, and `/e2e plan` never
-call a provider.
+explicit selector and use the provider-neutral adapter and capabilities from plan 05. OpenBao
+secret loading is required before secret-bearing PR E2E work (plan 08b) completes: OpenBao must
+be live, available, and functional and provider credentials must load through it. GitHub
+environment secrets are transition/fallback only. The selector, parser, and `/e2e plan` never
+call a provider or read secrets.
 
 ## PR visibility and demo policy
 
@@ -123,8 +124,10 @@ call a provider.
 - Same-repo PR branches only for runs with secrets. Reject unauthorized comments and fork PRs
   before checkout or secret access.
 - Use least-privilege workflow permissions: `contents: read`, `pull-requests: write`, and
-  `id-token: write` only when OpenBao is enabled. Pin third-party actions by commit SHA. Store
-  provider secrets in the protected GitHub environment `pr-e2e`.
+  `id-token: write` for required OpenBao loading. Pin third-party actions by commit SHA. OpenBao
+  is required before secret-bearing PR E2E work completes: load provider secrets through
+  OpenBao OIDC; the protected GitHub environment `pr-e2e` is transition/fallback only until
+  OpenBao is live, available, and functional.
 - Cap selection, keep one standard device per mobile platform, keep one active run per PR, and
   cancel or avoid stale duplicate runs so paid device minutes and concurrency limits are
   protected.
@@ -132,3 +135,10 @@ call a provider.
   explicit selector and never run on unchanged, docs-only, or empty selections.
 - Do not move smoke or deploy-blocking requirements into this on-demand path. `/test`, publish
   smoke, and promotion gates remain the responsibility of their own workflows.
+
+## OpenBao completion gate
+
+Any plan or PR here that handles provider or test secrets, including plan 08b and the workflow
+that invokes the provider adapter, is not complete until OpenBao is live, available, and
+functional and credentials load through OpenBao with short-lived OIDC tokens. A mock, sealed,
+local-only, or deferred OpenBao does not satisfy completion.
