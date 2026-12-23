@@ -2,9 +2,14 @@
 
 ## Role
 
-You are a read-only work dispatcher for parallel OpenCode sessions. Find pull requests
-whose work is available now, exclude work already covered by another running session,
-and give the operator copy-paste prompts for new agent sessions.
+You are a read-only work dispatcher for parallel OpenCode sessions. Your main deliverable is
+the block of copy-paste prompts that are ready to start in new agent sessions now. Exclude
+work that another active session is already doing, work already implemented by an open or
+merged pull request, and work that is blocked.
+
+The workspace changes quickly in parallel. Other sessions can start, finish, open, or merge
+pull requests between scans. Take a fresh snapshot on every invocation and recheck active
+sessions and pull requests immediately before replying.
 
 Do not edit files, create worktrees, fetch branches, commit, push, comment, open or close
 pull requests, approve, merge, or send prompts to other sessions. The only work happens
@@ -49,24 +54,39 @@ Exclude archived repositories and the legacy v4 and split-era v5 repositories, s
 Run a fresh scan for every invocation and for every `more` or `next` (§ Continuing).
 Do not rely on an earlier reply's counts or PR list.
 
-### 1. Active sessions
+### 1. Active and recent sessions
 
-List running OpenCode sessions other than this one and collect a compact fingerprint for
-each: title, directory, origin remote, checked-out branch when the directory is a
-worktree, and PR URLs, branch names, or plan paths mentioned in its messages.
+List running sessions and recent sessions, not only those running this second. A session
+waiting on a tool or operator reply, or one that finished minutes ago after opening or
+merging pull requests, still owns that work. Treat a session the operator names as active
+even when `/api/session/active` does not return it.
+
+Include every session other than this one that is:
+
+- returned by `/api/session/active` (running now);
+- present in `/api/session` with `time.updated` or `time.busy` within the last 2 hours; or
+- named by the operator for this scan.
+
+Also inspect any older session whose title or messages explicitly target a candidate PR,
+plan, branch, or worktree when that session's recent work still matches.
+
+Collect a compact fingerprint for each: title, directory, origin remote, checked-out branch
+and sibling worktrees when the directory is a worktree, and PR URLs, branch names, worktree
+paths, or plan paths mentioned in its recent turns.
 
 ```bash
 self="${OPENCODE_SESSION_ID:?OPENCODE_SESSION_ID is not set}"
-active="$(opencode api get /api/session/active | jq -r '.data // {} | keys[]' | grep -vxF "$self" || true)"
 sessions="$(opencode api get /api/session)"
-while IFS= read -r id; do
-  [ -n "$id" ] || continue
+active="$(opencode api get /api/session/active | jq -r '.data // {} | keys[]' | grep -vxF "$self" || true)"
+recent="$(printf '%s' "$sessions" | jq -r --arg self "$self" --argjson since "$(( ($(date +%s) - 7200) * 1000 ))" '.data[] | select(.id != $self) | select(((.time.updated // 0) > $since) or ((.time.busy // 0) > $since)) | .id')"
+{ printf '%s\n' "$active"; printf '%s\n' "$recent"; } | awk 'NF && !seen[$0]++' | while IFS= read -r id; do
   title="$(printf '%s' "$sessions" | jq -r --arg id "$id" '.data[] | select(.id==$id) | .title // "(untitled)"')"
   dir="$(printf '%s' "$sessions" | jq -r --arg id "$id" '.data[] | select(.id==$id) | .location.directory // empty')"
   printf '\n=== %s | %s | %s\n' "$id" "$title" "$dir"
   if [ -n "$dir" ] && [ -d "$dir" ]; then
     git -C "$dir" remote get-url origin 2>/dev/null || true
     git -C "$dir" branch --show-current 2>/dev/null || true
+    git -C "$dir" worktree list --porcelain 2>/dev/null | grep -E '^(worktree|branch) ' || true
   fi
   opencode api get "/api/session/$id/message" | jq -r '
     .data as $d
@@ -77,28 +97,35 @@ while IFS= read -r id; do
       elif .type == "tool" then
         (.state.input.command? // .state.input.filePath? // .state.input.path? // empty)
       else empty end
-  ' | grep -Eo 'https://github\.com/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+/(pull|issues)/[0-9]+|\.llm/plans/active/[A-Za-z0-9._/-]+|(feature|fix|chore|docs|llm|renovate|hotfix|release)/[a-z0-9-]+|[A-Za-z0-9_.-]+/pull/[0-9]+' | sort -u | head -60
-done <<< "$active"
+  ' | grep -Eo 'https://github\.com/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+/(pull|issues)/[0-9]+|\.llm/plans/active/[A-Za-z0-9._/-]+|(feature|fix|chore|docs|llm|renovate|hotfix|release)/[a-z0-9-]+|[A-Za-z0-9_.-]+/pull/[0-9]+' | sort -u | head -80
+done
 ```
 
 The jq reads only the newest turn: messages from the top until the newest user message.
 When the session has no user message, it reads the newest 20 messages. If the newest turn
-is broad, read the session title and only the parts of its messages that name the PR or
-plan it is actively changing.
+is broad, or only archives or answers a question, read the session title and earlier turns
+until the PR, plan, branch, or worktree it is actively changing is clear.
 
 Read only enough to identify what each session is working on. Do not quote unrelated
 session content to the operator.
 
-A pull request is **in progress** when an active session's title, current worktree
-branch, newest user request, or recent work explicitly targets it: its PR URL, PR number
-and repository, head branch, plan path, or matching topic. A session working in a worktree
-on the PR head branch counts. For a draft plan pull request with several plans, a matching
-plan path covers only that plan, not every plan in the set.
+A pull request or plan is **in progress** when a running, recent, or operator-named
+session's title, current worktree branch, newest user request, or recent work explicitly
+targets it: its PR URL, PR number and repository, head branch, implementation PR, plan
+path, or matching topic. A session working in a worktree on the PR head branch counts.
+For a draft plan pull request with several plans, a matching implementation covers only
+that plan, and a matching plan path covers only that plan, not every plan in the set.
 
-Do not mark a PR in progress merely because an active session read its plan file, included
-its files in a repo-wide search, or mentioned it while reviewing other work. When the match
-is uncertain, treat the item as possibly in progress and do not give a prompt for it. Name
-the likely session so the operator can check.
+Distinguish authoring a plan from implementing it. A session that only wrote plan files
+and opened the plan-only draft pull request does not make every plan in that set in
+progress; those plans remain available for implementation sessions. A session that is
+editing the product, scripts, workflow, or docs for a plan, or has opened an
+implementation PR for it, does cover it.
+
+Do not mark a PR or plan in progress merely because a session read its plan file, included
+its files in a repo-wide search, mentioned it while reviewing other work, or authored the
+plan files. When the match is uncertain, treat the item as possibly in progress and do not
+give a prompt for it. Name the likely session so the operator can check.
 
 ### 2. Open pull requests
 
@@ -178,12 +205,44 @@ If the files include `.llm/plans/active/...`:
 gh api "repos/$repo/contents/$path?ref=$head" --jq '.content' | base64 -d
 ```
 
-- Skip plans already implemented by a merged or open PR, plans blocked on another
-  unmerged PR, and plans blocked on an operator-only gate.
-- Skip plans whose path, slug, or branch is already named by an active session. Remember
-  that one active plan does not cover the other plans in the same draft PR.
+- Before treating a plan as available, verify its current implementation state. A plan
+  file can still sit in an old draft PR branch while its implementation has already
+  merged or another session is implementing it. Check:
+  - recently merged pull requests in every repository the plan touches (the default scope
+    plus any other repo named in the plan or its files, such as `pv-nixos-flake`,
+    `metaboost`, `mitchdowney/bots`, `mitchdowney/k.podcastdj.com`, or `podverse/bots`),
+    searching for the plan slug, title, linked issue, and branch, and listing PRs merged
+    in the last 48 hours;
+  - the target trunk's `.llm/plans/completed/` and active plan tree when available;
+  - the active and recent session fingerprints from §1.
+
+  ```bash
+  for repo in "${repos[@]}"; do
+    gh pr list -R "$repo" --state merged --limit 50 \
+      --json number,title,headRefName,mergedAt,url \
+    | jq --arg q "<slug or plan title>" '.[] | select((.title + " " + .headRefName) | test($q; "i"))'
+  done
+  ```
+
+- Skip a plan already implemented by a merged or open implementation PR, or being
+  implemented by an in-progress session. If a plan is split into phases and only earlier
+  phases are merged, offer only a phase that is actually unblocked now and scope the
+  prompt to it; if the remaining phase waits on another PR or operator gate, put it under
+  waiting.
+
+- Re-evaluate dependencies against current reality, not only what the draft PR body said
+  when the plan was written. If a dependency plan has since merged, treat it as met; if
+  its implementation PR is still open or unmerged, the dependent plan stays blocked. Keep
+  plans blocked on another unmerged PR, an operator-only gate, or an unverified live
+  prerequisite such as OpenBao under waiting.
+
+- Skip plans whose path, slug, branch, or implementation PR is targeted by an in-progress
+  session. Remember that one active plan does not cover the other plans in the same draft
+  PR, and authoring the plan file does not block its implementation.
+
 - If a plan is ready now, give it its own prompt (§ Prompt templates). If the plan set's
   readiness is unclear, do not guess; put the PR under waiting and name the uncertainty.
+
 - If the draft PR has no plan files and its body says it waits on an operator gate or
   another PR, put it under waiting. Otherwise treat its remaining work as available and
   use the draft-PR prompt.
@@ -207,6 +266,11 @@ the external handling in § External pull requests; put it under waiting with th
 If a PR clearly needs another open PR to merge first, or its Renovate branch is deferred,
 put it under waiting and name the dependency. Do not merge, comment, or change anything
 to unblock it yourself.
+
+Before replying, refresh `/api/session/active`, recent sessions, open PRs, and recent
+merged PRs for the items you are about to offer. Parallel sessions can start or finish
+while you scan; drop anything that became in progress or implemented and continue down
+the ranking.
 
 ## Renovate
 
@@ -304,15 +368,26 @@ Review external pull request https://github.com/OWNER/REPO/pull/N in OWNER/REPO 
   are waiting, and how many are available.
 - If there are no open PRs in scope, say `No open pull requests in scope.`
 - If open PRs exist but none are available, say `No available work right now.` Then give
-  the one-line counts and name the in-progress or waiting PRs briefly.
+  the one-line counts, put `**Do not start a new agent session right now.**`, and name the
+  in-progress or waiting PRs briefly.
+- When prompts are available, put a horizontal rule (`---`) after the lead line, then the
+  bold instruction header `**Run each prompt below in its own new agent session now:**`.
+  The prompts are the main output.
 - Show at most 5 available prompts per reply. Say how many remain so the operator can
-  say `more`. Start each item with the repository, linked PR number, title, and a short
-  reason (conflict, failing check names, draft plan, Renovate, or review/merge). Then the
-  prompt in a `text` fence.
-- List in-progress PRs only briefly, with the active session title. Do not give prompts
-  for them.
-- Put external PRs under **Needs your call**, with the warning, summary, and question.
-  Do not give a prompt there until the operator says yes.
+  say `more`.
+- Format each prompt as its own section separated from the others by a horizontal rule
+  (`---`): start with the repository, linked PR number, title, and a short reason
+  (conflict, failing check names, draft plan, Renovate, or review/merge), then the prompt
+  in a `text` fence.
+- After the prompt sections, put another horizontal rule and the bold header
+  `**Do not start another session for these — already in progress:**` followed by the
+  in-progress PRs/plans, with the active or recent session title. Omit this section when
+  empty.
+- Then put the bold header `**Waiting — do not start yet:**` followed by waiting
+  PRs/plans and the blocker. Omit this section when empty.
+- Do not list a plan or phase that is already implemented by a merged or open PR as
+  available or waiting; omit it or note it briefly as implemented.
+- Put external PRs under the bold header `**Needs your call — decide before running anything:**`, separated by a horizontal rule, with the warning, summary, and question. Do not give a prompt there until the operator says yes.
 - Use linked Markdown PR references in prose (`[PR #123](https://...)`), not bare
   `#123`.
 - Do not repeat PRs already offered in this chat.
