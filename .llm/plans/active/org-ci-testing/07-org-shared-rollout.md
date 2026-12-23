@@ -15,7 +15,8 @@ product workflows until it has a suite worth gating.
 - `llm/skills/ci-test-command/SKILL.md` (edit — describe the smoke tier and nightly suites once
   adopted; keep `/test` gate rules accurate)
 - `docs/testing/TEST-TIERS.md` (edit — link adoption guide and Podverse reference, document
-  nightly change gating and docs-only/no-change skips)
+  nightly change gating, docs-only/no-change skips, on-demand PR verification boundaries, and
+  the provider-neutral device/browser cloud)
 - `README.md` (edit — point to the testing docs if the repo's doc index expects it)
 
 ## Adoption guide contents
@@ -34,27 +35,44 @@ Document the order a monorepo follows:
    commit; skip unchanged SHA and docs-only changes), make manual dispatch the explicit
    override, enable manual dispatch, upload artifacts with bounded retention, and write the
    step summary.
-6. **Mobile provider selection** (only if the repo has a mobile app) — use the org-shared
-   device-cloud comparison; BrowserStack's OSS plan is already confirmed for Podverse, so
-   configure API credentials and verify plan limits instead of re-applying; run the
-   tunnel/build spike before committing; apply a mobile-relevant path gate so cloud jobs are
-   skipped on unchanged, docs-only, and web-only changes; keep mobile cloud usage bounded to
-   measured CI runs.
-7. **Triage job** — only after reports are stable, create the app-specific Hermes profile/room
+6. **Mobile/device cloud provider selection** (only if the repo has a mobile app or needs cloud
+   browsers) — use the org-shared device-cloud comparison and provider-neutral interface;
+   BrowserStack's OSS plan is already confirmed for Podverse, so configure API credentials and
+   verify plan limits instead of re-applying; run the tunnel/build spike before committing;
+   apply a mobile-relevant path gate so scheduled cloud jobs are skipped on unchanged,
+   docs-only, and web-only changes; keep cloud usage bounded to measured CI runs and keep
+   vendor details inside the provider module.
+7. **On-demand PR verification and local agent loop** — add a selector manifest/CLI mapping
+   changed paths/areas to the narrowest web specs and mobile flows; let trusted org members
+   (including the operator) trigger only on same-repo PRs via explicit `/e2e` comments (no
+   auto-run on open/push, no public/fork triggers, no full suite on demand); run in a disposable
+   runner-local seeded environment with a secure tunnel (never alpha/beta/prod or public
+   ingress); keep one sticky PR comment with status, run/report links, and sanitized demo
+   screenshots/videos; optional authenticated short-lived demo publisher. On-demand PR
+   failures stay on the PR, not public triage issues by default.
+8. **Optional OpenBao secret brokerage** — use the shared OIDC secret loader only after the
+   operator confirms an OpenBao server/role/policy/audit setup; keep GitHub environment secrets
+   (`pr-e2e`, `nightly-e2e`) as the fallback and never log secret values. Do not make local
+   development or PR E2E depend on OpenBao being present.
+9. **Triage job** — only after reports are stable, create the app-specific Hermes profile/room
    and GitHub App with least privilege, add bot scripts/site/state outside repo, and enable
    dedupe/issue filing.
-8. **Cost/ownership review** — record skipped versus executed runs, runner minutes,
-   BrowserStack plan status/limits, and who owns triage follow-up.
+10. **Cost/ownership review** — record skipped versus executed runs, runner minutes,
+    BrowserStack plan status/limits, on-demand selection caps, demo artifact retention, and who
+    owns triage follow-up.
 
 Include a **MetaBoost checklist**: no mobile-app testing yet; start with static + smoke once
-test commands exist, add nightly if the suite is too slow for smoke; reuse the report contract
-and triage pattern; do not create an empty mobile bot profile or buy device-cloud capacity
-before a mobile app exists. If MetaBoost has existing tests, name the repo paths to verify
-before implementation rather than guessing.
+test commands exist, add nightly if the suite is too slow for smoke; reuse the report contract,
+provider-neutral adapter boundary, selector manifest, and triage pattern; do not create an
+empty mobile bot profile or buy device-cloud capacity before a mobile app exists; only add
+OpenBao secret loading if the repo/org has an adopted OpenBao setup. If MetaBoost has existing
+tests, name the repo paths to verify before implementation rather than guessing.
 
 Include **operator-only steps** clearly separated: label sync (`./labels/sync-labels.sh
 --apply`), GitHub App creation/installation, secret storage, BrowserStack API credentials for
-the already-confirmed Podverse OSS plan, branch protection/ruleset updates, and Hermes
+the already-confirmed Podverse OSS plan (GitHub environment secrets first; OpenBao role/policy
+later), optional authenticated demo/report publisher, protected GitHub environment `pr-e2e`
+plus the authorized org team/role for `/e2e`, branch protection/ruleset updates, and Hermes
 profile/room setup. Agents can prepare docs, scripts, and workflow changes up to those steps.
 
 ## Shared guidance edit
@@ -66,6 +84,11 @@ Update `llm/skills/ci-test-command/SKILL.md` to say:
   nightly/dispatch and non-blocking.
 - Nightly full suites and cloud mobile runs are change-gated: unchanged, docs-only, and
   irrelevant-suite scheduled runs skip; manual dispatch is the explicit override.
+- `/e2e` is separate from `/test`: trusted org members only, same-repo PRs, explicit narrow
+  selector/auto selection, no auto-run on PR open/push, no full suite on demand, disposable
+  env + tunnel, and a sticky PR report/demo comment. Never ask users to paste vendor secrets.
+- Device/browser cloud calls go through the provider adapter; do not hardcode BrowserStack in
+  policy or product workflow logic. OpenBao is optional secret brokerage, not required.
 - Do not comment `/test` after opening a PR; agents do not trigger reruns.
 - MetaBoost remains `/test` static/smoke as adopted; do not claim nightly/mobile exist until they
   do.
@@ -78,7 +101,7 @@ From the org-shared worktree root:
 
 ```bash
 node agent-tools/guidance-inventory/check.mjs
-node --test scripts/testing/test-report/report.test.mjs
+node --test scripts/testing/test-report/report.test.mjs scripts/testing/e2e-select.test.mjs
 ```
 
 After merge, the operator updates the org-shared submodule pointer in consumers that need the
@@ -87,5 +110,7 @@ new shared skill text, using each consumer's normal PR process. Do not push prot
 ## Done when
 
 - `docs/testing/ADOPTION.md` and updated `/test` guidance are on org-shared `main`.
-- Podverse is named as the reference implementation with links to plans 01–06 results.
-- MetaBoost has a clear no-guess checklist for future adoption.
+- Podverse is named as the reference implementation with links to plans 01–06, 08, and 09
+  results.
+- MetaBoost has a clear no-guess checklist for future adoption, including the provider-neutral
+  adapter, on-demand PR loop, and optional OpenBao path.

@@ -41,7 +41,9 @@ holds keys or calls `gh`.
   the Hermes job directory, never in the repo.
 - Schedule every 30 minutes or daily after nightly plus manual run; only act on new completed
   failed runs since its cursor that actually ran tests. Watch `nightly-e2e.yml` on `develop`
-  and deploy-gate failures from `publish-staging.yml` / smoke. Ignore cancelled/in-progress,
+  and deploy-gate failures from `publish-staging.yml` / smoke. On-demand PR `pr-e2e.yml`
+  failures stay on the PR sticky comment and are not filed as public triage issues by default;
+  only nightly/smoke/deploy-gate failures enter the sweep. Ignore cancelled/in-progress,
   out-of-window, and change-gate-skipped runs (`no-changes`/`docs-only` or mobile-gate
   skipped); skipped runs must not create issues or mark prior fingerprints recovered. Ignore
   successful runs except to mark prior fingerprints recovered.

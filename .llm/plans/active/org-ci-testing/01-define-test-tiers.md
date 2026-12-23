@@ -52,6 +52,9 @@ Include:
   static checks.
 - Cost rule: default to GitHub-hosted Linux runners for web/API; paid device clouds are opt-in,
   capped at one parallel until measured, and require the vendor-comparison doc in plan 05.
+- On-demand PR verification (plan 08) is separate from the four tiers and the deploy gate:
+  trusted org-member comment, selector-capped, disposable env/tunnel, vendor-neutral adapter.
+  Mention the boundary in the policy and link the on-demand policy doc once plan 08 lands.
 - Escalation for full-suite failures: product regression → normal issue/PR; bad test/flake →
   quarantine proposal or test fix; environment/infra → operator handoff.
 

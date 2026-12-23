@@ -20,6 +20,11 @@ the process portable from the start.
 | R9 | Evaluate whether a third-party device platform can simplify and replace parts of the local E2E process. |
 | R10 | Save this planning in org-shared in a new branch and sibling worktree. |
 | R11 | Keep the process reusable across monorepos, including a future MetaBoost mobile app. |
+| R12 | Run targeted browser/device E2E for local agent-driven feature work and PRs using the quickest narrow subset that covers the touched areas. |
+| R13 | Trigger on-demand PR E2E only from trusted Podverse org members (including the operator), via specific PR comments; no public/arbitrary triggers and no automatic run on every PR or push. |
+| R14 | Use an isolated, non-production, non-public test environment for on-demand/PR runs, separate from alpha, beta, and production. |
+| R15 | Show results and a demo link/screenshots/videos in the PR without manual vendor dashboard review, while keeping the provider layer vendor-neutral so BrowserStack can be replaced later. |
+| R16 | Integrate OpenBao as an optional short-lived secret broker for CI/preview runs if it adds value, with GitHub secrets fallback. |
 
 ## What exists today (checked 2026-12-22)
 
@@ -60,13 +65,12 @@ the process portable from the start.
 - Nightly is **change-gated**: scheduled full runs check for relevant changes since the last
   commit that actually ran tests (success or failure; ignore cancelled, out-of-window, and
   change-gate-skipped runs). If `HEAD` matches that commit, skip as `no-changes`. If every
-  changed path is
-  documentation/non-code (for example `docs/**`, `**/*.md`, `.llm/**`, `.agents/**`,
-  `.cursor/**`, `release-notes/**`, `LICENSE`), skip as `docs-only`. Any code, config,
-  workflow, script, lockfile, or unknown path runs; fail closed when uncertain. Manual dispatch
-  always runs as the explicit override. Where cheap and safe, use suite-specific path gates
-  too: for example, skip BrowserStack/mobile jobs when no mobile-relevant paths changed since
-  the last mobile run. A skipped run writes only a short summary with its reason and last
+  changed path is documentation/non-code (for example `docs/**`, `**/*.md`, `.llm/**`,
+  `.agents/**`, `.cursor/**`, `release-notes/**`, `LICENSE`), skip as `docs-only`. Any code,
+  config, workflow, script, lockfile, or unknown path runs; fail closed when uncertain. Manual
+  dispatch always runs as the explicit override. Where cheap and safe, use suite-specific path
+  gates too: for example, skip BrowserStack/mobile jobs when no mobile-relevant paths changed
+  since the last mobile run. A skipped run writes only a short summary with its reason and last
   tested SHA; it uploads no test summary artifact and does not mark prior failures recovered.
 - Nightly runs on `develop` (current branch state) and can be dispatched on any branch/tag.
   `America/Chicago` observes DST: schedule at 09:00 and 10:00 UTC and let a guard step continue
@@ -145,6 +149,38 @@ API/Metro/test-assets stack with a built dev-client binary, or a standalone E2E 
 a reachable test environment. Do not rewrite the mobile suite or purchase additional capacity
 before that spike proves one smoke flow reliably using the existing OSS plan.
 
+### 6. On-demand PR and local agent verification
+
+- Local agents run the narrowest relevant Playwright/Maestro tests for the files they changed
+  through one shared selector manifest and selector CLI. The same selector powers the PR
+  command, so local debugging and PR verification select the same minimal set.
+- A trusted Podverse org member (including the operator) triggers PR runs by commenting
+  `/e2e plan`, `/e2e auto`, or an explicit narrow web/mobile selector on a same-repo PR. Do not
+  run on PR open or every push, do not accept fork PRs with test secrets, and do not allow the
+  full suite or broad device matrix on demand; the full suite stays nightly/dispatch. `/test`
+  remains the static/smoke gate and is unchanged.
+- Use an **ephemeral per-run environment**: the job starts a private stack (database, API, web
+  app, test assets, Metro/app build as needed) with seeded fixtures, connects the provider
+  through a secure tunnel for the run, and always tears it down. Never point PR tests at
+  alpha/beta/prod or expose a public preview ingress. Keep vendor APIs behind the provider
+  adapter; BrowserStack is the first adapter (App Automate for standard iOS/Android devices,
+  Automate for optional web cloud), while local Playwright is the default fast web path.
+- Post one sticky PR comment with selection, status, counts, run/artifact links, and a sanitized
+  HTML demo bundle with screenshots/videos. An authenticated short-lived demo publisher is
+  optional; fixture-only artifacts remain public-safe and expire (PR run artifact retention
+  14 days).
+
+### 7. OpenBao secret brokerage (optional phase 2)
+
+- OpenBao is useful as a **secret broker**, not as the test runner: GitHub Actions authenticates
+  with OIDC, gets a short-lived token scoped to the repo/ref/workflow, reads only the secrets
+  needed for the on-demand or nightly run, and lets leases expire. This centralizes rotation and
+  avoids long-lived provider credentials in repo/org secrets.
+- Plan 05/08 must not block on OpenBao. Use GitHub environment secrets (`pr-e2e`,
+  `nightly-e2e`) for the MVP, then add OpenBao as an optional provider behind a small loader
+  seam if the operator confirms an available server/policy/audit setup. Never log secret values
+  or put them in artifacts; local operators use a short-lived `bao` login.
+
 ## Plan set
 
 | Plan | Repo | Change | Depends on |
@@ -153,9 +189,11 @@ before that spike proves one smoke flow reliably using the existing OSS plan.
 | [02-shared-test-report-contract.md](02-shared-test-report-contract.md) | org-shared | Shared machine-readable report schema + summary/fingerprint tooling | 01 |
 | [03-podverse-smoke-deploy-gate.md](03-podverse-smoke-deploy-gate.md) | podverse | Fast smoke suite wired into `/test` and publish/promotion gates | 01, 02 |
 | [04-podverse-nightly-full-e2e.md](04-podverse-nightly-full-e2e.md) | podverse | Scheduled 4am Central full E2E workflow with change gating, reports and artifacts | 01, 02 |
-| [05-mobile-device-cloud.md](05-mobile-device-cloud.md) | org-shared + podverse | Use confirmed BrowserStack OSS plan with change-gated mobile runs: credentials/limits, tunnel/build spike, provider adapter | 01, 04 |
+| [05-mobile-device-cloud.md](05-mobile-device-cloud.md) | org-shared + podverse | Provider-neutral device/browser cloud adapter using the confirmed BrowserStack OSS plan; change-gated runs, tunnel/build spike | 01, 04 |
 | [06-test-triage-hermes-job.md](06-test-triage-hermes-job.md) | podverse-bots + org-shared + podverse | Hermes failure-triage job, GitHub App, scripts, issue proposals | 02, 04 |
-| [07-org-shared-rollout.md](07-org-shared-rollout.md) | org-shared | Portable rollout docs/templates and MetaBoost checklist | 01–06 |
+| [07-org-shared-rollout.md](07-org-shared-rollout.md) | org-shared | Portable rollout docs/templates and MetaBoost checklist | 01–09 |
+| [08-pr-on-demand-browser-e2e.md](08-pr-on-demand-browser-e2e.md) | org-shared + podverse | Trusted comment-triggered PR browser/device E2E, selector manifest, ephemeral env, demo report | 01, 02, 03, 05 |
+| [09-openbao-ci-secrets.md](09-openbao-ci-secrets.md) | org-shared + podverse | Optional OpenBao OIDC short-lived secret loader for CI/preview runs | 05, 08 |
 
 ## Open decisions for the operator
 
@@ -167,8 +205,17 @@ before that spike proves one smoke flow reliably using the existing OSS plan.
 3. **Nightly branch:** `develop` is assumed; add `staging`/`main` only if needed.
 4. **Retention:** assume 30-day artifacts; choose shorter if report size becomes a cost concern.
 
-Resolved: BrowserStack's open-source plan is already confirmed for Podverse; plan 05 proceeds
-with its API credentials/limits and does not re-apply or buy a plan.
+Resolved:
+- BrowserStack's open-source plan is already confirmed for Podverse; plan 05 proceeds with its
+  API credentials/limits and does not re-apply or buy a plan.
+- PR/on-demand browser-device testing is explicit PR-comment triggered (not automatic on open
+  or push), authorized org members only, same-repo branches initially, selector-capped, and
+  runs in a disposable runner-local environment with a secure tunnel (no shared alpha/beta/prod
+  or public preview ingress).
+- BrowserStack is the first provider adapter, not a policy dependency; web fast-path stays
+  local Playwright unless a cloud browser selector is requested.
+- OpenBao is an optional phase-2 secret broker, not required for plans 05/08; GitHub environment
+  secrets are the MVP fallback.
 
 ## Cost guardrails
 
@@ -178,4 +225,9 @@ with its API credentials/limits and does not re-apply or buy a plan.
   BrowserStack OSS plan; verify its limits and do not buy paid capacity unless a measured need
   justifies it. Change-gated skipped runs and docs-only/web-only nights must not consume runner
   or BrowserStack device minutes.
-- Reports are artifacts with bounded retention, not committed files or paid storage.
+- On-demand PR E2E is comment-only, authorized-member-only, selector-capped, one standard
+  device per platform, and one active run per PR. Default web checks use free local Playwright
+  on the runner; cloud browser sessions require an explicit cloud selector. Unauthorized,
+  unchanged, docs-only, or empty selections must not call the provider.
+- PR demo/report artifacts use short retention (14 days; signed demo links shorter if enabled)
+  and fixture-only data, not committed files or paid storage.

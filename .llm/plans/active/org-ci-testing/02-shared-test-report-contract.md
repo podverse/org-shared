@@ -80,6 +80,8 @@ written to the summary. Keep what is needed for diagnosis.
 Podverse plans 03 and 04 invoke these scripts from workflows and add the JSON sidecars needed by
 the current custom Playwright reporter and Vitest/mobile scripts. Do not change Podverse in this
 pull request. A later rollout can copy/reference these docs from `docs/testing/TEST-TIERS.md`.
+Plan 08 on-demand PR runs reuse this summary/fingerprint/redaction contract; their demo
+screenshots/videos are separate report artifacts and do not require a new summary field.
 
 ## Verification
 

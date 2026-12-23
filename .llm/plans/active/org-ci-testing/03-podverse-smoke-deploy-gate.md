@@ -69,6 +69,9 @@ required until plan 05 provides a reliable runner (BrowserStack or self-hosted).
 add `.github/workflows/smoke-mobile.yml` or a job that runs the three smoke flows on iOS and
 Android and add it to the publish gate with the same report contract.
 
+Plan 08's on-demand `/e2e` PR command is separate from `/test` and never satisfies the deploy
+smoke gate; smoke remains the only blocking automated test tier beyond static checks.
+
 ## Verification
 
 Operator after merge, from the Podverse root:

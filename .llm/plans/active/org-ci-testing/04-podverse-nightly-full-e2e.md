@@ -117,6 +117,8 @@ Hermes triage job can consume.
 - Do not add a required status/check for nightly results.
 - Do not include PayPal sandbox, tablet flows, or any credential-dependent opt-in suite in
   nightly by default.
+- Do not let plan 08 on-demand PR runs replace or satisfy nightly; they reuse the provider
+  adapter and report contract but are not the scheduled full suite.
 
 ## Verification
 
