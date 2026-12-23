@@ -1,6 +1,6 @@
 import { Plugin } from '@opencode/plugin'
 
-const REFRESH_INTERVAL_MS = 15_000
+const REFRESH_INTERVAL_MS = 5 * 60_000
 
 /**
  * OpenCode Desktop keeps a saved worktree inventory and only discovers external

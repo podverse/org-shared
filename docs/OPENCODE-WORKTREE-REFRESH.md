@@ -8,8 +8,12 @@ discovery across the project's checkout roots and update that inventory.
 `org-shared` includes a small local OpenCode plugin at
 `.opencode/plugins/worktree-refresh/index.ts`. OpenCode auto-discovers it from `.opencode/plugins/`
 and, while an `org-shared` location is active, refreshes the project's worktree inventory once
-shortly after setup and every 15 seconds afterward. New sibling worktrees then appear in the
+shortly after setup and every 5 minutes afterward. New sibling worktrees then appear in the
 desktop worktree dropdown without a manual refresh, and removed worktrees are pruned.
+
+`refresh` loads the canonical configuration and reconciles the saved inventory, so it is
+heavier than a bare `git worktree list`. Keep the interval conservative; use the manual
+refresh below when immediate discovery matters.
 
 The plugin only calls the official `ctx.worktree.refresh({ projectID })` API; it does not edit
 the OpenCode database or discover remote branches.
