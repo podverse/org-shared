@@ -84,10 +84,12 @@ phase. Do not start a second publish for a SHA that already has a staging tag or
 Stop before any push when any of these is true:
 
 - Podverse worktree is dirty (`git status --porcelain`). List the paths. A path other than
-  `org-shared` stops the run. When that submodule is a dirty path, stop and give the
-  commands from **Dirty org-shared** in `abcdeploysteps`, in that order. Do not stash,
-  restore, or update the submodule yourself. Do not tell them to stash the Podverse root
-  for that path.
+  `org-shared` stops the run. When that submodule is a dirty path, follow **Dirty org-shared**
+  in `abcdeploysteps`. When its checkout is clean and only behind the recorded commit, run
+  `git submodule update --init --recursive` from the repo root yourself, recheck, and
+  continue. For the other cases, stop and give the commands from **Dirty org-shared** in
+  order. Do not stash or restore the submodule yourself. Do not tell them to stash the
+  Podverse root for that path.
 - The release scratchpad is not empty: any file other than `README.md` under
   `release-notes/scratchpad/`, or a leftover `release-notes/scratchpad.md` that still has
   entries. The next human step is **abcreleasenotes**, committed on `develop`. Do not run
@@ -111,18 +113,21 @@ A docs-only, test-only, or `.cursor/`-only diff is nothing to ship.
 
 Only these writes, and only after preflight passes:
 
-1. Podverse, on `develop` only: `git push origin develop` when local `develop` is strictly
+1. Podverse: from the repo root, `git submodule update --init --recursive` when the
+   `org-shared` checkout is clean and only behind the recorded commit, then recheck
+   `git status --porcelain`.
+2. Podverse, on `develop` only: `git push origin develop` when local `develop` is strictly
    ahead of `origin/develop` and that push is a fast-forward. No force, no other ref.
-2. Podverse: `./scripts/publish/sync-develop-to-staging.sh` with no flags. That script pushes
+3. Podverse: `./scripts/publish/sync-develop-to-staging.sh` with no flags. That script pushes
    `staging` and waits until **Publish (staging)** finishes. Do not pass `--dry-run` on a real
    run. Do not push `staging` any other way.
-3. `k.podcastdj.com`: in a sibling worktree from `origin/main`, one commit on
+4. `k.podcastdj.com`: in a sibling worktree from `origin/main`, one commit on
    `chore/pin-podverse-alpha` whose only change is the alpha pin described under
    **Env and pin**, then `git push -u origin chore/pin-podverse-alpha` and a pull request
    into `main`. Never switch the primary checkout's branch or edit it. Do not push `main`.
    Stop if that branch is not based on current `origin/main`. The kubectl waits start after
    the operator merges the pull request.
-4. The kubectl reads, waits, and `create job --from=cronjob/...` commands in the GitOps section
+5. The kubectl reads, waits, and `create job --from=cronjob/...` commands in the GitOps section
    of `abcdeploysteps`. Create each manual job once. Manual `argocd app sync` only when an
    application is stuck, one app at a time, in the wave order that skill lists.
 
