@@ -3,9 +3,10 @@
 Status: planning only. Split from the org CI testing plan set so this loader/integration can
 be developed and tested in parallel with the OpenBao platform deployment
 (`.llm/plans/active/openbao-platform/`), org-shared plan 02, and the BrowserStack provider
-adapter in plan 05 Phase C / plan 08b. OpenBao is optional here: GitHub environment secrets
-remain the fallback and this work does not make local development or PR E2E depend on OpenBao
-being present.
+adapter in plan 05 Phase C / plan 08b. **Completion gate:** this plan and every dependent
+secret-bearing plan/PR are not completed until OpenBao is live, available, and functional and
+the BrowserStack credential path is verified end to end. GitHub environment secrets remain
+transition/fallback only; a mock, sealed, or deferred OpenBao does not satisfy completion.
 
 Execution lanes: the shared loader, mock tests, and loader docs can start now in parallel with
 plan 02 and the OpenBao platform plan (disjoint files). Provider manifest wiring, workflow
@@ -18,7 +19,7 @@ do not edit those plans' files before they merge.
 | --- | --- |
 | B1 | Make BrowserStack API credentials (`BROWSERSTACK_USERNAME`, `BROWSERSTACK_ACCESS_KEY`) available to CI/provider execution through OpenBao short-lived OIDC tokens rather than long-lived GitHub secrets. |
 | B2 | Keep the secret delivery vendor-neutral behind the provider adapter so future providers can use the same loader/path convention. |
-| B3 | Keep a GitHub environment secret fallback, fail closed on a configured-but-broken OpenBao path, and never expose credentials in logs, reports, PR comments, or test artifacts. |
+| B3 | Keep a GitHub environment secret fallback only during transition, fail closed on a configured-but-broken OpenBao path, and never expose credentials in logs, reports, PR comments, or test artifacts. Plan completion requires OpenBao live, available, and functional. |
 | B4 | Support local operator/agent cloud runs with a short-lived OpenBao login when available, without committing tokens or keys. |
 
 ## Decisions
@@ -41,40 +42,47 @@ do not edit those plans' files before they merge.
   path before invoking the provider adapter/tunnel. Only the provider entry knows BrowserStack
   env names; core workflow logic asks for the selected provider's secret map. Another provider
   adds a manifest entry and OpenBao path without rewriting the workflow.
-- **Workflow behavior:** in `pr-e2e.yml` and `nightly-e2e.yml`, when a non-secret repo variable
-  such as `OPENBAO_ADDR`/role config selects OpenBao, request `id-token: write` and load the
-  provider secret only around the provider-adapter/tunnel steps. If OpenBao is unset, keep
-  using GitHub environment secrets (`pr-e2e`, `nightly-e2e`) as today. If OpenBao is selected
-  and login/read fails, fail closed with a clear infra error; do not silently fall back or
-  log token contents. Continue the documented fallback until the operator chooses to switch.
+- **Workflow behavior:** in `pr-e2e.yml` and `nightly-e2e.yml`, request `id-token: write` and
+  load the provider secret through OpenBao only around the provider-adapter/tunnel steps using
+  the non-secret `OPENBAO_ADDR`/role config. During transition, GitHub environment secrets
+  (`pr-e2e`, `nightly-e2e`) may remain as bootstrap/fallback, but plan completion requires
+  OpenBao live, available, and functional and the workflow using the OpenBao path. If OpenBao
+  login/read fails, fail closed with a clear infra error; do not silently fall back or log
+  token contents.
 - **Rotation and scope:** rotating BrowserStack keys means updating one OpenBao path (not each
   GitHub environment); tokens are short-lived and never cached in the repo. Keys are injected
   only into adapter/tunnel commands, and report/log redaction from plan 02 still applies.
   Keep the same one-parallel/cost rules from plan 05; OpenBao does not change when BrowserStack
   is called or how many runs are allowed.
-- **Adoption is optional:** confirm during the plan 05 BrowserStack spike that API credentials
-  are actually needed. If the operator chooses not to route BrowserStack keys through OpenBao
-  (or before OpenBao is ready), keep GitHub environment secrets and use OpenBao for other CI
-  secrets later; no workflow/provider capability depends on OpenBao being present.
+- **Completion requirement (not optional):** this plan is not complete until OpenBao is live,
+  available, and functional and a real or staging BrowserStack run succeeds through OpenBao
+  with short-lived OIDC credentials and clean logs/artifacts. GitHub environment secrets may
+  bootstrap development but cannot substitute for this completion gate. A decided defer or
+  decline leaves the plan incomplete and does not release dependent plans 05/08b.
 
 ## Operator-only steps
 
+- Confirm OpenBao is live, available, and functional (platform plan verified) before
+  completing this plan or dependent plans 05/08b.
 - Populate `secret/ci/podverse/providers/browserstack` in OpenBao with the confirmed OSS-plan
   credentials using a secure prompt/temporary out-of-repo input; never paste keys into chat,
   commits, issues, or plan docs.
 - Ensure the OpenBao JWT roles from the platform plan allow the intended Podverse workflow
   (`pr-e2e.yml`, `nightly-e2e.yml`) to read that exact path, and confirm audit/lease TTL.
 - Run a test workflow with `OPENBAO_ADDR` set, inspect logs/artifacts for redaction, then
-  remove the migrated values from GitHub environment secrets only after successful verification
-  if the operator chooses to fully cut over.
+  remove migrated values from GitHub environment secrets after successful verification (keep
+  them only as documented transition fallback while the plan is still in progress).
 
 ## Done when
 
+- OpenBao is live, available, and functional; `bao status` and the provider secret path verify.
 - The shared loader and tests pass with mock OIDC/OpenBao responses, including denied/missing
   secret failure and no secret-value logging.
-- Provider credential mapping and workflow wrapper use the OpenBao path when configured and
-  GitHub environment secrets when not; BrowserStack remains behind the provider adapter.
-- A real or staging BrowserStack run succeeds through OpenBao with short-lived OIDC credentials
-  and clean logs/artifacts; local operator flow and rotation/fallback docs are complete.
-- If BrowserStack/OpenBao integration is declined or deferred, the docs record that choice and
-  no run depends on OpenBao.
+- Provider credential mapping and workflow wrapper load BrowserStack credentials through
+  OpenBao OIDC; BrowserStack remains behind the provider adapter. GitHub environment secrets
+  are transition/fallback only and do not satisfy completion.
+- A real or staging BrowserStack run succeeds through OpenBao with short-lived OIDC
+  credentials and clean logs/artifacts; local operator flow and rotation/fallback docs are
+  complete.
+- A deferred, declined, mocked, sealed, or local-only OpenBao does not mark this plan or
+  dependent secret-bearing plans complete.

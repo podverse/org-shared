@@ -1,14 +1,16 @@
 # 01 — OpenBao-backed BrowserStack credentials for CI and local cloud runs
 
-**Repo:** org-shared + podverse · **Covers:** B1–B4 · **Depends on:** `.llm/plans/active/openbao-platform/` (OpenBao server/OIDC roles), plan 05 Phase C, plan 08b. Loader/tests and loader docs can start now in parallel with org-shared plan 02 and the platform plan; workflow/manifest wiring waits for 05 Phase C and 08b, then rebase before editing those files.
+**Repo:** org-shared + podverse · **Covers:** B1–B4 · **Depends on:** `.llm/plans/active/openbao-platform/` (OpenBao server/OIDC roles live, available, functional), plan 05 Phase C, plan 08b. Loader/tests and loader docs can start now in parallel with org-shared plan 02 and the platform plan; workflow/manifest wiring waits for 05 Phase C and 08b, then rebase before editing those files.
 
 ## Goal
 
-Implement the optional OpenBao secret-loading path for BrowserStack API credentials used by the
+Implement the required OpenBao secret-loading path for BrowserStack API credentials used by the
 provider adapter/tunnel in nightly and on-demand PR runs, while keeping GitHub environment
-secrets as the fallback and never exposing keys in logs, reports, comments, or artifacts. The
-loader and mock tests can be built in parallel with the OpenBao platform work; final
-integration verification happens once the platform is reachable.
+secrets only as transition/fallback and never exposing keys in logs, reports, comments, or
+artifacts. The loader and mock tests can be built in parallel with the OpenBao platform work;
+final integration verification happens once the platform is live. This plan is not complete
+until OpenBao is live, available, and functional and a real or staging BrowserStack run loads
+credentials through OpenBao OIDC with clean output.
 
 ## Files
 
@@ -58,16 +60,21 @@ Phase 2 (after plan 05 Phase C and plan 08b merge; rebase first):
    wrapper requests the selected provider's secret path/mapping and passes injected env only
    to the adapter/tunnel child process. Do not write secrets to `$GITHUB_ENV` for unrelated
    steps, and do not import `BROWSERSTACK_*` env names in core workflow logic.
-3. **Workflows:** use OpenBao only when the non-secret config (`OPENBAO_ADDR` plus role) is set.
-   On OpenBao selected failure, fail closed with an infra message and stop before any provider
-   call. On unset config, preserve existing GitHub environment secret behavior. Keep the
-   plan 04 change gate, plan 05 caps, and plans 08a/08b actor/selector gates exactly as they are.
+3. **Workflows:** request `id-token: write` and load provider credentials through OpenBao
+   around the adapter/tunnel steps. During transition, GitHub environment secrets (`pr-e2e`,
+   `nightly-e2e`) may bootstrap/fallback, but plan completion requires OpenBao live, available,
+   and functional and the workflow using the OpenBao path. If OpenBao login/read fails, fail
+   closed with an infra message and stop before any provider call; never silently fall back or
+   log secret values. Keep the plan 04 change gate, plan 05 caps, and plans 08a/08b
+   actor/selector gates exactly as they are.
 4. **Local agent flow:** document how an operator with `bao login` can invoke the same wrapper
    to run selected mobile cloud flows locally without exporting long-lived keys to the shell;
    agents must treat any token/key as absent from prompts, logs, commits, and reports.
-5. **Cutover:** populate the OpenBao KV path and test with `OPENBAO_ADDR` set before removing
-   duplicated GitHub environment secrets. If BrowserStack/OpenBao integration is deferred or
-   declined, leave GitHub environment secrets in place and record the decision.
+5. **Cutover and completion:** populate the OpenBao KV path and test with `OPENBAO_ADDR` set;
+   verify logs/artifacts are clean and remove migrated GitHub environment secret values after
+   successful real/staging verification. This plan is not complete on a fallback-only, mocked,
+   sealed, deferred, or declined OpenBao setup; dependent plans 05/08b cannot complete without
+   the live OpenBao path verified.
 
 ## Verification
 
@@ -84,15 +91,20 @@ node --test scripts/ci/device-cloud.test.mjs scripts/ci/pr-e2e-command.test.mjs
 With a mock/local OpenBao endpoint, verify OIDC exchange, scoped read, env mapping for
 `BROWSERSTACK_USERNAME`/`BROWSERSTACK_ACCESS_KEY`, missing/denied secret fail-closed behavior,
 and that stdout/stderr/logs/artifacts contain no secret values. Confirm the GitHub environment
-secret path still works with OpenBao unset, and with OpenBao configured confirm no provider
-call occurs on auth/secret-read failure. After the platform exists, run a real PR/nightly
-test path and inspect logs/artifacts for clean redaction; never paste keys into verification
-commands.
+secret fallback works only during transition, and with OpenBao configured confirm no provider
+call occurs on auth/secret-read failure. Once OpenBao is live, available, and functional, run a
+real or staging PR/nightly path through OpenBao OIDC and inspect logs/artifacts for clean
+redaction and no fallback use; never paste keys into verification commands.
 
 ## Done when
 
+- OpenBao is live, available, and functional; `bao status`, KV path, and OIDC role access verify.
 - Shared loader and wrapper are implemented with fixture tests and no secret leakage.
-- BrowserStack provider credentials can be loaded from OpenBao KV for CI/local provider
-  execution through a vendor-neutral mapping, with GitHub environment secrets fallback.
+- BrowserStack provider credentials load from OpenBao KV for CI/local provider execution
+  through a vendor-neutral mapping; GitHub environment secrets are transition/fallback only.
+- A real or staging BrowserStack run succeeds through OpenBao with short-lived OIDC credentials
+  and clean logs/artifacts.
 - Docs cover path/key names (not values), rotation, local `bao` use, fail-closed behavior, and
-  opt-out/defer path; workflows, reports, and artifacts contain no keys.
+  transition fallback; workflows, reports, and artifacts contain no keys.
+- A deferred, declined, mocked, sealed, or local-only OpenBao does not mark this plan or its
+  dependent secret-bearing plans complete.
