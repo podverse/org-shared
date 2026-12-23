@@ -1,81 +1,52 @@
 # AGENTS.md
 
-## Git and publish
+## Git, worktree, and publish
 
-A change is an issue, a worktree, a `<type>/<slug>` branch, and a pull request into
-`develop`, or into `main` when that is the trunk. This repo's trunk is `main`. Agents
-commit, push that branch, and open the pull request. Name the branch in the push. The
-refspec is that name.
+A change is an issue, a `<type>/<slug>` branch in a sibling worktree, and a PR into `develop`
+(or `main` when that is the trunk). This repo's trunk is `main`. The primary checkout is
+read-only for agents: read and inspect there, but never edit, stage, commit, stash, reset,
+switch/checkout branches, clean, or push from it. Any write starts in a sibling worktree from
+`origin/<trunk>`; creating it does not switch the primary checkout's branch. If the primary
+checkout is dirty or holds the branch, leave it and ask; do not stash or clean it.
+Planning-only files under `.llm/plans/active/` that the operator asked for may stay in the
+current checkout; do not create a plan when one shot suffices.
 
-Never merge, publish, or push a protected branch unless the current message or the active
-command's skill says so. The harness asks before those commands. Protected branches are
-`develop`, `staging`, and `main`, and `master` where that is the trunk.
+When work is complete and its checks pass, commit in the worktree, push the named branch, and
+open the PR (URL back to the operator); name the branch in the push. Ask only for ambiguity, a
+failing check needing a decision, or an operator-only step. Unless the operator says to work
+in the current checkout, never edit or commit there.
 
-## Primary checkout
-
-The primary checkout is read-only for agents. Reading files and running read-only git or gh
-commands there is fine. Do not edit files, stage, commit, stash, reset, clean, push a branch,
-or change its branch. That includes `git checkout`, `git switch`, `git add`, `git commit`,
-`git stash`, `git reset`, `git restore`, `git merge`, `git rebase`, `git cherry-pick`,
-`git clean`, and branch rename or delete commands.
-
-Any write to product, guidance, docs, scripts, tests, or git state starts in a sibling
-worktree on a new `<type>/<slug>` branch from `origin/<trunk>`, following
-**git-worktree-sibling**. Creating a worktree does not switch the primary checkout's branch.
-If the primary checkout is dirty or already has the branch checked out, leave it alone and
-ask the operator. Do not stash, switch, or clean it.
-
-Planning-only artifacts that the operator asked to save under `.llm/plans/active/` may stay
-in the current checkout. Do not write anything else there, and do not create a plan when the
-request can be completed in one shot.
-
-When an implementation is complete and its required checks pass, automatically stage and
-commit in the worktree, push the named branch, and open the pull request into `develop`, or
-`main` when that is the trunk. Return the pull request URL. Ask only when the request is
-ambiguous, a failing check needs a decision, or the next step is operator-only. Unless the
-operator explicitly tells you to work in the current checkout, do not edit or commit there.
-
-Operator commands are a fenced `bash` block that parses in fish. No `<<` heredoc, no
-`VAR=value` prefix, no `[[ ]]`, and no arrays. The agent's own shell may use those.
+Never merge, publish, or push a protected branch unless the message or active command skill
+says so; the harness asks. Protected: `develop`, `staging`, `main`, `master` where trunk.
 
 ## Operator shorthand
 
-**next** means what to do next. A message that is only `r` means do the previous
-recommendation. Do not ask again.
+**next** = do what's next; a message that is only `r` repeats the prior recommendation. Do not
+ask again.
 
-One Cursor window. Do not open another window or run abcplan unless the message says
-abcplan. Creating a worktree for a write is required by § Primary checkout and does not
-need an explicit command. abcwtpr is used only when named.
+One Cursor window: do not open another or run abcplan unless the message says abcplan. A
+worktree is required for writes and needs no explicit command. `abcwtpr` runs only when named.
 
-These need an explicit word. Ask and stop when it is missing. `abcdeploysteps` and
-`abcdeployrun`: `podverse` or `metaboost`, then `alpha`, `beta`, or `production`.
-`abcreleasenotes`: `podverse` or `metaboost`. `abcparityreview`: the repo word. Today that
-word is `podverse`. `abcworktreesclean`: the GitHub org or username. `abcplan` and
-`abctestall`: the checkout that has the work. Ask when more than one fits.
+Missing words stop and ask: `abcdeploysteps`/`abcdeployrun` need `podverse` or `metaboost`,
+then `alpha`, `beta`, or `production`; `abcreleasenotes` needs the repo word; `abcparityreview`
+needs `podverse` today; `abcworktreesclean` needs the GitHub org or username;
+`abcplan`/`abctestall` need the checkout with the work (ask if several fit).
+
+Operator commands are a fish-safe `bash` fence: no heredoc, `VAR=value` prefix, `[[ ]]`, or
+arrays. The agent's own shell may use those.
 
 ## Nix
 
-Node, npm, make, kubectl, and other tools come from the Nix flake. There is no global
-Node. From the repo root, once per shell:
-
-```bash
-eval "$(direnv export zsh)" && node --version
-```
-
-If `node` is still missing, prefix with `./scripts/nix/with-env`. That starts `nix develop`.
-Request full permissions so Nix can write `~/.cache/nix`. Commands for the operator stay
-plain.
+Tools come from the Nix flake; there is no global Node. From the repo root:
+`eval "$(direnv export zsh)" && node --version`. If `node` is still missing, prefix with
+`./scripts/nix/with-env`. Commands for the operator stay plain.
 
 ## Secrets
 
-Treat every repository as public. Do not commit a private key, token, password,
-service-account file, real `.env` value, decrypted secret, database dump, or a person's
-email, name, phone, address, or account id. Counts and timings are fine. A product
-identifier such as an app id or a team id is fine. When unsure, leave it out.
-
-Do not put a password, token, or key in a command the operator pastes, or in chat. Use the
-repo's secret script or the secret card. The script reads the value with `read -r -s` and
-does not echo it. After a pasted secret, tell the operator to delete that history entry.
+Treat every repository as public. Never commit or paste a key, token, password, real `.env`
+value, decrypted secret, database dump, or personal contact/account data; counts and product
+ids are fine. Use the repo secret script/card and `read -r -s`; after a pasted secret, tell the
+operator to delete that history entry.
 
 ## Checks
 
