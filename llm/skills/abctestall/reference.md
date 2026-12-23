@@ -1,6 +1,5 @@
 # `abctestall`
 
-
 ## Checkout
 
 There is no repo word. Use the checkout that has the work. Ask when more than one checkout
@@ -21,7 +20,7 @@ under `.artifacts/e2e-reports/`.
 ### When the operator invokes it
 
 Do not run tests in that chat. The sweep runs under plan-runner: one fresh agent per step, one
-step at a time, each on Cursor Grok 4.7 at the reasoning its template line names, with Fast off.
+step at a time, each on the model and reasoning its template line names, with Fast off. In Cursor that defaults to Cursor Grok 4.7; an OpenCode run uses DeepSeek V4.1 Flash 1214.
 Reply with the command, labeled **Root**:
 
 ```bash
@@ -30,8 +29,9 @@ Reply with the command, labeled **Root**:
 
 Tell the operator, briefly:
 
-- First time on a computer: `npm --prefix ../org-shared/agent-tools/plan-runner install`, then
-  `node ../org-shared/agent-tools/plan-runner/run-plan-set.mjs --login`.
+- In Cursor, first time on a computer: `npm --prefix ../org-shared/agent-tools/plan-runner install`,
+  then `node ../org-shared/agent-tools/plan-runner/run-plan-set.mjs --login`. In OpenCode, ensure
+  `opencode` is on PATH and authenticated; pass `--harness opencode`.
 - When the run pauses, fix the cause and continue the same agent:
   `./scripts/abctest/run.sh all --resume 'What you changed.'`
 - Progress prints in the terminal. Each step's final message is saved in
@@ -128,7 +128,7 @@ For the fast tiers plus only a web and iOS startup-and-player check, the operato
 ## When the operator invokes it
 
 Do not run tests in that chat. The sweep runs under plan-runner: one fresh agent per step, one
-step at a time, each on Cursor Grok 4.7 at the reasoning its template line names, with Fast off.
+step at a time, each on the model and reasoning its template line names, with Fast off. In Cursor that defaults to Cursor Grok 4.7; an OpenCode run uses DeepSeek V4.1 Flash 1214.
 Reply with the command, labeled **Root**:
 
 ```bash
@@ -137,8 +137,9 @@ Reply with the command, labeled **Root**:
 
 Tell the operator, briefly:
 
-- First time on a computer: `npm --prefix ../org-shared/agent-tools/plan-runner install`, then
-  `node ../org-shared/agent-tools/plan-runner/run-plan-set.mjs --login`.
+- In Cursor, first time on a computer: `npm --prefix ../org-shared/agent-tools/plan-runner install`,
+  then `node ../org-shared/agent-tools/plan-runner/run-plan-set.mjs --login`. In OpenCode, ensure
+  `opencode` is on PATH and authenticated; pass `--harness opencode`.
 - In **Mobile E2E Metro**, leave `npm run mobile:dev:e2e` running before the command. The command
   exits until port 8081 is that E2E bundle. It does not reach a later step while Metro is down.
 - When the run pauses, fix the cause and continue the same agent:

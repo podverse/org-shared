@@ -1,6 +1,5 @@
 # `abctestdeferred`
 
-
 There is no repo word. Use the checkout that has the work. Ask when more than one checkout fits, or none does.
 
 ## metaboost
@@ -12,8 +11,8 @@ Maestro flows.
 ### When the operator invokes it
 
 Do not work the entries in that chat. The queue runs under plan-runner: one fresh agent per
-group of entries, one at a time, each on Cursor Grok 4.7 at the reasoning its template line
-names, with Fast off. Reply with the command, labeled **Root**:
+group of entries, one at a time, each on the model and reasoning its template line names, with Fast off. In Cursor
+that defaults to Cursor Grok 4.7; an OpenCode run uses DeepSeek V4.1 Flash 1214. Reply with the command, labeled **Root**:
 
 ```bash
 ./scripts/abctest/run.sh deferred
@@ -109,8 +108,8 @@ When the checkout is Podverse, follow the rest of this skill.
 ## When the operator invokes it
 
 Do not work the entries in that chat. The queue runs under plan-runner: one fresh agent per
-group of entries, one at a time, each on Cursor Grok 4.7 at the reasoning its template line
-names, with Fast off. Reply with the command, labeled **Root**:
+group of entries, one at a time, each on the model and reasoning its template line names, with Fast off. In Cursor
+that defaults to Cursor Grok 4.7; an OpenCode run uses DeepSeek V4.1 Flash 1214. Reply with the command, labeled **Root**:
 
 ```bash
 ./scripts/abctest/run.sh deferred

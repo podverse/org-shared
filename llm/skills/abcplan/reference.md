@@ -52,19 +52,33 @@ operator the commands that run it with plan-runner: one fresh agent per prompt, 
 the plan chose. It does not implement in the invoking chat.
 
 The models are not fixed. Every prompt, planning or implementation, gets the least expensive
-eligible model and the lowest reasoning that can reliably do it, per
-**copy-pasta-recommend-model**.
+eligible model in the active harness and the lowest reasoning that can reliably do it, per
+[reference-model-policy.md](/.agents/skills/plan-runner/reference-model-policy.md).
+In Cursor that defaults to Cursor Grok 4.7; Gemini 4 Neon requires the operator's approval before
+planning begins. In OpenCode it is DeepSeek V4.1 Flash 1214 only.
 
-Both runs are serial. Prompts under one heading run one at a time in the launch checkout.
-Pass `--worktrees` only when each of those prompts has a `**Worktree:**` branch. Do not pass
+Both harnesses use the same entrypoint and flags. Pass `--harness cursor` for Cursor or
+`--harness opencode` for OpenCode on the commands below. When unsure which harness the chat is in,
+run `printf '%s\n' "${OPENCODE:-}"` in the shell: a nonempty value means OpenCode.
+
+Both runs are serial by default. Prompts under one heading run one at a time in the launch
+checkout. Pass `--worktrees` when each prompt in the heading has a `**Worktree:**` branch; the
+wrapper adds `--worktrees` itself when the set's COPY-PASTA has Worktree lines. Do not pass
 `--parallel`. A set is a few large prompts: each prompt is a fresh agent and pays the full
 first-turn cost.
 
 ## When the operator invokes it
 
 1. Pick a slug for the set: lowercase words joined by hyphens, naming the work, not the date.
+1. Before planning in Cursor, if any step is extremely complex and you are not confident
+   Cursor Grok 4.7 can handle it, ask the operator whether Gemini 4 Neon is allowed for this
+   set. Ask before beginning the planning process. If the operator says yes, record the answer
+   under **Operator answers** in `00-REQUEST.md` and pass `--allow-gemini` to `plan`; if the
+   operator says no, use Cursor Grok 4.7 only. OpenCode has no Gemini option; it uses DeepSeek
+   V4.1 Flash 1214 only.
 1. Ask the questions only the operator can answer: product decisions, scope between surfaces,
-   anything two readings of the request would build differently. Use `AskQuestion`. Look at the
+   anything two readings of the request would build differently. Use the harness's question tool
+   (`AskQuestion` in Cursor, `question` in OpenCode). Look at the
    code only as far as the questions need. Questions a planning agent can answer from the code
    are left to that agent.
 1. A bug fix, feature, or other behavior change follows **plan-github-issue**. Search open
@@ -91,27 +105,33 @@ first-turn cost.
 Large request, last line of block 2:
 
 ```bash
-./scripts/abcplan/run.sh plan <slug>
+./scripts/abcplan/run.sh plan <slug> --harness cursor
 ```
+
+Use `--harness opencode` when the chat runs in OpenCode. Add `--allow-gemini` on a Cursor run
+only when the operator approved Gemini 4 Neon for the set.
 
 After the planning run finishes, the operator reads `00-SUMMARY.md` and `COPY-PASTA.md` in the
 set, edits anything they disagree with, then runs, in the same worktree window:
 
 ```bash
-./scripts/abcplan/run.sh run <slug>
+./scripts/abcplan/run.sh run <slug> --harness cursor
 ```
 
-A small request's block 2 ends with that `run` line instead.
+Use `--harness opencode` for an OpenCode-authored set. A small request's block 2 ends with that
+`run` line instead.
 
 Tell the operator, briefly:
 
-- First time on a computer: `npm --prefix ../org-shared/agent-tools/plan-runner install`, then
-  `node ../org-shared/agent-tools/plan-runner/run-plan-set.mjs --login`.
+- In Cursor, first time on a computer: `npm --prefix ../org-shared/agent-tools/plan-runner install`,
+  then `node ../org-shared/agent-tools/plan-runner/run-plan-set.mjs --login`. In OpenCode, ensure
+  `opencode` is on PATH and the OpenCode Go provider is authenticated; no npm install or Cursor
+  login is needed.
 - When a step stops with a question, answer by continuing that same agent:
-  `./scripts/abcplan/run.sh plan <slug> --resume 'Your answer.'` (or `run` for the
-  implementation run). Running `abcresume` then gives the ready-made commands, each with its
-  message also written out as readable prose (**abcresume** skill). Ask in a chat of the
-  worktree's window, and run the resume there.
+  `./scripts/abcplan/run.sh plan <slug> --harness cursor --resume 'Your answer.'` (or `run` for
+  the implementation run; use `--harness opencode` for OpenCode). Running `abcresume` then gives
+  the ready-made commands, each with its message also written out as readable prose
+  (**abcresume** skill). Ask in a chat of the worktree's window, and run the resume there.
 - Plan sets running in parallel worktrees collide on migration numbers and share the test
   infrastructure; see **git-worktree-sibling** § Across parallel worktrees.
 - Each step's final message is saved in `.artifacts/plan-runner/<set>/`. The planning run's
@@ -136,6 +156,8 @@ the invoking chat reaches it otherwise.
 - **Request**: the operator's words, verbatim, split into paragraphs. Do not summarize, reorder,
   or drop anything. Leave out only instructions about abcplan itself.
 - **Operator answers**: each question you asked and the answer, in the operator's terms.
+- **Harness**: `cursor` or `opencode`, matching `--harness` on the run command. In Cursor, also
+  record whether the operator approved Gemini 4 Neon for this set.
 - **Glossary**: speech-to-text spellings and what they mean (for example "AdByRSS" is Add by
   RSS).
 - **Orientation**: files you already found that a planner should start from, with one line each.
@@ -193,18 +215,22 @@ else goes in wave 1. Replace the template's `## Area plans` heading with one hea
 `## Area plans — wave 1`, `## Area plans — wave 2`, …, above `## Review`. Under each, insert one
 step per area, numbered 02, 03, … in wave order. Each step uses the template's three-part shape:
 an unticked checkbox line with a bold `NN — Plan <area>` title, a
-`**Cursor model:** … · **Reasoning:** …` line, then a fenced prompt that says, in order:
+`**Model:** … · **Reasoning:** …` line for the active harness, then a fenced prompt that says, in
+order:
 
-- "You are step NN of abcplan planning run <set>. Follow .agents/skills/abcplan/SKILL.md
-  § Planning steps and § Area plan."
+- "You are step NN of abcplan planning run <set>. This set targets <harness>. Follow
+  .agents/skills/abcplan/SKILL.md § Planning steps and § Area plan, and the <harness> section of
+  .agents/skills/plan-runner/reference-model-policy.md."
 - "Your area is <area>. Your rows are R…, R…. Your plan number block is NN–NN."
 - "You depend on steps NN, NN (plans NN–NN)." or "You depend on no other step."
 - One sentence on where to start in the code.
 
-Choose each step's model by how much design the **planning** needs, using the
-**copy-pasta-recommend-model** table: Gemini 4 Neon when the area leaves architecture or behavior open
-or spans surfaces; Cursor Grok 4.7 when the area follows an existing pattern. Do not tick any
-checkbox.
+Choose each step's model by how much design the **planning** needs, using
+[reference-model-policy.md](/.agents/skills/plan-runner/reference-model-policy.md):
+in Cursor use Cursor Grok 4.7 unless the operator approved Gemini 4 Neon for this set, then
+Gemini 4 Neon only where the area leaves architecture or behavior open or spans surfaces;
+in OpenCode use DeepSeek V4.1 Flash 1214 with `high` reasoning, or `max` only where the planning
+is unusually risky or open. Do not tick any checkbox.
 
 ### Area plan
 
@@ -215,7 +241,7 @@ holds changes that could ship separately, or when its `## Files` list spans unre
 trim a plan to hit a length. Past about 500 lines, check whether it is really two changes; that is
 a check, not a stop.
 
-Each plan opens with its `**Cursor model:** … · **Reasoning:** …` line for the
+Each plan opens with its `**Model:** … · **Reasoning:** …` line for the
 **implementation**, then has these exact headings, which Assemble greps. Other sections are
 free-form.
 
@@ -235,16 +261,18 @@ The plan also:
 
 - Names exact file paths and anchors (symbol, route, key prefix) for files listed in
   **large-file-reading**.
-- Resolves every either/or when it goes to Cursor Grok 4.7, so the implementer transcribes
-  decisions.
+- Resolves every either/or when the implementation model is Cursor Grok 4.7 or DeepSeek V4.1
+  Flash 1214, so the implementer transcribes decisions.
 - States reuse: the shared component it extends or the parity source it copies (for Add by RSS
   versus database content, the non-Add-by-RSS screen is the source of truth unless the request
   says otherwise).
 
-Choose the implementation model from the **copy-pasta-recommend-model** table by what kind of
-change it is, not by how detailed the plan is. A detailed plan does not move a concurrency change,
-an identity or contract change with many callers, or a destructive migration down to Grok. For a
-Grok prompt, pick its reasoning from that rule's § Reasoning table, per prompt.
+Choose the implementation model from
+[reference-model-policy.md](/.agents/skills/plan-runner/reference-model-policy.md)
+by what kind of change it is, not by how detailed the plan is. In Cursor, use Cursor Grok 4.7
+unless the operator approved Gemini 4 Neon for this set; Gemini is still only for the complex
+cases its table names. In OpenCode, use only DeepSeek V4.1 Flash 1214. Pick each prompt's
+reasoning from the active harness's § Reasoning table, per prompt.
 
 Answer question rows from the code ("does the row show the dot?") in the plan that owns them,
 then plan the change the answer implies. Do not edit `00-SUMMARY.md`; steps in one wave run at
@@ -274,7 +302,8 @@ planner choices once, before the set is assembled.
 ### Assemble (Close)
 
 Write `.llm/plans/active/<slug>/COPY-PASTA.md` and `00-EXECUTION-ORDER.md` from every plan in
-the set, per **parallel-plan-execution** and **copy-pasta-recommend-model**:
+the set, per **parallel-plan-execution** and
+[reference-model-policy.md](/.agents/skills/plan-runner/reference-model-policy.md):
 
 - Grep `## Rows`, `## Runs after`, and `## Files` from every plan. Open a full plan only to
   settle a file conflict, a missing row, or an ordering question.
@@ -285,6 +314,13 @@ the set, per **parallel-plan-execution** and **copy-pasta-recommend-model**:
 - Order phases by `## Runs after`. Put prompts under one phase heading only when their `## Files`
   are disjoint, counting the shared files in **parallel-plan-execution** § Shared files. Under
   each phase with several prompts, name the files each prompt owns.
+- A phase may run its prompts at once only when each has its own `**Worktree:** <branch>` branch
+  and the changes can merge separately. Give each truly independent prompt its own branch (for
+  example `feature/<slug>-<area>`) and add `**Git:** push` when that prompt commits and pushes
+  its branch. If two prompts touch a shared file, depend on each other, or must merge together,
+  leave them in the same worktree and run them serially; do not invent a separate worktree.
+  When in doubt, keep one worktree. The wrapper adds `--worktrees` when the set has Worktree
+  lines.
 - In a phase with several prompts, each prompt puts its release-notes entry in its final message
   (**release-notes-scratchpad**); the set's last prompt runs alone and appends them into this
   branch's `release-notes/scratchpad/<type>-<slug>.md`, not into `scratchpad.md`.
@@ -306,6 +342,7 @@ the set, per **parallel-plan-execution** and **copy-pasta-recommend-model**:
   That last prompt overrides the usual "do not run tests during agent work" rule for those
   commands only. The cumulative verification it hands the operator then lists only API, E2E, and
   Maestro (when the repo has them).
+
 - When the request has a Ticket reply section, that last prompt also writes `proposed-reply.md`
   in the set and repeats it in a fenced `text` block. It does not post the comment, and it does
   not recommend posting or closing yet. That recommendation waits until the change is merged
@@ -313,7 +350,8 @@ the set, per **parallel-plan-execution** and **copy-pasta-recommend-model**:
   **plan-github-issue**.
 
 The final message lists, in this order: the phases with their prompts and models, the open
-questions, and the command `./scripts/abcplan/run.sh run <slug>`.
+questions, and the command `./scripts/abcplan/run.sh run <slug> --harness cursor` (use
+`--harness opencode` for an OpenCode set).
 
 ### Revising after operator review
 
@@ -336,9 +374,10 @@ the first planning pass, and so on.
 
 ## Implementation run
 
-`./scripts/abcplan/run.sh run <slug>` runs the set's `COPY-PASTA.md` with plan-runner, in
-parallel by phase. Its prompts are ordinary plan-set prompts: they follow the plans, do not run
-tests, and append release-note entries, except in a phase with several prompts (§ Assemble).
+`./scripts/abcplan/run.sh run <slug> --harness cursor` (or `--harness opencode`) runs the set's
+`COPY-PASTA.md` with plan-runner, in parallel by phase when prompts have Worktree branches. Its
+prompts are ordinary plan-set prompts: they follow the plans, do not run tests, and append
+release-note entries, except in a phase with several prompts (§ Assemble).
 The last prompt is the exception: it runs the lint, type-check, build, and unit gate (§ Assemble)
 and fixes until it passes before it archives. The first action of a bug fix, feature, or other
 behavior-change prompt is **plan-github-issue**: search again, and create the issue when the
