@@ -5,6 +5,10 @@ in parallel with BrowserStack secret integration, org-shared plan 02, and the re
 testing. The companion plan `.llm/plans/active/openbao-browserstack/` owns BrowserStack/CI secret
 loading and uses the OpenBao roles/policies created here.
 
+**Completion gate:** this plan and every dependent plan or PR with a secret/credential step are
+not completed until OpenBao is live, available, and functional. A mock, sealed instance, local
+file, or documented defer does not satisfy completion.
+
 ## Requests
 
 | Row | Request |
@@ -12,7 +16,7 @@ loading and uses the OpenBao roles/policies created here.
 | O1 | Deploy and configure OpenBao for the Podverse org without committing unseal keys, root tokens, or secret values. |
 | O2 | Give GitHub Actions short-lived OIDC access to only the CI secret paths each workflow needs. |
 | O3 | Give the operator local CLI access with short-lived tokens and a clear unseal/backup/restore runbook. |
-| O4 | Keep BrowserStack API-key handling optional and decoupled from the OpenBao platform plan. |
+| O4 | Keep BrowserStack API-key loading in the companion plan while requiring OpenBao live, available, and functional before this plan or any dependent secret-bearing plan completes. |
 
 ## Decisions
 
@@ -64,11 +68,14 @@ loading and uses the OpenBao roles/policies created here.
 
 ## Done when
 
-- OpenBao is running in the dedicated `openbao` namespace with TLS, persistent integrated
-  storage, audit logging, and a tested backup/restore runbook.
+- OpenBao is live, available, and functional: running in the dedicated `openbao` namespace with
+  TLS, persistent integrated storage, audit logging, verified operator/CI access, and a tested
+  backup/restore runbook.
 - GitHub OIDC roles and least-privilege policies exist for Podverse CI workflows; no root token
   or unseal share is in git or CI secrets.
 - The operator can run `bao login`/`bao status` locally with a short-lived token and follow the
   documented unseal/maintenance procedure.
 - `.llm/plans/active/openbao-browserstack/` can populate/read its provider secret path without
   changing the platform design.
+- Dependent secret-bearing plans/PRs are not completed on a mock, sealed, local-only, or
+  deferred setup; verify live/available/functional OpenBao before marking them done.

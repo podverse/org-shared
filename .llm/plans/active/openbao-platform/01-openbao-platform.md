@@ -9,7 +9,9 @@ edit those repos' product files.
 
 Stand up a safe, dedicated OpenBao service on the homelab k3s cluster, configure operator and
 GitHub Actions OIDC access with least-privilege policies, and document the unseal/audit/backup
-runbook. Do not store any real secret values, unseal keys, or root tokens in the repo.
+runbook. Do not store any real secret values, unseal keys, or root tokens in the repo. This
+plan is not complete until OpenBao is live, available, and functional and dependent
+secret-bearing plans/PRs can verify their paths against it.
 
 ## Files
 
@@ -93,9 +95,13 @@ output.
 
 ## Done when
 
-- `apps/openbao` and Argo CD app are on `k.podcastdj.com` `main`, pinned, TLS-terminated, and
-  running on persistent integrated storage in namespace `openbao`.
+- OpenBao is live, available, and functional; `apps/openbao` and Argo CD app are on
+  `k.podcastdj.com` `main`, pinned, TLS-terminated, and running on persistent integrated storage
+  in namespace `openbao`.
 - GitHub OIDC roles/policies and KV v2 path conventions exist with least privilege and short
   TTLs; the companion BrowserStack plan can read its provider path without platform changes.
 - Operator docs, `pv-nixos-flake` CLI, audit, unseal, rotation, and backup/restore steps are
   documented and verified; no secrets or unseal material are committed.
+- A live verification confirms `bao status`, OIDC login/secret read, denied unapproved path,
+  audit logging, and restore; no dependent secret-bearing plan/PR is completed on a mock,
+  sealed, local-only, or deferred OpenBao.
