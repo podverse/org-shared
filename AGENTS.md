@@ -17,7 +17,8 @@ failing check needing a decision, or an operator-only step. Unless the operator 
 in the current checkout, never edit or commit there.
 
 Never merge, publish, or push a protected branch unless the message or active command skill
-says so; the harness asks. Protected: `develop`, `staging`, `main`, `master` where trunk.
+says so; the harness asks. Protected: `develop`, `staging`, `main`, `master` where they exist,
+plus each repo's default branch; see `/docs/BRANCH-PROTECTION.md`.
 
 ## Operator shorthand
 

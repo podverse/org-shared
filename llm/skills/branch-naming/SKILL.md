@@ -25,22 +25,23 @@ The pull request targets `develop` when the repo has that branch. Podverse, Meta
 and Partytime target `develop`. org-shared and the GitOps repos (`k.podcastdj.com`,
 `metaboost.cc`) target `main`, because that is the branch those repos publish from.
 Argo CD reads GitOps `main` after the pull request is merged. Do not push `main` or
-`develop` to land the change. `develop`, `staging`, and `main` stay protected.
-org-shared `main` and Partytime `develop` and `main` are protected on GitHub.
+`develop` to land the change. `develop`, `staging`, `main`, `master` where they exist, and
+each repository's default branch stay protected. The full list and the GitHub Free limits
+for private repos are in [Branch protection](/docs/BRANCH-PROTECTION.md).
 
 ## Type
 
 The type is one of these:
 
-| Type | Use |
-| --- | --- |
-| `feature/` | New behavior |
-| `fix/` | A defect |
-| `chore/` | Internal work that is not a feature or a fix |
-| `docs/` | Documentation outside the LLM paths below |
-| `hotfix/` | An urgent production fix |
-| `release/` | A release branch |
-| `llm/` | LLM guidance only |
+| Type       | Use                                          |
+| ---------- | -------------------------------------------- |
+| `feature/` | New behavior                                 |
+| `fix/`     | A defect                                     |
+| `chore/`   | Internal work that is not a feature or a fix |
+| `docs/`    | Documentation outside the LLM paths below    |
+| `hotfix/`  | An urgent production fix                     |
+| `release/` | A release branch                             |
+| `llm/`     | LLM guidance only                            |
 
 A defect uses `fix/`. `bug/` is not a type. When the current branch is `bug/<slug>`, rename it
 to `fix/<slug>` before the push and keep the slug. `hotfix/` is the urgent production path.
