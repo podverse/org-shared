@@ -2,9 +2,15 @@
 
 Status: planning only. Split from the org CI testing plan set so this loader/integration can
 be developed and tested in parallel with the OpenBao platform deployment
-(`.llm/plans/active/openbao-platform/`) and the BrowserStack provider adapter plans 05/08.
-OpenBao is optional here: GitHub environment secrets remain the fallback and this work does not
-make local development or PR E2E depend on OpenBao being present.
+(`.llm/plans/active/openbao-platform/`), org-shared plan 02, and the BrowserStack provider
+adapter in plan 05 Phase C / plan 08b. OpenBao is optional here: GitHub environment secrets
+remain the fallback and this work does not make local development or PR E2E depend on OpenBao
+being present.
+
+Execution lanes: the shared loader, mock tests, and loader docs can start now in parallel with
+plan 02 and the OpenBao platform plan (disjoint files). Provider manifest wiring, workflow
+wrapper, and PR/nightly workflow edits wait for plan 05 Phase C and plan 08b; rebase then and
+do not edit those plans' files before they merge.
 
 ## Requests
 

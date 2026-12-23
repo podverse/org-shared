@@ -1,6 +1,6 @@
 # 01 — OpenBao-backed BrowserStack credentials for CI and local cloud runs
 
-**Repo:** org-shared + podverse · **Covers:** B1–B4 · **Depends on:** `.llm/plans/active/openbao-platform/` (OpenBao server/OIDC roles), plans 05, 08
+**Repo:** org-shared + podverse · **Covers:** B1–B4 · **Depends on:** `.llm/plans/active/openbao-platform/` (OpenBao server/OIDC roles), plan 05 Phase C, plan 08b. Loader/tests and loader docs can start now in parallel with org-shared plan 02 and the platform plan; workflow/manifest wiring waits for 05 Phase C and 08b, then rebase before editing those files.
 
 ## Goal
 
@@ -12,6 +12,8 @@ integration verification happens once the platform is reachable.
 
 ## Files
 
+Phase 1 (can start now, disjoint from org-shared plan 02 and the platform plan):
+
 - `scripts/testing/openbao-secrets.mjs` (new in org-shared — dependency-free Node loader:
   reads GitHub Actions OIDC request token/URL, exchanges at OpenBao JWT login endpoint with the
   configured role/audience, fetches named KV v2 keys, maps to env vars, and runs a child
@@ -20,6 +22,11 @@ integration verification happens once the platform is reachable.
 - `scripts/testing/openbao-secrets.test.mjs` (new — mock HTTP OIDC/OpenBao fixtures for login,
   KV read, key mapping, missing/denied secret, malformed response, exec isolation, and
   no-secret-value stdout/stderr)
+- `docs/testing/OPENBAO-CI-SECRETS.md` (new in org-shared — path/key names, operator populate/
+  rotate steps, fallback/cutover behavior, local `bao` flow, privacy rules)
+
+Phase 2 (after plan 05 Phase C and plan 08b merge; rebase first):
+
 - `scripts/ci/with-device-cloud-secrets.sh` or `.mjs` (new in podverse — generic provider
   wrapper: reads provider credential env mapping from the plan 05 manifest/config, resolves
   `OPENBAO_ADDR`/role or fallback, invokes the shared loader around the provider-adapter/tunnel
@@ -31,9 +38,10 @@ integration verification happens once the platform is reachable.
   when OpenBao is configured, request `id-token: write`, pass non-secret role/address config,
   and run provider/tunnel steps through the wrapper; otherwise keep GitHub environment secret
   path; no BrowserStack-specific branching in workflow logic)
-- `docs/testing/PR-E2E.md`, `docs/testing/DEVICE-CLOUD.md`, `docs/testing/OPENBAO-CI-SECRETS.md`
-  (new/edit in org-shared/podverse — non-secret env var names, path/key names, operator
-  populate/rotate steps, fallback/cutover behavior, local `bao` workflow, privacy rules)
+- `docs/testing/PR-E2E.md`, `docs/testing/DEVICE-CLOUD.md` (edit in podverse — non-secret env
+  var names, path/key names, operator populate/rotate steps, fallback/cutover behavior, local
+  `bao` workflow, privacy rules; keep org-shared `OPENBAO-CI-SECRETS.md` canonical for shared
+  loader rules)
 - `scripts/ci/openbao-secrets` integration tests/fixtures if needed for provider wrapper (no
   real network or credentials)
 
@@ -53,7 +61,7 @@ integration verification happens once the platform is reachable.
 3. **Workflows:** use OpenBao only when the non-secret config (`OPENBAO_ADDR` plus role) is set.
    On OpenBao selected failure, fail closed with an infra message and stop before any provider
    call. On unset config, preserve existing GitHub environment secret behavior. Keep the
-   plan 04 change gate, plan 05 caps, and plan 08 actor/selector gates exactly as they are.
+   plan 04 change gate, plan 05 caps, and plans 08a/08b actor/selector gates exactly as they are.
 4. **Local agent flow:** document how an operator with `bao login` can invoke the same wrapper
    to run selected mobile cloud flows locally without exporting long-lived keys to the shell;
    agents must treat any token/key as absent from prompts, logs, commits, and reports.
