@@ -1,6 +1,6 @@
 ---
 name: unit-tests-security-authz-template
-description: Provides a repeatable case template for auth, permission, and security-sensitive unit tests. Use when testing JWT, assertion validation, cookie/session helpers, or similar allow/deny logic.
+description: Use when testing JWT, assertion validation, cookie/session helpers, or similar allow/deny logic. Repeatable auth, permission, and security test cases.
 version: 1.0.0
 ---
 

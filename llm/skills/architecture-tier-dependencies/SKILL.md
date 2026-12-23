@@ -1,6 +1,6 @@
 ---
 name: architecture-tier-dependencies
-description: Use when adding a package dependency or an import that crosses apps and packages. A lower tier cannot depend on a higher tier.
+description: Use when adding a package dependency or an import across apps and packages. Lower tiers never depend on higher tiers.
 ---
 
 # Architecture tier dependencies
