@@ -3,7 +3,10 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "Runs a .llm/plans/active/<set>/COPY-PASTA.md with the Cursor SDK, one agent per prompt.",
+  "description": "Runs a .llm/plans/active/<set>/COPY-PASTA.md with Cursor or OpenCode, one fresh agent per prompt.",
+  "scripts": {
+    "test": "node --test test/runner.test.mjs"
+  },
   "engines": {
     "node": ">=22.13"
   },

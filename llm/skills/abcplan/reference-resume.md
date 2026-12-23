@@ -1,6 +1,5 @@
 # `abcresume`
 
-
 ## Checkout
 
 There is no repo word. Use the checkout named in the pasted output. If none was pasted, use
@@ -25,7 +24,7 @@ answer. Do not run the commands. The operator picks one.
    blocked step with its reason and final-message path. Trust it over the newest file or the first
    unticked box: parallel steps finish in any order.
    The script reads only the checkout it runs in. A run in a sibling worktree is answered from a
-   chat in that worktree's Cursor window (**git-worktree-sibling** § Plan sets in a worktree).
+   chat in that worktree's window (**git-worktree-sibling** § Plan sets in a worktree).
    When it finds no waiting run here but `git worktree list` shows sibling worktrees, or attached
    output shows a run in one, name that worktree and ask the operator to run `abcresume` in its
    window.
@@ -79,5 +78,6 @@ answer. Do not run the commands. The operator picks one.
   `./scripts/abcplan/run.sh run <slug>`. Name any conflict an earlier step left for Close to
   settle.
 
-Ask with `AskQuestion` only when the script finds no waiting run, or lists more than one and no
+Ask with the harness's question tool (`AskQuestion` in Cursor, `question` in OpenCode) only when
+the script finds no waiting run, or lists more than one and no
 attached output says which is meant.

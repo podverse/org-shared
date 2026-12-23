@@ -1,18 +1,16 @@
 #!/usr/bin/env node
-// Runs the prompts in a plan set's COPY-PASTA.md with the Cursor SDK: one local agent per
-// prompt, using the model and reasoning named above each fence. A prompt with no model line
-// uses Cursor Grok 4.7 at medium reasoning. Stops at the first blocker and starts nothing
-// else until that blocker is resumed or cleared. --worktrees is the exception: lanes in one
-// heading run at the same time, and a blocked lane does not cancel the others.
+// Runs the prompts in a plan set's COPY-PASTA.md with Cursor or OpenCode: one fresh local agent
+// per prompt, using the model and reasoning named above each fence. A prompt with no model line
+// uses the harness default. Stops at the first blocker and starts nothing else until that blocker
+// is resumed or cleared. --worktrees is the exception: lanes in one heading run at the same time,
+// and a blocked lane does not cancel the others.
 //
 // Run from the root of the repo that owns the plan set. See README.md.
 
-import { spawnSync } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-
-import { Agent, Cursor } from '@cursor/sdk';
 
 const RUNNER_FILE = fileURLToPath(import.meta.url);
 const RUNNER_DIR = path.dirname(RUNNER_FILE);
@@ -27,14 +25,36 @@ const REASONING_VALUES = {
   'extra high': ['xhigh', 'extrahigh', 'max'],
 };
 
+const HARNESSES = new Set(['cursor', 'opencode']);
+const OPENCODE_MODEL = {
+  name: 'DeepSeek V4.1 Flash 1214',
+  id: 'opencode-go/deepseek-v4.1-flash',
+};
+const OPENCODE_REASONING = {
+  low: 'low',
+  medium: 'high',
+  high: 'high',
+  'extra high': 'max',
+  'extra-high': 'max',
+  max: 'max',
+};
+const CURSOR_REASONING = {
+  low: 'low',
+  medium: 'medium',
+  high: 'high',
+  'extra high': 'extra high',
+  max: 'extra high',
+};
+
 // ---------- arguments ----------
 
 function parseArgs(argv) {
-  const args = { flags: new Set(), set: null, resume: null, stopAfter: null };
+  const args = { flags: new Set(), set: null, resume: null, stopAfter: null, harness: null };
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i];
     if (arg === '--resume') args.resume = argv[++i] ?? '';
     else if (arg === '--stop-after') args.stopAfter = argv[++i] ?? null;
+    else if (arg === '--harness') args.harness = (argv[++i] ?? '').toLowerCase();
     else if (arg.startsWith('--')) args.flags.add(arg.slice(2));
     else args.set = arg;
   }
@@ -60,7 +80,7 @@ function setPaths(setArg) {
 
 // ---------- COPY-PASTA parsing ----------
 
-function parseCopyPasta(text) {
+export function parseCopyPasta(text) {
   const prompts = [];
   const pauseGroups = new Set();
   let group = '';
@@ -135,7 +155,7 @@ function parseCopyPasta(text) {
     }
 
     const modelLine = line.match(
-      /\*\*Cursor model:\*\*\s*(.+?)\s*·\s*\*\*Reasoning:\*\*\s*(.+?)\s*$/,
+      /^\*\*(?:(?:Cursor|OpenCode) )?[Mm]odel:\*\*\s*(.+?)\s*·\s*\*\*Reasoning:\*\*\s*(.+?)\s*$/,
     );
     if (modelLine && current && current.model === null) {
       current.model = modelLine[1].trim();
@@ -177,6 +197,40 @@ function tickCheckbox(paths, title) {
   const text = readFileSync(file, 'utf8');
   const unticked = `- [ ] **${title}**`;
   if (text.includes(unticked)) writeFileSync(file, text.replace(unticked, `- [x] **${title}**`));
+}
+
+function copyPastaText(paths) {
+  const file = existsSync(paths.activeCopyPasta) ? paths.activeCopyPasta : paths.completedCopyPasta;
+  return existsSync(file) ? readFileSync(file, 'utf8') : '';
+}
+
+export function detectHarnessFromText(text) {
+  if (!text) return null;
+  if (/\*\*OpenCode (?:model|Model):\*\*/i.test(text)) return 'opencode';
+  if (/\*\*Cursor model:\*\*/i.test(text)) return 'cursor';
+  if (/\*\*(?:Model|model):\*\*[^\n]*(?:DeepSeek|opencode-go\/)/i.test(text)) return 'opencode';
+  if (/\*\*(?:Model|model):\*\*[^\n]*(?:Cursor Grok|Gemini)/i.test(text)) return 'cursor';
+  return null;
+}
+
+function resolveHarness(requested, paths, state) {
+  const fromState = HARNESSES.has(state.harness) ? state.harness : null;
+  if (requested) {
+    if (!HARNESSES.has(requested)) {
+      throw new Error(`Unknown harness "${requested}". Use cursor or opencode.`);
+    }
+    if (fromState && fromState !== requested) {
+      throw new Error(
+        `This set is blocked under ${fromState}; resume it with --harness ${fromState} or clear it with --harness ${fromState} --clear.`,
+      );
+    }
+    return requested;
+  }
+  if (fromState) return fromState;
+  const fromText = detectHarnessFromText(copyPastaText(paths));
+  if (fromText) return fromText;
+  if (process.env.OPENCODE) return 'opencode';
+  return 'cursor';
 }
 
 // ---------- models ----------
@@ -239,28 +293,64 @@ function resolveModel(catalog, overrides, modelName, reasoning) {
 const DEFAULT_MODEL = 'Cursor Grok 4.7';
 const DEFAULT_REASONING = 'medium';
 
-function resolveModelFor(catalog, overrides, p) {
-  const modelName = p.model ?? DEFAULT_MODEL;
-  const reasoning = p.reasoning ?? DEFAULT_REASONING;
+function resolveCursorModelFor(catalog, overrides, p) {
+  const rawModel = p.model ?? DEFAULT_MODEL;
+  const isForeign = /deepseek/i.test(rawModel);
+  const modelName = isForeign ? DEFAULT_MODEL : rawModel;
+  const rawReasoning = p.reasoning ?? DEFAULT_REASONING;
+  const reasoning = CURSOR_REASONING[rawReasoning] ?? rawReasoning;
   const resolved = resolveModel(catalog, overrides, modelName, reasoning);
-  if (!p.model) {
-    const fallback = `default ${modelName} · ${reasoning}`;
-    resolved.note = resolved.note ? `${resolved.note}; ${fallback}` : fallback;
+  const notes = [];
+  if (!p.model) notes.push(`default ${modelName} · ${reasoning}`);
+  if (isForeign) notes.push(`translated ${rawModel} -> ${modelName}`);
+  if (p.reasoning && reasoning !== p.reasoning) {
+    notes.push(`mapped reasoning ${p.reasoning} -> ${reasoning}`);
   }
+  if (resolved.note) notes.push(resolved.note);
+  resolved.note = notes.join('; ');
   return resolved;
 }
 
+export function resolveOpenCodeModelFor(p) {
+  const rawModel = p.model ?? OPENCODE_MODEL.name;
+  const rawReasoning = p.reasoning ?? 'high';
+  const translation = [];
+  if (/\bfast\b/i.test(rawModel)) {
+    translation.push('Fast variants are not allowed; using non-fast');
+  }
+  if (!/deepseek|opencode/i.test(rawModel))
+    translation.push(`translated ${rawModel} -> ${OPENCODE_MODEL.name}`);
+  const effort = OPENCODE_REASONING[rawReasoning];
+  if (!effort) {
+    throw new Error(
+      `Reasoning "${rawReasoning}" is not available for ${OPENCODE_MODEL.name}. Use low, high, or max.`,
+    );
+  }
+  if (effort !== rawReasoning) translation.push(`mapped reasoning ${rawReasoning} -> ${effort}`);
+  if (!p.model) translation.push(`default ${OPENCODE_MODEL.name} · ${effort}`);
+  const selection = { id: OPENCODE_MODEL.id, variant: effort, harness: 'opencode' };
+  return { selection, note: translation.join('; ') };
+}
+
+function resolveModelFor(harness, catalog, overrides, p) {
+  return harness === 'opencode'
+    ? resolveOpenCodeModelFor(p)
+    : resolveCursorModelFor(catalog, overrides, p);
+}
+
 const describeModel = (selection) =>
-  selection.params?.length
-    ? `${selection.id} (${selection.params.map((p) => `${p.id}=${p.value}`).join(', ')})`
-    : selection.id;
+  selection.variant
+    ? `${selection.id}#${selection.variant}`
+    : selection.params?.length
+      ? `${selection.id} (${selection.params.map((p) => `${p.id}=${p.value}`).join(', ')})`
+      : selection.id;
 
 // ---------- state ----------
 
 function loadState(paths) {
   return existsSync(paths.stateFile)
-    ? JSON.parse(readFileSync(paths.stateFile, 'utf8'))
-    : { blocked: [] };
+    ? { blocked: [], ...JSON.parse(readFileSync(paths.stateFile, 'utf8')) }
+    : { harness: null, blocked: [] };
 }
 
 function saveState(paths, state) {
@@ -423,7 +513,7 @@ async function streamRun(run, label, logFile, quiet) {
   }
 }
 
-function judge(result) {
+export function judge(result) {
   const text = result.result ?? '';
   if (result.status !== 'finished') {
     const error = result.error ? `: ${result.error.message}` : '';
@@ -441,7 +531,7 @@ function judge(result) {
   return { done: true, reason: '', text };
 }
 
-async function execute(ctx, step, agent, message) {
+async function executeCursor(ctx, step, agent, message) {
   mkdirSync(step.artifactDir, { recursive: true });
   const logFile = path.join(step.artifactDir, `${step.id}.log`);
   appendFileSync(logFile, `\n===== ${new Date().toISOString()} agent ${agent.agentId} =====\n`);
@@ -465,17 +555,177 @@ async function execute(ctx, step, agent, message) {
   }
 }
 
-async function runFresh(ctx, step) {
+async function runFreshCursor(ctx, step) {
+  const { Agent } = await import('@cursor/sdk');
   const agent = await Agent.create({
     name: `${ctx.paths.name} ${step.id}`,
     model: step.selection,
     local: localOptions(step.cwd),
   });
   try {
-    return await execute(ctx, step, agent, step.prompt + runnerInstructions(step));
+    return await executeCursor(ctx, step, agent, step.prompt + runnerInstructions(step));
   } finally {
     await dispose(agent);
   }
+}
+
+// ---------- OpenCode backend ----------
+
+export function createOpenCodeState() {
+  return {
+    sessionId: null,
+    messages: [],
+    tools: [],
+    errors: [],
+    unparsed: 0,
+    stepFinishes: 0,
+    costUsd: 0,
+  };
+}
+
+export function consumeOpenCodeLine(state, line, hooks = {}) {
+  if (!line.trim()) return;
+  let event;
+  try {
+    event = JSON.parse(line);
+  } catch {
+    state.unparsed += 1;
+    return;
+  }
+  const part = event.part ?? {};
+  const sessionId = event.sessionID ?? part.sessionID;
+  if (sessionId) state.sessionId = sessionId;
+  if (event.type === 'error' || part.type === 'error') {
+    state.errors.push(JSON.stringify(event.error ?? part.error ?? event).slice(0, 500));
+    return;
+  }
+  if (part.type === 'text' && typeof part.text === 'string') {
+    const id = part.messageID ?? part.id ?? state.messages.length;
+    let message = state.messages.find((m) => m.id === id);
+    if (!message) {
+      message = { id, text: '' };
+      state.messages.push(message);
+    }
+    message.text += part.text;
+    hooks.onText?.(part.text);
+    return;
+  }
+  if (part.type === 'tool') {
+    const name = part.tool ?? part.name ?? 'unknown';
+    state.tools.push(name);
+    hooks.onTool?.(name);
+    return;
+  }
+  if (part.type === 'step-finish') {
+    state.stepFinishes += 1;
+    if (typeof part.cost === 'number') state.costUsd += part.cost;
+  }
+}
+
+export function openCodeFinalText(state) {
+  const withText = state.messages.filter((m) => m.text);
+  return withText.length > 0 ? withText[withText.length - 1].text : '';
+}
+
+function runOpenCodeTurn(ctx, step, { sessionId, message, resume }) {
+  mkdirSync(step.artifactDir, { recursive: true });
+  const logFile = path.join(step.artifactDir, `${step.id}.log`);
+  const spec = `${step.selection.id}#${step.selection.variant}`;
+  appendFileSync(
+    logFile,
+    `\n===== ${new Date().toISOString()} opencode ${resume ? 'resume ' : ''}${sessionId ?? '(new session)'} ${spec} =====\n`,
+  );
+  const args = ['run', '--standalone', '--archived', '--auto', '--format', 'json', '-m', spec];
+  if (sessionId) args.push('--session', sessionId);
+  args.push('--title', `${ctx.paths.name} ${step.id}`, message);
+
+  const state = createOpenCodeState();
+  return new Promise((resolve) => {
+    // OpenCode `run` uses PWD when that variable is set, and ignores the spawn cwd.
+    const child = spawn('opencode', args, {
+      cwd: step.cwd,
+      env: { ...process.env, PWD: step.cwd },
+      stdio: ['ignore', 'pipe', 'pipe'],
+    });
+    ctx.active.set(step.id, {
+      cancel: () => child.kill('SIGINT'),
+      step,
+      agentId: sessionId,
+      state,
+    });
+    let buffer = '';
+    let stderr = '';
+    const processLine = (line) => {
+      consumeOpenCodeLine(state, line, {
+        onText: (text) => {
+          appendFileSync(logFile, text);
+          if (!ctx.quiet) process.stdout.write(text);
+        },
+        onTool: (name) => {
+          const toolLine = `\n[${step.id}] tool: ${name}\n`;
+          appendFileSync(logFile, toolLine);
+          process.stdout.write(toolLine);
+        },
+      });
+      if (state.sessionId) {
+        const active = ctx.active.get(step.id);
+        if (active) active.agentId = state.sessionId;
+      }
+    };
+    child.stdout.on('data', (chunk) => {
+      buffer += chunk;
+      const lines = buffer.split('\n');
+      buffer = lines.pop();
+      lines.forEach(processLine);
+    });
+    child.stderr.on('data', (chunk) => {
+      stderr += chunk;
+    });
+    child.on('error', (err) => {
+      stderr += err.message;
+    });
+    child.on('close', (code) => {
+      if (buffer) processLine(buffer);
+      ctx.active.delete(step.id);
+      if (stderr) appendFileSync(logFile, `\n[stderr]\n${stderr.slice(-4000)}\n`);
+      const text = openCodeFinalText(state);
+      const error = state.errors[0] ?? (stderr.trim().slice(-500) || null);
+      const finalSessionId = state.sessionId ?? sessionId;
+      if (code !== 0) {
+        resolve({
+          status: 'error',
+          error: error ?? `exit ${code}`,
+          result: text,
+          sessionId: finalSessionId,
+        });
+      } else if (state.errors.length > 0 && !text) {
+        resolve({ status: 'error', error, result: text, sessionId: finalSessionId });
+      } else {
+        resolve({ status: 'finished', result: text, sessionId: finalSessionId });
+      }
+    });
+  });
+}
+
+async function executeOpenCode(ctx, step, sessionId, message, resume) {
+  console.log(
+    `\n▶ ${step.title}\n  session ${sessionId ?? 'new'} · ${describeModel(step.selection)}\n  cwd ${step.cwd}\n`,
+  );
+  const result = await runOpenCodeTurn(ctx, step, { sessionId, message, resume });
+  const verdict = judge(result);
+  writeFileSync(
+    path.join(step.artifactDir, `${step.id}.md`),
+    `# ${step.title}\n\n${verdict.text}\n`,
+  );
+  return { step, agentId: result.sessionId ?? sessionId, ...verdict };
+}
+
+function runFreshOpenCode(ctx, step) {
+  return executeOpenCode(ctx, step, null, step.prompt + runnerInstructions(step), false);
+}
+
+async function runFresh(ctx, step) {
+  return ctx.harness === 'opencode' ? runFreshOpenCode(ctx, step) : runFreshCursor(ctx, step);
 }
 
 async function runLane(ctx, steps) {
@@ -497,15 +747,19 @@ async function runLane(ctx, steps) {
 }
 
 async function runResume(ctx, step, agentId, message) {
+  const text =
+    `${message}\n\nContinue the same prompt from where you stopped. ` +
+    'The same runner rules apply; end with the RUNNER-STATUS line.';
+  if (ctx.harness === 'opencode') {
+    return executeOpenCode(ctx, step, agentId, text, true);
+  }
+  const { Agent } = await import('@cursor/sdk');
   const agent = await Agent.resume(agentId, {
     model: step.selection,
     local: localOptions(step.cwd),
   });
-  const text =
-    `${message}\n\nContinue the same prompt from where you stopped. ` +
-    'The same runner rules apply; end with the RUNNER-STATUS line.';
   try {
-    return await execute(ctx, step, agent, text);
+    return await executeCursor(ctx, step, agent, text);
   } finally {
     await dispose(agent);
   }
@@ -531,16 +785,20 @@ function printBlockedAndExit(ctx) {
   }
   console.log(
     `\nAfter you fix it, continue that same agent:\n` +
-      `  ${CMD} ${ctx.paths.name} --resume 'What you changed or decided.'\n` +
+      `  ${CMD} ${ctx.paths.name} --harness ${ctx.harness} --resume 'What you changed or decided.'\n` +
       `Or, if you finished that prompt yourself, tick its box in COPY-PASTA.md and run:\n` +
-      `  ${CMD} ${ctx.paths.name} --clear`,
+      `  ${CMD} ${ctx.paths.name} --harness ${ctx.harness} --clear`,
   );
   process.exit(2);
 }
 
 // ---------- commands ----------
 
-async function requireAuth() {
+async function cursorSdk() {
+  return await import('@cursor/sdk');
+}
+
+async function requireAuth(Cursor) {
   if (process.env.CURSOR_API_KEY) return;
   const status = await Cursor.auth.status();
   if (status.status !== 'logged-in') {
@@ -549,7 +807,8 @@ async function requireAuth() {
 }
 
 async function listModels() {
-  await requireAuth();
+  const { Cursor } = await cursorSdk();
+  await requireAuth(Cursor);
   for (const m of await Cursor.models.list()) {
     const params = (m.parameters ?? [])
       .map((p) => `${p.id}=[${p.values.map((v) => v.value).join('|')}]`)
@@ -558,24 +817,33 @@ async function listModels() {
   }
 }
 
+function requireOpenCode() {
+  const result = spawnSync('opencode', ['--version'], { encoding: 'utf8' });
+  if (result.status !== 0) {
+    throw new Error(
+      'opencode is not on PATH. Run from the repo root with the OpenCode CLI available.',
+    );
+  }
+}
+
 function printDryRun(ctx, catalog, overrides) {
   const { file, prompts, pauseGroups } = readCopyPasta(ctx.paths);
   console.log(`COPY-PASTA: ${path.relative(REPO_ROOT, file)}`);
+  const defaultModel = ctx.harness === 'opencode' ? OPENCODE_MODEL.name : DEFAULT_MODEL;
+  const defaultReasoning = ctx.harness === 'opencode' ? 'high' : DEFAULT_REASONING;
   for (const p of prompts) {
     let model = '(unresolved)';
-    if (catalog.length) {
-      try {
-        const { selection, note } = resolveModelFor(catalog, overrides, p);
-        model = `${describeModel(selection)}${note ? `  [${note}]` : ''}`;
-      } catch (err) {
-        model = `(unresolved: ${err.message})`;
-      }
+    try {
+      const { selection, note } = resolveModelFor(ctx.harness, catalog, overrides, p);
+      model = `${describeModel(selection)}${note ? `  [${note}]` : ''}`;
+    } catch (err) {
+      model = `(unresolved: ${err.message})`;
     }
     const box = p.checked ? '[x]' : finishedElsewhere(p) ? '[~]' : '[ ]';
     const paused = pauseGroups.has(p.group) ? '  paused' : '';
     const cwd = p.worktree ? worktreeDirectory(p.worktree) : REPO_ROOT;
     console.log(
-      `${box} ${p.id.padEnd(6)} ${p.model ?? DEFAULT_MODEL} · ${p.reasoning ?? DEFAULT_REASONING}  →  ${model}\n` +
+      `${box} ${p.id.padEnd(6)} ${p.model ?? defaultModel} · ${p.reasoning ?? defaultReasoning}  →  ${model}\n` +
         `       group: ${p.group}${paused}\n` +
         `       cwd: ${cwd}`,
     );
@@ -587,15 +855,25 @@ async function main() {
   const args = parseArgs(process.argv.slice(2));
 
   if (args.flags.has('login')) {
+    const { Cursor } = await cursorSdk();
     await Cursor.auth.login({ apiKeyName: 'plan-runner' });
     console.log(await Cursor.auth.status());
     return;
   }
-  if (args.flags.has('models')) return listModels();
+  if (args.flags.has('models')) {
+    if (args.harness === 'opencode') {
+      console.log(
+        `${OPENCODE_MODEL.name}: ${OPENCODE_MODEL.id} (reasoning: low, high, max; Fast variants are not allowed)`,
+      );
+      return;
+    }
+    return listModels();
+  }
   if (!args.set) {
     console.error(
-      `Usage: ${CMD} <set> [--dry-run] [--worktrees] [--stop-after NN] [--resume 'msg'] [--clear]\n` +
-        `       ${CMD} --login | --models`,
+      `Usage: ${CMD} <set> [--harness cursor|opencode] [--dry-run] [--worktrees]\n` +
+        `       [--stop-after NN] [--resume 'msg'] [--clear]\n` +
+        `       ${CMD} --login | --models [--harness cursor|opencode]`,
     );
     process.exit(1);
   }
@@ -608,9 +886,13 @@ async function main() {
   }
 
   const paths = setPaths(args.set);
+  const storedState = loadState(paths);
+  const harness = resolveHarness(args.harness, paths, storedState);
+  const state = { ...storedState, harness };
   const ctx = {
     paths,
-    state: loadState(paths),
+    state,
+    harness,
     active: new Map(),
     quiet: args.flags.has('worktrees'),
   };
@@ -622,25 +904,34 @@ async function main() {
   }
 
   let catalog = [];
-  try {
-    await requireAuth();
-    catalog = await Cursor.models.list();
-  } catch (err) {
-    if (!args.flags.has('dry-run')) throw err;
-    console.log(`(model catalog unavailable: ${err.message})`);
+  let overrides = {};
+  if (ctx.harness === 'cursor') {
+    const { Cursor } = await cursorSdk();
+    try {
+      await requireAuth(Cursor);
+      catalog = await Cursor.models.list();
+    } catch (err) {
+      if (!args.flags.has('dry-run')) throw err;
+      console.log(`(model catalog unavailable: ${err.message})`);
+    }
+    overrides = loadOverrides();
+  } else {
+    if (!args.flags.has('dry-run')) requireOpenCode();
   }
-  const overrides = loadOverrides();
 
   if (args.flags.has('dry-run')) {
     printDryRun(ctx, catalog, overrides);
     return;
   }
 
+  saveState(paths, ctx.state);
+
   process.on('SIGINT', async () => {
     console.log('\nInterrupted. Cancelling running agents…');
-    for (const { run, step, agentId } of ctx.active.values()) {
-      await run.cancel?.().catch(() => {});
-      ctx.state.blocked.push(blockedRecord(step, agentId, 'interrupted by operator'));
+    for (const entry of ctx.active.values()) {
+      if (entry.cancel) await entry.cancel();
+      else await entry.run?.cancel?.().catch(() => {});
+      ctx.state.blocked.push(blockedRecord(entry.step, entry.agentId, 'interrupted by operator'));
     }
     saveState(paths, ctx.state);
     process.exit(130);
@@ -688,7 +979,7 @@ async function main() {
       : [pending[0]];
     const steps = group.map((p) => ({
       ...p,
-      ...resolveModelFor(catalog, overrides, p),
+      ...resolveModelFor(ctx.harness, catalog, overrides, p),
       cwd: REPO_ROOT,
       artifactDir: paths.runsDir,
     }));
@@ -716,7 +1007,10 @@ async function main() {
   }
 }
 
-main().catch((err) => {
-  console.error(err?.message ?? err);
-  process.exit(1);
-});
+const isMain = process.argv[1] && path.resolve(process.argv[1]) === path.resolve(RUNNER_FILE);
+if (isMain) {
+  main().catch((err) => {
+    console.error(err?.message ?? err);
+    process.exit(1);
+  });
+}

@@ -10,20 +10,20 @@ agent, Grok 4.7 high, project settings only. OpenCode was `opencode run` with Gr
 
 ## What the probes showed
 
-| Location | Cursor | OpenCode |
-| --- | --- | --- |
-| Root `AGENTS.md` | Loaded with no read | Loaded with no read |
-| Nested `AGENTS.md` | Loaded from the repo root with no read | Loaded when that directory is current, or after a file there is read |
-| `.cursorrules` | Loaded with no read | Not loaded |
-| `alwaysApply` `.mdc` | Loaded, including a nested rules file | Not loaded |
-| Glob `.mdc` body | Loaded after a file under the glob is read | Not loaded |
-| `.agents/skills` description | Loaded. Body stays out | Loaded. Body stays out |
-| `.cursor/skills` | Description loaded | Not loaded |
-| `.opencode/skills` | Not loaded | Description loaded |
-| Symlink to a path that harness loads | Followed | Followed |
-| `opencode.json` `instructions`, including a glob | Not loaded | Loaded at startup |
-| Command directory file | Not listed | Not expanded by `opencode run` |
-| Two workspace roots | Both roots' `AGENTS.md` and always-on rules load. Cursor cannot share one copy | A parent with no git repo loaded neither repo under it |
+| Location                                         | Cursor                                                                         | OpenCode                                                             |
+| ------------------------------------------------ | ------------------------------------------------------------------------------ | -------------------------------------------------------------------- |
+| Root `AGENTS.md`                                 | Loaded with no read                                                            | Loaded with no read                                                  |
+| Nested `AGENTS.md`                               | Loaded from the repo root with no read                                         | Loaded when that directory is current, or after a file there is read |
+| `.cursorrules`                                   | Loaded with no read                                                            | Not loaded                                                           |
+| `alwaysApply` `.mdc`                             | Loaded, including a nested rules file                                          | Not loaded                                                           |
+| Glob `.mdc` body                                 | Loaded after a file under the glob is read                                     | Not loaded                                                           |
+| `.agents/skills` description                     | Loaded. Body stays out                                                         | Loaded. Body stays out                                               |
+| `.cursor/skills`                                 | Description loaded                                                             | Not loaded                                                           |
+| `.opencode/skills`                               | Not loaded                                                                     | Description loaded                                                   |
+| Symlink to a path that harness loads             | Followed                                                                       | Followed                                                             |
+| `opencode.json` `instructions`, including a glob | Not loaded                                                                     | Loaded at startup                                                    |
+| Command directory file                           | Not listed                                                                     | Not expanded by `opencode run`                                       |
+| Two workspace roots                              | Both roots' `AGENTS.md` and always-on rules load. Cursor cannot share one copy | A parent with no git repo loaded neither repo under it               |
 
 ## One source
 
@@ -45,12 +45,12 @@ gap and close it later. OpenCode permission patterns cannot see the current bran
 in OpenCode. The git hook still refuses that push. That is an adapter limit, not a second
 policy.
 
-| Role | File | Who loads it |
-| --- | --- | --- |
-| Always-on core | Root `AGENTS.md` | Both, every turn |
-| On demand | `.agents/skills/<name>/SKILL.md` | Both load the description every turn. The body loads when the skill is read |
-| Cursor path scope | `.cursor/rules/*.mdc` with a glob | Cursor, after a matching file is read. OpenCode does not see it |
-| Explicit command | One skill in `.agents/skills`, description is one line | Both show the line. No `.cursor/commands` or `.opencode/commands` file |
+| Role              | File                                                   | Who loads it                                                                |
+| ----------------- | ------------------------------------------------------ | --------------------------------------------------------------------------- |
+| Always-on core    | Root `AGENTS.md`                                       | Both, every turn                                                            |
+| On demand         | `.agents/skills/<name>/SKILL.md`                       | Both load the description every turn. The body loads when the skill is read |
+| Cursor path scope | `.cursor/rules/*.mdc` with a glob                      | Cursor, after a matching file is read. OpenCode does not see it             |
+| Explicit command  | One skill in `.agents/skills`, description is one line | Both show the line. No `.cursor/commands` or `.opencode/commands` file      |
 
 A skill is not also linked into `.cursor/skills` or `.opencode/skills`.
 `disable-model-invocation` stays off for commands, so the one-line trigger stays visible.
@@ -129,15 +129,14 @@ checkout that has the work, and ask when more than one fits. `abcworktreesclean`
 requires the GitHub org or username. Plans 08 to 10 applied the keep, merge, and delete list.
 
 Day to day is Cursor plan mode, then `abcwtpr`. Large work is plan-runner: one fresh local
-Cursor agent per prompt, in order, with resume on a blocked prompt. `--worktrees` is the
-only parallel mode. `--parallel` exits with an error, because two agents do not share one
-checkout. There is no OpenCode runner. OpenCode can run one prompt and can launch a
-subagent. It does not run an ordered plan file, checkbox state, or resume of a blocked
-agent.
+agent per prompt, in order, with resume on a blocked prompt. `--harness cursor|opencode`
+selects the backend. `--worktrees` is the only parallel mode. `--parallel` exits with an
+error, because two agents do not share one checkout.
 
-A prompt with no model line runs as Cursor Grok 4.7 at medium reasoning. Authors still
-write the line: low for a mechanical edit, high for judgment, Gemini 4 Neon only when that
-prompt needs it. Fast stays off.
+Model policy lives in `.agents/skills/parallel-plan-execution/reference-model-policy.md` and
+is read on demand by both harnesses. Cursor defaults to Cursor Grok 4.7; Gemini 4 Neon is
+allowed only after the operator approves it before planning. OpenCode uses DeepSeek V4.1 Flash
+1214 only, without Fast. Authors still write the model line; Fast stays off.
 
 ## Where to start OpenCode
 

@@ -1,6 +1,5 @@
 # `abcissue`
 
-
 ## Checkout
 
 There is no repo word. The issue URL or path identifies the checkout. A GitHub URL's owner
@@ -84,8 +83,9 @@ number stays in the plan folder. The branch slug leaves it out.
   ends with the operator verify commands (**response-ending-make-verify**). The plan's
   `## Tests` names the specs and has no command block.
 
-Follow **copy-pasta-recommend-model**, **llm-safe-plan-vocabulary**, and
-**feature-implementation-testing**.
+Follow
+[reference-model-policy.md](/.agents/skills/plan-runner/reference-model-policy.md),
+**llm-safe-plan-vocabulary**, and **feature-implementation-testing**.
 
 Tell the operator to paste the first prompt into a chat in the plan's worktree. One agent per
 prompt. Paste the next after any prompt it shares files with has finished.

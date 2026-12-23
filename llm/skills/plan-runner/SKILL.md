@@ -5,13 +5,13 @@ description: Read when changing agent-tools/plan-runner or a COPY-PASTA.md the r
 
 # AI Agent Context
 
-`plan-runner` is one Node script, `run-plan-set.mjs`, that runs a plan set's `COPY-PASTA.md`
-with the Cursor SDK (`@cursor/sdk`). Usage and behavior: [README.md](README.md).
+`plan-runner` is one Node entrypoint, `run-plan-set.mjs`, that runs a plan set's `COPY-PASTA.md`
+with Cursor (`@cursor/sdk`) or OpenCode (`opencode run`). Usage and behavior: [README.md](README.md).
 
 ## Contract with the plan repos
 
 The runner reads the COPY-PASTA format the podverse and metaboost guidance writes
-(`copy-pasta-recommend-model`, `parallel-plan-execution`). A change to that format in those repos
+(`parallel-plan-execution`, `reference-model-policy`). A change to that format in those repos
 needs a matching parser change here:
 
 - `## <heading>` groups prompts. Prompts run one at a time in the launch checkout.
@@ -19,9 +19,14 @@ needs a matching parser change here:
   Different branches run together. A blocked lane does not cancel the others. The next
   heading waits. `--parallel` exits with an error.
 - `- [ ] **NN — Title**` starts a prompt; `[x]` means done.
-- `**Cursor model:** <name> · **Reasoning:** <level>` names the model. A missing line is
-  Cursor Grok 4.7 at medium reasoning.
-- `**Worktree:** <branch>` is the branch for `--worktrees`. The directory is
+- `**Model:** <name> · **Reasoning:** <level>` names the model. `**Cursor model:**` and
+  `**OpenCode model:**` are still accepted. A missing line uses the harness default:
+  Cursor Grok 4.7 at medium reasoning in Cursor, DeepSeek V4.1 Flash 1214 at high reasoning in
+  OpenCode.
+- `--harness cursor|opencode` selects the backend. Without it, the runner reads the harness
+  from the existing state, then the set's model lines, then `OPENCODE`, and otherwise uses
+  Cursor.
+- **Worktree:** `<branch>` is the branch for `--worktrees`. The directory is
   `<repoBasename>_<branch>` with `/` and `-` turned into `_`, beside the launch repo. When the
   branch exists only on `origin`, the runner checks it out with tracking. An existing clean
   worktree is fast-forwarded; a dirty one is an error. A moved submodule pointer does not
@@ -40,9 +45,15 @@ needs a matching parser change here:
 Agents end with `RUNNER-STATUS: DONE` or `RUNNER-STATUS: BLOCKED — reason`; the runner appends
 that instruction to every prompt.
 
+State records `harness` and any blocked step's backend id (`agentId`, a Cursor agent id or an
+OpenCode session id) so `--resume` continues the same agent in the same harness.
+
 ## Changes
 
-- Keep it one dependency-light script. No build step.
+- Keep it one dependency-light script. No build step. OpenCode runs use the `opencode` CLI on
+  PATH; Cursor runs import `@cursor/sdk` only when needed.
 - Format with Prettier (`.prettierrc.json`: single quotes, 100 columns).
 - Pin `@cursor/sdk` to an exact version and update it deliberately; the SDK is in beta.
+- OpenCode runs never select a Fast variant; `DeepSeek V4.1 Flash 1214` is
+  `opencode-go/deepseek-v4.1-flash` with variant `low`, `high`, or `max`.
 - Git and publish follow the root `AGENTS.md`.
