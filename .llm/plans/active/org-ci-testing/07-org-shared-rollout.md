@@ -31,13 +31,14 @@ Document the order a monorepo follows:
 5. **Nightly full suite** — schedule at 04:00 `America/Chicago` via the dual-UTC-cron guard,
    enable manual dispatch, upload artifacts with bounded retention, and write the step summary.
 6. **Mobile provider selection** (only if the repo has a mobile app) — use the org-shared
-   device-cloud comparison; apply to BrowserStack OSS first; run the tunnel/build spike before
-   committing; keep mobile cloud capped at one parallel until measured.
+   device-cloud comparison; BrowserStack's OSS plan is already confirmed for Podverse, so
+   configure API credentials and verify plan limits instead of re-applying; run the
+   tunnel/build spike before committing; keep mobile cloud usage bounded to measured CI runs.
 7. **Triage job** — only after reports are stable, create the app-specific Hermes profile/room
    and GitHub App with least privilege, add bot scripts/site/state outside repo, and enable
    dedupe/issue filing.
-8. **Cost/ownership review** — record runner minutes, BrowserStack status, and who owns triage
-   follow-up.
+8. **Cost/ownership review** — record runner minutes, BrowserStack plan status/limits, and who
+   owns triage follow-up.
 
 Include a **MetaBoost checklist**: no mobile-app testing yet; start with static + smoke once
 test commands exist, add nightly if the suite is too slow for smoke; reuse the report contract
@@ -46,9 +47,9 @@ before a mobile app exists. If MetaBoost has existing tests, name the repo paths
 before implementation rather than guessing.
 
 Include **operator-only steps** clearly separated: label sync (`./labels/sync-labels.sh
---apply`), GitHub App creation/installation, secret storage, BrowserStack OSS application,
-branch protection/ruleset updates, and Hermes profile/room setup. Agents can prepare docs,
-scripts, and workflow changes up to those steps.
+--apply`), GitHub App creation/installation, secret storage, BrowserStack API credentials for
+the already-confirmed Podverse OSS plan, branch protection/ruleset updates, and Hermes
+profile/room setup. Agents can prepare docs, scripts, and workflow changes up to those steps.
 
 ## Shared guidance edit
 

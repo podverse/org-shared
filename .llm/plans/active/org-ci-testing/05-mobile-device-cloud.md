@@ -1,23 +1,21 @@
-# 05 — Evaluate and adopt a mobile device cloud (BrowserStack first)
+# 05 — Adopt the confirmed BrowserStack mobile device cloud
 
 **Repo:** org-shared (decision/doc) + podverse (spike and adapter) · **Covers:** R2, R5, R6, R9, R11 · **Depends on:** 01, 04
 
 ## Goal
 
-Answer two questions with evidence instead of vendor marketing:
+Use Podverse's **already-confirmed BrowserStack open-source plan** to answer one question with
+evidence: can BrowserStack simplify unattended mobile E2E enough to replace local/self-hosted
+runs? Record the answer and, if the spike succeeds, implement the provider adapter.
 
-1. Is BrowserStack the best rate-and-compatibility option for Podverse's Maestro flows, given
-   the open-source program?
-2. Can a cloud device provider simplify the mobile E2E process enough to replace unattended
-   local/self-hosted runs — and what has to change because our flows currently expect Metro,
-   local API, and local test-assets?
-
-Do not buy anything or rewrite the mobile suite before the spike passes.
+Do not apply to the OSS program again, do not buy a paid plan, and do not rewrite the mobile
+suite before the spike passes. The remaining vendor work is configuring API credentials,
+confirming the plan's limits, and validating backend reachability from real devices.
 
 ## Files
 
-- `docs/testing/DEVICE-CLOUD.md` (new — comparison, recommendation, operator application steps,
-  secrets names, cost guardrails)
+- `docs/testing/DEVICE-CLOUD.md` (new — comparison, active OSS-plan instructions, credential
+  names, verified plan limits, cost guardrails)
 - `scripts/ci/run-mobile-cloud.sh` (new in podverse — provider CLI/REST adapter)
 - `scripts/ci/run-mobile-cloud.test.mjs` (new — parse/report conversion tests)
 - `scripts/ci/mobile-cloud-manifest.json` (new — flow list/platform config)
@@ -28,25 +26,27 @@ Do not buy anything or rewrite the mobile suite before the spike passes.
 - `scripts/mobile/e2e-device.sh` / `apps/mobile/e2e/shared/connect-dev-client.yaml` (edit only
   if the spike proves a small, shared flow/config change is needed; do not fork the suite)
 
-## Phase A — document and decide (org-shared)
+## Phase A — document and proceed with the existing plan (org-shared)
 
-Write `docs/testing/DEVICE-CLOUD.md` with the cost/feature table and a clear recommendation:
+Write `docs/testing/DEVICE-CLOUD.md` with the comparison and the active-plan instructions:
 
 - Use GitHub-hosted Linux for web/API smoke + nightly; no device cloud needed there.
-- Apply to **BrowserStack's open-source program** for Podverse. If approved, it is the lowest
-  cost for compatible real-device testing because BrowserStack supports Maestro flows and has
-  REST APIs for app upload, test execution, and report downloads. Approximate list pricing if
-  not approved: BrowserStack App Automate around $175–$199/mo per parallel (annual, verify at
-  quote); AWS Device Farm $0.17/device-minute or ~$250/mo per slot with no first-class Maestro;
-  Maestro Cloud ~$250/device/mo; Sauce Labs ~$149–$199/mo per parallel; TestMu AI / LambdaTest
-  and TestingBot lower entry tiers but less proven for our flows. Re-check prices when the plan
-  runs; never hard-code a purchase decision from stale numbers.
-- Include the one operator-only step: submitting the BrowserStack OSS application (a website
-  form). Keep credentials in GitHub secrets (`BROWSERSTACK_USERNAME`, `BROWSERSTACK_ACCESS_KEY`)
-  and the operator's Hermes environment; never commit keys. All later runs use REST/API keys.
-- State the decision gate: if the OSS application is declined, do not buy a plan until the
-  nightly mobile job has measured need; if purchased, cap at one parallel and compare with
-  self-hosted Mac cost.
+- **BrowserStack OSS plan is already confirmed for Podverse.** Do not submit another
+  application or start a trial. Plan 05's remaining setup is:
+  1. Operator obtains/stores `BROWSERSTACK_USERNAME` and `BROWSERSTACK_ACCESS_KEY` as GitHub
+     Actions secrets (or org secrets restricted to Podverse) and in the operator's local Hermes
+     environment for the spike. Never commit keys or paste them into chat/PRs.
+  2. Confirm the current OSS plan's limits/entitlement (parallel sessions, allowed device
+     minutes or unlimited usage, attribution/logo requirements, whether org-shared/Podverse is
+     the registered project). Record the verified limits in the doc without guessing; use
+     BrowserStack's account/API or ask the operator for the current plan details.
+  3. Choose one parallel/session for CI and keep usage bounded to measured nightly/smoke runs.
+- Record the fallback: if the existing plan's credentials or limits block the spike, keep
+  local/self-hosted Maestro, pause, and do not purchase a paid plan without measured need.
+- Keep the comparison table for context (AWS Device Farm $0.17/device-minute or ~$250/mo per
+  slot with no first-class Maestro; Maestro Cloud ~$250/device/mo; Sauce Labs ~$149–$199/mo per
+  parallel; TestMu AI / LambdaTest and TestingBot lower entry tiers). Re-check prices only if
+  the OSS plan later becomes unavailable; never hard-code a stale purchase decision.
 
 ## Phase B — spike one smoke flow (podverse branch, no committed secrets)
 
@@ -61,8 +61,9 @@ Run a time-boxed spike with one or two simple flows (`hello-world`, then `api-he
    build pointed at a reachable test endpoint. Check `EXPO_PUBLIC_MOBILE_API_BASE_URL_IOS/ANDROID`
    and the `connect-dev-client` Metro URL flow; fix only the minimal config needed for a remote
    host.
-3. Run the flow through BrowserStack's API/CLI with a temporary local env; verify reports,
-   screenshots/video, and logs can be downloaded by API without opening the dashboard.
+3. Run the flow through BrowserStack's API/CLI using the existing OSS plan's credentials with a
+   temporary local env; verify reports, screenshots/video, and logs can be downloaded by API
+   without opening the dashboard. No new application, trial, or purchase is needed.
 4. Record wall clock, failure clarity, flake rate, and whether local API/fixtures/test-assets data
    behaves the same on real devices. Write findings and any flow changes needed in
    `docs/testing/DEVICE-CLOUD.md`.
@@ -96,16 +97,18 @@ node agent-tools/guidance-inventory/check.mjs
 node --test scripts/ci/run-mobile-cloud.test.mjs
 ```
 
-Operator after merge: set `BROWSERSTACK_USERNAME` and `BROWSERSTACK_ACCESS_KEY` as GitHub
-Actions secrets (or org secrets restricted to Podverse), then dispatch
-`gh workflow run nightly-e2e.yml --ref develop` and inspect the downloaded `nightly-report`
-artifact. Never paste the keys in chat or commit them.
+Operator after merge: set `BROWSERSTACK_USERNAME` and `BROWSERSTACK_ACCESS_KEY` from the
+confirmed OSS plan as GitHub Actions secrets (or org secrets restricted to Podverse), then
+dispatch `gh workflow run nightly-e2e.yml --ref develop` and inspect the downloaded
+`nightly-report` artifact. Never paste the keys in chat or commit them.
 
 ## Done when
 
-- The comparison and recommendation are documented in org-shared.
+- The comparison and active-plan setup instructions are documented in org-shared.
+- No re-application or purchase is needed; the existing BrowserStack OSS plan is used via API
+  keys.
 - The spike result is recorded with a go/no-go decision.
 - If go: the adapter runs the same Maestro flows through API keys, produces normalized reports,
   and the nightly workflow can run mobile in the cloud without manual dashboard steps.
-- If no-go: the doc records why, and local/self-hosted remains the documented path with no
-  purchase.
+- If no-go: the doc records why, the blocker is reported, and local/self-hosted remains the
+  documented path without buying a plan.

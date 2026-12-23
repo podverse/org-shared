@@ -28,7 +28,8 @@ Run sequentially because both edit Podverse CI/testing files:
 ## Operator-only checkpoints
 
 - Apply org-shared labels after plan 01 merges: `./labels/sync-labels.sh --apply`.
-- Store BrowserStack API keys as GitHub secrets only after plan 05's spike; never paste keys.
+- Store BrowserStack API keys from the confirmed OSS plan as GitHub secrets only after plan
+  05's spike; never paste keys. No BrowserStack application or purchase is needed.
 - Create/install the CI triage GitHub App, place its private key on the Hermes computer, and
   create the Element room/profile after plan 06 is ready.
 - Update branch protection/rulesets only for required check names already produced by a green

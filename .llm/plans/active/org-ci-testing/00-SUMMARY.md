@@ -98,14 +98,14 @@ Use both GitHub and Hermes, with clear roles:
 ### 4. Device testing cost and compatibility
 
 Prices below are approximate public list prices checked December 2026; verify with the vendor
-before purchase. BrowserStack and other vendors also run open-source programs with separate
-terms.
+before any purchase. BrowserStack's open-source plan is already confirmed for Podverse; other
+vendors also run separate open-source programs.
 
 | Option | Approximate cost | Maestro fit | Notes |
 | --- | --- | --- | --- |
 | GitHub-hosted Ubuntu runner | Free for public repos (standard runners) | Web/API yes; Android emulator possible, iOS no | Best default for smoke + nightly web/API. macOS runner needed for iOS simulator builds/runs. |
 | Local operator Mac/simulators | Existing hardware, $0 marginal | Full local fit | Not unattended/reliable for nightly; ties up operator computer. |
-| BrowserStack App Automate | OSS program free if approved; otherwise ~$175–$199/mo per parallel (annual) | Supports Maestro on real devices | Best compatibility/rate option if OSS approved; REST API and CI integration avoid dashboard work. Needs reachable backend/tunnel or standalone E2E build. |
+| BrowserStack App Automate | **Open-source plan already confirmed for Podverse**; otherwise ~$175–$199/mo per parallel (annual) | Supports Maestro on real devices | Use the existing OSS plan; REST API and CI integration avoid dashboard work. Confirm plan limits and set API-key secrets. Needs reachable backend/tunnel or standalone E2E build. |
 | AWS Device Farm | $0.17/device-minute or ~$250/mo per slot | No first-class Maestro; custom environment | Good pay-as-you-go for low volume but more integration work; iOS Maestro is simulator-oriented. |
 | Maestro Cloud | ~$250/device/mo | Native Maestro | Convenient but expensive at this budget; one parallel is already $250/mo. |
 | Sauce Labs | ~$149–$199/mo per parallel | Device cloud; check Maestro support | Enterprise-oriented; not cheaper than BrowserStack at list price. |
@@ -115,12 +115,13 @@ Recommendation:
 
 1. Start with the free path: GitHub-hosted Linux smoke/nightly for web/API, existing mobile local
    or self-hosted runner, Hermes on the existing operator computer.
-2. Apply to BrowserStack's open-source program for Podverse (one-time operator form). If
-   approved, use BrowserStack App Automate for mobile smoke/nightly on real devices via API keys.
-   This is the best rate-and-compatibility option for our Maestro flows.
-3. If the OSS program is declined, run a small paid BrowserStack spike only if the nightly mobile
-   suite is blocking work; otherwise keep local/self-hosted Maestro and revisit. Do not buy
-   multiple parallels or Maestro Cloud on this budget.
+2. BrowserStack's open-source plan is **already confirmed for Podverse**. Do not apply again
+   or buy a paid plan. Obtain/store the API credentials and verify the current plan limits, then
+   use BrowserStack App Automate for mobile smoke/nightly on real devices via API keys. This is
+   the best rate-and-compatibility option for our Maestro flows.
+3. If the existing OSS plan's credentials or limits block the spike, keep local/self-hosted
+   Maestro and pause; do not buy a plan or multiple parallels or Maestro Cloud on this budget.
+   Revisit only if measured nightly mobile cost justifies it.
 4. Keep a provider adapter boundary. If BrowserStack is adopted, cloud runs the same Maestro
    YAML flows; local Maestro remains the debugging path.
 
@@ -130,8 +131,8 @@ The current mobile suite expects a dev client, Metro on localhost, seeded local 
 server, and `EXPO_PUBLIC_MOBILE_E2E=1`. A cloud device cannot reach those directly. Plan 05
 validates the cheapest viable shape first — preferably BrowserStack Local tunnel to a CI-hosted
 API/Metro/test-assets stack with a built dev-client binary, or a standalone E2E build pointed at
-a reachable test environment. Do not rewrite the mobile suite or buy a plan before that spike
-proves one smoke flow reliably.
+a reachable test environment. Do not rewrite the mobile suite or purchase additional capacity
+before that spike proves one smoke flow reliably using the existing OSS plan.
 
 ## Plan set
 
@@ -141,7 +142,7 @@ proves one smoke flow reliably.
 | [02-shared-test-report-contract.md](02-shared-test-report-contract.md) | org-shared | Shared machine-readable report schema + summary/fingerprint tooling | 01 |
 | [03-podverse-smoke-deploy-gate.md](03-podverse-smoke-deploy-gate.md) | podverse | Fast smoke suite wired into `/test` and publish/promotion gates | 01, 02 |
 | [04-podverse-nightly-full-e2e.md](04-podverse-nightly-full-e2e.md) | podverse | Scheduled 4am Central full E2E workflow with reports and artifacts | 01, 02 |
-| [05-mobile-device-cloud.md](05-mobile-device-cloud.md) | org-shared + podverse | BrowserStack OSS evaluation, tunnel/build spike, provider adapter | 01, 04 |
+| [05-mobile-device-cloud.md](05-mobile-device-cloud.md) | org-shared + podverse | Use confirmed BrowserStack OSS plan: credentials/limits, tunnel/build spike, provider adapter | 01, 04 |
 | [06-test-triage-hermes-job.md](06-test-triage-hermes-job.md) | podverse-bots + org-shared + podverse | Hermes failure-triage job, GitHub App, scripts, issue proposals | 02, 04 |
 | [07-org-shared-rollout.md](07-org-shared-rollout.md) | org-shared | Portable rollout docs/templates and MetaBoost checklist | 01–06 |
 
@@ -150,17 +151,19 @@ proves one smoke flow reliably.
 1. **Mobile smoke blocking deploys:** confirm whether deploy-blocking smoke includes a mobile
    smoke flow immediately, or starts with web/API/unit and adds mobile after the device-cloud
    spike.
-2. **BrowserStack OSS:** operator must submit the open-source application (one-time web form);
-   everything after that can be API-key driven.
-3. **Bot identity/room names:** confirm `podverse-ci-triage` / **CI - Triage** (or choose another
+2. **Bot identity/room names:** confirm `podverse-ci-triage` / **CI - Triage** (or choose another
    room title) and whether to reuse the existing Podverse space.
-4. **Nightly branch:** `develop` is assumed; add `staging`/`main` only if needed.
-5. **Retention:** assume 30-day artifacts; choose shorter if report size becomes a cost concern.
+3. **Nightly branch:** `develop` is assumed; add `staging`/`main` only if needed.
+4. **Retention:** assume 30-day artifacts; choose shorter if report size becomes a cost concern.
+
+Resolved: BrowserStack's open-source plan is already confirmed for Podverse; plan 05 proceeds
+with its API credentials/limits and does not re-apply or buy a plan.
 
 ## Cost guardrails
 
 - Keep smoke to a single Linux job where possible; reuse the existing build instead of
   reinstalling everything in a second job.
-- Nightly web/API uses free public-repo runners. Mobile cloud is the only likely recurring paid
-  item; cap it at one BrowserStack parallel until the OSS answer and a baseline cost are known.
+- Nightly web/API uses free public-repo runners. Mobile cloud is covered by the confirmed
+  BrowserStack OSS plan; verify its limits and do not buy paid capacity unless a measured need
+  justifies it.
 - Reports are artifacts with bounded retention, not committed files or paid storage.
