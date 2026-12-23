@@ -19,7 +19,7 @@ change under measurement is a change. Leave real function, file, and error names
 ## Checkout
 
 There is no repo word. Use the sibling worktree that owns the plan. Never write plan files
-in the primary checkout; a plan-only branch uses `llm/<slug>` and opens a draft PR.
+in the primary checkout; a plan-only branch uses `llm/<slug>` and opens a PR.
 
 ## metaboost
 
@@ -89,16 +89,16 @@ first-turn cost.
 1. Decide the size.
    - **Small**: the whole request fits one or two plans you can write from what is already in
      context. Write the set in the plan's sibling worktree (never the primary checkout), open
-     a draft PR, then give the run command.
+     a PR, then give the run command.
    - **Large**: anything else, including any request with several surfaces or several unrelated
-     asks. Write only `00-REQUEST.md` in the plan worktree, open a draft PR, and give the plan
+     asks. Write only `00-REQUEST.md` in the plan worktree, open a PR, and give the plan
      command for that worktree. The planning run does the research, so this chat keeps no more
      context than the questions needed.
 1. Reply with the commands for the operator to run next, in the two-block worktree format of
    **git-worktree-sibling** § Plan sets in a worktree. Every set gets a sibling worktree off
    `develop` before any plan file is written, so planners research the code the implementers
    will edit and the primary checkout stays clean. A plan-only worktree uses `llm/<slug>` and
-   opens a draft PR. Block 1 (**Root** tab of this window) creates the worktree, allows its
+   opens a PR. Block 1 (**Root** tab of this window) creates the worktree, allows its
    `.envrc`, and opens it in a new window. Block 2 (**Root** tab of the worktree's window)
    sets up the env and deps and runs the set. Never create or move plan files from the primary
    checkout. When the request holds asks that could ship separately and share no files,

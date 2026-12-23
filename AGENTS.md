@@ -10,15 +10,16 @@ switch/checkout branches, clean, or push from it. Any write starts in a sibling 
 checkout is dirty or holds the branch, leave it and ask; do not stash or clean it.
 Any write, including a planning-only file under `.llm/plans/active/`, starts in a sibling
 worktree from `origin/<trunk>` on a `<type>/<slug>` branch. A plan-only change uses
-`llm/<slug>`, commits the plan there, and opens a draft PR; never leave plan files untracked
-or modified in the primary checkout. Do not create a plan when one shot suffices.
+`llm/<slug>`, commits the plan there, and opens a PR; never leave plan files untracked or
+modified in the primary checkout. Do not create a plan when one shot suffices.
 
 When work is complete and its checks pass, commit in the worktree, push the named branch, and
-open the PR (URL back to the operator); name the branch in the push. Open a PR as a draft
-whenever it is not yet safe to merge: incomplete work, a stack on an unmerged PR, unreviewed
-changes, or checks/live verification still owed. Mark a draft ready only when it is safe to
-merge, so the operator does not merge prematurely. Ask only for ambiguity, a failing check
-needing a decision, or an operator-only step. Unless the operator says to work
+open the PR (URL back to the operator); name the branch in the push. Open a PR as a draft only
+when it is not safe to merge as is (for example, incomplete work, a stack on an unmerged PR,
+or checks/live verification still owed), or when it includes plan changes whose plan has not
+been merged yet. The agent marks its own PR ready as soon as it is safe to merge; do not leave
+that to the operator and do not leave a safe PR in draft. Ask only for ambiguity, a failing
+check needing a decision, or an operator-only step. Unless the operator says to work
 in the current checkout, never edit or commit there.
 
 Never merge, publish, or push a protected branch unless the message or active command skill

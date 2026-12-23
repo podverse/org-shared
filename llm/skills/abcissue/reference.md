@@ -10,7 +10,7 @@ and repository name are the identifier. If the path does not name one checkout, 
 Read the issue. Do not post it, close it, or create a second issue.
 
 Plan it with **abcplan**'s metaboost section. Planning also uses a sibling worktree on a
-`llm/<slug>` branch and a draft PR; never write plans in the primary checkout.
+`llm/<slug>` branch and a PR; never write plans in the primary checkout.
 Implementation uses a sibling worktree. A worktree uses `metaboost_<branch_slug>`,
 `make local_env_setup`, and `npm run deps:init`. Podverse's worktree path and
 `make local_env_worktree_setup` stay in the podverse section.
@@ -35,7 +35,7 @@ file path, read the file. For another tracker, fetch the page. Read the comments
 the reply is for.
 
 Write the planning set in a sibling worktree on a `llm/<slug>` branch from
-`origin/develop`, commit it there, and open a draft PR. Planning-only work makes no product
+`origin/develop`, commit it there, and open a PR. Planning-only work makes no product
 edits. Do not use the primary checkout and do not add the plan to a worktree that belongs to
 another issue or to an implementation branch.
 
@@ -56,12 +56,12 @@ plans after the answers, or in the same turn when nothing is open.
 Same split as **abcplan**.
 
 - **Small** — one or two plans you can write from the issue and a short look at the code. Write
-  the set in the plan worktree and open a draft PR. The operator implements it later in a
+  the set in the plan worktree and open a PR. The operator implements it later in a
   chat, in a sibling worktree per **git-worktree-sibling**. Do not give
   `./scripts/abcplan/run.sh`.
 - **Large** — several surfaces, several unrelated asks, or a research pass. Write only
   `00-REQUEST.md` in the plan worktree and give the plan command for that worktree. Open a
-  draft PR for the plan branch. Implementation runs in a sibling worktree per
+  PR for the plan branch. Implementation runs in a sibling worktree per
   **git-worktree-sibling**.
 
 Issues that could ship separately get separate slugs. Give the plan command for each slug. Do
@@ -72,7 +72,7 @@ not open a worktree per slug unless the operator asked for worktrees.
 Plan folder: `.llm/plans/active/<number>-<short-slug>/`.
 
 Plan-only work always uses a sibling worktree on an `llm/<slug>` branch per
-**branch-naming**, followed by a draft PR. The issue number stays in the plan folder. The
+**branch-naming**, followed by a PR. The issue number stays in the plan folder. The
 branch slug leaves it out.
 
 ## Small set
@@ -103,7 +103,7 @@ block; do not post it; do not recommend posting or closing until the change is m
 `develop`; then recommend the comment and the close; a few sentences for the people in the
 thread, with no file names or plan names.
 
-Create the plan worktree as in § Worktree, commit `00-REQUEST.md` there, and open a draft PR.
+Create the plan worktree as in § Worktree, commit `00-REQUEST.md` there, and open a PR.
 Give this command for that worktree's window:
 
 ```bash
@@ -134,7 +134,7 @@ A decline, with no plan set, is the reply in the chat only.
 
 Planning always uses a sibling worktree on an `llm/<slug>` branch from `origin/develop`.
 Never create or edit plan files in the primary checkout. Commit the plan set there and open
-a draft PR; a plan-only PR stays draft until the operator asks for implementation.
+a PR; keep it draft only under the draft PR rule in the root `AGENTS.md`.
 
 ```bash
 git fetch origin develop
@@ -160,7 +160,7 @@ describes.
 - **abcplan** — large issues, and the plan headings a small set still uses. Its worktree step
   applies to implementation as well as planning runs.
 - **git-worktree-sibling** — sibling worktrees for plans and implementation; plan-only work
-  opens a draft PR
+  opens a PR
 - **github** — issue shape. The operator posts the reply and closes the issue after the change
   is on `develop`
 - **github** — issue shape. The operator posts the reply and closes the issue after the change
