@@ -10,12 +10,14 @@ ask and stop. Do not infer the owner from the workspace, the chat, or which repo
 
 Sweep the linked worktrees of that owner's repositories that are already on disk. Delete
 one when its changes are already on the trunk. Then delete local branches that have no
-worktree and are no longer needed. Then list what you kept, and list remote branches the
-operator can remove by hand.
+worktree and are no longer needed. Then delete remote branches that are safe to delete,
+after the protected-branch check below. Finally list what you kept.
 
-Do not ask before deleting a worktree or a local branch that meets every safe check
-below. The command is that approval. When a check fails, or you cannot tell, leave it
-and list it. Never delete a remote branch.
+Do not ask before deleting a worktree, local branch, or remote branch that meets every safe
+check below. The command is that approval. When a check fails, or you cannot tell, leave it
+and list it. Never delete a branch GitHub protects or a keeper. Never delete a remote branch
+when the repository has no protected branches or its protected branches do not align with
+the documentation.
 
 ## Where to look
 
@@ -89,7 +91,7 @@ branch. Report a branch the sweep also leaves.
 ```
 
 Do not pass `--force`. Do not run `git worktree remove` or `git worktree prune`. Do not
-delete a remote branch. Do not push.
+delete a remote branch or push here; that is the Remote branches section.
 
 When the script refuses a path, leave that worktree. Do not retry with `--force`. Put it
 in the kept list with the script's reason.
@@ -151,36 +153,68 @@ When `git branch -d` refuses and the trunk check above passed, the commits are a
 on the trunk and the primary checkout is not. Delete that ref with `git branch -D` for
 that branch only. Do not use `-D` when the trunk check did not pass. Do not use `-D` on
 a keeper. Do not switch the primary's branch. Do not pass `--force` to the remove
-script. Do not delete a remote branch, and do not push.
+script. Local branch deletion does not push.
 
 When `-d` or that `-D` refuses, leave the branch.
 
 ## Remote branches
-
-Do not delete a remote branch. Do not run `git push --delete`, `git branch -dr`, or
-`git fetch --prune`.
 
 After the local sweep, classify remote heads on each remote whose owner is the owner
 argument. Confirm the head still exists with one `git ls-remote --heads <remote>` per
 remote. Skip a remote-tracking ref the remote no longer has. Skip a keeper, and do not
 mention those names in the reply.
 
-A remote head can be removed when every point below is true:
+Before deleting any remote branch in a repository, run the protected-branch check. Read
+GitHub's protected branch names with:
 
-- `git fetch` and `gh` succeeded.
+```bash
+gh api "repos/<owner>/<repo>/branches?per_page=100" --paginate --jq '.[] | select(.protected) | .name'
+```
+
+- Read the **Protected repos** table in `docs/BRANCH-PROTECTION.md` from the org-shared
+  checkout. The repository's row lists the required protected branches. A repository
+  absent from that table, including one in **Private repos on GitHub Free**, fails the
+  check.
+- The GitHub protected branch names must be non-empty and exactly equal the documented
+  list: no missing branch and no extra branch.
+
+When `gh` fails, there are no protected branches, or the sets differ, delete no remote
+branch in that repository. Keep them all and list them under Do not delete with the
+reason. Do not loosen the check.
+
+A remote head is safe to delete only when every point below is true:
+
+- `git fetch` and `gh` succeeded for the repository.
+- The protected-branch check passed for the repository.
 - No pull request for that head is `OPEN`.
 - The remote tip is already on the trunk, by the same ancestor or merged-pull-request
   check as a local branch.
-- No worktree is on that branch, and this sweep did not keep a local branch of the
-  same name.
+- No worktree is on that branch, and this sweep did not keep a local branch of the same
+  name.
 
-Anything else cannot be removed. That includes an open pull request, commits that are
-not on the trunk, a closed pull request that did not merge, a remote tip that moved
-past the merged SHA, a local branch this sweep kept, and a lookup you could not finish.
+Anything else stays. That includes an open pull request, commits that are not on the
+trunk, a closed pull request that did not merge, a remote tip that moved past the merged
+SHA, a local branch this sweep kept, a missing or mismatched protected-branch set, and a
+lookup you could not finish.
+
+Delete safe remote branches from the primary checkout with the remove script:
+
+```bash
+../org-shared/llm/scripts/remove-remote-branch.sh --repo owner/repo --remote origin feature/example
+```
+
+From the org-shared primary the script is `llm/scripts/remove-remote-branch.sh`. Pass
+`--repo <owner>/<repo>` for that remote and all safe branches on one command. The script
+repeats the protected-branch check, refuses a keeper, protected, checked-out, or locally
+retained branch, requires the fetched remote tip to still match, then deletes the rest.
+Do not run `git push --delete` directly. Do not pass `--force`, do not delete a remote
+branch that did not pass the safe checks, and do not push anything else. When the script
+refuses a branch or repository, leave it and list it with the script's reason.
 
 ## Reply
 
-Delete the safe worktrees, then the safe local branches. Then list the results.
+Delete the safe worktrees, then the safe local branches, then the safe remote branches
+that pass the protected-branch check. Then list the results.
 
 Name each worktree you removed. When its branch was removed with it, say so. Worktrees
 you kept go in two groups:
@@ -195,17 +229,12 @@ Local branches that have no worktree go in two groups. Leave keepers out.
    a branch the worktree script left and this sweep removed.
 2. **Do not delete.** Repository, branch, and why.
 
-Remote branches, in two groups. Leave keepers out. Do not delete any of them.
+Remote branches, in two groups. Leave keepers out.
 
-1. **Can remove.** Repository, remote, and branch. Then one fenced `bash` block of the
-   commands, from that repository's primary, for the operator to run:
-
-```bash
-git push origin --delete feature/example
-```
-
-2. **Cannot remove.** Repository, remote, branch, and why. An open pull request gets
-   its URL.
+1. **Delete.** Repository, remote, and branch. These are the ones this command removed.
+2. **Do not delete.** Repository, remote, branch, and why. An open pull request gets its
+   URL. When a repository fails the protected-branch check, say why and list its remote
+   branches here.
 
 When a worktree was removed and its branch is still present after the branch sweep, say
 that on the worktree line. When no checkout on disk matches that owner, say so. When a

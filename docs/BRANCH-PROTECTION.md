@@ -75,3 +75,20 @@ gh api repos/<owner>/<repo>/rules/branches/<branch>
 
 The response lists the active rules that apply to the branch. A protected branch has at
 least `deletion`, `non_fast_forward`, and `pull_request`.
+
+To list the repository's protected branches:
+
+```bash
+gh api "repos/<owner>/<repo>/branches?per_page=100" --paginate --jq '.[] | select(.protected) | .name'
+```
+
+## Remote branch deletion
+
+`abcworktreesclean` may delete a remote branch only when the repository appears in the
+**Protected repos** table above and GitHub's protected branch set is non-empty and exactly
+matches that row: no missing branch and no extra branch. A repository absent from that
+table, including one in **Private repos on GitHub Free**, has no qualifying protected set
+and blocks every remote branch deletion in that repository.
+`llm/scripts/remove-remote-branch.sh` enforces this check. It skips the local pre-push hook
+because that hook refuses any push from a protected primary checkout; the GitHub ruleset
+and the script's own protected-branch check still apply.
