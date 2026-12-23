@@ -170,16 +170,19 @@ before that spike proves one smoke flow reliably using the existing OSS plan.
   optional; fixture-only artifacts remain public-safe and expire (PR run artifact retention
   14 days).
 
-### 7. OpenBao secret brokerage (optional phase 2)
+### 7. OpenBao secret brokerage (separate plan sets)
 
-- OpenBao is useful as a **secret broker**, not as the test runner: GitHub Actions authenticates
-  with OIDC, gets a short-lived token scoped to the repo/ref/workflow, reads only the secrets
-  needed for the on-demand or nightly run, and lets leases expire. This centralizes rotation and
-  avoids long-lived provider credentials in repo/org secrets.
-- Plan 05/08 must not block on OpenBao. Use GitHub environment secrets (`pr-e2e`,
-  `nightly-e2e`) for the MVP, then add OpenBao as an optional provider behind a small loader
-  seam if the operator confirms an available server/policy/audit setup. Never log secret values
-  or put them in artifacts; local operators use a short-lived `bao` login.
+OpenBao platform setup and BrowserStack/CI secret integration are split into their own plan
+sets and draft PRs so they can proceed in parallel with this plan set:
+
+- `.llm/plans/active/openbao-platform/` — deploy/configure the OpenBao server, TLS, storage,
+  audit, operator access, and GitHub Actions OIDC roles/policies.
+- `.llm/plans/active/openbao-browserstack/` — optional loader/integration for BrowserStack API
+  keys (and other CI secrets) with GitHub environment secret fallback.
+
+Keep plans 05/08 working with GitHub environment secrets alone (`pr-e2e`, `nightly-e2e`).
+Never log secret values or put them in artifacts; local operators use a short-lived `bao`
+login.
 
 ## Plan set
 
@@ -191,9 +194,12 @@ before that spike proves one smoke flow reliably using the existing OSS plan.
 | [04-podverse-nightly-full-e2e.md](04-podverse-nightly-full-e2e.md) | podverse | Scheduled 4am Central full E2E workflow with change gating, reports and artifacts | 01, 02 |
 | [05-mobile-device-cloud.md](05-mobile-device-cloud.md) | org-shared + podverse | Provider-neutral device/browser cloud adapter using the confirmed BrowserStack OSS plan; change-gated runs, tunnel/build spike | 01, 04 |
 | [06-test-triage-hermes-job.md](06-test-triage-hermes-job.md) | podverse-bots + org-shared + podverse | Hermes failure-triage job, GitHub App, scripts, issue proposals | 02, 04 |
-| [07-org-shared-rollout.md](07-org-shared-rollout.md) | org-shared | Portable rollout docs/templates and MetaBoost checklist | 01–09 |
+| [07-org-shared-rollout.md](07-org-shared-rollout.md) | org-shared | Portable rollout docs/templates and MetaBoost checklist | 01–06, 08 |
 | [08-pr-on-demand-browser-e2e.md](08-pr-on-demand-browser-e2e.md) | org-shared + podverse | Trusted comment-triggered PR browser/device E2E, selector manifest, ephemeral env, demo report | 01, 02, 03, 05 |
-| [09-openbao-ci-secrets.md](09-openbao-ci-secrets.md) | org-shared + podverse | Optional OpenBao OIDC short-lived secret loader for CI/preview runs | 05, 08 |
+
+OpenBao platform setup and BrowserStack secret integration are split into separate plan sets
+(`.llm/plans/active/openbao-platform/` and `.llm/plans/active/openbao-browserstack/`) so they
+can proceed in parallel.
 
 ## Open decisions for the operator
 
@@ -214,8 +220,9 @@ Resolved:
   or public preview ingress).
 - BrowserStack is the first provider adapter, not a policy dependency; web fast-path stays
   local Playwright unless a cloud browser selector is requested.
-- OpenBao is an optional phase-2 secret broker, not required for plans 05/08; GitHub environment
-  secrets are the MVP fallback.
+- OpenBao is an optional secret broker, not required for plans 05/08; GitHub environment
+  secrets are the MVP fallback. Its platform setup and BrowserStack integration are planned in
+  separate active plan sets so they can proceed in parallel.
 
 ## Cost guardrails
 

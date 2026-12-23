@@ -1,6 +1,6 @@
 # 07 — Org rollout and reusable adoption guide
 
-**Repo:** org-shared · **Covers:** R2, R11 · **Depends on:** 01–06
+**Repo:** org-shared · **Covers:** R2, R11 · **Depends on:** 01–06, 08
 
 ## Goal
 
@@ -50,10 +50,11 @@ Document the order a monorepo follows:
    ingress); keep one sticky PR comment with status, run/report links, and sanitized demo
    screenshots/videos; optional authenticated short-lived demo publisher. On-demand PR
    failures stay on the PR, not public triage issues by default.
-8. **Optional OpenBao secret brokerage** — use the shared OIDC secret loader only after the
-   operator confirms an OpenBao server/role/policy/audit setup; keep GitHub environment secrets
-   (`pr-e2e`, `nightly-e2e`) as the fallback and never log secret values. Do not make local
-   development or PR E2E depend on OpenBao being present.
+8. **Optional OpenBao secret brokerage** — use the separate `openbao-platform` and
+   `openbao-browserstack` plans only after the operator confirms an OpenBao server/role/policy/
+   audit setup; keep GitHub environment secrets (`pr-e2e`, `nightly-e2e`) as the fallback and
+   never log secret values. Do not make local development or PR E2E depend on OpenBao being
+   present.
 9. **Triage job** — only after reports are stable, create the app-specific Hermes profile/room
    and GitHub App with least privilege, add bot scripts/site/state outside repo, and enable
    dedupe/issue filing.
@@ -110,7 +111,6 @@ new shared skill text, using each consumer's normal PR process. Do not push prot
 ## Done when
 
 - `docs/testing/ADOPTION.md` and updated `/test` guidance are on org-shared `main`.
-- Podverse is named as the reference implementation with links to plans 01–06, 08, and 09
-  results.
+- Podverse is named as the reference implementation with links to plans 01–06 and 08 results.
 - MetaBoost has a clear no-guess checklist for future adoption, including the provider-neutral
-  adapter, on-demand PR loop, and optional OpenBao path.
+  adapter, on-demand PR loop, and optional OpenBao path (separate active plan sets).

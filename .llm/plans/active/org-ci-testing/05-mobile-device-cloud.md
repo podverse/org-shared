@@ -45,8 +45,8 @@ Write `docs/testing/DEVICE-CLOUD.md` with the comparison and the active-plan ins
   application or start a trial. Plan 05's remaining setup is:
   1. Operator obtains/stores `BROWSERSTACK_USERNAME` and `BROWSERSTACK_ACCESS_KEY` in GitHub
      environment secrets (`nightly-e2e`, `pr-e2e`) and in the operator's local Hermes
-     environment for the spike. Plan 09 can later move them behind OpenBao OIDC. Never commit
-     keys or paste them into chat/PRs.
+     environment for the spike. The separate OpenBao BrowserStack plan can later move them
+     behind OpenBao OIDC. Never commit keys or paste them into chat/PRs.
   2. Confirm the current OSS plan's limits/entitlement (parallel sessions, allowed device
      minutes or unlimited usage, attribution/logo requirements, whether org-shared/Podverse is
      the registered project). Record the verified limits in the doc without guessing; use

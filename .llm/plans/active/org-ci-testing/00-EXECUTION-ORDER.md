@@ -21,18 +21,23 @@ Run sequentially because both edit Podverse CI/testing files:
 6. `06-test-triage-hermes-job.md` (podverse-bots + org-shared edits; after 02, 04; coordinate
    with 05 if both touch org-shared docs)
 
-## Wave 4 — on-demand PR E2E and optional OpenBao secrets
-
-Distinct implementation work; use separate branches/worktrees:
+## Wave 4 — on-demand PR E2E
 
 7. `08-pr-on-demand-browser-e2e.md` (org-shared + podverse; after 02, 03, 05; coordinate with
    05 on the provider adapter and with 04 on report/demo conventions)
-8. `09-openbao-ci-secrets.md` (org-shared + podverse; after 05, 08; optional provider behind a
-   GitHub-secret fallback)
 
 ## Wave 5 — rollout docs
 
-9. `07-org-shared-rollout.md` (org-shared; after 01–06, 08, 09)
+8. `07-org-shared-rollout.md` (org-shared; after 01–06, 08)
+
+## Related plan sets (separate branches/PRs)
+
+OpenBao and BrowserStack secret work is split so it can proceed in parallel with this set:
+
+- `.llm/plans/active/openbao-platform/` — OpenBao server, TLS, storage, audit, operator access,
+  and GitHub OIDC auth/policies.
+- `.llm/plans/active/openbao-browserstack/` — optional BrowserStack API key loader/integration
+  through OpenBao with GitHub environment secret fallback.
 
 ## Operator-only checkpoints
 
@@ -45,9 +50,6 @@ Distinct implementation work; use separate branches/worktrees:
   given test secrets.
 - Optionally configure an authenticated short-lived demo/report publisher for PR E2E; otherwise
   PR comments link to Actions artifacts and job summaries.
-- If adopting plan 09, configure the OpenBao OIDC role/policy for GitHub Actions and the
-  scoped secret paths outside the repo, with audit logging; GitHub environment secrets remain
-  the fallback.
 - Create/install the CI triage GitHub App, place its private key on the Hermes computer, and
   create the Element room/profile after plan 06 is ready.
 - Update branch protection/rulesets only for required check names already produced by a green
