@@ -1,7 +1,10 @@
 ---
 name: plan-completion
-description: When you finish a plan file in active/, automatically move it to completed/. If it's the
-  last plan in its set, move the whole set. Use when completing any plan under .llm/plans/active/.
+description: >-
+  When you finish a plan file in active/, automatically move it to completed/. If it's the last
+  plan in its set, move the whole set. For a PR that includes plan files with completed work,
+  push them as completed and then delete them from the final tree. Use when completing any plan
+  under .llm/plans/active/.
 ---
 
 # Plan Completion and Archiving
@@ -57,6 +60,18 @@ Always keep the same relative path under `completed/` as under `active/`:
 - `active/feature-name/01-part.md` → `completed/feature-name/01-part.md`
 - `active/feature-name/subdir/02-part.md` → `completed/feature-name/subdir/02-part.md`
 
+## Plan Files in a PR
+
+A plan-only PR with no implementation work yet keeps its plan files. When a PR includes plan
+files together with the completed work, the final ready-to-merge PR must not add or change
+those plan files. As the final step, after the work is done and before marking the PR ready:
+
+1. Move the plan files from `active/` to `completed/` as usual, then commit and push that
+   completed state. This puts the completed plan in the branch history.
+2. In a separate commit, delete the plan files from the working tree, and commit and push.
+   They remain in history, but the final PR tree does not include plan files.
+3. Then mark the PR ready (see the draft PR rule in the root `AGENTS.md`).
+
 ## Optional: Update References
 
 If a master plan or index (e.g. `00-master-plan.md`, `00-SUMMARY.md`, or `.llm/LLM.md`) references the moved
@@ -69,5 +84,6 @@ appropriate.
 | ------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
 | Finished one plan in a set      | Move only that plan file to `completed/`                                                                                    |
 | Finished the last plan in a set | Move the whole set (directory) to `completed/`                                                                              |
+| PR includes plan files + work   | Push plans as `completed/`, then delete them from the tree in a second commit before marking the PR ready                   |
 | Last plan in set (COPY-PASTA)   | End response with **all** cumulative operator verification commands for the whole set (see **response-ending-make-verify**) |
 | Don't ask                       | Archive automatically after the plan is done                                                                                |
