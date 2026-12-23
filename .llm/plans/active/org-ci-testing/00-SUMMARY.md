@@ -52,11 +52,22 @@ the process portable from the start.
 | --- | --- | --- | --- | --- |
 | Static | Existing migration/DB contracts, lint, type-check, OpenAPI, builds | `/test` and publish workflows | Today's time | Yes, already |
 | Smoke | Fast deterministic subset: root unit tests, API integration smoke or full API smoke, web and management-web smoke specs, plus mobile smoke flows on the available runner | `/test`, every staging publish, production promotion | ≤ 10 min on Linux; mobile smoke target ≤ 15 min if separate | **Yes** |
-| Full | All unit, API integration, Playwright (all configs), mobile Maestro on iOS and Android | Nightly at 04:00 `America/Chicago` on `develop`; manual dispatch for any ref | Hours, unattended | No |
+| Full | All unit, API integration, Playwright (all configs), mobile Maestro on iOS and Android | Nightly at 04:00 `America/Chicago` on `develop` when relevant changes exist since the last tested commit; manual dispatch for any ref | Hours, unattended | No |
 | Triage | Failure normalization, dedupe, issue creation, proposed fixes, quarantine proposals | After smoke/nightly failures | N/A | No; can gate a proposed quarantine/fix PR through normal review |
 
 - Smoke is curated explicitly (tagged tests/flows or a manifest), not "whatever finishes fast
   today". Keep the list small and stable; move flaky tests out to the full suite with an issue.
+- Nightly is **change-gated**: scheduled full runs check for relevant changes since the last
+  commit that actually ran tests (success or failure; ignore cancelled, out-of-window, and
+  change-gate-skipped runs). If `HEAD` matches that commit, skip as `no-changes`. If every
+  changed path is
+  documentation/non-code (for example `docs/**`, `**/*.md`, `.llm/**`, `.agents/**`,
+  `.cursor/**`, `release-notes/**`, `LICENSE`), skip as `docs-only`. Any code, config,
+  workflow, script, lockfile, or unknown path runs; fail closed when uncertain. Manual dispatch
+  always runs as the explicit override. Where cheap and safe, use suite-specific path gates
+  too: for example, skip BrowserStack/mobile jobs when no mobile-relevant paths changed since
+  the last mobile run. A skipped run writes only a short summary with its reason and last
+  tested SHA; it uploads no test summary artifact and does not mark prior failures recovered.
 - Nightly runs on `develop` (current branch state) and can be dispatched on any branch/tag.
   `America/Chicago` observes DST: schedule at 09:00 and 10:00 UTC and let a guard step continue
   only when `TZ=America/Chicago date +%H` is `04`, so it is 4am Central year-round.
@@ -141,8 +152,8 @@ before that spike proves one smoke flow reliably using the existing OSS plan.
 | [01-define-test-tiers.md](01-define-test-tiers.md) | org-shared | Test-tier policy, deploy-gate contract, labels, quarantine/reporting rules | none |
 | [02-shared-test-report-contract.md](02-shared-test-report-contract.md) | org-shared | Shared machine-readable report schema + summary/fingerprint tooling | 01 |
 | [03-podverse-smoke-deploy-gate.md](03-podverse-smoke-deploy-gate.md) | podverse | Fast smoke suite wired into `/test` and publish/promotion gates | 01, 02 |
-| [04-podverse-nightly-full-e2e.md](04-podverse-nightly-full-e2e.md) | podverse | Scheduled 4am Central full E2E workflow with reports and artifacts | 01, 02 |
-| [05-mobile-device-cloud.md](05-mobile-device-cloud.md) | org-shared + podverse | Use confirmed BrowserStack OSS plan: credentials/limits, tunnel/build spike, provider adapter | 01, 04 |
+| [04-podverse-nightly-full-e2e.md](04-podverse-nightly-full-e2e.md) | podverse | Scheduled 4am Central full E2E workflow with change gating, reports and artifacts | 01, 02 |
+| [05-mobile-device-cloud.md](05-mobile-device-cloud.md) | org-shared + podverse | Use confirmed BrowserStack OSS plan with change-gated mobile runs: credentials/limits, tunnel/build spike, provider adapter | 01, 04 |
 | [06-test-triage-hermes-job.md](06-test-triage-hermes-job.md) | podverse-bots + org-shared + podverse | Hermes failure-triage job, GitHub App, scripts, issue proposals | 02, 04 |
 | [07-org-shared-rollout.md](07-org-shared-rollout.md) | org-shared | Portable rollout docs/templates and MetaBoost checklist | 01–06 |
 
@@ -165,5 +176,6 @@ with its API credentials/limits and does not re-apply or buy a plan.
   reinstalling everything in a second job.
 - Nightly web/API uses free public-repo runners. Mobile cloud is covered by the confirmed
   BrowserStack OSS plan; verify its limits and do not buy paid capacity unless a measured need
-  justifies it.
+  justifies it. Change-gated skipped runs and docs-only/web-only nights must not consume runner
+  or BrowserStack device minutes.
 - Reports are artifacts with bounded retention, not committed files or paid storage.

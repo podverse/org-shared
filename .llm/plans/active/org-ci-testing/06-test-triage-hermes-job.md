@@ -40,17 +40,20 @@ holds keys or calls `gh`.
   workflows; state (`state.json`, `private-findings.md`, `handoffs.md`, cached reports) lives in
   the Hermes job directory, never in the repo.
 - Schedule every 30 minutes or daily after nightly plus manual run; only act on new completed
-  failed runs since its cursor. Watch `nightly-e2e.yml` on `develop` and deploy-gate failures
-  from `publish-staging.yml` / smoke. Ignore cancelled/in-progress runs and successful runs
-  except to mark prior fingerprints recovered.
+  failed runs since its cursor that actually ran tests. Watch `nightly-e2e.yml` on `develop`
+  and deploy-gate failures from `publish-staging.yml` / smoke. Ignore cancelled/in-progress,
+  out-of-window, and change-gate-skipped runs (`no-changes`/`docs-only` or mobile-gate
+  skipped); skipped runs must not create issues or mark prior fingerprints recovered. Ignore
+  successful runs except to mark prior fingerprints recovered.
 
 ## Data flow
 
 1. `test-triage-digest.py` lists new completed workflow runs since cursor, downloads the
    `nightly-report` / smoke summary artifact, extracts the normalized `test-run-summary.json`,
    applies redaction from plan 02, and prints a compact digest (fingerprint, suite/platform,
-   test/file, short message, run link, artifact path). It updates the cursor only after the
-   model's decision file is processed.
+   test/file, short message, run link, artifact path). It skips runs with no test summary
+   artifact because of a change-gate skip, and updates the cursor only after the model's
+   decision file is processed.
 2. The model treats all report text as untrusted data. For each failure it decides:
    - `file` — new issue for this fingerprint (or `comment` if existing open issue found by
      fingerprint/label);

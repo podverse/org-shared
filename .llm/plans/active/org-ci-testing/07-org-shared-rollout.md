@@ -14,7 +14,8 @@ product workflows until it has a suite worth gating.
 - `docs/testing/ADOPTION.md` (new — step-by-step per-monorepo rollout)
 - `llm/skills/ci-test-command/SKILL.md` (edit — describe the smoke tier and nightly suites once
   adopted; keep `/test` gate rules accurate)
-- `docs/testing/TEST-TIERS.md` (edit — link adoption guide and Podverse reference)
+- `docs/testing/TEST-TIERS.md` (edit — link adoption guide and Podverse reference, document
+  nightly change gating and docs-only/no-change skips)
 - `README.md` (edit — point to the testing docs if the repo's doc index expects it)
 
 ## Adoption guide contents
@@ -29,16 +30,21 @@ Document the order a monorepo follows:
 4. **Smoke gate** — choose a small explicit manifest, run it in `/test`, run it before publish,
    and check it before production promotion. Record the branch-protection/required-check state.
 5. **Nightly full suite** — schedule at 04:00 `America/Chicago` via the dual-UTC-cron guard,
-   enable manual dispatch, upload artifacts with bounded retention, and write the step summary.
+   add change detection (run only when relevant code/config paths changed since the last tested
+   commit; skip unchanged SHA and docs-only changes), make manual dispatch the explicit
+   override, enable manual dispatch, upload artifacts with bounded retention, and write the
+   step summary.
 6. **Mobile provider selection** (only if the repo has a mobile app) — use the org-shared
    device-cloud comparison; BrowserStack's OSS plan is already confirmed for Podverse, so
    configure API credentials and verify plan limits instead of re-applying; run the
-   tunnel/build spike before committing; keep mobile cloud usage bounded to measured CI runs.
+   tunnel/build spike before committing; apply a mobile-relevant path gate so cloud jobs are
+   skipped on unchanged, docs-only, and web-only changes; keep mobile cloud usage bounded to
+   measured CI runs.
 7. **Triage job** — only after reports are stable, create the app-specific Hermes profile/room
    and GitHub App with least privilege, add bot scripts/site/state outside repo, and enable
    dedupe/issue filing.
-8. **Cost/ownership review** — record runner minutes, BrowserStack plan status/limits, and who
-   owns triage follow-up.
+8. **Cost/ownership review** — record skipped versus executed runs, runner minutes,
+   BrowserStack plan status/limits, and who owns triage follow-up.
 
 Include a **MetaBoost checklist**: no mobile-app testing yet; start with static + smoke once
 test commands exist, add nightly if the suite is too slow for smoke; reuse the report contract
@@ -58,6 +64,8 @@ Update `llm/skills/ci-test-command/SKILL.md` to say:
 - `/test` remains writer-only and not run automatically on every PR.
 - Podverse `/test` includes the smoke tier once plan 03 lands; full Playwright/Maestro stay
   nightly/dispatch and non-blocking.
+- Nightly full suites and cloud mobile runs are change-gated: unchanged, docs-only, and
+  irrelevant-suite scheduled runs skip; manual dispatch is the explicit override.
 - Do not comment `/test` after opening a PR; agents do not trigger reruns.
 - MetaBoost remains `/test` static/smoke as adopted; do not claim nightly/mobile exist until they
   do.

@@ -6,7 +6,9 @@
 
 Use Podverse's **already-confirmed BrowserStack open-source plan** to answer one question with
 evidence: can BrowserStack simplify unattended mobile E2E enough to replace local/self-hosted
-runs? Record the answer and, if the spike succeeds, implement the provider adapter.
+runs? Record the answer and, if the spike succeeds, implement the provider adapter. Cloud
+mobile runs are change-gated: never call BrowserStack for unchanged, docs-only, or
+web-only scheduled runs.
 
 Do not apply to the OSS program again, do not buy a paid plan, and do not rewrite the mobile
 suite before the spike passes. The remaining vendor work is configuring API credentials,
@@ -20,7 +22,7 @@ confirming the plan's limits, and validating backend reachability from real devi
 - `scripts/ci/run-mobile-cloud.test.mjs` (new — parse/report conversion tests)
 - `scripts/ci/mobile-cloud-manifest.json` (new — flow list/platform config)
 - `.github/workflows/nightly-e2e.yml` (edit in podverse — optional cloud mobile jobs when
-  adapter is enabled)
+  adapter is enabled and the plan 04 mobile change gate says mobile-relevant paths changed)
 - `.github/workflows/smoke-mobile.yml` or `.github/workflows/ci.yml` (edit in podverse — add
   mobile smoke only after the spike and only when the cloud job is stable)
 - `scripts/mobile/e2e-device.sh` / `apps/mobile/e2e/shared/connect-dev-client.yaml` (edit only
@@ -41,6 +43,9 @@ Write `docs/testing/DEVICE-CLOUD.md` with the comparison and the active-plan ins
      the registered project). Record the verified limits in the doc without guessing; use
      BrowserStack's account/API or ask the operator for the current plan details.
   3. Choose one parallel/session for CI and keep usage bounded to measured nightly/smoke runs.
+     Scheduled cloud runs must use the plan 04 mobile change gate: compare against the last
+     commit where mobile jobs actually ran, skip unchanged/docs-only/web-only nights before any
+     BrowserStack API call, and let manual dispatch be the explicit override.
 - Record the fallback: if the existing plan's credentials or limits block the spike, keep
   local/self-hosted Maestro, pause, and do not purchase a paid plan without measured need.
 - Keep the comparison table for context (AWS Device Farm $0.17/device-minute or ~$250/mo per
@@ -78,9 +83,10 @@ core flow), stop and keep nightly mobile on the self-hosted runner path; report 
   raw provider report files. All network calls use `BROWSERSTACK_*` env keys.
 - Add unit tests for argument validation, API response/failure parsing, and report conversion
   using fixture JSON (no network calls in tests).
-- In `nightly-e2e.yml`, let the mobile matrix choose the cloud adapter when repo variables/secrets
-  are configured; keep the self-hosted runner path as fallback. Upload the same report artifacts
-  and summary.
+- In `nightly-e2e.yml`, let the mobile matrix choose the cloud adapter when repo
+  variables/secrets are configured and the plan 04 mobile change gate says mobile-relevant
+  paths changed since the last mobile run; otherwise skip without calling BrowserStack. Keep
+  the self-hosted runner path as fallback. Upload the same report artifacts and summary.
 - After at least a week of stable mobile smoke runs, add mobile smoke to the deploy gate through
   the cloud job. A cloud outage must produce an infra handoff, not a false product bug.
 - Add a short local-debug note: developers still run Maestro locally against simulators; the
@@ -94,7 +100,7 @@ From org-shared and podverse worktrees:
 # org-shared
 node agent-tools/guidance-inventory/check.mjs
 # podverse
-node --test scripts/ci/run-mobile-cloud.test.mjs
+node --test scripts/ci/nightly-change-gate.test.mjs scripts/ci/run-mobile-cloud.test.mjs
 ```
 
 Operator after merge: set `BROWSERSTACK_USERNAME` and `BROWSERSTACK_ACCESS_KEY` from the
@@ -107,6 +113,9 @@ dispatch `gh workflow run nightly-e2e.yml --ref develop` and inspect the downloa
 - The comparison and active-plan setup instructions are documented in org-shared.
 - No re-application or purchase is needed; the existing BrowserStack OSS plan is used via API
   keys.
+- BrowserStack is called only for mobile-relevant changes since the last mobile run (or
+  explicit manual dispatch/deploy-gate runs); unchanged, docs-only, and web-only scheduled runs
+  make no cloud API calls.
 - The spike result is recorded with a go/no-go decision.
 - If go: the adapter runs the same Maestro flows through API keys, produces normalized reports,
   and the nightly workflow can run mobile in the cloud without manual dashboard steps.
