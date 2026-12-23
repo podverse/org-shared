@@ -34,9 +34,11 @@ recorded commit. Do not give those commands for this path.
 The shared checkout, the gitlink, and the `.cursor` symlinks stay. These commands do not
 remove the submodule.
 
-Run the comparison from the product repo root. Then give the operator the matching **Root**
-command, in its own fence. The next command waits until that one exits 0. Never put one in
-the same fence as `make mobile_eas_*_build` or `make mobile_eas_*_submit`.
+Run the comparison from the product repo root. In `abcdeploysteps`, give the operator the
+matching **Root** command, in its own fence. An agent running `abcdeployrun` or
+`abcpodversemetaboostalphadeploy` runs the safe update itself when the submodule is only
+behind the recorded commit, then rechecks. The next command waits until that one exits 0.
+Never put one in the same fence as `make mobile_eas_*_build` or `make mobile_eas_*_submit`.
 
 ```bash
 git rev-parse HEAD:org-shared
@@ -72,7 +74,10 @@ The two SHAs differ and porcelain is empty. `git merge-base --is-ancestor A B` e
 is an ancestor of B, including when A and B are equal.
 
 The submodule HEAD is an ancestor of the recorded SHA. The checkout is behind the product
-repo. This moves it to the recorded commit:
+repo. An agent running `abcdeployrun` or `abcpodversemetaboostalphadeploy` runs this from
+the product repo root itself, rechecks `git status --porcelain`, and continues.
+`abcdeploysteps` gives the operator this **Root** command. It moves the checkout to the
+recorded commit:
 
 ```bash
 git submodule update --init --recursive

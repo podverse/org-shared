@@ -75,8 +75,11 @@ Stop that product before any write when:
 - `gh auth status` is not logged in. This stops both products.
 - The worktree is dirty for a reason other than notes, a vulnerability fix, or a mechanical
   lint autofix this command is about to commit. List the paths. For `org-shared` inside a
-  product repo, follow **Dirty org-shared** in `abcdeploysteps` and give that command. Do not
-  stash, restore, or update the submodule yourself.
+  product repo, follow **Dirty org-shared** in `abcdeploysteps`. When its checkout is clean
+  and only behind the recorded commit, run `git submodule update --init --recursive` from
+  the product repo root yourself, recheck, and continue. For the other cases, stop and give
+  the matching command from **Dirty org-shared**. Do not stash or restore the submodule
+  yourself.
 - Local `develop` has diverged from `origin/develop` (not a fast-forward).
 - `origin/staging` is not a fast-forward ancestor of `origin/develop`. Do not force-push.
 - `release-notes/<X.Y.Z>.md` cannot be written from the scratchpad or from the commits, because
