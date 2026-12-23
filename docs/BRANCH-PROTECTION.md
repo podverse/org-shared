@@ -1,0 +1,77 @@
+# Branch protection
+
+A protected branch refuses direct pushes from agents unless the operator gives explicit
+permission. Across the next-gen Podverse organization repos, a branch is protected when its
+name is `main`, `master`, `develop`, or `staging`, or when it is the repository's default
+branch (for example `v5-develop`). Existing branch-specific protections stay protected too
+(for example `master-beta` in `podverse/podverse-rn`).
+
+GitHub Rulesets are the single source of truth. The active rulesets block deletions,
+non-fast-forward pushes, and direct pushes without a pull request with one approving review.
+Repos with a pull request check also require that check (`validate` or `check`). Bypass actors
+are the `admins` and `reviewers` teams, with repository-admin bypass on
+`v4v-io/metaboost-registry` and the app bypass already on `podverse/podverse`. Do not
+duplicate a ruleset with classic Settings -> Branches protection.
+
+The local pre-push hooks refuse direct pushes of `main`, `master`, `develop`, and `staging`.
+The GitHub ruleset is the server-side backstop for those names and for each repo's default
+branch.
+
+## Protected repos
+
+| Repository                                      | Protected branches                 |
+| ----------------------------------------------- | ---------------------------------- |
+| `podverse/podverse`                             | `develop`, `main`, `staging`       |
+| `podverse/podverse-ops`                         | `master`                           |
+| `podverse/podverse-web`                         | `develop`, `master`                |
+| `podverse/podverse-api`                         | `develop`, `master`, `v5-develop`  |
+| `podverse/podverse-rn`                          | `develop`, `master`, `master-beta` |
+| `podverse/podverse-qa`                          | `develop`, `master`, `v5-develop`  |
+| `podverse/podverse-fdroid`                      | `develop`, `master`                |
+| `podverse/podverse-shared`                      | `develop`, `master`                |
+| `podverse/webln-v4v`                            | `main`                             |
+| `podverse/lovegaoshi-react-native-track-player` | `main`                             |
+| `podverse/podverse-orm`                         | `develop`, `master`                |
+| `podverse/podverse-parser`                      | `develop`, `master`                |
+| `podverse/podverse-external-services`           | `develop`, `master`                |
+| `podverse/podverse-workers`                     | `develop`, `master`                |
+| `podverse/podverse-mq`                          | `main`                             |
+| `podverse/podverse-helpers`                     | `main`                             |
+| `podverse/podverse-feed-examples`               | `main`                             |
+| `podverse/podverse-notifications`               | `main`                             |
+| `podverse/podverse-management-web`              | `main`, `v5-develop`               |
+| `podverse/podverse-management-api`              | `main`, `v5-develop`               |
+| `podverse/partytime`                            | `develop`, `main`                  |
+| `podverse/metaboost`                            | `develop`, `main`, `staging`       |
+| `podverse/metaboost-registry`                   | `main`                             |
+| `podverse/renovate-config`                      | `main`                             |
+| `podverse/org-shared`                           | `main`                             |
+| `podverse/bots`                                 | `main`                             |
+| `v4v-io/metaboost-registry`                     | `main`                             |
+
+Archived legacy repositories are out of scope.
+
+## Private repos on GitHub Free
+
+These repos are private in a GitHub Free organization. GitHub refuses both repository
+rulesets and classic branch protection on them with HTTP 403 (`Upgrade to GitHub Pro or make
+this repository public to enable this feature.`). Until the organization plan changes or a
+repo becomes public, only the local pre-push hook and agent guidance apply.
+
+| Repository                  | Intended protected branch |
+| --------------------------- | ------------------------- |
+| `podverse/podverse-ansible` | `master`                  |
+| `podverse/k.podcastdj.com`  | `main`                    |
+| `podverse/pv-nixos-flake`   | `main`                    |
+| `v4v-io/doks-argocd`        | `main`                    |
+| `v4v-io/metaboost.cc`       | `main`                    |
+| `v4v-io/v4v.io`             | `main`                    |
+
+## Verify a branch
+
+```bash
+gh api repos/<owner>/<repo>/rules/branches/<branch>
+```
+
+The response lists the active rules that apply to the branch. A protected branch has at
+least `deletion`, `non_fast_forward`, and `pull_request`.
