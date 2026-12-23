@@ -198,6 +198,8 @@ ASK_PATTERNS = (
 )
 
 ALLOW_PATTERNS = (
+    "git add *",
+    "git commit *",
     "git push *--dry-run*",
     "npm publish --dry-run *",
     "npm *--dry-run* publish *",
