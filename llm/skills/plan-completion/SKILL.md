@@ -59,9 +59,10 @@ Always keep the same relative path under `completed/` as under `active/`:
 
 ## Plan Files in a PR
 
-A plan-only PR with no implementation work yet keeps its plan files. When a PR includes plan
-files together with the completed work, the final ready-to-merge PR must not add or change
-those plan files. As the final step, after the work is done and before marking the PR ready:
+A plan-only PR with no implementation work yet is a draft and is not merged until the work is
+complete; it keeps its plan files. When a PR includes plan files together with the completed
+work, the final ready-to-merge PR must not add or change those plan files. As the final step,
+after the work is done and before marking the PR ready:
 
 1. Move the plan files from `active/` to `completed/` as usual, then commit and push that
    completed state. This puts the completed plan in the branch history.

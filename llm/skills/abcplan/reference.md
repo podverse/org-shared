@@ -98,7 +98,8 @@ first-turn cost.
    **git-worktree-sibling** § Plan sets in a worktree. Every set gets a sibling worktree off
    `develop` before any plan file is written, so planners research the code the implementers
    will edit and the primary checkout stays clean. A plan-only worktree uses `llm/<slug>` and
-   opens a PR. Block 1 (**Root** tab of this window) creates the worktree, allows its
+   opens a draft PR that stays draft until the work is complete. Block 1 (**Root** tab of this
+   window) creates the worktree, allows its
    `.envrc`, and opens it in a new window. Block 2 (**Root** tab of the worktree's window)
    sets up the env and deps and runs the set. Never create or move plan files from the primary
    checkout. When the request holds asks that could ship separately and share no files,
