@@ -8,13 +8,25 @@ read-only for agents: read and inspect there, but never edit, stage, commit, sta
 switch/checkout branches, clean, or push from it. Any write starts in a sibling worktree from
 `origin/<trunk>`; creating it does not switch the primary checkout's branch. If the primary
 checkout is dirty or holds the branch, leave it and ask; do not stash or clean it.
-Planning-only files under `.llm/plans/active/` that the operator asked for may stay in the
-current checkout; do not create a plan when one shot suffices.
+Any write, including a planning-only file under `.llm/plans/active/`, starts in a sibling
+worktree from `origin/<trunk>` on a `<type>/<slug>` branch. A plan-only change uses
+`llm/<slug>`, commits the plan there, and opens a PR; never leave plan files untracked or
+modified in the primary checkout. Do not create a plan when one shot suffices.
 
 When work is complete and its checks pass, commit in the worktree, push the named branch, and
-open the PR (URL back to the operator); name the branch in the push. Ask only for ambiguity, a
-failing check needing a decision, or an operator-only step. Unless the operator says to work
+open the PR (URL back to the operator); name the branch in the push. Open a PR as a draft only
+when it is not safe to merge as is (for example, incomplete work, a stack on an unmerged PR,
+or checks/live verification still owed), or when it includes plan changes whose plan has not
+been merged yet. The agent marks its own PR ready as soon as it is safe to merge; do not leave
+that to the operator and do not leave a safe PR in draft. Ask only for ambiguity, a failing
+check needing a decision, or an operator-only step. Unless the operator says to work
 in the current checkout, never edit or commit there.
+
+When a PR includes plan files under `.llm/plans/` along with completed work, the final
+ready-to-merge PR must not add or change those plan files. As the final step before marking
+the PR ready, move the plan files to `.llm/plans/completed/` and commit and push that
+completed state, then delete the plan files from the tree in a second commit and push. They
+stay in branch history but are absent from the final PR.
 
 Never merge, publish, or push a protected branch unless the message or active command skill
 says so; the harness asks. Protected: `develop`, `staging`, `main`, `master` where they exist,

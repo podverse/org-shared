@@ -16,7 +16,10 @@ request to plan, or to hand work to other chats in this window, is not abcplan.
 
 Creating a worktree for a write is required by the primary-checkout rule and does not need
 an explicit command. Unless the operator says to work in the current checkout, an agent
-creates a sibling worktree and works there.
+creates a sibling worktree and works there. This includes plan-only files under
+`.llm/plans/active/`: use an `llm/<slug>` branch, commit the plan, and open a PR; never leave
+plan files in the primary checkout. Keep that PR draft only under the draft PR rule in the
+root `AGENTS.md`.
 
 These commands need an explicit word. Do not guess. Ask and stop when it is missing.
 

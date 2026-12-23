@@ -126,7 +126,10 @@ After the gate exits 0:
 2. Commit on the new branch. The agent runs the commit.
 3. `git push -u origin <branch>` with the real branch name in the command.
 4. `gh pr create` with base `develop`, or `main` when the repo has no `develop`. Title and
-   body follow **github**. End the title with the issue numbers from the `branch-naming`
-   skill: `(#621)` or `(#621, #622)`. Return the pull request URL.
+   body follow **github**. Open it as a draft only when it is not safe to merge as is
+   (incomplete, stacked on an unmerged PR, or checks/live verification still owed), or when it
+   includes plan changes whose plan has not been merged yet. Mark it ready as soon as it is
+   safe to merge; do not leave a safe PR in draft. End the title with the issue numbers from
+   the `branch-naming` skill: `(#621)` or `(#621, #622)`. Return the pull request URL.
 5. Stop there. Do not merge. Say what to wait for after merge when this repo's pipeline
    has a next step (CI, image publish).

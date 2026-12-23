@@ -12,6 +12,11 @@ trunk. org-shared has no `develop` branch. Its local dev stack in `dev-env/` is 
 repo, and the merged `main` is expected to work with the `develop` branches of podverse and
 metaboost.
 
+Open a pull request as a draft only when it is not safe to merge as is (for example,
+incomplete work, a stack on an unmerged PR, or checks/live verification still owed), or when
+it includes plan changes whose plan has not been merged yet. The agent marks its own PR ready
+as soon as it is safe to merge; do not leave that to the operator or leave a safe PR in draft.
+
 A branch name is `<type>/<slug>`.
 
 The slug is kebab-case. It starts with a lowercase letter, then uses lowercase letters, digits,
