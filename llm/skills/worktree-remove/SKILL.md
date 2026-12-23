@@ -28,7 +28,9 @@ prunes registrations. It leaves the primary checkout and that checkout's submodu
   worktrees the skill judged safe. You may pass `--delete-branch` for a merged branch
   that is not a keeper in that skill. Do not pass `--force`. A local branch that has no
   worktree is deleted with `git branch -d` from the primary, as that skill describes.
-  Do not delete a remote branch.
+  Safe remote branches are deleted with `../org-shared/llm/scripts/remove-remote-branch.sh`
+  from the primary, as that skill describes. Do not run `git push --delete` directly,
+  and do not delete a remote branch when the protected-branch check fails.
 
 ## Do not
 
