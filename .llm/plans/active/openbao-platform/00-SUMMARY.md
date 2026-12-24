@@ -1,9 +1,11 @@
 # OpenBao platform setup and GitHub OIDC access
 
-Status: planning only. Split from the org CI testing plan set so OpenBao platform work can run
-in parallel with BrowserStack secret integration, org-shared plan 02, and the rest of CI
-testing. The companion plan `.llm/plans/active/openbao-browserstack/` owns BrowserStack/CI secret
-loading and uses the OpenBao roles/policies created here.
+Status: complete. OpenBao is live, available, and functional; platform/operator steps and live
+GitHub Actions OIDC claims/policy allow/deny verification are done. Split from the org CI
+testing plan set so OpenBao platform work can run in parallel with BrowserStack secret
+integration, org-shared plan 02, and the rest of CI testing. The companion plan
+`.llm/plans/active/openbao-browserstack/` owns BrowserStack/CI secret loading and uses the
+OpenBao roles/policies created here.
 
 **Completion gate:** this plan and every dependent plan or PR with a secret/credential step are
 not completed until OpenBao is live, available, and functional. A mock, sealed instance, local
