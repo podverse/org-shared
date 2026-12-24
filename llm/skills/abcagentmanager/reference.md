@@ -61,7 +61,7 @@ session the operator names as active even when `/api/session/active` does not re
 unless the operator says it is archived, closed, or safe to archive.
 
 A recent timestamp alone does not make a session in progress. An archived session, or an
-idle session whose newest reply is an **abcarchive** safe-to-archive verdict or a durable
+idle session whose newest reply is an **abcarchive** ready-to-archive verdict or a durable
 handoff (PR or plan opened, with only operator, CI, merge, or another-PR steps left), has
 handed off that work; classify its PR or plan from the item's current state.
 
@@ -76,8 +76,8 @@ Include every session other than this one that is:
 - named by the operator for this scan.
 
 An idle recent session counts as in progress only when it is waiting on a tool or operator
-reply, left uncommitted or unpushed work, its newest reply says work remains or is not safe
-to archive, or its newest turn shows it is still continuing the task. A session whose
+reply, left uncommitted or unpushed work, its newest reply says work remains or is not ready
+to be archived, or its newest turn shows it is still continuing the task. A session whose
 newest reply handed off a PR or plan with only next-operator, CI, merge, or blocker steps
 does not stop a new session from picking up the remaining work.
 
