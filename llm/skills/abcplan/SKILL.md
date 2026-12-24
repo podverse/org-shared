@@ -1,6 +1,6 @@
 ---
 name: abcplan
-description: Read when the operator explicitly invokes @abcplan.
+description: Read when the operator explicitly invokes abcplan.
 metadata:
   opencode/autoinvoke: false
 disable-model-invocation: true

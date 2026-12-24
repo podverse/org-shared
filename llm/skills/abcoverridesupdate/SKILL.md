@@ -1,6 +1,6 @@
 ---
 name: abcoverridesupdate
-description: Read when the operator explicitly invokes @abcoverridesupdate.
+description: Read when the operator explicitly invokes abcoverridesupdate.
 metadata:
   opencode/autoinvoke: false
 disable-model-invocation: true

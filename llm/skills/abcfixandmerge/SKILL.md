@@ -1,6 +1,6 @@
 ---
 name: abcfixandmerge
-description: Read when the operator explicitly invokes @abcfixandmerge.
+description: Read when the operator explicitly invokes abcfixandmerge.
 metadata:
   opencode/autoinvoke: false
 disable-model-invocation: true

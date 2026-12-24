@@ -1,6 +1,6 @@
 ---
 name: abcplancleanup
-description: Read when the operator explicitly invokes @abcplancleanup.
+description: Read when the operator explicitly invokes abcplancleanup.
 metadata:
   opencode/autoinvoke: false
 disable-model-invocation: true

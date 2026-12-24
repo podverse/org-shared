@@ -1,6 +1,6 @@
 ---
 name: abcissuesclose
-description: Read when the operator explicitly invokes @abcissuesclose.
+description: Read when the operator explicitly invokes abcissuesclose.
 metadata:
   opencode/autoinvoke: false
 disable-model-invocation: true

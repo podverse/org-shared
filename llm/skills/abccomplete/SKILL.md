@@ -1,6 +1,6 @@
 ---
 name: abccomplete
-description: Read when the operator explicitly invokes @abccomplete.
+description: Read when the operator explicitly invokes abccomplete.
 metadata:
   opencode/autoinvoke: false
 disable-model-invocation: true

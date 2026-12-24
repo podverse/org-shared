@@ -1,6 +1,6 @@
 ---
 name: abcresetandpreparepodverse
-description: Read when the operator explicitly invokes @abcresetandpreparepodverse.
+description: Read when the operator explicitly invokes abcresetandpreparepodverse.
 metadata:
   opencode/autoinvoke: false
 disable-model-invocation: true

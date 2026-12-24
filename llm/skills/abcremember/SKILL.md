@@ -1,6 +1,6 @@
 ---
 name: abcremember
-description: Read when the operator explicitly invokes @abcremember.
+description: Read when the operator explicitly invokes abcremember.
 metadata:
   opencode/autoinvoke: false
 disable-model-invocation: true

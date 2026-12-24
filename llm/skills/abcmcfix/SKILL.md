@@ -1,6 +1,6 @@
 ---
 name: abcmcfix
-description: Read when the operator explicitly invokes @abcmcfix.
+description: Read when the operator explicitly invokes abcmcfix.
 metadata:
   opencode/autoinvoke: false
 disable-model-invocation: true

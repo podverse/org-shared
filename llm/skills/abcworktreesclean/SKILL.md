@@ -1,6 +1,6 @@
 ---
 name: abcworktreesclean
-description: Read when the operator explicitly invokes @abcworktreesclean.
+description: Read when the operator explicitly invokes abcworktreesclean.
 metadata:
   opencode/autoinvoke: false
 disable-model-invocation: true

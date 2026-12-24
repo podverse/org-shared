@@ -1,6 +1,6 @@
 ---
 name: abcreleasenotes
-description: Read when the operator explicitly invokes @abcreleasenotes.
+description: Read when the operator explicitly invokes abcreleasenotes.
 metadata:
   opencode/autoinvoke: false
 disable-model-invocation: true

@@ -1,6 +1,6 @@
 ---
 name: abccommitmsg
-description: Read when the operator explicitly invokes @abccommitmsg.
+description: Read when the operator explicitly invokes abccommitmsg.
 metadata:
   opencode/autoinvoke: false
 disable-model-invocation: true

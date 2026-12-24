@@ -1,6 +1,6 @@
 ---
 name: abctestall
-description: Read when the operator explicitly invokes @abctestall.
+description: Read when the operator explicitly invokes abctestall.
 metadata:
   opencode/autoinvoke: false
 disable-model-invocation: true

@@ -1,6 +1,6 @@
 ---
 name: abcdeployrun
-description: Read when the operator explicitly invokes @abcdeployrun.
+description: Read when the operator explicitly invokes abcdeployrun.
 metadata:
   opencode/autoinvoke: false
 disable-model-invocation: true

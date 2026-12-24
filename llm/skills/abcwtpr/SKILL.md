@@ -1,6 +1,6 @@
 ---
 name: abcwtpr
-description: Read when the operator explicitly invokes @abcwtpr.
+description: Read when the operator explicitly invokes abcwtpr.
 metadata:
   opencode/autoinvoke: false
 disable-model-invocation: true

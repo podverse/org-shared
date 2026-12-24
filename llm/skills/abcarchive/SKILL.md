@@ -1,6 +1,6 @@
 ---
 name: abcarchive
-description: Read when the operator explicitly invokes @abcarchive to report whether this session is safe to archive.
+description: Read when the operator explicitly invokes abcarchive to report whether this session is safe to archive.
 metadata:
   opencode/autoinvoke: false
 disable-model-invocation: true
