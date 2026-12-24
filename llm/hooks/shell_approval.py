@@ -146,6 +146,12 @@ SYNC_SCRIPT_ASK_PATTERNS = (
     "/usr/bin/*sh *sync-*-to-*.sh*",
     "/usr/local/bin/*sh *sync-*-to-*.sh*",
     "/opt/homebrew/bin/*sh *sync-*-to-*.sh*",
+    "env *sync-*-to-*.sh*",
+    "sudo *sync-*-to-*.sh*",
+    "command *sync-*-to-*.sh*",
+    "time *sync-*-to-*.sh*",
+    "nice *sync-*-to-*.sh*",
+    "nohup *sync-*-to-*.sh*",
 )
 
 ASK_PATTERNS = (

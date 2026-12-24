@@ -133,6 +133,7 @@ CASES = [
     ("bash ./scripts/publish/sync-staging-to-main.sh", FEATURE, "ask", "ask"),
     ("/bin/bash ./scripts/publish/sync-staging-to-main.sh", FEATURE, "ask", "ask"),
     ("sh ./scripts/publish/sync-develop-to-staging.sh", FEATURE, "ask", "ask"),
+    ("env FOO=bar ./scripts/publish/sync-staging-to-main.sh", FEATURE, "ask", "ask"),
     ("git worktree remove ../foo", FEATURE, "ask", "ask"),
     ("git -C /tmp/repo worktree remove ../foo", FEATURE, "ask", "ask"),
     ("npm test && git push origin main", FEATURE, "ask", "ask"),
