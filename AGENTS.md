@@ -3,18 +3,16 @@
 ## Git, worktree, and publish
 
 A change is an issue, a `<type>/<slug>` branch in a sibling worktree, and a PR into `develop`
-(or `main` here). The primary checkout is read-only for agents: inspect only; never edit,
-stage, commit, stash, reset, switch branches, clean, or push from it. Every write, including
-plans, starts in a sibling worktree from `origin/<trunk>` on a `<type>/<slug>` branch. Plan-only
-work uses `llm/<slug>` and opens a draft PR that stays draft until work is complete. Never
-leave plan files in the primary checkout; do not plan when one shot suffices.
+(or `main` here). The primary checkout is read-only: never edit, stage, commit, stash, reset,
+switch branches, clean, or push from it. Every write uses a sibling worktree from
+`origin/<trunk>` on a `<type>/<slug>` branch; plan-only work uses `llm/<slug>` and a draft PR
+until complete. Never leave plan files in the primary checkout; skip planning if one shot
+suffices.
 
-When done, commit, push, and open the PR (URL to the operator). Open a draft only when the
-PR is unsafe to merge as is (incomplete, stacked, or checks/live verification owed) or
-includes unmerged plan changes. The agent marks it ready as soon as it is safe; never leave
-that to the operator or leave a safe PR draft. Ask only on ambiguity, a failing check needing
-a decision, or an operator step. Unless told to work in this checkout, never edit or commit
-there.
+When done, commit, push, and open the PR (URL to operator). Draft only when unsafe to merge
+(incomplete, stacked, checks/live verification owed), or includes unmerged plans. Mark ready
+once safe. Ask only on ambiguity, failing check, or operator step. Never edit or commit in the
+primary checkout unless told to.
 
 Before a PR with completed plans is ready, move them to `.llm/plans/completed/`, commit and
 push, then delete them in a second commit and push; they stay in history. See **plan-completion**.
@@ -29,8 +27,7 @@ Protected: `develop`, `staging`, `main`, `master`, and each repo's default branc
 
 ## Operator shorthand
 
-**next** = do what's next; a message that is only `r` repeats the prior recommendation. Do not
-ask again.
+**next** = do what's next; `r` repeats the recommendation. Do not ask again.
 
 One Cursor window: do not open another or run abcplan unless the message says abcplan. A
 worktree is required for writes and needs no explicit command. `abcwtpr` runs only when named.
@@ -62,6 +59,9 @@ Before other work, run `./llm/scripts/check-submodule.sh`. Stop if it fails.
 
 Answer as briefly as conveys the point. Do not drop a command the operator must run or a
 risk they need. If the work is leaving the request, say so and wait.
+
+After an approved shell prompt, offer safe allowlist entries at task end (alpha/non-critical,
+never beta/prod); explain how, rate confidence, ask; never add unasked.
 
 ## Naming and packages
 
