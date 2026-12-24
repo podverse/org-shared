@@ -394,7 +394,7 @@ Review external pull request https://github.com/OWNER/REPO/pull/N in OWNER/REPO 
 
 ## Continuing
 
-After the first scan, treat `more`, `next`, `r`, `again`, `anything else`, and similar
+After the first scan, treat `more`, `next`, `again`, `anything else`, and similar
 short requests as another scan. Run a fresh scan, drop items now covered by active
 sessions, skip items whose prompt was already offered in this chat, and show the next
 batch. If no new work is available, say `No more available work right now.` and name any

@@ -1,13 +1,11 @@
 ---
-description: next, r, one window, and the commands that still need an explicit word
+description: next, one window, and the commands that still need an explicit word
 alwaysApply: false
 ---
 
 # Operator shorthand
 
 **next** means what to do next in the current task.
-
-A message that is only `r` means do what you recommended on the previous turn. Do not ask again.
 
 The operator stays in one Cursor window and switches Agent chats there. Do not open another
 Cursor window or run **abcplan** unless the current message explicitly says abcplan. A
