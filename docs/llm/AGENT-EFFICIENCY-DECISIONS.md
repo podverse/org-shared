@@ -443,6 +443,21 @@ in the workspace the operator uses.
   (1,198). Deleted `llm/skills/styles-import-last/SKILL.md` (875).
   `llm/rules/import-specifiers-tiered.mdc` went from 1,239 bytes to 645.
 
+### Issue actions are allowed, deletion asks
+
+- Who: operator
+- Decision: allow `gh issue create`, `comment`, `edit`, `close`, and `reopen` after the ask
+  rules so quoted issue text cannot trigger an ask; ask for `gh issue delete` (including
+  global flags before `issue`) in both Cursor and OpenCode. Agents may handle non-destructive
+  issue actions; deletion stays with the operator.
+- Alternative: add no issue patterns and keep the default-allow behavior, or gate every issue
+  write.
+- Why: `*sync-*-to-*.sh*` matched a `gh issue create --body` that named the publish script,
+  and issue deletion was not gated. The explicit allow rules come after asks, like
+  `git commit`.
+- Evidence: `llm/hooks/shell_approval.py`, `opencode.json`,
+  `llm/hooks/test_shell_approval.py`.
+
 ## Plan 06
 
 ### Agents run the narrow check

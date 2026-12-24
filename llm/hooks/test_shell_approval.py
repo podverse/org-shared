@@ -36,6 +36,30 @@ CASES = [
     ("git -C /tmp/repo push origin fix/x", FEATURE, "allow", "allow"),
     ("gh pr view 12", FEATURE, "allow", "allow"),
     ("gh pr create --title x --body y", FEATURE, "allow", "allow"),
+    ("gh issue list", FEATURE, "allow", "allow"),
+    ("gh issue view 12", FEATURE, "allow", "allow"),
+    ("gh issue create --repo podverse/podverse --title x --body y", FEATURE, "allow", "allow"),
+    (
+        'gh issue create --repo podverse/podverse --title x --body "sync-staging-to-main.sh"',
+        FEATURE,
+        "allow",
+        "allow",
+    ),
+    ("gh issue comment 12 --body done", FEATURE, "allow", "allow"),
+    ("gh issue edit 12 --title x", FEATURE, "allow", "allow"),
+    ("gh issue close 12 --comment done", FEATURE, "allow", "allow"),
+    ("gh issue reopen 12", FEATURE, "allow", "allow"),
+    ('gh issue close 12 --body "sync-staging-to-main.sh"', FEATURE, "allow", "allow"),
+    (
+        'gh pr create --title x --body "sync-staging-to-main.sh"',
+        FEATURE,
+        "allow",
+        "allow",
+    ),
+    ("gh issue delete 12", FEATURE, "ask", "ask"),
+    ("gh issue delete 12 --yes", FEATURE, "ask", "ask"),
+    ("gh -R podverse/podverse issue delete 12", FEATURE, "ask", "ask"),
+    ("gh --repo podverse/podverse issue delete 12", FEATURE, "ask", "ask"),
     ("git tag", FEATURE, "allow", "allow"),
     ("git tag -l", FEATURE, "allow", "allow"),
     ("git tag --points-at HEAD", FEATURE, "allow", "allow"),
@@ -222,6 +246,31 @@ class CommandTableTest(unittest.TestCase):
         )
         self.assertEqual(result.returncode, 0)
         self.assertEqual(json.loads(result.stdout)["permission"], "allow")
+
+    def test_hook_asks_for_deleting_an_issue(self):
+        script = Path(__file__).resolve().parent / "shell_approval.py"
+        asked = run_hook(script, {"command": "gh issue delete 12"})
+        self.assertEqual(asked["permission"], "ask")
+        allowed = run_hook(
+            script,
+            {"command": "gh issue create --title x --body 'sync-staging-to-main.sh'"},
+        )
+        self.assertEqual(allowed["permission"], "allow")
+
+    def test_opencode_allows_issue_writes_with_quoted_script_names(self):
+        for command in (
+            'gh issue create --title x --body "sync-staging-to-main.sh"',
+            'gh issue comment 12 --body "sync-staging-to-main.sh"',
+            'gh issue edit 12 --body "sync-staging-to-main.sh"',
+            'gh issue close 12 --comment "sync-staging-to-main.sh"',
+            'gh pr create --title x --body "sync-staging-to-main.sh"',
+        ):
+            self.assertEqual(shell_approval.opencode_effect(command), "allow", command)
+        for command in (
+            "gh issue delete 12",
+            "gh -R podverse/podverse issue delete 12",
+        ):
+            self.assertEqual(shell_approval.opencode_effect(command), "ask", command)
 
     def test_opencode_allows_feature_pushes_before_asks(self):
         rules = shell_approval.opencode_config()["permissions"]

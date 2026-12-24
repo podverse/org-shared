@@ -32,8 +32,8 @@ Invoking `abcwtpr` authorizes, on the new branch only:
 - `git add` and `git commit` of this plan's changes
 - `git push -u origin <branch>` with the real branch name, no force
 - `gh pr create` with base `develop`, or `main` when the repo has no `develop`
-- `gh issue create` for the change, before the first edit. Comment and close stay with
-  the operator.
+- `gh issue create` for the change, before the first edit. Create, update, comment on,
+  close, and reopen issues as **github** describes. Never delete an issue.
 - When the operator asks to fix merge conflicts: merge the pull request's base into this branch,
   commit that merge, and `git push origin <branch>` with no force. The branch this command
   created is not protected.

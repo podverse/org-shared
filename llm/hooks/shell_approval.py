@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Ask before a shell command that pushes, merges, or publishes.
+"""Ask before a shell command that pushes, merges, publishes, or deletes an issue.
 
 Cursor runs this on beforeShellExecution. Stdin is a JSON object with
 "command". Stdout is {"permission":"ask","user_message":...,"agent_message":...}
@@ -202,6 +202,8 @@ ASK_PATTERNS = (
     "git * push *:master *",
     "gh pr merge *",
     "gh * pr merge *",
+    "gh issue delete *",
+    "gh * issue delete *",
     "gh release create *",
     "gh * release create *",
     "npm publish *",
@@ -228,6 +230,14 @@ ASK_PATTERNS = (
 ALLOW_PATTERNS = (
     "git add *",
     "git commit *",
+    "gh issue create *",
+    "gh issue comment *",
+    "gh issue edit *",
+    "gh issue close *",
+    "gh issue reopen *",
+    "gh pr create *",
+    "gh pr comment *",
+    "gh pr edit *",
     "git push *--dry-run*",
     "npm publish --dry-run *",
     "npm *--dry-run* publish *",
@@ -558,6 +568,8 @@ def classify_gh(argv):
     for index in range(len(tokens) - 1):
         if tokens[index] == "pr" and tokens[index + 1] == "merge":
             return "This merges a pull request."
+        if tokens[index] == "issue" and tokens[index + 1] == "delete":
+            return "This deletes a GitHub issue."
         if tokens[index] == "release" and tokens[index + 1] == "create":
             return "This creates a GitHub release."
     return None
