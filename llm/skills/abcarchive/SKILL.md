@@ -50,16 +50,20 @@ Classify the session:
    Say what is left. Do not implement it in this turn unless the operator asks; this skill
    only answers the archive question and records blocked work.
 3. **Partial and blocked** — some goals are done, but the rest cannot be completed at this
-   time. Record the remainder as below, then report the verdict and where it lives. Blocked
+   time. Record the remainder as below. Once the deferred note is saved and pushed, the
+   session is **safe to archive while blocked**; report it as blocked, not complete. Blocked
    means: an operator decision, secret, approval, device, or environment is needed; another
    PR, build, or release must land first; or a failing check needs a decision. Do not call
-   the session complete just because the conversation is ending. If the state is unclear,
-   say it is not safe to archive and name the uncertainty.
+   the session complete just because the conversation is ending. If the state is unclear or
+   the deferred note cannot be saved and pushed, it is not safe to archive; name the
+   uncertainty.
 
 ## Record blocked work
 
 Write the remainder to a deferred plan so a future session finds it after this chat is gone.
-Use the existing convention under `.llm/plans/active/`:
+Once that note is committed and pushed, the deferred plan holds the work; the chat can be
+archived even while the work is blocked. Use the existing convention under
+`.llm/plans/active/`:
 
 - Folder: `.llm/plans/active/<topic>-deferred/`. Reuse one that already covers this work.
   If the block is one step inside an existing active plan set, record it in that set instead
@@ -99,6 +103,10 @@ Lead with the verdict:
 - **Complete — safe to archive.** Name the PR URL(s), commit(s), or archived plan path that
   hold the result, then any operator/CI steps left. Say explicitly when the session is safe
   to archive. If uncommitted or unpushed work blocks it, list that instead.
-- **Not safe to archive — work remains.** Name what remains, whether it is blocked or merely
-  unfinished, the deferred plan path, branch, and PR URL written, and what the operator or a
-  future session must do to resume it.
+- **Blocked — safe to archive after recording.** State that the session is not complete but
+  can be archived/closed while the work waits. Name what remains and why it is blocked, the
+  deferred plan path, branch, and PR URL where the note was written, and what the operator or
+  a future session must do to resume it.
+- **Not safe to archive — work remains.** Use this only when work can be done now, when
+  critical work is uncommitted, untracked, unpushed, or unrecorded, or when the state is
+  unclear. Name what must happen before the session is safe to archive.
