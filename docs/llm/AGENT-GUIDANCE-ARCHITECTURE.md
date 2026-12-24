@@ -115,7 +115,9 @@ keeps the ask. The probe saw `sessionStart`, `beforeSubmitPrompt`, and
 `ask` in that repo's `opencode.json`, except that non-destructive `gh issue` and `gh pr` writes
 are explicitly allowed after the ask rules so quoted body text cannot match a risky-command
 pattern, and `gh issue delete` asks in both harnesses. Sync-script asks match direct paths
-and shell interpreters, not quoted names. Ordinary worktree-branch pushes are
+and shell interpreters, not quoted names. Read-only Git and GitHub query families are
+allowed after the ask rules, and push flags must be flag tokens rather than substrings.
+Ordinary worktree-branch pushes are
 explicitly allowed before those ask rules, so they do not prompt; the protected-ref and
 risky-push asks come after and win. Patterns cannot see the current branch or the skill, so a
 bare `git push` while already on a protected branch stays with the git hook, and OpenCode

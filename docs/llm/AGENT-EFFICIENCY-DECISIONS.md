@@ -319,6 +319,20 @@ in the workspace the operator uses.
 - Evidence: quoted-mention, direct-path, and interpreter rows in
   `llm/hooks/test_shell_approval.py`; issue org-shared#109.
 
+### Argument prose and branch names do not trigger asks
+
+- Who: operator, after a sweep of remaining OpenCode false prompts.
+- Decision: allow read-only Git query families and read-only or API GitHub command families
+  after the ask rules. Require push flags to appear as a flag after `push` or as a separate
+  argument.
+- Alternative: keep broad `git *` and `gh *` ask patterns and leave quoted argument matches
+  as prompts.
+- Why: OpenCode matches raw command text. Quoted grep or search text containing a risky
+  keyword prompted read-only commands, and branch names containing flag-like substrings
+  prompted ordinary pushes. Cursor parses argv and allows them.
+- Evidence: quoted-argument, search-text, and branch-name rows in
+  `llm/hooks/test_shell_approval.py`; issue org-shared#113.
+
 ### The git hook refuses the ref, and the harness only asks
 
 - Who: agent, following the plan's split between layers
