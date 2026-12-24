@@ -7,7 +7,8 @@ the block of copy-paste prompts that are ready to start in new agent sessions no
 work that another active session is already doing and work already implemented by an open or
 merged pull request. A draft pull request whose remaining work waits on an operator decision or
 an operator-only step is not finished and not nothing: surface the `abconeatatime` prompt or
-the concrete operator steps so the work stays actionable.
+the concrete operator steps so the work stays actionable. While any open draft pull request or
+plan remains, there is always a next step for the operator: never report that nothing is left.
 
 The workspace changes quickly in parallel. Other sessions can start, finish, open, or merge
 pull requests between scans. Take a fresh snapshot on every invocation and recheck active
@@ -59,6 +60,16 @@ Do not rely on an earlier reply's counts or PR list.
 A draft PR or plan with remaining work must appear in exactly one place in the reply: an
 available prompt, a decision prompt, an operator-action list, waiting with its blocker named,
 or in progress. It must never drop out of the reply because its plan has a completion gate.
+
+### 0. Guidance freshness
+
+The loaded skill comes from the consumer's `org-shared` submodule, so a stale submodule runs
+stale guidance. Before classifying work, compare the consumer checkout's `org-shared` pointer
+(`git ls-tree HEAD org-shared`) with `podverse/org-shared` `main`
+(`gh api repos/podverse/org-shared/commits/main --jq .sha`). When the pointer is behind, a
+submodule sync is available work: include the stale-submodule prompt below and do not claim no
+work remains. If the loaded `abcagentmanager` reference itself lacks these operator-handoff
+and no-dead-end rules, say the guidance is stale and offer that sync first.
 
 ### 1. Active and recent sessions
 
@@ -322,6 +333,11 @@ gh api "repos/$repo/contents/$path?ref=$head" --jq '.content' | base64 -d
   remaining work as available and use the draft-PR prompt. When the only remaining step
   needs the operator, use the decision or operator-action handling above.
 
+- An open draft PR or plan is never a dead end. If every item seems to need the operator or
+  another PR, still give the concrete next action: the decision prompt, the operator steps
+  and walkthrough prompt, the missing/stale-handoff prompt, or the blocking PR's own next
+  prompt or action. Do not emit a reply that only says there is nothing left.
+
 ### 4. Rank the remaining work
 
 Show work in this order:
@@ -421,6 +437,15 @@ Review and finish pull request https://github.com/OWNER/REPO/pull/N in OWNER/REP
 Verify and finish Renovate pull request https://github.com/OWNER/REPO/pull/N in OWNER/REPO. Confirm the author is the official Renovate app (renovate[bot], id 29139614, type Bot). Read the repository's Renovate guidance and scripts/abcrenovate/deferred.md when present. If the branch is deferred, or another open Renovate PR must land first, stop and report why. Otherwise inspect the diff and files, make any required code updates, run lint, type-check, build, and narrow unit tests, commit and push only the renovate branch without force, and merge only when the update is verified safe. Follow AGENTS.md and branch/worktree rules. Never edit the Dependency Dashboard or comment /test.
 ```
 
+### Stale `org-shared` submodule
+
+Use when a consumer repository's `org-shared` pointer is behind `podverse/org-shared` `main`
+or its loaded guidance lacks the current operator-handoff rules.
+
+```text
+Update the `org-shared` submodule in OWNER/REPO to the latest merged `podverse/org-shared` `main` commit (currently `<sha>`). Bring in any new org-shared rules or skills the consumer expects, run the repo's checks including `org-shared/llm/scripts/check-submodule.sh`, commit, push, and open a PR into <trunk>. Follow AGENTS.md and worktree rules. Report the PR URL and what guidance changed.
+```
+
 ### Draft PR with a ready plan
 
 Give one prompt per ready plan or unblocked phase. If a plan set has several ready
@@ -473,10 +498,16 @@ Review external pull request https://github.com/OWNER/REPO/pull/N in OWNER/REPO 
 - Lead with one line: how many open PRs are in scope; then counts for available prompts,
   needs your decision, operator action needed, waiting, and in progress.
 - If there are no open PRs in scope, say `No open pull requests in scope.`
-- If nothing is available, no decision is needed, no operator action is pending, and
-  nothing is in progress, say `No available work right now.` Give the one-line counts,
-  put `**Do not start a new agent session right now.**`, and name the waiting blockers
-  briefly. Do not use that sentence when any decision or operator action exists.
+- An open draft PR or plan is never a dead end. Never reply `No available work right now.`,
+  `No more available work right now.`, or `Do not start a new agent session right now.` while
+  any open draft PR or plan remains in scope. If a scan appears to yield no prompt, decision,
+  or operator action, re-read each draft's Handoff and classify every remaining item: a ready
+  slice (available prompt), an operator choice (decision prompt), an operator-only step
+  (operator action), a missing or stale handoff (handoff-update prompt), or an unmerged
+  dependency (waiting with the blocker's own next prompt or action). Offer at least one
+  concrete next action in every reply.
+- Use `Do not start a new agent session right now.` only when there are no open draft PRs or
+  plans in scope and no available, decision, or operator-action items.
 - When available prompts exist, put a horizontal rule (`---`) after the lead line, then
   the bold instruction header `**Run each prompt below in its own new agent session now:**`.
   The prompts are the main output.
@@ -513,7 +544,8 @@ Review external pull request https://github.com/OWNER/REPO/pull/N in OWNER/REPO 
 After the first scan, treat `more`, `next`, `again`, `anything else`, and similar
 short requests as another scan. Run a fresh scan, drop items now covered by active
 sessions, skip items whose prompt was already offered in this chat, and show the next
-batch. If no new work is available, say `No more available work right now.` and name any
-active, decision, operator-action, or waiting blockers briefly. Repeat a prompt only when
-the operator asks for it or its earlier prompt is now wrong; in the latter case, say what
-changed.
+batch. If no new prompt is available, never dead-end while an open draft PR or plan remains:
+show the remaining decision, operator-action, handoff-update, or waiting blocker's own next
+step. Use `No more available work right now.` only when there are no open draft PRs or plans
+in scope. Repeat a prompt only when the operator asks for it or its earlier prompt is now
+wrong; in the latter case, say what changed.
