@@ -50,7 +50,9 @@ node org-shared/agent-tools/guidance-inventory/check.mjs
 In org-shared it is `node agent-tools/guidance-inventory/check.mjs`. Record always-on bytes
 for Podverse and the ten-root total. Record the Podverse skill list size from the
 `skill descriptions` number the check prints. That number is the YAML frontmatter body
-plus one byte, summed across `.agents/skills/*/SKILL.md`.
+plus one byte, summed across `.agents/skills/*/SKILL.md` skills that OpenCode advertises.
+Skills with `metadata.opencode/autoinvoke: false` or `disable-model-invocation: true` are
+not advertised and are excluded.
 
 **About $0.20, optional.** The four no-tool probes, one run each, on the merged trunk:
 
@@ -83,3 +85,4 @@ multi-root. Suite is the light benchmark: passes out of 12, and Cursor cost.
 | 2026-12-22 | Raise Podverse and MetaBoost skill-description caps so the later consumer symlinks fit `abcfixandmerge`, `abcplancleanup`, `abcoverridesupdate`, and MetaBoost `abcparityreview`. Always-on bytes unchanged.                                                                                                                                           |               13,138 |              4,079 |              21,822 | —                 | —            |
 | 2026-12-22 | Add `response-links` so responses link issues, PRs, and commits as Markdown. Org-shared, Podverse, and MetaBoost skill-description caps raised 131 bytes for the shared skill. Always-on bytes unchanged.                                                                                                                                              |               13,138 |              4,079 |              21,953 | —                 | —            |
 | 2026-12-23 | `abcarchive` gives the archive verdict automatically after a finished plan or opened pull request, while on-demand `abcarchive` stays unchanged. Org-shared skill descriptions 6,251 before, 6,350 after; org-shared cap raised for the description. Podverse and MetaBoost stay under their existing caps.                                            |               13,138 |              4,062 |              21,916 | —                 | —            |
+| 2026-12-23 | All ABC skills are explicit-only: OpenCode `metadata.opencode/autoinvoke: false`, Cursor `disable-model-invocation: true`. Hidden skills leave the per-turn list and `abcarchive` no longer runs automatically. Org-shared skill descriptions 6,350 before, 4,388 after; Podverse 21,916 to 19,954; MetaBoost 19,689 to 17,826. | 13,138 | 4,062 | 19,954 | — | — |

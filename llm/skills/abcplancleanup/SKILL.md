@@ -1,6 +1,9 @@
 ---
 name: abcplancleanup
-description: Read this when the message says abcplancleanup.
+description: Read when the operator explicitly invokes @abcplancleanup.
+metadata:
+  opencode/autoinvoke: false
+disable-model-invocation: true
 ---
 
 # `abcplancleanup`

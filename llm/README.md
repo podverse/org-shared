@@ -13,6 +13,11 @@ Author a shared rule, skill, or prompt here. Repo-only guidance stays in that re
 - `skills/<name>/SKILL.md` is one folder per skill. Consumers link that folder from
   `.agents/skills/`, which is the directory Cursor and OpenCode both discover. Do not
   also link it from `.cursor/skills`.
+- Every ABC skill (`abc*`) sets `metadata.opencode/autoinvoke: false` and
+  `disable-model-invocation: true` in its frontmatter. OpenCode hides it from its available
+  list and loads it only by exact `@<skill-id>`, such as `@abcarchive`; Cursor loads it only
+  by exact `/<skill-id>`, such as `/abcarchive`. Bare prose must not trigger one. Keep both
+  fields when adding an ABC skill.
 - `prompts/` holds flat prompt files.
 - `hooks/` holds `shell_approval.py` and `pre-push-protected.sh`. Each repo's
   `.cursor/hooks.json` points at the Python script. Do not put `hooks.json` here.

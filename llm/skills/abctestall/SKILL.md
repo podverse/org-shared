@@ -1,6 +1,9 @@
 ---
 name: abctestall
-description: Read this when the message says abctestall or abctestdeferred.
+description: Read when the operator explicitly invokes @abctestall.
+metadata:
+  opencode/autoinvoke: false
+disable-model-invocation: true
 ---
 
 # `abctestall`

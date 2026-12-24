@@ -1,6 +1,9 @@
 ---
 name: abcparityreview
-description: Read this when the message says abcparityreview.
+description: Read when the operator explicitly invokes @abcparityreview.
+metadata:
+  opencode/autoinvoke: false
+disable-model-invocation: true
 ---
 
 # `abcparityreview`

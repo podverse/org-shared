@@ -1,6 +1,9 @@
 ---
 name: abconeatatime
-description: Read this when the message says abconeatatime.
+description: Read when the operator explicitly invokes @abconeatatime.
+metadata:
+  opencode/autoinvoke: false
+disable-model-invocation: true
 ---
 
 # `abconeatatime`

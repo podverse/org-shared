@@ -216,6 +216,19 @@ function parseYamlish(raw) {
         i = j;
         continue;
       }
+      const nested = {};
+      let j2 = i + 1;
+      while (j2 < lines.length) {
+        const pair = lines[j2].match(/^(?: {2}|\t)([A-Za-z0-9_/-]+):\s*(.*)$/);
+        if (!pair) break;
+        nested[pair[1]] = coerceScalar(pair[2].trim());
+        j2 += 1;
+      }
+      if (Object.keys(nested).length > 0) {
+        data[key] = nested;
+        i = j2;
+        continue;
+      }
     }
     if (value.startsWith('[')) {
       try {
@@ -313,6 +326,15 @@ function pathRank(rel) {
 function descriptionSaysWhen(description) {
   if (!description) return false;
   return /\bwhen\b|\buse this\b|\buse if\b/i.test(description);
+}
+
+function hiddenFromModel(data) {
+  const metadata = data.metadata;
+  if (metadata && typeof metadata === 'object' && !Array.isArray(metadata)) {
+    const autoinvoke = metadata['opencode/autoinvoke'];
+    if (typeof autoinvoke === 'boolean') return autoinvoke === false;
+  }
+  return data['disable-model-invocation'] === true;
 }
 
 function listValue(value) {
@@ -448,6 +470,7 @@ function buildRecord(repo, row) {
     description,
     descriptionChars: description.length,
     descriptionSaysWhen: descriptionSaysWhen(description),
+    modelHidden: kind === 'skill' && hiddenFromModel(data),
     bodyBytes: Buffer.byteLength(body),
     referenced: kind === 'skill' ? referencedFiles(body) : [],
     declaredName: typeof data.name === 'string' ? data.name : '',

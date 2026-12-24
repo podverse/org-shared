@@ -1,6 +1,9 @@
 ---
 name: abcremember
-description: Read this when the message says abcremember or abcmemory, or when adding agent guidance.
+description: Read when the operator explicitly invokes @abcremember.
+metadata:
+  opencode/autoinvoke: false
+disable-model-invocation: true
 ---
 
 # Adding guidance

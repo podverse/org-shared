@@ -177,6 +177,50 @@ test('skill descriptions fail above the budget and pass under it', () => {
   }
 });
 
+test('skills hidden from model auto-invocation do not count in the skill list budget', () => {
+  const root = mkdtempSync(path.join(tmpdir(), 'guidance-check-'));
+  try {
+    write(root, 'AGENTS.md', 'ok\n');
+    const visible = skill('visible', 'Use when editing widgets.');
+    write(root, '.agents/skills/visible/SKILL.md', visible);
+    write(
+      root,
+      '.agents/skills/opencode-hidden/SKILL.md',
+      `---
+name: opencode-hidden
+description: Read when the operator explicitly invokes @opencode-hidden.
+metadata:
+  opencode/autoinvoke: false
+---
+
+Do the task.
+`,
+    );
+    write(
+      root,
+      '.agents/skills/field-hidden/SKILL.md',
+      `---
+name: field-hidden
+description: Read when the operator explicitly invokes @field-hidden.
+disable-model-invocation: true
+---
+
+Do the task.
+`,
+    );
+    const visibleFrontmatter = visible.match(/^---\r?\n([\s\S]*?)\r?\n---/)[1];
+    const expected = Buffer.byteLength(visibleFrontmatter) + 1;
+    const report = evaluateGuidance(repo(root), {
+      ...budgets,
+      skillDescriptionBytes: { fixture: expected },
+    });
+    assert.deepEqual(report.failures, []);
+    assert.equal(report.skillDescriptionBytes, expected);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
 test('the cli exits 1 when the budget fails', () => {
   const root = mkdtempSync(path.join(tmpdir(), 'guidance-check-'));
   try {
