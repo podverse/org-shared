@@ -150,6 +150,37 @@ CASES = [
     # Quoted script names in another command's arguments are not invocations.
     ('echo "sync-develop-to-staging.sh"', FEATURE, "allow", "allow"),
     ("cat scripts/publish/sync-staging-to-main.sh", FEATURE, "allow", "allow"),
+    # Read-only commands may contain quoted prose that matches an ask keyword.
+    ('git log --grep="fix checkout flow"', FEATURE, "allow", "allow"),
+    ('git log --grep="fix reset handling"', FEATURE, "allow", "allow"),
+    ('git log --grep="fix clean up"', FEATURE, "allow", "allow"),
+    ('git log --grep="fix stash recovery"', FEATURE, "allow", "allow"),
+    ('git log --grep="fix restore point"', FEATURE, "allow", "allow"),
+    ('git log --grep="fix switch branch"', FEATURE, "allow", "allow"),
+    ('git log --grep="fix worktree remove bug"', FEATURE, "allow", "allow"),
+    ('git log --grep="fix push foo main bar"', FEATURE, "allow", "allow"),
+    ('git grep " reset "', FEATURE, "allow", "allow"),
+    ("git stash list", FEATURE, "allow", "allow"),
+    ('gh pr list --search "fix pr merge issue"', FEATURE, "allow", "allow"),
+    (
+        'gh pr view 12 --json body --jq \'.body | contains(" pr merge ")\'',
+        FEATURE,
+        "allow",
+        "allow",
+    ),
+    ('gh issue list --search "fix issue delete bug"', FEATURE, "allow", "allow"),
+    ('gh release list --search "fix release create bug"', FEATURE, "allow", "allow"),
+    (
+        'gh api repos/podverse/podverse/issues -f body="fix pr merge issue"',
+        FEATURE,
+        "allow",
+        "allow",
+    ),
+    # Flag-like text inside a branch name is not a push flag.
+    ("git push origin fix/foo--force-bar", FEATURE, "allow", "allow"),
+    ("git push origin fix/foo--delete-bar", FEATURE, "allow", "allow"),
+    ("git push origin fix/foo--tags-bar", FEATURE, "allow", "allow"),
+    ("git push origin fix/foo--no-verify-bar", FEATURE, "allow", "allow"),
 ]
 
 
