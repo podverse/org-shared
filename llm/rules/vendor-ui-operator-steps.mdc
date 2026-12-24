@@ -1,0 +1,16 @@
+---
+description: Give click-by-click steps when the operator must use a vendor web UI
+alwaysApply: false
+---
+
+# Vendor web UI steps
+
+When the operator must do something in a vendor's web UI (Cloudflare, GitHub, a registrar,
+etc.), give exact click-by-click steps. Name each screen they reach, every button, menu, or
+tab they click, and every option or value they set. Assume only that the operator can log in;
+do not assume they know that service's navigation, labels, or defaults.
+
+Start from the dashboard they land on after login and walk through each screen in order. If
+they must choose between records, modes, or settings, name each choice and say which one
+fits. Include how to verify the result in the UI. If you do not know the current labels or a
+control moved, check current vendor documentation or say so and ask; do not invent clicks.
