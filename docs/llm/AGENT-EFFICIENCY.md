@@ -33,9 +33,6 @@ decision log is [AGENT-EFFICIENCY-DECISIONS.md](AGENT-EFFICIENCY-DECISIONS.md).
 | [#45](https://github.com/podverse/org-shared/issues/45) | The skill-description ceiling is in place. The 22 unread skills were not removed, and the cap was not lowered. |
 | [#47](https://github.com/podverse/org-shared/issues/47) | Compare Cursor usage before and after the guidance merge. No usage CSV yet.                                    |
 
-The lint rules left commented out in Podverse and MetaBoost have their own plans under each
-product's `.llm/plans/active/`.
-
 ## Recording a change
 
 Every change that touches guidance adds one row to the history below. Use the free numbers.

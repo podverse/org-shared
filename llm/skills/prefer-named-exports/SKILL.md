@@ -1,6 +1,6 @@
 ---
 name: prefer-named-exports
-description: Use when adding a TypeScript module. Prefer a named export. A framework-required default is the exception.
+description: Use when adding or changing a TypeScript module. Prefer named exports; avoid re-export aliases.
 version: 1.1.0
 ---
 
@@ -14,13 +14,6 @@ version: 1.1.0
 ## Rules
 
 - **Prefer** `export function name`, `export const name`, and `export type` / `export { x }` so names stay stable at import sites and refactors are easier to trace.
-- **Avoid** `export default` for ordinary modules when there is a single main export: use a **named** export with the same name the command or API already uses (e.g. `export async function devParserRSSParseTrendingFeeds`).
-
-## Exceptions (defaults are fine)
-
-- **Next.js (App Router)**: `page.tsx`, `layout.tsx`, and similar files that the framework **requires** as the default export.
-- **Stricter framework contracts**: e.g. Storybook or tooling that only accepts `export default` (prefer named exports in the same file for everything else, or a thin default wrapper that re-exports a named symbol).
-- **Generated or third-party patterns**: match the existing file’s style when the file is not yours to own.
 
 ## Imports
 
