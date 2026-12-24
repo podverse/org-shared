@@ -85,3 +85,12 @@ parenthesis. Do not invent a number. Leave the suffix off when the work has no i
 Show the play spinner while audio buffers (#621)
 Show the play spinner while audio buffers (#621, #622)
 ```
+
+## Draft PR handoff
+
+Every draft PR body with unfinished work carries a `## Handoff` section: **Done**,
+**Next agent work**, **Operator decisions**, **Operator actions**, and **Open questions
+and blockers** (write `none` when empty). Keep it current when work lands, a blocker
+changes, or a session pauses or archives. An OpenBao-live or other completion gate does
+not block startable work; record the slice and where it must stop. Plan-only draft PRs
+stay draft and are never marked ready or merged. See the `draft-pr-handoff` rule.

@@ -21,6 +21,11 @@ change under measurement is a change. Leave real function, file, and error names
 There is no repo word. Use the sibling worktree that owns the plan. Never write plan files
 in the primary checkout; a plan-only branch uses `llm/<slug>` and opens a PR.
 
+Every plan set's draft PR body and `00-SUMMARY.md` carry a `## Handoff` section with
+**Done**, **Next agent work**, **Operator decisions**, **Operator actions**, and **Open
+questions and blockers** (write `none` when empty). Keep it current after planning,
+review, and operator answers so the next session and `abcagentmanager` can continue.
+
 ## metaboost
 
 When the checkout is MetaBoost, follow this section.

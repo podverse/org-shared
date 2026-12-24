@@ -1,0 +1,29 @@
+---
+description: Record remaining work, operator decisions, operator steps, and open questions in the draft PR or plan before handing off or archiving
+alwaysApply: false
+---
+
+# Draft PR and plan handoff
+
+Unfinished work must live in a pull request or plan, not only in a chat. Every draft PR
+body, or a plan file that body links, carries a **Handoff** section whenever work is handed
+off, put on hold, or a session archives. Keep it current as work lands. Use each item even
+when its answer is `none`:
+
+- **Done:** what is merged, live, or verified.
+- **Next agent work:** unblocked slices, exact plan paths or phases, and the next prompt.
+- **Operator decisions:** choices only the operator can settle, with options and a
+  recommended option. These go to `abconeatatime`.
+- **Operator actions:** exact commands, credentials, or vendor-UI steps, with links to the
+  instructions they follow. Never include a secret value.
+- **Open questions and blockers:** unmerged PRs, live prerequisites such as OpenBao, and
+  unresolved plan questions.
+
+An OpenBao-live or similar completion gate only blocks plan completion. If part of a plan
+can be implemented before that gate, keep that slice in **Next agent work** and say exactly
+where the session must stop.
+
+Plan-only draft PRs stay draft until their work is complete; never mark one ready or merge
+it. When a slice is implemented in another PR, update this draft's handoff so the draft no
+longer reads as unstarted work. Keep each tracked worktree clean and pushed, mapped to one
+branch and one owning draft PR or plan; do not leave work only in a worktree or chat.
