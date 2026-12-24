@@ -123,7 +123,8 @@ After the gate exits 0:
 
 1. Read `git status`, `git diff`, and recent `git log` in the worktree. Leave secrets out
    of the commit.
-2. Commit on the new branch. The agent runs the commit.
+2. Commit on the new branch. The agent runs the commit and uses the operator's configured
+   Git identity; never override author/committer identity or use an agent/tool name.
 3. `git push -u origin <branch>` with the real branch name in the command.
 4. `gh pr create` with base `develop`, or `main` when the repo has no `develop`. Title and
    body follow **github**. Open it as a draft only when it is not safe to merge as is
