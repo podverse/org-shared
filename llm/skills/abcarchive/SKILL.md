@@ -33,9 +33,15 @@ Collect what is true now, not what an earlier step planned:
 - The goals the operator set in this session, later scope changes, and operator answers.
 - Plan sets created or edited here (`.llm/plans/active/<slug>/`), anything in
   `.artifacts/plan-runner/`, deferred entries, and open questions.
+- Each draft PR or plan this session owns: read its body `## Handoff` section (Done, Next
+  agent work, Operator decisions, Operator actions, Open questions and blockers). Is the
+  handoff current, complete enough for an `abcagentmanager` scan to classify it, and
+  consistent with what has since merged or is still blocked?
 - Each worktree and branch this session touched: `git status --short`, unpushed commits
   (`git log @{u}..HEAD`), and open PRs (`gh pr list --head <branch> --state open` or
-  `gh pr view`) with draft state, failing checks, and whether it can merge.
+  `gh pr view`) with draft state, failing checks, and whether it can merge. Check that the
+  branch belongs to the PR/plan that records its work; list any worktree retained for the
+  operator to remove.
 - Decisions or remaining work that exist only in this chat, not in plan files, code, commit
   messages, or PR text.
 
@@ -43,11 +49,16 @@ Pick exactly one outcome:
 
 1. **Ready to be archived.** Every goal is done and durable. The only remaining steps belong
    to the operator or CI (review, merge, live verification) and the work is already
-   committed, pushed, and recorded in a PR or plan. No work from this session is
+   committed, pushed, and recorded in a PR or plan. Every remaining operator step,
+   decision, blocker, and open question is recorded in the PR body or plan (a `## Handoff`
+   section per the draft PR handoff rule) with enough detail to start the next session, and
+   every draft PR/plan handoff is current and not stale. No work from this session is
    uncommitted, untracked, or unpushed, and no blocked remainder exists only in this chat.
 2. **Not ready to be archived.** Work remains that can be done now, or critical work from
-   this session is uncommitted, untracked, unpushed, or unrecorded, or a completed plan is
-   still in `active/`. Name exactly what must happen first.
+   this session is uncommitted, untracked, unpushed, or unrecorded, including remaining
+   steps, operator decisions, or operator actions that exist only in this chat or a draft
+   PR/plan whose handoff is missing or stale, or a completed plan is still in `active/`.
+   Name exactly what must happen first.
 3. **Unsure if ready to be archived.** The state cannot be determined from this
    conversation, the files, worktrees, plans, and PRs: for example a worktree, branch, or PR
    is missing, checks are pending with unclear effect, a goal conflicts with the recorded
@@ -83,7 +94,8 @@ Lead with exactly one outcome:
 - **Ready to be archived.** For OpenCode, say that you archived this session and name the
   session ID or confirmation. For Cursor, say the session is ready and that Cursor has no
   supported agent archive command, then give the exact operator action (`Cmd+Shift+E` /
-  `Ctrl+Shift+E` or the chat menu's Archive action). Keep it short.
+  `Ctrl+Shift+E` or the chat menu's Archive action). Keep it short; name any worktree left
+  for the operator to remove.
 - **Not ready to be archived.** Name what remains and why it prevents archiving. Include the
   exact paths, commits, branches, or PR links that hold the work.
 - **Unsure if ready to be archived.** Explain what is unclear, what you checked, and what the

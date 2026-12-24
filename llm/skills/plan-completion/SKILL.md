@@ -85,5 +85,7 @@ appropriate.
 | Last plan in set (COPY-PASTA)   | End response with **all** cumulative operator verification commands for the whole set (see **response-ending-make-verify**) |
 | Don't ask                       | Archive automatically after the plan is done                                                                                |
 
-When the finished plan's work is committed, pushed, and on its pull request, say so. Do not
-invoke any ABC skill automatically; the operator uses its exact `@<id>` when needed.
+When the finished plan's work is committed, pushed, and on its pull request, update the PR
+body's `## Handoff` so it shows what remains, if anything (write `none` when empty), then
+say the work is committed, pushed, and on its pull request. Do not invoke any ABC skill
+automatically; the operator uses its exact `@<id>` when needed.

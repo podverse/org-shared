@@ -27,6 +27,9 @@ The chat is complete and safe to archive only when all of these are true:
 - No question this chat asked is still waiting on the operator.
 - No operator step this chat handed over is still undone. A merge, an install, or a
   command block counts until this chat shows it was done.
+- Every remaining operator step, decision, blocker, and open question is recorded in the
+  PR body or plan handoff, not only in this chat; plan-only draft PRs remain draft.
+- No worktree this chat touched has uncommitted, untracked, or unpushed work.
 
 ## When it is not
 

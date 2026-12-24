@@ -8,43 +8,53 @@ disable-model-invocation: true
 
 # `abconeatatime`
 
+There is no repo word. The open items are in this chat. When the invoking message names a
+pull request, plan, issue, or other scope, gather the items from that scope. Read a
+checkout's plan files, PR body, and `.artifacts/plan-runner/` only when the open items
+point at that checkout. If two checkouts both have state for those items, ask.
 
-## Checkout
-
-There is no repo word. The open items are in this chat. Read a checkout's plans and
-`.artifacts/plan-runner/` only when the open items point at that checkout. If two checkouts
-both have state for those items, ask.
-
-The operator wants the session's remaining decisions settled one at a time, not as a wall of
-questions. Ask one, wait for an answer, then ask the next. Finish the work only after every item is
-resolved and the operator says to go ahead.
+The operator wants the session's remaining decisions and operator steps settled one at a
+time, not as a wall of questions. Ask one, wait for an answer or for the operator to do
+the step, then ask the next. Finish the work only after every item is resolved and the
+operator says to go ahead.
 
 ## Gather the open items
 
-Collect everything still undecided or unfinished in this session:
+Collect everything still undecided or unfinished in the scope:
 
 - Questions you or an earlier step asked that have no answer yet
 - Choices a plan, a planning step, or a final message marked as "you may want to reverse"
-- Blocked runs (plan-runner `RUNNER-STATUS: BLOCKED`), deferred entries, and unfinished todos
+- Operator decisions the PR body or plan leaves to the operator, with options and a
+  recommended option
+- Operator-only steps that block remaining work, such as credentials, vendor-UI actions,
+  service init/unseal, applying secrets, or running a first live job; include the exact
+  command or UI path and how to verify it
+- Blocked runs (plan-runner `RUNNER-STATUS: BLOCKED`), deferred entries, and unfinished
+  todos
 - Conflicts or known gaps that someone has to settle before the work can finish
 
-Read-only research is fine here (plan files, final messages in `.artifacts/plan-runner/`). Make no
-edits while gathering or asking.
+Read-only research is fine here (PR body, plan files, checks, final messages in
+`.artifacts/plan-runner/`, worktree status). Make no edits while gathering or asking.
 
-Start with one short line: how many items there are and a few words naming each, in the order you
-will ask them. Put blocking items first, then items that later answers depend on.
+Start with one short line: how many items there are and a few words naming each, in the
+order you will ask them. Put blocking items first, then items that later answers depend on.
 
 ## Ask one at a time
 
 For each item:
 
-1. Say in a sentence or two what is undecided and what each answer changes.
-2. Ask with `AskQuestion` when there are obvious options. Put the recommended option first and add
-   "(Recommended)" to its label. Mark only one option recommended; if none stands out, say so.
+1. Say in a sentence or two what is undecided and what each answer changes. For an
+   operator step, say the exact step, the command or vendor-UI path, and how the result is
+   verified.
+2. Ask with `AskQuestion` when there are obvious options. Put the recommended option
+   first and add "(Recommended)" to its label. Mark only one option recommended; if none
+   stands out, say so. For an operator-only step, ask the operator to do it and report
+   the result; never ask for a secret value in chat.
 3. Stop the turn and wait for the reply.
-4. When the reply is unclear, partial, or raises a new question, follow up on the same item before
-   moving on. An item is resolved only when you could act on the answer without guessing.
-5. Confirm the answer in one line, then ask the next item.
+4. When the reply is unclear, partial, or raises a new question, follow up on the same
+   item before moving on. An item is resolved only when you could act on the answer
+   without guessing, or you have verified the step succeeded.
+5. Confirm the answer or completed step in one line, then ask the next item.
 
 New open items that come up from an answer join the end of the list. Say so when one is added.
 
@@ -52,9 +62,12 @@ New open items that come up from an answer join the end of the list. Say so when
 
 When every item is resolved:
 
-1. List each item with its decision, one line each.
-2. Say what you will do to finish the session's work (files, plans, commands).
+1. List each item with its decision or outcome, one line each.
+2. Say what you will do to finish the session's work (files, plans, commands, PR body or
+   plan handoff updates). Keep plan-only draft PRs draft and do not merge.
 3. Ask whether to proceed, and wait. Do the work only after the operator says yes.
 
-Then finish the work, following the repo's usual rules: no tests run by the agent, a verification
-block at the end, and git or publish commands left to the operator.
+Then finish the work, following the repo's usual rules: no tests run by the agent, a
+verification block at the end, and git or publish commands left to the operator. Update
+the PR body or plan handoff with the decisions and remaining steps so a later session can
+continue.
