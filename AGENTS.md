@@ -27,7 +27,7 @@ Protected: `develop`, `staging`, `main`, `master`, and each repo's default branc
 
 ## Operator shorthand
 
-**next** = do what's next; `r` repeats the recommendation. Do not ask again.
+**next** = do what's next. Do not ask again.
 
 One Cursor window: do not open another or run abcplan unless the message says abcplan. A
 worktree is required for writes and needs no explicit command. `abcwtpr` runs only when named.

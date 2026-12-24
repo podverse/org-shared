@@ -33,7 +33,7 @@ USER_QUERY = re.compile(r"<user_query>\s*(.*?)\s*</user_query>", re.DOTALL)
 
 ALPHA_DEPLOY_SKILL = "abcpodversemetaboostalphadeploy"
 FIX_AND_MERGE_SKILL = "abcfixandmerge"
-ALPHA_DEPLOY_CONTINUATIONS = frozenset({"next", "r"})
+ALPHA_DEPLOY_CONTINUATIONS = frozenset({"next"})
 ALPHA_DEPLOY_PRODUCT_REPOS = frozenset({"podverse", "metaboost"})
 ALPHA_DEPLOY_MERGE_REPOS = frozenset(
     {
