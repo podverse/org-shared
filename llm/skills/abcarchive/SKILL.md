@@ -1,6 +1,6 @@
 ---
 name: abcarchive
-description: Read this when the message says abcarchive.
+description: Read after finishing a plan or opening a pull request, or when the message says abcarchive, to report whether this session is safe to archive.
 ---
 
 # `abcarchive`
@@ -11,6 +11,22 @@ requests the session owns.
 
 Do not start new implementation work. Do not ask whether to archive; the operator asked
 whether it is safe.
+
+## When this runs
+
+- **Automatically at a completion point.** In a standard pass where this session finishes a
+  plan file or plan set, commits and pushes the work, and opens its pull request, give the
+  verdict at the end of that reply. The same applies to `abcwtpr`, a planning pass that opens
+  its plan pull request, or any other reply that fully delivers the operator's request and
+  leaves the result durable. When only operator or CI steps remain, say so: for example,
+  "Safe to archive after you merge #123."
+- **On demand.** When the message says `abcarchive`, always give the verdict, including
+  outside a normal plan implementation.
+
+Do not append the verdict to every prompt. Skip it while the session is still iterating,
+exploring, answering unrelated questions, or partway through a plan. If the operator moves on
+to different questions before a completion point, wait for `abcarchive` or another clear
+completion point.
 
 ## Checkout
 
@@ -96,6 +112,9 @@ draft plan PR, and add the pointer comment when an open work PR exists. Do not e
 code, run tests, merge, force-push, or push a protected branch. Leave unrelated dirty files
 untouched.
 
+An automatic verdict reports only. It does not write or push a deferred plan; only an
+on-demand `abcarchive` records blocked work.
+
 ## Reply
 
 Lead with the verdict:
@@ -110,3 +129,6 @@ Lead with the verdict:
 - **Not safe to archive — work remains.** Use this only when work can be done now, when
   critical work is uncommitted, untracked, unpushed, or unrecorded, or when the state is
   unclear. Name what must happen before the session is safe to archive.
+
+When the verdict runs automatically, end that reply with it and keep it to a few sentences:
+the verdict, the links that hold the work, and the remaining operator or CI steps.

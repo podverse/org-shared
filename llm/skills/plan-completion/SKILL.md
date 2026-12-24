@@ -84,3 +84,6 @@ appropriate.
 | PR includes plan files + work   | Push plans as `completed/`, then delete them from the tree in a second commit before marking the PR ready                   |
 | Last plan in set (COPY-PASTA)   | End response with **all** cumulative operator verification commands for the whole set (see **response-ending-make-verify**) |
 | Don't ask                       | Archive automatically after the plan is done                                                                                |
+
+When the finished plan's work is committed, pushed, and on its pull request, end the reply
+with the automatic verdict from **abcarchive**.
