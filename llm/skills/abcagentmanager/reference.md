@@ -337,19 +337,52 @@ gh api "repos/$repo/contents/$path?ref=$head" --jq '.content' | base64 -d
   another PR, still give the concrete next action: the decision prompt, the operator steps
   and walkthrough prompt, the missing/stale-handoff prompt, or the blocking PR's own next
   prompt or action. Do not emit a reply that only says there is nothing left.
+- If those classifications still do not yield a clear prompt or decision, use creative
+  unblocking below. An open draft PR always means there is more work to do; it never means
+  the operator should wait with no next step.
 
-### 4. Rank the remaining work
+### 4. Creative unblocking — always find the next move
+
+Every open draft PR or plan contains unfinished work, so a scan with any open draft PR or
+plan must produce at least one concrete next action. "Everything is waiting", "blocked on
+the operator", or "nothing is ready" is never a reason to end the reply. The operator
+must not be told that there is no available work or not to start a session.
+
+When the ready-slice, handoff, decision, operator-action, and blocker rules above do not
+produce a clear prompt:
+
+- Re-read each draft PR body, plan file, diff, and linked issue for unstarted slices,
+  missing acceptance criteria, unverified assumptions, follow-up tests, docs, cleanup,
+  stale plan or issue state, or work the handoff names without an owner. Any of those can
+  become a scoped session prompt.
+- Exercise creativity and propose candidate directions, not only blockers: candidate
+  implementation slices, small spikes, audits, dry runs, plan refinements, test matrices,
+  acceptance-criteria drafts, dependency checks, or documentation updates that can be
+  done without the blocked input. Say what each would produce and what it still needs.
+- Ask the operator open questions to find a direction. Give concrete options with a
+  recommendation instead of a generic "what should we do?". If one answer is not enough
+  to choose a path, ask focused follow-ups until the next prompt or decision is clear.
+  Route the conversation through an `abconeatatime` decision prompt, or use the open
+  questions / creative discovery prompt below when the operator should refine scope with
+  an agent.
+- Never write a reply that only reports waiting or says there is no available work,
+  nothing left to do, or not to start a session while any open draft PR or plan exists.
+  Give at least one prompt or, when direction is needed first, a short set of open
+  questions plus the discovery prompt so the operator can answer and start moving.
+
+### 5. Rank the remaining work
 
 Show work in this order:
 
 1. Team non-draft PRs with merge conflicts, failing checks, or a branch behind the base.
 2. Draft PRs with a ready, unblocked plan or actionable non-plan work.
-3. Operator decisions that block open draft PRs or plans (`abconeatatime` prompts).
-4. Operator-only actions that block open draft PRs or plans (concrete steps and optional
+3. Creative discovery or open questions needed to refine direction on a draft PR or plan.
+4. Operator decisions that block open draft PRs or plans (`abconeatatime` prompts).
+5. Operator-only actions that block open draft PRs or plans (concrete steps and optional
    `abconeatatime` walkthrough prompts).
-5. Other team non-draft PRs ready for review, fixes, and merge.
-6. Official Renovate PRs that are not deferred or blocked on another open PR.
-7. External PRs in their own "Needs your call" section.
+6. Other team non-draft PRs ready for review, fixes, and merge.
+7. Official Renovate PRs that are not deferred or blocked on another open PR.
+8. External PRs in their own "Needs your call" section.
 
 A PR with merge conflicts is one where GitHub reports `mergeable` `CONFLICTING` or
 `mergeStateStatus` `DIRTY`. A PR behind the base has `mergeStateStatus` `BEHIND`. List
@@ -470,12 +503,21 @@ agent work, operator decisions, operator actions, blockers, or open questions.
 Review draft pull request https://github.com/OWNER/REPO/pull/N in OWNER/REPO (head branch `<branch>`) and the plans it links. Bring the PR body and plan files up to date with a `## Handoff` section: Done, Next agent work, Operator decisions, Operator actions, and Open questions and blockers. If you can verify any steps are already met, say so; do not guess. Leave plan-only PRs draft and do not merge anything. Report the remaining work and the next prompt the operator should run.
 ```
 
+### Open questions and creative discovery — find the next work
+
+Use when a draft PR or plan is open but no ready slice, decision, or operator action is
+clear yet. Name the candidate ideas or the uncertainty.
+
+```text
+Read draft pull request https://github.com/OWNER/REPO/pull/N in OWNER/REPO (head branch `<branch>`) and the plans, body, diff, and linked issues it touches. Propose candidate slices of work that can move this forward now, including small spikes, audits, tests, docs, plan refinements, or cleanup that do not need the blocked input. Ask me open questions with concrete options and a recommendation, and keep refining with me until we have a clear direction. Then implement the agreed unblocked work in new sibling worktree(s) on `<type>/<slug>` branches, stop at any operator-only steps, record the handoff in the PR body or plan, and report the PR URL(s) and remaining next steps. Leave plan-only draft PRs draft and do not merge anything.
+```
+
 ### Needs your decision — start with abconeatatime
 
 Use when the next step is an operator decision. Name the decision topic.
 
 ```text
-Read draft pull request https://github.com/OWNER/REPO/pull/N in OWNER/REPO (head branch `<branch>`) and the plans or body it links. Use @abconeatatime to settle the operator decisions blocking this work one at a time. After every decision is resolved and I say to go ahead, implement what the decisions unblock in new sibling worktree(s) on `<type>/<slug>` branches, stop at any remaining operator-only steps, record the handoff in the PR body or plan, and report the PR URL(s), decisions, and remaining operator steps. Leave plan-only draft PRs draft and do not merge anything.
+Read draft pull request https://github.com/OWNER/REPO/pull/N in OWNER/REPO (head branch `<branch>`) and the plans or body it links. Use @abconeatatime to settle the operator decisions blocking this work one at a time; ask open questions with concrete options and a recommendation until each decision is clear. After every decision is resolved and I say to go ahead, implement what the decisions unblock in new sibling worktree(s) on `<type>/<slug>` branches, stop at any remaining operator-only steps, record the handoff in the PR body or plan, and report the PR URL(s), decisions, and remaining operator steps. Leave plan-only draft PRs draft and do not merge anything.
 ```
 
 ### Operator action needed — start with abconeatatime to walk through the blockers
@@ -496,18 +538,26 @@ Review external pull request https://github.com/OWNER/REPO/pull/N in OWNER/REPO 
 ## Reply
 
 - Lead with one line: how many open PRs are in scope; then counts for available prompts,
-  needs your decision, operator action needed, waiting, and in progress.
+  creative discovery / open questions, needs your decision, operator action needed,
+  waiting, and in progress.
 - If there are no open PRs in scope, say `No open pull requests in scope.`
-- An open draft PR or plan is never a dead end. Never reply `No available work right now.`,
-  `No more available work right now.`, or `Do not start a new agent session right now.` while
-  any open draft PR or plan remains in scope. If a scan appears to yield no prompt, decision,
-  or operator action, re-read each draft's Handoff and classify every remaining item: a ready
-  slice (available prompt), an operator choice (decision prompt), an operator-only step
-  (operator action), a missing or stale handoff (handoff-update prompt), or an unmerged
-  dependency (waiting with the blocker's own next prompt or action). Offer at least one
-  concrete next action in every reply.
-- Use `Do not start a new agent session right now.` only when there are no open draft PRs or
-  plans in scope and no available, decision, or operator-action items.
+- Any open draft PR or plan means there is more work to do. Regardless of how blocked the
+  items look, never reply that there is no available work, that nothing is left to do, or
+  that the operator should not start a session. Never use "no available work", "no more
+  available work", or "do not start a new agent session" wording while an open draft PR or
+  plan remains in scope.
+- If a scan appears to yield no prompt, decision, or operator action, re-read each draft's
+  Handoff and classify every remaining item: a ready slice (available prompt), an operator
+  choice (decision prompt), an operator-only step (operator action), a missing or stale
+  handoff (handoff-update prompt), or an unmerged dependency (waiting with the blocker's
+  own next prompt or action). If none of those gives a clear next step, use creative
+  unblocking: propose candidate directions and slices, then ask the operator open questions
+  with concrete options and a recommendation until the next prompt or decision is clear.
+  Offer at least one concrete next action or discovery prompt in every reply.
+- When a discovery prompt is needed, put a horizontal rule (`---`) after the lead line and
+  the bold header `**Creative unblocking — open questions to move draft work forward:**`,
+  followed by the candidate directions, the open questions with options and your
+  recommendation, and the discovery prompt in a `text` fence.
 - When available prompts exist, put a horizontal rule (`---`) after the lead line, then
   the bold instruction header `**Run each prompt below in its own new agent session now:**`.
   The prompts are the main output.
@@ -518,13 +568,13 @@ Review external pull request https://github.com/OWNER/REPO/pull/N in OWNER/REPO 
   `**Operator action needed — do these first:**` when operator-only steps exist. For
   each item list the concise concrete steps (or a summary and link to the PR/plan) and,
   when useful, give its `abconeatatime` walkthrough prompt in a `text` fence.
-- Show at most 5 prompts per reply across available, decision, and operator-walkthrough
-  sections. Say how many remain so the operator can say `more`. List operator actions
-  without prompts beyond that limit rather than hiding them.
+- Show at most 5 prompts per reply across available, discovery, decision, and
+  operator-walkthrough sections. Say how many remain so the operator can say `more`. List
+  operator actions without prompts beyond that limit rather than hiding them.
 - Format each prompt as its own section separated from the others by a horizontal rule
   (`---`): start with the repository, linked PR number, title, and a short reason
-  (conflict, failing check names, draft plan, decision, operator step, Renovate, or
-  review/merge), then the prompt in a `text` fence.
+  (conflict, failing check names, draft plan, open questions / discovery, decision,
+  operator step, Renovate, or review/merge), then the prompt in a `text` fence.
 - After the prompt and operator-action sections, put another horizontal rule and the bold
   header `**Do not start another session for these — already in progress:**` followed by
   the in-progress PRs/plans, with the running or still-working session title. Omit this
@@ -544,8 +594,9 @@ Review external pull request https://github.com/OWNER/REPO/pull/N in OWNER/REPO 
 After the first scan, treat `more`, `next`, `again`, `anything else`, and similar
 short requests as another scan. Run a fresh scan, drop items now covered by active
 sessions, skip items whose prompt was already offered in this chat, and show the next
-batch. If no new prompt is available, never dead-end while an open draft PR or plan remains:
-show the remaining decision, operator-action, handoff-update, or waiting blocker's own next
-step. Use `No more available work right now.` only when there are no open draft PRs or plans
-in scope. Repeat a prompt only when the operator asks for it or its earlier prompt is now
-wrong; in the latter case, say what changed.
+batch. If no new ready prompt is available while an open draft PR or plan remains, never
+say there is no work or that everything is waiting: show the remaining decision,
+operator-action, handoff-update, or waiting blocker's own next step, or use creative
+unblocking to propose candidate directions and ask open questions with options and a
+recommendation until the next prompt is clear. Repeat a prompt only when the operator
+asks for it or its earlier prompt is now wrong; in the latter case, say what changed.
