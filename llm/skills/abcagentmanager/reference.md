@@ -56,16 +56,30 @@ Do not rely on an earlier reply's counts or PR list.
 
 ### 1. Active and recent sessions
 
-List running sessions and recent sessions, not only those running this second. A session
-waiting on a tool or operator reply, or one that finished minutes ago after opening or
-merging pull requests, still owns that work. Treat a session the operator names as active
-even when `/api/session/active` does not return it.
+List running sessions and recent sessions, not only those running this second. Treat a
+session the operator names as active even when `/api/session/active` does not return it,
+unless the operator says it is archived, closed, or safe to archive.
+
+A recent timestamp alone does not make a session in progress. An archived session, or an
+idle session whose newest reply is an **abcarchive** safe-to-archive verdict or a durable
+handoff (PR or plan opened, with only operator, CI, merge, or another-PR steps left), has
+handed off that work; classify its PR or plan from the item's current state.
+
+`/api/session` returns non-archived sessions; `/api/session?archived=true` lists archived
+sessions. Never treat an archived session, or one the operator says is archived, closed,
+or safe to archive, as active work.
 
 Include every session other than this one that is:
 
 - returned by `/api/session/active` (running now);
 - present in `/api/session` with `time.updated` or `time.busy` within the last 2 hours; or
 - named by the operator for this scan.
+
+An idle recent session counts as in progress only when it is waiting on a tool or operator
+reply, left uncommitted or unpushed work, its newest reply says work remains or is not safe
+to archive, or its newest turn shows it is still continuing the task. A session whose
+newest reply handed off a PR or plan with only next-operator, CI, merge, or blocker steps
+does not stop a new session from picking up the remaining work.
 
 Also inspect any older session whose title or messages explicitly target a candidate PR,
 plan, branch, or worktree when that session's recent work still matches.
@@ -82,7 +96,8 @@ recent="$(printf '%s' "$sessions" | jq -r --arg self "$self" --argjson since "$(
 { printf '%s\n' "$active"; printf '%s\n' "$recent"; } | awk 'NF && !seen[$0]++' | while IFS= read -r id; do
   title="$(printf '%s' "$sessions" | jq -r --arg id "$id" '.data[] | select(.id==$id) | .title // "(untitled)"')"
   dir="$(printf '%s' "$sessions" | jq -r --arg id "$id" '.data[] | select(.id==$id) | .location.directory // empty')"
-  printf '\n=== %s | %s | %s\n' "$id" "$title" "$dir"
+  outcome="$(printf '%s' "$sessions" | jq -r --arg id "$id" '.data[] | select(.id==$id) | .outcome // "(none)"')"
+  printf '\n=== %s | %s | %s | outcome=%s\n' "$id" "$title" "$dir" "$outcome"
   if [ -n "$dir" ] && [ -d "$dir" ]; then
     git -C "$dir" remote get-url origin 2>/dev/null || true
     git -C "$dir" branch --show-current 2>/dev/null || true
@@ -98,6 +113,12 @@ recent="$(printf '%s' "$sessions" | jq -r --arg self "$self" --argjson since "$(
         (.state.input.command? // .state.input.filePath? // .state.input.path? // empty)
       else empty end
   ' | grep -Eo 'https://github\.com/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+/(pull|issues)/[0-9]+|\.llm/plans/active/[A-Za-z0-9._/-]+|(feature|fix|chore|docs|llm|renovate|hotfix|release)/[a-z0-9-]+|[A-Za-z0-9_.-]+/pull/[0-9]+' | sort -u | head -80
+  printf '%s\n' '--- newest assistant text (tail) ---'
+  opencode api get "/api/session/$id/message" | jq -r '
+    [.data[] | select(.type == "assistant")][0]
+    | .content[]? | select(.type == "text") | .text
+  ' | tail -c 1200
+  printf '\n'
 done
 ```
 
@@ -109,12 +130,15 @@ until the PR, plan, branch, or worktree it is actively changing is clear.
 Read only enough to identify what each session is working on. Do not quote unrelated
 session content to the operator.
 
-A pull request or plan is **in progress** when a running, recent, or operator-named
-session's title, current worktree branch, newest user request, or recent work explicitly
-targets it: its PR URL, PR number and repository, head branch, implementation PR, plan
-path, or matching topic. A session working in a worktree on the PR head branch counts.
-For a draft plan pull request with several plans, a matching implementation covers only
-that plan, and a matching plan path covers only that plan, not every plan in the set.
+A pull request or plan is **in progress** when a running or operator-named session, or a
+recent session that still owns unfinished agent work as defined above, explicitly targets
+it: its PR URL, PR number and repository, head branch, implementation PR, plan path, or
+matching topic. A session working in a worktree on the PR head branch counts only while
+that session is running or still owns unfinished agent work. An archived session or an
+idle session that already handed off its PR or plan does not make the item in progress;
+use its recorded PR, branch, plan, or deferred note to classify the item. For a draft plan
+pull request with several plans, a matching implementation covers only that plan, and a
+matching plan path covers only that plan, not every plan in the set.
 
 Distinguish authoring a plan from implementing it. A session that only wrote plan files
 and opened the plan-only draft pull request does not make every plan in that set in
@@ -195,6 +219,11 @@ For each draft PR that is not in progress or external, read its body, files, and
 gh pr view "$number" -R "$repo" --json title,body,headRefName,files,url,mergeable,mergeStateStatus,statusCheckRollup,isDraft
 ```
 
+Re-evaluate every blocker the body names (another PR, plan, skill, or operator gate)
+against current reality. If the PR said it was draft while another PR was unmerged and
+that PR has since merged, the draft PR is now available work; include updating any
+submodule pointer, rebase, or ready state the body names.
+
 If the files include `.llm/plans/active/...`:
 
 - Read the set's `00-EXECUTION-ORDER.md` or `00-SUMMARY.md` when present, then the plan
@@ -244,8 +273,10 @@ gh api "repos/$repo/contents/$path?ref=$head" --jq '.content' | base64 -d
   readiness is unclear, do not guess; put the PR under waiting and name the uncertainty.
 
 - If the draft PR has no plan files and its body says it waits on an operator gate or
-  another PR, put it under waiting. Otherwise treat its remaining work as available and
-  use the draft-PR prompt.
+  another PR, put it under waiting only while that blocker is still unresolved. When the
+  blocker has merged or the gate is met, treat its remaining work as available and use the
+  draft-PR prompt. Otherwise treat its remaining work as available and use the draft-PR
+  prompt.
 
 ### 4. Rank the available work
 
@@ -263,9 +294,11 @@ failing check names when there are any. Do not call a PR available if its head b
 protected, its base is not the repository trunk, or it is a cross-repository fork without
 the external handling in § External pull requests; put it under waiting with the reason.
 
-If a PR clearly needs another open PR to merge first, or its Renovate branch is deferred,
-put it under waiting and name the dependency. Do not merge, comment, or change anything
-to unblock it yourself.
+If a PR clearly needs another open PR to merge first, check that blocker still needs to
+land. If it has merged, the dependent PR is available. If the dependency is still open,
+its Renovate branch is deferred, or an operator or live-verification gate remains, put it
+under waiting and name the dependency. Do not merge, comment, or change anything to
+unblock it yourself.
 
 Before replying, refresh `/api/session/active`, recent sessions, open PRs, and recent
 merged PRs for the items you are about to offer. Parallel sessions can start or finish
@@ -381,8 +414,8 @@ Review external pull request https://github.com/OWNER/REPO/pull/N in OWNER/REPO 
   in a `text` fence.
 - After the prompt sections, put another horizontal rule and the bold header
   `**Do not start another session for these — already in progress:**` followed by the
-  in-progress PRs/plans, with the active or recent session title. Omit this section when
-  empty.
+  in-progress PRs/plans, with the running or still-working session title. Omit this section
+  when empty.
 - Then put the bold header `**Waiting — do not start yet:**` followed by waiting
   PRs/plans and the blocker. Omit this section when empty.
 - Do not list a plan or phase that is already implemented by a merged or open PR as
