@@ -19,7 +19,8 @@ whether it is safe.
   verdict at the end of that reply. The same applies to `abcwtpr`, a planning pass that opens
   its plan pull request, or any other reply that fully delivers the operator's request and
   leaves the result durable. When only operator or CI steps remain, say so: for example,
-  "Safe to archive after you merge #123."
+  "Safe to archive after you merge #123." Give the verdict even when the PR is stacked,
+  draft, or waiting on another PR; name the resume trigger and the blocker.
 - **On demand.** When the message says `abcarchive`, always give the verdict, including
   outside a normal plan implementation.
 
@@ -130,5 +131,8 @@ Lead with the verdict:
   critical work is uncommitted, untracked, unpushed, or unrecorded, or when the state is
   unclear. Name what must happen before the session is safe to archive.
 
-When the verdict runs automatically, end that reply with it and keep it to a few sentences:
-the verdict, the links that hold the work, and the remaining operator or CI steps.
+A safe-to-archive verdict ends this session's ownership of active work: remaining
+unblocked follow-up belongs to a new session, and blocked work waits on the recorded plan,
+PR, or operator step. When the verdict runs automatically, end that reply with it and keep it
+to a few sentences: the verdict, the links that hold the work, and the remaining operator or
+CI steps.
