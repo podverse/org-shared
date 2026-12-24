@@ -1,6 +1,6 @@
 ---
 name: abcarchive
-description: Read when the operator explicitly invokes abcarchive to report whether this session is safe to archive.
+description: Read when the operator explicitly invokes abcarchive to check whether this session is ready to archive and archive it when ready.
 metadata:
   opencode/autoinvoke: false
 disable-model-invocation: true
@@ -8,33 +8,25 @@ disable-model-invocation: true
 
 # `abcarchive`
 
-The question is about **this agent session**: is it safe to archive this session without losing
-critical work? Answer it from this conversation and the files, branches, worktrees, and pull
-requests the session owns.
+The question is about **this agent session**: is it ready to archive this session without
+losing critical work? Answer it from this conversation and the files, branches, worktrees,
+and pull requests the session owns.
 
-Do not start new implementation work. Do not ask whether to archive; the operator asked
-whether it is safe.
+Do not start new implementation work. This skill is read-only for repo and product work; its
+only mutation is archiving this session when it is ready.
 
 ## When this runs
 
-Run only when the operator explicitly invokes `@abcarchive`. Do not run at a completion
-point, after finishing a plan or opening a pull request, or from another skill on your own.
-Do not append the verdict to another prompt.
-
-When invoked, give the verdict for **this agent session**, including outside a normal plan
-implementation.
+Run only when the operator explicitly invokes `@abcarchive` in OpenCode or `/abcarchive` in
+Cursor. Do not run at a completion point, after finishing a plan, or from another skill on
+your own. Do not append a verdict to another prompt.
 
 ## Checkout
 
-There is no repo word. Read and, when a note is needed, write only in the sibling worktree that
-owns the session's work. Never write in the primary checkout. When this session touched more
-than one checkout, name each one in the reply.
+There is no repo word. Read only in the checkouts and worktrees the session owns. Never edit
+a checkout. When this session touched more than one checkout, name each one in the reply.
 
-Follow **git-worktree-sibling**. A plan-only branch is `llm/<slug>` and opens a draft PR that
-stays draft until the work is complete (root `AGENTS.md` draft-PR rule). Follow
-**plan-completion** for completed plans and **documentation-conventions** for plan paths.
-
-## Decide the state
+## Decide the outcome
 
 Collect what is true now, not what an earlier step planned:
 
@@ -47,86 +39,52 @@ Collect what is true now, not what an earlier step planned:
 - Decisions or remaining work that exist only in this chat, not in plan files, code, commit
   messages, or PR text.
 
-Classify the session:
+Pick exactly one outcome:
 
-1. **Complete** — every goal from this session is done and durable. Say so plainly.
-   - If the only remaining steps belong to the operator or CI (review, merge, live
-     verification) and the work is already committed, pushed, and recorded in a PR or plan,
-     the session is safe to archive. Name those steps; they are not blocked agent work.
-   - If any work from this session is uncommitted, untracked, or unpushed, it is not ready
-     to archive. Report the exact paths and commits; `abcarchive` does not commit product
-     work.
-   - If plan files from completed work are still in `active/`, follow **plan-completion**
-     when that is this session's work; otherwise name them.
-2. **Incomplete and not blocked** — work remains that can be done now. Do not archive yet.
-   Say what is left. Do not implement it in this turn unless the operator asks; this skill
-   only answers the archive question and records blocked work.
-3. **Partial and blocked** — some goals are done, but the rest cannot be completed at this
-   time. Record the remainder as below. Once the deferred note is saved and pushed, the
-   session is **safe to archive while blocked**; report it as blocked, not complete. Blocked
-   means: an operator decision, secret, approval, device, or environment is needed; another
-   PR, build, or release must land first; or a failing check needs a decision. Do not call
-   the session complete just because the conversation is ending. If the state is unclear or
-   the deferred note cannot be saved and pushed, it is not safe to archive; name the
-   uncertainty.
+1. **Ready to be archived.** Every goal is done and durable. The only remaining steps belong
+   to the operator or CI (review, merge, live verification) and the work is already
+   committed, pushed, and recorded in a PR or plan. No work from this session is
+   uncommitted, untracked, or unpushed, and no blocked remainder exists only in this chat.
+2. **Not ready to be archived.** Work remains that can be done now, or critical work from
+   this session is uncommitted, untracked, unpushed, or unrecorded, or a completed plan is
+   still in `active/`. Name exactly what must happen first.
+3. **Unsure if ready to be archived.** The state cannot be determined from this
+   conversation, the files, worktrees, plans, and PRs: for example a worktree, branch, or PR
+   is missing, checks are pending with unclear effect, a goal conflicts with the recorded
+   outcome, or an earlier step is ambiguous. Name what is uncertain, what you checked, and
+   why it prevents a verdict.
 
-## Record blocked work
+Do not invent another verdict. If unsure, do not archive.
 
-Write the remainder to a deferred plan so a future session finds it after this chat is gone.
-Once that note is committed and pushed, the deferred plan holds the work; the chat can be
-archived even while the work is blocked. Use the existing convention under
-`.llm/plans/active/`:
+## Archive when ready
 
-- Folder: `.llm/plans/active/<topic>-deferred/`. Reuse one that already covers this work.
-  If the block is one step inside an existing active plan set, record it in that set instead
-  of making a second folder.
-- File: `00-SUMMARY.md`, matching the existing deferred folders.
-- Include: the goal, what was completed (commit/PR/branch/plan path), the gap, why it waits,
-  what must be true before it starts, the open questions or operator decisions, and the
-  branches/PRs/paths a later planner needs. Keep facts, not a transcript.
+Only when the outcome is **Ready to be archived**:
 
-Put the note where it will not be lost:
+1. **OpenCode.** If `OPENCODE_SESSION_ID` is set in the shell environment, archive this
+   session yourself:
 
-1. Find an open PR for this work: the current branch's PR, then any open PR named by this
-   session's plan slug, issue, or branch. Prefer a draft PR that owns the plan set.
-2. If an open **plan-only draft PR** owns this work, add or update the deferred plan file on
-   that PR's branch in its worktree, commit only that note, and push to that branch. Do not
-   open a second PR for the same note.
-3. Otherwise create a sibling `llm/<slug>` worktree from `origin/develop` (or `origin/main`
-   for org-shared) per **git-worktree-sibling**, add the deferred plan file there, commit,
-   push, and open a draft PR into the repo's base (`develop`, or `main` when there is no
-   `develop`). Use a slug such as `<topic>-deferred`. In the PR body, name the blocked work
-   and link the session's work PR or branch when one exists.
-4. If a non-plan open PR is the work's PR, add a short pointer comment on it naming the
-   deferred plan path and its PR. Do not add the deferred plan file to a ready PR or to an
-   implementation PR that will have plan files removed per **plan-completion** before it is
-   marked ready.
+   ```bash
+   opencode api patch "/api/session/$OPENCODE_SESSION_ID" --data '{"archived":true}'
+   ```
 
-Only these edits (and the **plan-completion** move for plans this session finished) are
-authorized: add the deferred note and commit/push it in its worktree or update the existing
-draft plan PR, and add the pointer comment when an open work PR exists. Do not edit product
-code, run tests, merge, force-push, or push a protected branch. Leave unrelated dirty files
-untouched.
-
-When invoked explicitly, this skill reports only and records blocked work as above. It
-never commits product work or pushes a branch.
+   If the shell asks for permission, ask the operator once and retry. Do not say the session
+   was archived unless the command succeeds (exit code 0). A command that fails leaves the
+   session unarchived; report the exact error and the command the operator can run.
+2. **Cursor or another harness without an archive API for the agent.** Do not edit Cursor's
+   local database, send OS keyboard shortcuts, or claim you archived the session. Cursor has
+   no documented agent CLI/API for archiving the current chat. Tell the operator to archive
+   it from Cursor: `Cmd+Shift+E` on macOS, `Ctrl+Shift+E` on Windows/Linux, or the chat menu's
+   Archive action.
 
 ## Reply
 
-Lead with the verdict:
+Lead with exactly one outcome:
 
-- **Complete — safe to archive.** Name the PR URL(s), commit(s), or archived plan path that
-  hold the result, then any operator/CI steps left. Say explicitly when the session is safe
-  to archive. If uncommitted or unpushed work blocks it, list that instead.
-- **Blocked — safe to archive after recording.** State that the session is not complete but
-  can be archived/closed while the work waits. Name what remains and why it is blocked, the
-  deferred plan path, branch, and PR URL where the note was written, and what the operator or
-  a future session must do to resume it.
-- **Not safe to archive — work remains.** Use this only when work can be done now, when
-  critical work is uncommitted, untracked, unpushed, or unrecorded, or when the state is
-  unclear. Name what must happen before the session is safe to archive.
-
-A safe-to-archive verdict ends this session's ownership of active work: remaining
-unblocked follow-up belongs to a new session, and blocked work waits on the recorded plan,
-PR, or operator step. Keep the verdict to a few sentences: the verdict, the links that hold
-the work, and the remaining operator or CI steps.
+- **Ready to be archived.** For OpenCode, say that you archived this session and name the
+  session ID or confirmation. For Cursor, say the session is ready and that Cursor has no
+  supported agent archive command, then give the exact operator action (`Cmd+Shift+E` /
+  `Ctrl+Shift+E` or the chat menu's Archive action). Keep it short.
+- **Not ready to be archived.** Name what remains and why it prevents archiving. Include the
+  exact paths, commits, branches, or PR links that hold the work.
+- **Unsure if ready to be archived.** Explain what is unclear, what you checked, and what the
+  operator needs to confirm or provide before archiving.
