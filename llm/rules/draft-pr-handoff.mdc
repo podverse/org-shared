@@ -19,6 +19,11 @@ when its answer is `none`:
 - **Open questions and blockers:** unmerged PRs, live prerequisites such as OpenBao, and
   unresolved plan questions.
 
+Every open draft PR or plan must name at least one concrete next action in its handoff:
+Next agent work, Operator decisions, Operator actions, or the blocking PR and its own next
+step. "Waiting" alone is not a handoff; if no next action is recorded, that missing handoff
+is itself work to fix.
+
 An OpenBao-live or similar completion gate only blocks plan completion. If part of a plan
 can be implemented before that gate, keep that slice in **Next agent work** and say exactly
 where the session must stop.
