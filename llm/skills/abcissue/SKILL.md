@@ -1,6 +1,9 @@
 ---
 name: abcissue
-description: Read this when the message says abcissue.
+description: Read when the operator explicitly invokes abcissue.
+metadata:
+  opencode/autoinvoke: false
+disable-model-invocation: true
 ---
 
 # `abcissue`

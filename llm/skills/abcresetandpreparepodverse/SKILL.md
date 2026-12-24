@@ -1,6 +1,9 @@
 ---
 name: abcresetandpreparepodverse
-description: Read this when the message says abcresetandpreparepodverse.
+description: Read when the operator explicitly invokes abcresetandpreparepodverse.
+metadata:
+  opencode/autoinvoke: false
+disable-model-invocation: true
 ---
 
 # `abcresetandpreparepodverse`

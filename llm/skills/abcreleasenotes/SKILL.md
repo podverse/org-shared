@@ -1,6 +1,9 @@
 ---
 name: abcreleasenotes
-description: Read this when the message says abcreleasenotes.
+description: Read when the operator explicitly invokes abcreleasenotes.
+metadata:
+  opencode/autoinvoke: false
+disable-model-invocation: true
 ---
 
 # `abcreleasenotes`

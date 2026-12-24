@@ -45,15 +45,18 @@ gap and close it later. OpenCode permission patterns cannot see the current bran
 in OpenCode. The git hook still refuses that push. That is an adapter limit, not a second
 policy.
 
-| Role              | File                                                   | Who loads it                                                                |
-| ----------------- | ------------------------------------------------------ | --------------------------------------------------------------------------- |
-| Always-on core    | Root `AGENTS.md`                                       | Both, every turn                                                            |
-| On demand         | `.agents/skills/<name>/SKILL.md`                       | Both load the description every turn. The body loads when the skill is read |
-| Cursor path scope | `.cursor/rules/*.mdc` with a glob                      | Cursor, after a matching file is read. OpenCode does not see it             |
-| Explicit command  | One skill in `.agents/skills`, description is one line | Both show the line. No `.cursor/commands` or `.opencode/commands` file      |
+| Role              | File                                                   | Who loads it                                                                                                                                |
+| ----------------- | ------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| Always-on core    | Root `AGENTS.md`                                       | Both, every turn                                                                                                                            |
+| On demand         | `.agents/skills/<name>/SKILL.md`                       | Both load the description every turn. The body loads when the skill is read                                                                 |
+| Cursor path scope | `.cursor/rules/*.mdc` with a glob                      | Cursor, after a matching file is read. OpenCode does not see it                                                                             |
+| Explicit command  | One skill in `.agents/skills`, description is one line | OpenCode hides it with `metadata.opencode/autoinvoke: false` and loads only exact `@<skill-id>`; Cursor hides it with `disable-model-invocation: true` and loads only exact `/<skill-id>` |
 
 A skill is not also linked into `.cursor/skills` or `.opencode/skills`.
-`disable-model-invocation` stays off for commands, so the one-line trigger stays visible.
+Every ABC skill sets both `metadata.opencode/autoinvoke: false` (OpenCode) and
+`disable-model-invocation: true` (Cursor), so neither harness advertises its description or
+loads it from prose or another skill. The operator invokes it by exact ID: `@abcarchive` in
+OpenCode, `/abcarchive` in Cursor. Plain "archive" must not load an ABC skill.
 
 ## Budgets
 
@@ -127,8 +130,10 @@ shared ref check is `llm/hooks/pre-push-protected.sh`.
 
 ## Commands and planning
 
-Explicit commands keep the `abc` prefix. Each one is a skill. The name is the token the
-operator types, and it is a string that does not appear in ordinary prompts.
+Explicit commands keep the `abc` prefix. Each one is a skill and loads only when the
+operator invokes its exact ID: `@<skill-id>` in OpenCode (for example `@abcplan`), or
+`/<skill-id>` in Cursor (for example `/abcplan`). Neither harness auto-loads an ABC skill
+from prose or another skill. The ID is a string that does not appear in ordinary prompts.
 
 The repo word stays on `abcdeploysteps`, `abcdeployrun`, and `abcreleasenotes`. The two
 deploy commands also require the environment word. `abcplan` and `abctestall` use the

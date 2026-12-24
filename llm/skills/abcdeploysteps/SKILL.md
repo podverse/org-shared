@@ -1,6 +1,9 @@
 ---
 name: abcdeploysteps
-description: Read this when the message says abcdeploysteps.
+description: Read when the operator explicitly invokes abcdeploysteps.
+metadata:
+  opencode/autoinvoke: false
+disable-model-invocation: true
 ---
 
 # `abcdeploysteps`

@@ -1,6 +1,9 @@
 ---
 name: abccommitmsg
-description: Read this when the message says abccommitmsg.
+description: Read when the operator explicitly invokes abccommitmsg.
+metadata:
+  opencode/autoinvoke: false
+disable-model-invocation: true
 ---
 
 # `abccommitmsg`

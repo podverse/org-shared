@@ -1,6 +1,9 @@
 ---
 name: abcpodversemetaboostalphadeploy
-description: Read this when the message says abcpodversemetaboostalphadeploy.
+description: Read when the operator explicitly invokes abcpodversemetaboostalphadeploy.
+metadata:
+  opencode/autoinvoke: false
+disable-model-invocation: true
 ---
 
 # `abcpodversemetaboostalphadeploy`

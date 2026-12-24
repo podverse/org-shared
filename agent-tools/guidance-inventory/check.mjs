@@ -218,13 +218,23 @@ export function evaluateGuidance(repo, budgets) {
 }
 
 // The skill list every turn loads. This is the YAML frontmatter body plus one
-// byte, summed across harness-loaded skills. docs/llm/AGENT-EFFICIENCY.md records
-// the same number.
+// byte, summed across harness-loaded skills that OpenCode advertises. Skills with
+// metadata.opencode/autoinvoke: false or disable-model-invocation: true load only
+// because the operator names them and are excluded. docs/llm/AGENT-EFFICIENCY.md
+// records the same number.
 export function skillDescriptionBytes(files) {
   const seen = new Set();
   let bytes = 0;
   for (const file of files) {
-    if (file.kind !== 'skill' || !file.harnessLoaded || file.broken || !file.text) continue;
+    if (
+      file.kind !== 'skill' ||
+      file.modelHidden ||
+      !file.harnessLoaded ||
+      file.broken ||
+      !file.text
+    ) {
+      continue;
+    }
     const key = file.realpath || `${file.repo}:${file.path}`;
     if (seen.has(key)) continue;
     seen.add(key);

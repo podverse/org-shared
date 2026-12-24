@@ -1,6 +1,9 @@
 ---
 name: abcoverridesupdate
-description: Read this when the message says abcoverridesupdate.
+description: Read when the operator explicitly invokes abcoverridesupdate.
+metadata:
+  opencode/autoinvoke: false
+disable-model-invocation: true
 ---
 
 # `abcoverridesupdate`

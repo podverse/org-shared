@@ -1,6 +1,9 @@
 ---
 name: abcplan
-description: Read this when the message says abcplan or abcresume.
+description: Read when the operator explicitly invokes abcplan.
+metadata:
+  opencode/autoinvoke: false
+disable-model-invocation: true
 ---
 
 # `abcplan`

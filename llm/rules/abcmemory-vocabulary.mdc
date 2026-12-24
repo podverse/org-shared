@@ -18,7 +18,10 @@ creates a sibling worktree and works there. This includes plan-only files under
 `.llm/plans/active/`: use an `llm/<slug>` branch, commit the plan, and open a draft PR that
 stays draft until the work is complete; never leave plan files in the primary checkout.
 
-These commands need an explicit word. Do not guess. Ask and stop when it is missing.
+These commands need an explicit word. Invoke an ABC skill only by its exact ID:
+`@<skill-id>` in OpenCode (for example `@abcplan`) or `/<skill-id>` in Cursor (for example
+`/abcplan`); bare prose such as `archive` must not load one. Do not guess. Ask and stop when
+it is missing.
 
 - `abcdeploysteps` and `abcdeployrun`: the repo word `podverse` or `metaboost`, then the
   environment `alpha`, `beta`, or `production`.

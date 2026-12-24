@@ -1,6 +1,9 @@
 ---
 name: abcwtpr
-description: Read this when the message says abcwtpr.
+description: Read when the operator explicitly invokes abcwtpr.
+metadata:
+  opencode/autoinvoke: false
+disable-model-invocation: true
 ---
 
 # `abcwtpr`
@@ -132,6 +135,4 @@ After the gate exits 0:
    safe to merge; do not leave a safe PR in draft. End the title with the issue numbers from
    the `branch-naming` skill: `(#621)` or `(#621, #622)`. Return the pull request URL.
 5. Stop there. Do not merge. Say what to wait for after merge when this repo's pipeline
-   has a next step (CI, image publish). End the reply with the automatic verdict from
-   **abcarchive** (safe to archive after this pull request merges, when nothing else is
-   waiting).
+   has a next step (CI, image publish).

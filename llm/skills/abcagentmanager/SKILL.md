@@ -1,6 +1,9 @@
 ---
 name: abcagentmanager
-description: Read when the message says abcagentmanager.
+description: Read when the operator explicitly invokes abcagentmanager.
+metadata:
+  opencode/autoinvoke: false
+disable-model-invocation: true
 ---
 
 # `abcagentmanager`
