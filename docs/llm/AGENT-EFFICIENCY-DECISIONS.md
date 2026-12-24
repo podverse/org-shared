@@ -298,14 +298,26 @@ in the workspace the operator uses.
 - Decision: leave the branch gap. Cursor asks, and the pre-push hook refuses, a bare
   `git push`, `git push origin`, `git push -u origin`, and `git push origin HEAD` while the
   checkout is already on a protected branch. OpenCode allows those. OpenCode also allows
-  `env FOO=bar git push origin main`. OpenCode asks on `echo "sync-develop-to-staging.sh"`,
-  which Cursor allows.
+  `env FOO=bar git push origin main`.
 - Alternative: set `git push *` to ask, then allow `feature/*`, `fix/*`, and the other
   branch types.
 - Why: `git push *` asks on every feature push. That is the false prompt the plan says to
   avoid. An allowlist misses `git push origin HEAD` on a feature branch. The git hook covers
-  the bare push. The echo case is rare.
+  the bare push.
 - Evidence: the gap rows in `llm/hooks/test_shell_approval.py`.
+
+### Sync-script asks match invocations, not quoted names
+
+- Who: operator, after a PR body triggered an OpenCode permission prompt.
+- Decision: anchor the sync-script ask patterns to direct script paths and shell
+  interpreters. A quoted script name in another command's arguments stays allowed in
+  OpenCode, matching the Cursor parser.
+- Alternative: keep the leading-wildcard pattern and rely on later allow rules for GitHub
+  writes.
+- Why: OpenCode matches raw command text, so a PR body or log query naming a publish sync
+  script prompted even though no script ran. Later allow rules did not cover other commands.
+- Evidence: quoted-mention, direct-path, and interpreter rows in
+  `llm/hooks/test_shell_approval.py`; issue org-shared#109.
 
 ### The git hook refuses the ref, and the harness only asks
 

@@ -129,6 +129,31 @@ PUSH_ALLOW_PATTERNS = (
 
 # Last matching OpenCode rule wins. Ask rules come first. A dry run is allow
 # and is listed after every ask, so it wins when both match.
+# OpenCode matches raw command text, so anchor sync-script patterns to actual
+# paths and shell interpreters. A quoted script name in another command's
+# arguments is not an invocation.
+SYNC_SCRIPT_ASK_PATTERNS = (
+    "sync-*-to-*.sh*",
+    "./*sync-*-to-*.sh*",
+    "../*sync-*-to-*.sh*",
+    "scripts/publish/sync-*-to-*.sh*",
+    "/*/scripts/publish/sync-*-to-*.sh*",
+    "bash *sync-*-to-*.sh*",
+    "sh *sync-*-to-*.sh*",
+    "zsh *sync-*-to-*.sh*",
+    "dash *sync-*-to-*.sh*",
+    "/bin/*sh *sync-*-to-*.sh*",
+    "/usr/bin/*sh *sync-*-to-*.sh*",
+    "/usr/local/bin/*sh *sync-*-to-*.sh*",
+    "/opt/homebrew/bin/*sh *sync-*-to-*.sh*",
+    "env *sync-*-to-*.sh*",
+    "sudo *sync-*-to-*.sh*",
+    "command *sync-*-to-*.sh*",
+    "time *sync-*-to-*.sh*",
+    "nice *sync-*-to-*.sh*",
+    "nohup *sync-*-to-*.sh*",
+)
+
 ASK_PATTERNS = (
     "git push *--force*",
     "git push -*f *",
@@ -210,7 +235,7 @@ ASK_PATTERNS = (
     "pnpm publish *",
     "yarn publish *",
     "bun publish *",
-    "*sync-*-to-*.sh*",
+    *SYNC_SCRIPT_ASK_PATTERNS,
     "git worktree remove *",
     "git * worktree remove *",
     "git checkout *",

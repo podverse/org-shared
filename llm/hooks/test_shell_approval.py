@@ -128,7 +128,12 @@ CASES = [
     ("npm publish --access public", FEATURE, "ask", "ask"),
     ("pnpm publish", FEATURE, "ask", "ask"),
     ("./scripts/publish/sync-develop-to-staging.sh", FEATURE, "ask", "ask"),
+    ("scripts/publish/sync-develop-to-staging.sh", FEATURE, "ask", "ask"),
+    ("/tmp/repo/scripts/publish/sync-staging-to-main.sh", FEATURE, "ask", "ask"),
     ("bash ./scripts/publish/sync-staging-to-main.sh", FEATURE, "ask", "ask"),
+    ("/bin/bash ./scripts/publish/sync-staging-to-main.sh", FEATURE, "ask", "ask"),
+    ("sh ./scripts/publish/sync-develop-to-staging.sh", FEATURE, "ask", "ask"),
+    ("env FOO=bar ./scripts/publish/sync-staging-to-main.sh", FEATURE, "ask", "ask"),
     ("git worktree remove ../foo", FEATURE, "ask", "ask"),
     ("git -C /tmp/repo worktree remove ../foo", FEATURE, "ask", "ask"),
     ("npm test && git push origin main", FEATURE, "ask", "ask"),
@@ -142,8 +147,9 @@ CASES = [
     ("git push origin", "develop", "ask", "allow"),
     ("git push -u origin", "main", "ask", "allow"),
     ("git push origin HEAD", "staging", "ask", "allow"),
-    # Pattern match is wider than the parser for a quoted script name.
-    ('echo "sync-develop-to-staging.sh"', FEATURE, "allow", "ask"),
+    # Quoted script names in another command's arguments are not invocations.
+    ('echo "sync-develop-to-staging.sh"', FEATURE, "allow", "allow"),
+    ("cat scripts/publish/sync-staging-to-main.sh", FEATURE, "allow", "allow"),
 ]
 
 
@@ -159,6 +165,10 @@ class CommandTableTest(unittest.TestCase):
                     % (command, branch, got_cursor, cursor, got_opencode, opencode)
                 )
         self.assertEqual(mismatches, [])
+
+    def test_sync_script_ask_patterns_are_anchored(self):
+        for pattern in shell_approval.SYNC_SCRIPT_ASK_PATTERNS:
+            self.assertFalse(pattern.startswith("*"), pattern)
 
     def test_hook_allows_status_and_asks_for_main(self):
         script = Path(__file__).resolve().parent / "shell_approval.py"
