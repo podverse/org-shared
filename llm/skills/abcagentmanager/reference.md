@@ -76,10 +76,10 @@ Include every session other than this one that is:
 - named by the operator for this scan.
 
 An idle recent session counts as in progress only when it is waiting on a tool or operator
-reply, left uncommitted or unpushed work, or its newest turn shows it is still continuing
-the task. A session whose newest reply handed off a PR or plan with only next-operator,
-CI, merge, or blocker steps does not stop a new session from picking up the remaining
-work.
+reply, left uncommitted or unpushed work, its newest reply says work remains or is not safe
+to archive, or its newest turn shows it is still continuing the task. A session whose
+newest reply handed off a PR or plan with only next-operator, CI, merge, or blocker steps
+does not stop a new session from picking up the remaining work.
 
 Also inspect any older session whose title or messages explicitly target a candidate PR,
 plan, branch, or worktree when that session's recent work still matches.
