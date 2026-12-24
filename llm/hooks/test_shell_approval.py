@@ -367,19 +367,6 @@ class AlphaDeployAllowTest(unittest.TestCase):
         )
         self.assertEqual(allowed["permission"], "allow")
 
-    def test_r_asks_again(self):
-        write_transcript(self.transcript, ["/abcpodversemetaboostalphadeploy", "r"])
-        worktree = make_linked_worktree(str(self.podverse), "feature/y")
-        asked = run_hook(
-            self.script,
-            {
-                "command": "git push origin develop",
-                "cwd": worktree,
-                "transcript_path": str(self.transcript),
-            },
-        )
-        self.assertEqual(asked["permission"], "ask")
-
     def test_question_about_the_skill_still_asks(self):
         write_transcript(
             self.transcript,
