@@ -170,8 +170,8 @@ the invoking chat reaches it otherwise.
   one. Area steps search again before writing plans.
 - **Ticket reply**: only when **abcissue** wrote the file. An operator deliverable for the last
   implementation step, not a product change. Keep it as a ledger row the last plan covers.
-  The draft is saved during implementation. Recommending that the operator post it and close
-  the issue waits until the change is merged into `develop`.
+  The draft is saved during implementation. Posting the comment and closing the issue wait
+  until the change is merged into `develop`.
 
 ## Planning steps
 
@@ -348,10 +348,9 @@ the set, per **parallel-plan-execution** and
   Maestro (when the repo has them).
 
 - When the request has a Ticket reply section, that last prompt also writes `proposed-reply.md`
-  in the set and repeats it in a fenced `text` block. It does not post the comment, and it does
-  not recommend posting or closing yet. That recommendation waits until the change is merged
-  into `develop`, and then it includes closing the issue. See **abcissue** and
-  **plan-github-issue**.
+  in the set and repeats it in a fenced `text` block. It does not post the comment or close the
+  issue yet. Posting and closing wait until the change is merged into `develop`. See
+  **abcissue** and **plan-github-issue**.
 
 The final message lists, in this order: the phases with their prompts and models, the open
 questions, and the command `./scripts/abcplan/run.sh run <slug> --harness cursor` (use
@@ -386,5 +385,5 @@ The last prompt is the exception: it runs the lint, type-check, build, and unit 
 and fixes until it passes before it archives. The first action of a bug fix, feature, or other
 behavior-change prompt is **plan-github-issue**: search again, and create the issue when the
 plan has none, before product edits. Commit messages for that work include the issue number. Do
-not recommend a comment or a close. That recommendation waits until the change is merged into
-`develop`. The script refuses while the planning run still has unticked steps.
+not post a comment or close the issue yet; posting and closing wait until the change is merged
+into `develop`. The script refuses while the planning run still has unticked steps.

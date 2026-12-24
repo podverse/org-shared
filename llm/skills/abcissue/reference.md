@@ -82,8 +82,8 @@ issue number stays in the plan folder. The branch slug leaves it out.
   as specified below.
 - `COPY-PASTA.md`, one prompt per plan, for pasting into a chat in the plan's worktree. Each
   prompt starts with `Read and execute .llm/plans/active/<slug>/<plan>.md`, then: if a product
-  choice is still open, stop and ask; draft the ticket reply; do not post it; do not recommend
-  posting or closing until the change is merged into `develop`; do not run tests. The prompt
+  choice is still open, stop and ask; draft the ticket reply; do not post it or close the issue
+  until the change is merged into `develop`; do not run tests. The prompt
   ends with the operator verify commands (**response-ending-make-verify**). The plan's
   `## Tests` names the specs and has no command block.
 
@@ -97,11 +97,11 @@ prompt. Paste the next after any prompt it shares files with has finished.
 ## Large set
 
 `00-REQUEST.md` follows **abcplan** § Request file. Quote the issue and include its URL. Add a
-**Ticket reply** section that says: this is an operator deliverable, not a product change; the
+**Ticket reply** section that says: this is a follow-up deliverable, not a product change; the
 last implementation step writes `proposed-reply.md` in the set and repeats it in a fenced `text`
-block; do not post it; do not recommend posting or closing until the change is merged into
-`develop`; then recommend the comment and the close; a few sentences for the people in the
-thread, with no file names or plan names.
+block; do not post it or close the issue until the change is merged into `develop`; then post
+the comment and close; a few sentences for the people in the thread, with no file names or plan
+names.
 
 Create the plan worktree as in § Worktree, commit `00-REQUEST.md` there, and open a PR.
 Give this command for that worktree's window:
@@ -120,9 +120,8 @@ The last step of the work drafts the comment. Write `proposed-reply.md` in the s
 same text in a fenced `text` block in the final message. Saving the draft is not a prompt to
 post it.
 
-Recommend that the operator post the comment and close the issue only after the change is
-merged into `develop`. Until then, leave the recommendation unsaid. The operator edits the
-comment if needed. Do not run `gh issue comment` or `gh issue close`.
+Post the comment and close the issue only after the change is merged into `develop`. Until
+then, leave the recommendation unsaid. Edit the comment if needed. Never delete an issue.
 
 - A few sentences. What the reporter or the thread can do now, or what we will not do.
 - Name a pull request only when it helps them.
@@ -161,10 +160,8 @@ describes.
   applies to implementation as well as planning runs.
 - **git-worktree-sibling** — sibling worktrees for plans and implementation; plan-only work
   opens a PR
-- **github** — issue shape. The operator posts the reply and closes the issue after the change
-  is on `develop`
-- **github** — issue shape. The operator posts the reply and closes the issue after the change
-  is on `develop`
+- **github** — issue shape. Post the reply and close the issue after the change is on
+  `develop`. Never delete an issue.
 - **plan-github-issue** — product work that did not start from a pasted issue. Commit
-  messages include its number. The operator comments and closes after the change is on
-  `develop`
+  messages include its number. Comment on and close the issue after the change is on
+  `develop`.

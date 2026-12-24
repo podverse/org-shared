@@ -112,13 +112,15 @@ the next-generation organization repositories. Other asks stay,
 including a `main` push, force-push, and `sync-staging-to-main.sh`. A missing transcript
 keeps the ask. The probe saw `sessionStart`, `beforeSubmitPrompt`, and
 `beforeShellExecution` fire. OpenCode: the same commands are `permissions` rules set to
-`ask` in that repo's `opencode.json`. Ordinary worktree-branch pushes are explicitly
-allowed before those ask rules, so they do not prompt; the protected-ref and risky-push
-asks come after and win. Patterns cannot see the current branch or the skill, so a bare
-`git push` while already on a protected branch stays with the git hook, and OpenCode still
-asks during the alpha deploy skill. The probe saw a later deny block
-a shell after an earlier allow. The git pre-push hook stays, because it runs when no
-agent is involved. The shared ref check is `llm/hooks/pre-push-protected.sh`.
+`ask` in that repo's `opencode.json`, except that non-destructive `gh issue` and `gh pr` writes
+are explicitly allowed after the ask rules so quoted body text cannot match a risky-command
+pattern, and `gh issue delete` asks in both harnesses. Ordinary worktree-branch pushes are
+explicitly allowed before those ask rules, so they do not prompt; the protected-ref and
+risky-push asks come after and win. Patterns cannot see the current branch or the skill, so a
+bare `git push` while already on a protected branch stays with the git hook, and OpenCode
+still asks during the alpha deploy skill. The probe saw a later deny block a shell after an
+earlier allow. The git pre-push hook stays, because it runs when no agent is involved. The
+shared ref check is `llm/hooks/pre-push-protected.sh`.
 
 ## Commands and planning
 
