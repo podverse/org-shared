@@ -244,8 +244,9 @@ All open decisions in this set are settled:
   and API base URLs used `bs-local.com` (the previous `/config` failure had shown a dev LogBox
   toast over the tab bar). iOS remains pending the approved EAS-managed `.next` internal build/
   run (the first attempt stopped at missing internal provisioning profiles for
-  `PodverseNext`/`ImageNotification`; operator approved EAS-managed internal profiles on
-  2026-12-25, reuse existing distribution certificate, no store submission); Phase C/08b stay
+  `PodverseNext`/`ImageNotification`; operator approved EAS-managed internal profiles and
+  registering one real device UDID on 2026-12-25, reuse existing distribution certificate, no
+  store submission); Phase C/08b stay
   blocked until iOS passes and Phase B returns go. OpenBao local spike use is via a short-lived
   `bao login -no-print` token; `EXPO_TOKEN` storage is deferred until Phase B go.
 - **PR E2E trigger:** manual `workflow_dispatch` only, authorized by repo

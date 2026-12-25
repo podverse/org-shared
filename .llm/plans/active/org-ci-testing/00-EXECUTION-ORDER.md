@@ -31,9 +31,9 @@ Do not edit org-shared files from a podverse-only branch.
    test-assets were reachable through the tunnel (`/config` failure had shown a dev LogBox toast
    over the tab bar). iOS remains pending the approved EAS-managed `.next` internal build/run;
    the first attempt stopped at missing internal provisioning profiles for
-   `PodverseNext`/`ImageNotification` (operator approved creating these EAS-managed profiles on
-   2026-12-25; build number incremented 40→41, no build started). Phase C waits on that iOS
-   verification and a Phase B go.
+   `PodverseNext`/`ImageNotification` (operator approved creating these EAS-managed profiles
+   and registering one real device UDID on 2026-12-25; build number incremented 40→41, no build
+   started). Phase C waits on that iOS verification and a Phase B go.
 3. [`08a-pr-e2e-selector-and-policy.md`](../../completed/org-ci-testing/08a-pr-e2e-selector-and-policy.md)
    (completed — org-shared #96, podverse #1031): org-shared `docs/testing/PR-ON-DEMAND-E2E.md` +
    `scripts/testing/e2e-select.*`; podverse `scripts/testing/e2e-manifest.json`,
