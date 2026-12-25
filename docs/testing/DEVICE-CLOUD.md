@@ -27,11 +27,13 @@ Status:
   registering additional devices or creating a new distribution certificate. No
   beta/production builds, full suite, or paid capacity. **Android result: passed** once the
   mobile E2E API and test-assets were reachable through the tunnel (root cause below). **iOS
-  verification is pending:** EAS found no finished `internal` iOS build and the first build
-  attempt stopped at missing internal iOS provisioning profiles before any build started;
-  EAS incremented remote build number 40→41. Register one device, rerun the approved
-  EAS-managed internal build, and verify. Phase C/08b remain blocked until iOS passes and
-  Phase B returns go. See [Follow-up result (2026-12-25)](#follow-up-result-2026-12-25).
+  build #42 completed** (`podverse-next-5.6.0-42-internal-ios.ipa`, commit `488ef4e51`) after
+  registering one device and creating the `.next` internal profiles, and BrowserStack installed
+  and launched it on `iPhone 17 Pro-26`; however the flow is blocked on iOS ATS blocking
+  cleartext `http://bs-local.com:8081` (`NSURLErrorDomain -1022`). An ATS exception for
+  `bs-local.com` in internal builds needs a second internal iOS build; operator approval is
+  pending. Phase C/08b remain blocked until iOS passes and Phase B returns go. See
+  [Follow-up result (2026-12-25)](#follow-up-result-2026-12-25).
 - **OpenBao completion gate:** this plan and related secret-bearing plans/PRs are not complete
   until OpenBao is live, available, and functional and BrowserStack credentials load through
   OpenBao. A mock, sealed, local-only, or deferred OpenBao does not satisfy completion.
@@ -310,21 +312,26 @@ needs a large rewrite, stop and report the blocker; keep self-hosted Maestro.
   set `EXPO_PUBLIC_MOBILE_API_BASE_URL_IOS` and `..._ANDROID` to
   `http://bs-local.com:4230/api/v2` (through the same `podverse-spike` tunnel). Do not assume
   `hello-world` is UI-only enough to skip the API/config endpoint.
-- **iOS:** pending. No finished `internal` iOS build was found in the recent EAS build list.
-  The first operator-triggered `internal` build attempt stopped before starting at missing
-  internal-distribution provisioning profiles for `PodverseNext` and `ImageNotification`; it
-  incremented the remote build number from 40 to 41. EAS requires at least one registered device
-  before it will create an ad-hoc profile. The operator approved EAS-managed `.next` internal
-  iOS provisioning profiles (reuse existing distribution certificate; no beta/production or
-  store submission) and registering **one** real device UDID on 2026-12-25. Register the device
-  with `eas device:create` (do not install the EAS build on it); rerun `bash
-scripts/mobile/eas-store.sh build --platform ios --profile internal`; if EAS asks for another
-  device, a new distribution certificate, or anything beyond the two `.next` internal profiles,
-  stop and report. Then run `hello-world` on `iPhone 17 Pro-26` with the same tunnel/API/Metro
-  stack. BrowserStack re-signs uploaded `.ipa` apps with its own provisioning profile, so a
-  BrowserStack UDID is not needed; re-signing drops certain entitlements (push/App Groups/
-  Associated Domains/Keychain groups/Apple Pay) to note for later tests. Do not start Phase
-  C/08b until iOS returns go.
+- **iOS:** build #42 completed (`podverse-next-5.6.0-42-internal-ios.ipa`, commit `488ef4e51`,
+  EAS `internal`, `.next`, existing distribution certificate reused, one registered device,
+  internal profiles for `PodverseNext`/`ImageNotification` created). The operator did not use
+  the local install QR; the `.ipa` was uploaded to BrowserStack (`bs://11779f5ef46dfbe22c599059bb262a305ea175e4`)
+  and installed/launched on `iPhone 17 Pro-26`. BrowserStack runs uncovered two shared flow gaps
+  and one native blocker:
+  1. Fresh-install iOS Dev Launcher onboarding shows “Finding Dev Servers” → Next → Done before
+     the server list; add optional onboarding handling to the shared launcher flow.
+  2. After entering URL manually on `iPhone 17 Pro-26` (402×874 points), the URL field center is
+     at `50%,42%` (not `50%,34%`); Connect enables and taps after that correction.
+  3. **Blocked on iOS ATS:** with Connect working, CFNetwork rejects the bundle URL:
+     `NSURLErrorDomain -1022: the App Transport Security policy requires the use of a secure
+connection.` `app.config.ts` currently has only `NSAllowsLocalNetworking: true`; cleartext
+     `http://bs-local.com:8081` is not allowed. BrowserStack re-signs the app, so its UDID is not
+     needed; re-signing drops certain entitlements (push/App Groups/Associated Domains/Keychain
+     groups/Apple Pay) to note for later tests. A fix requires an ATS exception for
+     `bs-local.com` gated to the `internal` build/native config, which requires a **second**
+     internal iOS EAS build; operator approval is pending before making that native config
+     change and spending another build. Do not start Phase C/08b until iOS passes and Phase B
+     returns go.
 - **Artifact endpoint corrections:** session JSON `commands_log` is `/commandslogs` (not
   `commandlogs`); `maestro_commands` is `/commandlogs`; `network_log` 400 is
   `BROWSERSTACK_NETWORK_LOGS_NOT_CAPTURED` (app not configured), not a bad path; request
