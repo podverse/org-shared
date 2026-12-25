@@ -2,13 +2,13 @@
 
 Status: planning only. Plan 01 (test-tier policy, reporting contract, labels) is already
 implemented on org-shared `main` via PR #82. Plans 02 (org-shared #95), 03 (podverse #1046), 04
-(podverse #1043), and 08a (org-shared #96, podverse #1031) are also implemented and merged and
-are archived under [`completed/org-ci-testing/`](../../completed/org-ci-testing/). Runtime
-changes for the remaining plans span **org-shared** (shared tooling, rollout), **podverse**
-(workflows, smoke gate, nightly suite), and **podverse-bots** (Hermes triage job). MetaBoost
-adopts the process later when it has tests worth gating; this set makes the process portable
-from the start. Parallel lanes and file ownership are in
-[00-EXECUTION-ORDER.md](00-EXECUTION-ORDER.md).
+(podverse #1043), 06 (org-shared #130, podverse-bots #8 ready for merge), and 08a (org-shared
+#96, podverse #1031) are also implemented and are archived under
+[`completed/org-ci-testing/`](../../completed/org-ci-testing/). Runtime changes for the
+remaining plans span **org-shared** (shared tooling, rollout), **podverse** (workflows, smoke
+gate, nightly suite), and **podverse-bots** (Hermes triage job). MetaBoost adopts the process
+later when it has tests worth gating; this set makes the process portable from the start.
+Parallel lanes and file ownership are in [00-EXECUTION-ORDER.md](00-EXECUTION-ORDER.md).
 
 ## Request ledger
 
@@ -205,7 +205,7 @@ login once OpenBao is live.
 | [03-podverse-smoke-deploy-gate.md](../../completed/org-ci-testing/03-podverse-smoke-deploy-gate.md) (done — podverse #1046) | podverse | Fast smoke suite wired into `/test` and publish/promotion gates | 02; parallel-safe with 04 and 08a |
 | [04-podverse-nightly-full-e2e.md](../../completed/org-ci-testing/04-podverse-nightly-full-e2e.md) (done — podverse #1043) | podverse | Scheduled 4am Central full E2E workflow with change gating, reports and artifacts | 02; parallel-safe with 03 and 08a |
 | [05-mobile-device-cloud.md](05-mobile-device-cloud.md) | org-shared + podverse | Provider-neutral device/browser cloud adapter using the confirmed BrowserStack OSS plan; change-gated runs, tunnel/build spike | Phase A/B can start alongside 02–04 (operator credentials/limits); Phase C after 04 and go decision; completion requires OpenBao live/available/functional |
-| [06-test-triage-hermes-job.md](06-test-triage-hermes-job.md) | podverse-bots + org-shared + podverse | Hermes failure-triage job, GitHub App, scripts, issue proposals | 02, 03, 04; runs parallel with 05 Phase C and 08b |
+| [06-test-triage-hermes-job.md](../../completed/org-ci-testing/06-test-triage-hermes-job.md) (done — org-shared #130, podverse-bots #8 ready for merge) | podverse-bots + org-shared + podverse | Hermes failure-triage job, GitHub App, scripts, issue proposals | 02, 03, 04; runs parallel with 05 Phase C and 08b |
 | [07-org-shared-rollout.md](07-org-shared-rollout.md) | org-shared | Portable rollout docs/templates and MetaBoost checklist | 02–06, 05 Phase C, 08a/08b, OpenBao live/available/functional |
 | [08a-pr-e2e-selector-and-policy.md](../../completed/org-ci-testing/08a-pr-e2e-selector-and-policy.md) (done — org-shared #96, podverse #1031) | org-shared + podverse | Selector manifest/CLI, PR command/auth parser, on-demand policy | none — completed |
 | [08b-pr-e2e-workflow-and-demo.md](08b-pr-e2e-workflow-and-demo.md) | podverse | Trusted-comment PR workflow, ephemeral env runner, sticky comment/demo report | 03, 05 Phase C, 08a; parallel-safe with 06 |
