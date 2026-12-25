@@ -175,12 +175,32 @@ long-lived keys to the shell:
 ```bash
 export OPENBAO_ADDR=https://openbao.podcastdj.com
 export BAO_ADDR="$OPENBAO_ADDR"
-bao login
+bao login -no-print -method=userpass username=operator
 node scripts/testing/openbao-provider-wrapper.mjs \
   --manifest path/to/device-cloud-manifest.json \
   --provider browserstack \
   -- <command> [args...]
 ```
+
+Always pass `-no-print` to `bao login`: without it OpenBao prints the token value into the
+terminal/chat transcript. Never paste, echo, or capture token output; if a token was displayed,
+delete that history entry, treat it as exposed, and re-login with `-no-print` before running
+provider commands. Enter the password only at the interactive prompt or via the repo's secret
+script/secret card; never put it on a command line.
+
+Verify the session and provider key names without printing values:
+
+```bash
+bao token lookup -format=json | jq '{policies: .data.policies, ttl: .data.ttl, display_name: .data.display_name, expire_time: .data.expire_time}'
+bao kv get -format=json secret/ci/podverse/providers/browserstack | jq -r '.data.data | keys[]'
+```
+
+The second command should print only `access_key` and `username`. Do not pipe Podverse's
+`./scripts/nix/with-env` output directly into `jq` or another JSON parser: the devshell banner
+is printed before command stdout and breaks parsing. Run these inside an active devshell (or
+use a quiet invocation such as `./scripts/nix/with-env --quiet ...` that suppresses the banner);
+the loader/wrapper itself should be invoked with an explicit command or after entering the
+devshell.
 
 The wrapper uses the local token file in token mode because no OIDC role is set. Use `bao token
 renew`/login as needed outside the repo; never commit or copy the token. Agents must treat the
