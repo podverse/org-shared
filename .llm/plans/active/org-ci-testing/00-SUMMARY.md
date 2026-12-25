@@ -242,10 +242,12 @@ All open decisions in this set are settled:
   `iPhone 17 Pro-26`; no beta/production, full suite, or paid capacity. Follow-up Android
   passed 2026-12-25 once the mobile E2E API and test-assets were reachable through the tunnel
   and API base URLs used `bs-local.com` (the previous `/config` failure had shown a dev LogBox
-  toast over the tab bar). iOS remains pending the operator-only interactive `.next` `internal`
-  EAS build/run; Phase C/08b stay blocked until iOS passes and Phase B returns go. OpenBao local
-  spike use is via a short-lived `bao login -no-print` token; `EXPO_TOKEN` storage is deferred
-  until Phase B go.
+  toast over the tab bar). iOS remains pending the approved EAS-managed `.next` internal build/
+  run (the first attempt stopped at missing internal provisioning profiles for
+  `PodverseNext`/`ImageNotification`; operator approved EAS-managed internal profiles on
+  2026-12-25, reuse existing distribution certificate, no store submission); Phase C/08b stay
+  blocked until iOS passes and Phase B returns go. OpenBao local spike use is via a short-lived
+  `bao login -no-print` token; `EXPO_TOKEN` storage is deferred until Phase B go.
 - **PR E2E trigger:** manual `workflow_dispatch` only, authorized by repo
   `admin`/`maintain`/`write` (same-repo refs only). The `/e2e` PR-comment trigger and its
   org-team/comment-auth path are retired; the selector CLI/manifest remain. Sticky PR reporting

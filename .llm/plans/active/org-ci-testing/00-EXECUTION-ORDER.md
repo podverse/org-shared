@@ -29,8 +29,11 @@ Do not edit org-shared files from a podverse-only branch.
    follow-up (Android first reusing APK #30, conditional one iOS internal build/run after
    Android passes) is approved. Follow-up Android passed 2026-12-25 once the mobile E2E API and
    test-assets were reachable through the tunnel (`/config` failure had shown a dev LogBox toast
-   over the tab bar). iOS remains pending the operator-only `.next` internal EAS build/run;
-   Phase C waits on that iOS verification and a Phase B go.
+   over the tab bar). iOS remains pending the approved EAS-managed `.next` internal build/run;
+   the first attempt stopped at missing internal provisioning profiles for
+   `PodverseNext`/`ImageNotification` (operator approved creating these EAS-managed profiles on
+   2026-12-25; build number incremented 40→41, no build started). Phase C waits on that iOS
+   verification and a Phase B go.
 3. [`08a-pr-e2e-selector-and-policy.md`](../../completed/org-ci-testing/08a-pr-e2e-selector-and-policy.md)
    (completed — org-shared #96, podverse #1031): org-shared `docs/testing/PR-ON-DEMAND-E2E.md` +
    `scripts/testing/e2e-select.*`; podverse `scripts/testing/e2e-manifest.json`,

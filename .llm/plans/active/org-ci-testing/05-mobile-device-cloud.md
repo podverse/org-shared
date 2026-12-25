@@ -5,16 +5,21 @@
 **Status (2026-12-25):** Phase A is documented and the Phase B Android spike ran 2026-12-24 with
 no-go at `tab-more` (APK #30 on `Google Pixel 10 Pro-16.0`, iOS build not spent). A bounded
 follow-up is approved: Android first reusing APK #30 (one flow/tunnel/parallel), conditional at
-most one `.next` internal iOS build and one `hello-world` run on `iPhone 17 Pro-26` only if
-Android passes; no beta/production, full suite, or paid capacity. **Follow-up Android result:
-passed** (build `3bf2a1c658255ab5a4b2e1ef2df470e1c5ee0e1f`, session
+most one EAS-managed `.next` internal iOS build and one `hello-world` run on
+`iPhone 17 Pro-26` only if Android passes; no beta/production, full suite, or paid capacity.
+**Follow-up Android result: passed** (build `3bf2a1c658255ab5a4b2e1ef2df470e1c5ee0e1f`, session
 `a53f57c4c00921b755ecf89275cd9c317c23950e`, 49s test) after starting the mobile E2E API and
 test-assets through the tunnel and pointing both API base URLs at
 `http://bs-local.com:4230/api/v2`. Root cause of the original `tab-more` failure: the startup
 `/config` failure logged an error and showed the dev LogBox toast over the bottom tab bar, so
-the first tap hit/dismissed the toast instead of the tab. **iOS verification is pending the
-operator-only interactive `.next` `internal` EAS build/download + `hello-world` run on
-`iPhone 17 Pro-26`.** Phase C and 08b stay blocked until iOS passes and Phase B returns go.
+the first tap hit/dismissed the toast instead of the tab. **iOS verification is pending:** no
+finished `internal` iOS build exists, and the first attempt stopped at missing internal
+provisioning profiles for `PodverseNext`/`ImageNotification` (no build started; build number
+incremented 40→41). The operator approved EAS-managed `.next` internal iOS provisioning
+profiles on 2026-12-25 (reuse existing distribution certificate; stop before a new certificate
+or device UDID unless separately approved; no store submission). Rerun the single approved
+`internal` build and run `hello-world` on `iPhone 17 Pro-26`. Phase C and 08b stay blocked
+until iOS passes and Phase B returns go.
 
 ## Goal
 
@@ -128,8 +133,11 @@ core flow), stop and keep nightly mobile on the self-hosted runner path; report 
 - Reuse APK #30 (no EAS build) for one bounded Android `tab-more` diagnosis on
   `Google Pixel 10 Pro-16.0`: one flow, one `BrowserStackLocal` tunnel, one parallel, artifact
   download by API, cancel on failure.
-- If Android passes, spend at most one existing-signing `.next` `internal` iOS build and run
+- If Android passes, spend at most one EAS-managed `.next` `internal` iOS build and run
   `hello-world` on `iPhone 17 Pro-26` under the same one-flow/one-tunnel/one-parallel limits.
+  The operator approved EAS-managed `.next` internal iOS provisioning profiles for
+  `PodverseNext` and `ImageNotification` on 2026-12-25 (reuse the existing distribution
+  certificate; stop before a new certificate or device UDID unless separately approved).
   `beta`/`production` remain manual-only; never buy capacity or run the full suite.
 - Use a short-lived local OpenBao token with `bao login -no-print` (never print/paste token
   values); load BrowserStack credentials through the OpenBao loader/wrapper. Revoke/delete any
@@ -146,9 +154,12 @@ core flow), stop and keep nightly mobile on the self-hosted runner path; report 
 - Follow-up outcome (2026-12-25): Android `hello-world` passed after that runbook correction
   (BrowserStack build `3bf2a1c658255ab5a4b2e1ef2df470e1c5ee0e1f`, session
   `a53f57c4c00921b755ecf89275cd9c317c23950e`, test 49s). It was a harness/config gap, not a
-  product navigation bug. iOS remains pending the operator-only interactive `.next` `internal`
-  build/download + `hello-world` run; do not start Phase C/08b until iOS passes and Phase B
-  returns go.
+  product navigation bug. iOS remains pending: no finished `internal` iOS build exists, and the
+  first build attempt stopped at missing internal provisioning profiles for `PodverseNext` and
+  `ImageNotification` before starting (build number incremented 40→41). The operator approved
+  EAS-managed `.next` internal iOS provisioning profiles on 2026-12-25 (reuse existing
+  distribution certificate; no store submission). Rerun the single approved internal build;
+  do not start Phase C/08b until iOS passes and Phase B returns go.
 
 ## Phase C — adapter and workflow integration (only if spike succeeds)
 
