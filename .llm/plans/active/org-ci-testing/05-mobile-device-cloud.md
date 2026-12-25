@@ -12,18 +12,14 @@ most one EAS-managed `.next` internal iOS build and one `hello-world` run on
 test-assets through the tunnel and pointing both API base URLs at
 `http://bs-local.com:4230/api/v2`. Root cause of the original `tab-more` failure: the startup
 `/config` failure logged an error and showed the dev LogBox toast over the bottom tab bar, so
-the first tap hit/dismissed the toast instead of the tab. **iOS verification is pending:** no
-finished `internal` iOS build exists, and the first attempt stopped at missing internal
-provisioning profiles for `PodverseNext`/`ImageNotification` (no build started; build number
-incremented 40→41). The operator approved EAS-managed `.next` internal iOS provisioning
-profiles on 2026-12-25 (reuse existing distribution certificate; stop before a new certificate
-unless separately approved; no store submission) and approved registering **one** real device
-UDID in the Podverse LLC Apple team because EAS requires one before creating an ad-hoc profile
-(register the UDID only, do not install the EAS build on it; BrowserStack re-signs uploaded
-`.ipa` files for its devices, whose UDIDs are not needed). Rerun the single approved `internal`
-build and run `hello-world` on `iPhone 17 Pro-26`. If EAS asks for another device, a new
-distribution certificate, or anything beyond the two `.next` internal profiles, stop and
-report. Phase C and 08b stay blocked until iOS passes and Phase B returns go.
+the first tap hit/dismissed the toast instead of the tab. **iOS verification is pending:** EAS build #42 completed (`podverse-next-5.6.0-42-internal-ios.ipa`,
+commit `488ef4e51`) after registering one device and creating the `.next` internal iOS profiles;
+BrowserStack installed and launched it on `iPhone 17 Pro-26`, but the flow is blocked on iOS
+ATS rejecting cleartext `http://bs-local.com:8081` (`NSURLErrorDomain -1022`). The shared
+launcher flow also needs optional first-launch onboarding handling and the URL-field point
+correction (`50%,42%` on 402×874). Fixing ATS requires a native config exception for
+`bs-local.com` gated to `internal` builds and a second internal iOS EAS build; operator
+approval is pending. Phase C and 08b stay blocked until iOS passes and Phase B returns go.
 
 ## Goal
 
@@ -161,13 +157,15 @@ core flow), stop and keep nightly mobile on the self-hosted runner path; report 
 - Follow-up outcome (2026-12-25): Android `hello-world` passed after that runbook correction
   (BrowserStack build `3bf2a1c658255ab5a4b2e1ef2df470e1c5ee0e1f`, session
   `a53f57c4c00921b755ecf89275cd9c317c23950e`, test 49s). It was a harness/config gap, not a
-  product navigation bug. iOS remains pending: no finished `internal` iOS build exists, and the
-  first build attempt stopped at missing internal provisioning profiles for `PodverseNext` and
-  `ImageNotification` before starting (build number incremented 40→41). EAS requires one
-  registered device for an ad-hoc profile; the operator approved EAS-managed `.next` internal
-  iOS provisioning profiles and registering **one** real device UDID on 2026-12-25 (register the
-  UDID only; no store submission; BrowserStack re-signs uploaded `.ipa` files). Rerun the single
-  approved internal build; do not start Phase C/08b until iOS passes and Phase B returns go.
+  product navigation bug. EAS internal iOS build #42 completed (`488ef4e51`,
+  `podverse-next-5.6.0-42-internal-ios.ipa`) after registering one device and creating the
+  `.next` internal provisioning profiles; BrowserStack installed/launched it on
+  `iPhone 17 Pro-26`, but verification is blocked on iOS ATS rejecting cleartext
+  `http://bs-local.com:8081` (`NSURLErrorDomain -1022`). The shared launcher flow also needs
+  optional first-launch onboarding handling and the URL-field point correction (`50%,42%` on
+  402×874) proven in the BrowserStack runs. Fixing ATS requires a native config exception for
+  `bs-local.com` gated to `internal` builds and a **second** internal iOS EAS build; operator
+  approval is pending. Do not start Phase C/08b until iOS passes and Phase B returns go.
 
 ## Phase C — adapter and workflow integration (only if spike succeeds)
 
