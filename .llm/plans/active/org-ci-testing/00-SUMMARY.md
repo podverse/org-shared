@@ -26,7 +26,7 @@ Parallel lanes and file ownership are in [00-EXECUTION-ORDER.md](00-EXECUTION-OR
 | R10 | Save this planning in org-shared in a new branch and sibling worktree. |
 | R11 | Keep the process reusable across monorepos, including a future MetaBoost mobile app. |
 | R12 | Run targeted browser/device E2E for local agent-driven feature work and PRs using the quickest narrow subset that covers the touched areas. |
-| R13 | Trigger on-demand PR E2E only from trusted Podverse org members (including the operator), via specific PR comments; no public/arbitrary triggers and no automatic run on every PR or push. |
+| R13 | Run PR/on-demand E2E only on authorized manual `workflow_dispatch` by the operator or repo writers; no public/arbitrary triggers and no automatic run on every PR or push. |
 | R14 | Use an isolated, non-production, non-public test environment for on-demand/PR runs, separate from alpha, beta, and production. |
 | R15 | Show results and a demo link/screenshots/videos in the PR without manual vendor dashboard review, while keeping the provider layer vendor-neutral so BrowserStack can be replaced later. |
 | R16 | Use OpenBao as the required short-lived secret broker for CI/preview/provider runs; any plan or PR with a secret/credential step is not completed until OpenBao is live, available, and functional, with GitHub secrets only as transition/fallback. |
@@ -61,7 +61,7 @@ Parallel lanes and file ownership are in [00-EXECUTION-ORDER.md](00-EXECUTION-OR
 | Tier | Contents | Trigger | Budget target | Blocks deploy? |
 | --- | --- | --- | --- | --- |
 | Static | Existing migration/DB contracts, lint, type-check, OpenAPI, builds | `/test` and publish workflows | Today's time | Yes, already |
-| Smoke | Fast deterministic subset: root unit tests, API integration smoke or full API smoke, web and management-web smoke specs, plus mobile smoke flows on the available runner | `/test`, every staging publish, production promotion | ≤ 10 min on Linux; mobile smoke target ≤ 15 min if separate | **Yes** |
+| Smoke | Fast deterministic subset: root unit tests, API integration smoke or full API smoke, web and management-web smoke specs; mobile smoke flows join through the cloud job after at least a week of stable runs | `/test`, every staging publish, production promotion (web/API/unit/management-web today; mobile after stability) | ≤ 10 min on Linux; mobile smoke target ≤ 15 min if separate | **Yes** |
 | Full | All unit, API integration, Playwright (all configs), mobile Maestro on iOS and Android | Nightly at 04:00 `America/Chicago` on `develop` when relevant changes exist since the last tested commit; manual dispatch for any ref | Hours, unattended | No |
 | Triage | Failure normalization, dedupe, issue creation, proposed fixes, quarantine proposals | After smoke/nightly failures | N/A | No; can gate a proposed quarantine/fix PR through normal review |
 
@@ -78,10 +78,15 @@ Parallel lanes and file ownership are in [00-EXECUTION-ORDER.md](00-EXECUTION-OR
   since the last mobile run. A skipped run writes only a short summary with its reason and last
   tested SHA; it uploads no test summary artifact and does not mark prior failures recovered.
 - Nightly runs on `develop` (current branch state) and can be dispatched on any branch/tag.
-  `America/Chicago` observes DST: schedule at 09:00 and 10:00 UTC and let a guard step continue
-  only when `TZ=America/Chicago date +%H` is `04`, so it is 4am Central year-round.
+  Scheduled nightly stays on `develop` only; `staging`/`main` remain manual-only unless separately
+  approved. `America/Chicago` observes DST: schedule at 09:00 and 10:00 UTC and let a guard step
+  continue only when `TZ=America/Chicago date +%H` is `04`, so it is 4am Central year-round.
 - Full-suite failures do not block deploy by themselves. A confirmed product regression is fixed
   or reverted through the normal PR flow. A broken smoke test does block publish/deploy.
+- The current deploy gate (plan 03) is unit/API/web/management-web on Linux. Mobile smoke becomes
+  deploy-blocking only after at least one week of stable cloud mobile smoke runs, through the
+  cloud mobile job; a cloud outage is an infra handoff, not a product failure.
+- Artifact retention: nightly reports/logs 30 days; smoke, PR, and cloud demo artifacts 14 days.
 
 ### 2. Reports and sharing
 
@@ -156,17 +161,21 @@ before that spike proves one smoke flow reliably using the existing OSS plan.
 
 ### 6. On-demand PR and local agent verification
 
-Plans 08a (selector manifest/CLI, comment/auth parser, policy) and 08b (PR workflow, ephemeral
-environment, sticky comment/demo) implement this loop.
+Plans 08a (selector manifest/CLI, plus legacy comment parser) and 08b (manual-dispatch PR
+workflow, ephemeral environment, sticky report/demo) implement this loop.
 
 - Local agents run the narrowest relevant Playwright/Maestro tests for the files they changed
-  through one shared selector manifest and selector CLI. The same selector powers the PR
-  command, so local debugging and PR verification select the same minimal set.
-- A trusted Podverse org member (including the operator) triggers PR runs by commenting
-  `/e2e plan`, `/e2e auto`, or an explicit narrow web/mobile selector on a same-repo PR. Do not
-  run on PR open or every push, do not accept fork PRs with test secrets, and do not allow the
+  through one shared selector manifest and selector CLI. The same selector powers the manual
+  workflow input, so local debugging and PR verification select the same minimal set.
+- A repository writer (`admin`, `maintain`, or `write`) triggers PR/branch E2E through manual
+  `workflow_dispatch` on the default branch, supplying a PR number/ref and a narrow selector or
+  selector plan. There is no `/e2e` PR comment trigger or `issue_comment` event. Do not run on
+  PR open or every push, do not accept fork PRs/refs with test secrets, and do not allow the
   full suite or broad device matrix on demand; the full suite stays nightly/dispatch. `/test`
   remains the static/smoke gate and is unchanged.
+- Sticky PR reporting remains when a PR number input is supplied; no comment-trigger grammar or
+  comment-auth parser is used. The `pr-e2e` environment stays restricted to `develop` and is
+  transition/fallback only; OpenBao is primary.
 - Use an **ephemeral per-run environment**: the job starts a private stack (database, API, web
   app, test assets, Metro/app build as needed) with seeded fixtures, connects the provider
   through a secure tunnel for the run, and always tears it down. Never point PR tests at
@@ -193,8 +202,8 @@ including plans 05, 06, 07, and 08b — is not completed until OpenBao is live, 
 functional and the relevant secret path/loader is verified end to end. GitHub environment
 secrets (`pr-e2e`, `nightly-e2e`) and local operator files may bootstrap development, but they
 do not satisfy completion; mock, sealed, or deferred OpenBao does not satisfy completion.
-Never log secret values or put them in artifacts; local operators use a short-lived `bao`
-login once OpenBao is live.
+Never log secret values or put them in artifacts; local operators use a short-lived
+`bao login -no-print` once OpenBao is live and never display/copy the token.
 
 ## Plan set
 
@@ -207,8 +216,8 @@ login once OpenBao is live.
 | [05-mobile-device-cloud.md](05-mobile-device-cloud.md) | org-shared + podverse | Provider-neutral device/browser cloud adapter using the confirmed BrowserStack OSS plan; change-gated runs, tunnel/build spike | Phase A/B can start alongside 02–04 (operator credentials/limits); Phase C after 04 and go decision; completion requires OpenBao live/available/functional |
 | [06-test-triage-hermes-job.md](../../completed/org-ci-testing/06-test-triage-hermes-job.md) (done — org-shared #130, podverse-bots #8 merged) | podverse-bots + org-shared + podverse | Hermes failure-triage job, GitHub App, scripts, issue proposals | 02, 03, 04; runs parallel with 05 Phase C and 08b |
 | [07-org-shared-rollout.md](07-org-shared-rollout.md) | org-shared | Portable rollout docs/templates and MetaBoost checklist | 02–06, 05 Phase C, 08a/08b, OpenBao live/available/functional |
-| [08a-pr-e2e-selector-and-policy.md](../../completed/org-ci-testing/08a-pr-e2e-selector-and-policy.md) (done — org-shared #96, podverse #1031) | org-shared + podverse | Selector manifest/CLI, PR command/auth parser, on-demand policy | none — completed |
-| [08b-pr-e2e-workflow-and-demo.md](08b-pr-e2e-workflow-and-demo.md) | podverse | Trusted-comment PR workflow, ephemeral env runner, sticky comment/demo report | 03, 05 Phase C, 08a; parallel-safe with 06 |
+| [08a-pr-e2e-selector-and-policy.md](../../completed/org-ci-testing/08a-pr-e2e-selector-and-policy.md) (done — org-shared #96, podverse #1031) | org-shared + podverse | Selector manifest/CLI, PR command/auth parser, on-demand policy | none — completed; `/e2e` comment trigger retired by 2026-12-25 decision, selector CLI/manifest retained |
+| [08b-pr-e2e-workflow-and-demo.md](08b-pr-e2e-workflow-and-demo.md) | podverse | Manual-dispatch PR/branch workflow, ephemeral env runner, sticky PR report/demo when PR input supplied | 03, 05 Phase C, selector CLI/manifest; parallel-safe with 06 |
 
 OpenBao platform setup and BrowserStack secret integration are split into separate plan sets
 (`.llm/plans/active/openbao-platform/` and `.llm/plans/active/openbao-browserstack/`) so they
@@ -216,15 +225,27 @@ can proceed in parallel; the loader/tests and platform setup can start alongside
 workflow integration waits for 05 Phase C and 08b. OpenBao must be live, available, and
 functional before any secret-bearing plan/PR in this set is completed.
 
-## Open decisions for the operator
+## Resolved operator decisions (2026-12-25)
 
-1. **Mobile smoke blocking deploys:** confirm whether deploy-blocking smoke includes a mobile
-   smoke flow immediately, or starts with web/API/unit and adds mobile after the device-cloud
-   spike.
-2. **Bot identity/room names:** confirm `podverse-ci-triage` / **CI - Triage** (or choose another
-   room title) and whether to reuse the existing Podverse space.
-3. **Nightly branch:** `develop` is assumed; add `staging`/`main` only if needed.
-4. **Retention:** assume 30-day artifacts; choose shorter if report size becomes a cost concern.
+All open decisions in this set are settled:
+- **Mobile smoke blocking deploys:** keep the current plan 03 gate (unit/API/web/management-web);
+  add mobile smoke to the deploy gate through the cloud job only after at least one week of
+  stable cloud mobile smoke runs.
+- **Bot identity/room names:** `podverse-ci-triage` / **CI - Triage** in the Podverse bots space;
+  plan 06 is complete and merged.
+- **Nightly branch:** scheduled nightly stays on `develop` only; manual `workflow_dispatch` may
+  target any ref. `staging`/`main` are not scheduled.
+- **Retention:** nightly artifacts 30 days; smoke, PR, and cloud demo artifacts 14 days.
+- **Plan 05 Phase B follow-up:** bounded follow-up approved after the 2026-12-24 Android no-go:
+  reuse APK #30 on `Google Pixel 10 Pro-16.0` first (one flow/tunnel/parallel); if Android
+  passes, at most one `.next` internal iOS build and one `hello-world` run on
+  `iPhone 17 Pro-26`; no beta/production, full suite, or paid capacity. Phase C/08b stay blocked
+  until that follow-up returns go. OpenBao local spike use is via a short-lived `bao login
+  -no-print` token; `EXPO_TOKEN` storage is deferred until Phase B go.
+- **PR E2E trigger:** manual `workflow_dispatch` only, authorized by repo
+  `admin`/`maintain`/`write` (same-repo refs only). The `/e2e` PR-comment trigger and its
+  org-team/comment-auth path are retired; the selector CLI/manifest remain. Sticky PR reporting
+  remains when a PR number input is supplied; `pr-e2e` stays restricted to `develop`.
 
 Resolved:
 - BrowserStack's open-source plan is already confirmed for Podverse (5 App Automate parallels, 5
@@ -239,22 +260,23 @@ Resolved:
   `always()`. Never depend on the operator workstation or alpha/beta/prod.
 - **Cross-workflow concurrency, fail-fast CI, and reserved local slot:** allow at most **1
   active CI cloud E2E run** across `nightly-e2e.yml` and `pr-e2e.yml`. If a cloud run is
-  already active, CI fails fast with zero BrowserStack calls (PR `/e2e` replies on the sticky
-  comment with a link to the active run; `nightly-e2e.yml` skips as `cloud-busy` in the job
-  summary). This keeps at least 1 BrowserStack parallel reserved for opt-in local runs; local
-  opt-in runs wait/retry politely up to 2–3 minutes if BrowserStack parallels are busy.
+  already active, CI fails fast with zero BrowserStack calls (manual PR E2E updates the sticky
+  comment when a PR number is supplied with a link to the active run; `nightly-e2e.yml` skips as
+  `cloud-busy` in the job summary). This keeps at least 1 BrowserStack parallel reserved for
+  opt-in local runs; local opt-in runs wait/retry politely up to 2–3 minutes if BrowserStack
+  parallels are busy.
 - **`internal` EAS binary lifecycle (protecting the $45/mo Expo Starter credit):** `beta` and
   `production` store builds stay 100% manual-only. For `internal` dev-client CI binaries only,
   add a weekly scheduled + manual `workflow_dispatch` workflow using `EXPO_TOKEN` from OpenBao,
   protected by a native fingerprint gate (skip with 0 builds when native code did not change),
   pre-build static checks, 1 attempt max (no retries), and a 7-day per-platform cooldown unless
-  the operator passes `force=true` on manual dispatch. Nightly and `/e2e` reuse the cached
+  the operator passes `force=true` on manual dispatch. Nightly and manual PR E2E reuse the cached
   `internal` binaries via Metro (serving live JS from the commit/PR under test) and fail
   clearly on native fingerprint mismatch instead of silently testing stale native code.
-- PR/on-demand browser-device testing is explicit PR-comment triggered (not automatic on open
-  or push), authorized Podverse org team members only (same-repo branches only, server-side
-  check before checkout/secrets), selector-capped, and runs in a disposable runner-local
-  environment with a secure tunnel (no shared alpha/beta/prod or public preview ingress).
+- PR/branch on-demand browser-device testing is manual `workflow_dispatch` only (not automatic
+  on open/push and not `/e2e` PR comments), authorized by repo `admin`/`maintain`/`write`,
+  same-repo refs only, selector-capped, and runs in a disposable runner-local environment with a
+  secure tunnel (no shared alpha/beta/prod or public preview ingress).
 - BrowserStack is the first provider adapter, not a policy dependency; web fast-path stays
   local Playwright unless a cloud browser selector is requested.
 - **OpenBao is required, not optional:** any plan or PR with a secret or credential step is

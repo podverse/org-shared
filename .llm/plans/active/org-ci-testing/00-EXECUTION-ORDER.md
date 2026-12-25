@@ -25,12 +25,17 @@ Do not edit org-shared files from a podverse-only branch.
    the operator-assisted BrowserStack spike in Podverse). Phase A docs/spike prep can start
    immediately; Phase B needs operator credentials/limits; no product adapter or workflow edit
    until Phase C. Disjoint from 02 and can run as a separate draft PR in parallel with 02.
+   Status: Phase B ran 2026-12-24 and returned no-go at `tab-more` on Android; a bounded
+   follow-up (Android first reusing APK #30, conditional one iOS internal build/run after
+   Android passes) is approved. Phase C waits on that follow-up returning go.
 3. [`08a-pr-e2e-selector-and-policy.md`](../../completed/org-ci-testing/08a-pr-e2e-selector-and-policy.md)
    (completed — org-shared #96, podverse #1031): org-shared `docs/testing/PR-ON-DEMAND-E2E.md` +
    `scripts/testing/e2e-select.*`; podverse `scripts/testing/e2e-manifest.json`,
    `scripts/ci/pr-e2e-command.*`, and local selector docs. No workflow or provider call.
    Files were disjoint from 02, 05 Phase A/B, and the OpenBao loader docs/scripts; merged before
-   08b. Do not rerun.
+   08b. Do not rerun. The 2026-12-25 trigger decision retires the `/e2e` PR-comment trigger and
+   comment-auth parser path; the selector manifest/CLI continues to power local and manual
+   dispatch runs.
 
 The separate OpenBao plan sets can also proceed now: `openbao-platform` edits the cluster repo
 and `openbao-browserstack` edits `scripts/testing/openbao-secrets.*` (disjoint from 02's
@@ -62,9 +67,10 @@ main commit containing plan 02; none edits org-shared files from a podverse-only
 7. `05-mobile-device-cloud.md` Phase C only after Phase B returns go and 04 is merged
    (provider adapter/manifest, nightly cloud mobile jobs, tests/docs). Do not edit 04-owned
    change-gate/report logic except the mobile job seam; do not edit 03-owned workflow files.
-8. `08b-pr-e2e-workflow-and-demo.md` after 03, 05 Phase C, and 08a (new `pr-e2e.yml`,
-   ephemeral environment runner, sticky comment/demo scripts, `PR-E2E.md` workflow sections).
-   Can run concurrently with 06.
+8. `08b-pr-e2e-workflow-and-demo.md` after 03, 05 Phase C, and 08a (new `pr-e2e.yml` on manual
+   `workflow_dispatch` only, ephemeral environment runner, sticky PR report/demo when PR number
+   input supplied, `PR-E2E.md` workflow sections; `/e2e` comment trigger retired). Can run
+   concurrently with 06.
 
 ## Lane 4 — rollout
 
@@ -91,10 +97,15 @@ main commit containing plan 02; none edits org-shared files from a podverse-only
 - Confirm OpenBao is live, available, and functional before merging/completing secret-bearing
   plans 05, 06, 07, 08b or their PRs; verify `bao status`, KV paths, OIDC role/policy, and
   redacted logs/artifacts. A mock, sealed, or deferred OpenBao does not satisfy completion.
-- Confirm the PR E2E triggering team/role and `pr-e2e` environment restrictions before merging
-  plan 08b. Same-repo PR branches are the initial supported path; forks get no test secrets.
+- Confirm plan 08b's manual `workflow_dispatch` authorization (`admin`, `maintain`, or `write`
+  repo permission; same-repo refs only) and `pr-e2e` environment restriction to `develop` before
+  merging plan 08b. No `/e2e` PR-comment trigger or org-team comment-auth parser; sticky PR
+  reporting applies only when a PR number input is supplied. Forks get no test secrets.
+- For local OpenBao/provider spike runs, use a short-lived `bao login -no-print` token kept out
+  of the repo; never print or paste token values. The Podverse `with-env` banner must not be
+  piped into JSON parsers.
 - Store any authenticated short-lived demo/report publisher credentials in OpenBao; otherwise
-  PR comments link to Actions artifacts and job summaries.
+  PR reports link to Actions artifacts and job summaries.
 - Create/install the CI triage GitHub App, store its key and Hermes profile secrets in
   OpenBao, and create the Element room/profile after plan 06 is ready; verify OpenBao loading
   on the Hermes computer before completion.

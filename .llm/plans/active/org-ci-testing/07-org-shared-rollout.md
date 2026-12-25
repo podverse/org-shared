@@ -47,14 +47,15 @@ Document the order a monorepo follows:
    for opt-in local runs), gate weekly/manual `internal` dev-client builds by native
    fingerprint + pre-build checks + 1-attempt cap + 7-day cooldown, and keep vendor details
    inside the provider module.
-7. **On-demand PR verification and local agent loop** — add a selector manifest/CLI mapping
-   changed paths/areas to the narrowest web specs and mobile flows; let trusted org members
-   (including the operator) trigger only on same-repo PRs via explicit `/e2e` comments (no
-   auto-run on open/push, no public/fork triggers, no full suite on demand); run in a disposable
-   runner-local seeded environment with a secure tunnel (never alpha/beta/prod or public
-   ingress); keep one sticky PR comment with status, run/report links, and sanitized demo
-   screenshots/videos; optional authenticated short-lived demo publisher. On-demand PR
-   failures stay on the PR, not public triage issues by default.
+7. **Manual PR verification and local agent loop** — add a selector manifest/CLI mapping
+   changed paths/areas to the narrowest web specs and mobile flows; let repo writers
+   (`admin`/`maintain`/`write`) trigger only via manual `workflow_dispatch` on the default
+   branch with a PR/ref and narrow selector (no `/e2e` PR-comment trigger, no auto-run on
+   open/push, no fork refs); run in a disposable runner-local seeded environment with a secure
+   tunnel (never alpha/beta/prod or public preview ingress); keep one sticky PR comment with
+   status, run/report links, and sanitized demo screenshots/videos when a PR number is supplied
+   (otherwise job summary/artifacts); optional authenticated short-lived demo publisher.
+   On-demand PR failures stay on the PR, not public triage issues by default.
 8. **OpenBao secret brokerage (required completion gate)** — OpenBao must be live, available,
    and functional before this rollout or any secret-bearing consumer plan/PR is completed.
    Populate provider/CI secrets through the `openbao-platform` and `openbao-browserstack`
@@ -81,8 +82,9 @@ Include **operator-only steps** clearly separated: label sync (`./labels/sync-la
 --apply`), GitHub App creation/installation, OpenBao KV setup/secret storage, BrowserStack API
 credentials for the already-confirmed Podverse OSS plan loaded through OpenBao (GitHub
 environment secrets only as transition/fallback), optional authenticated demo/report publisher
-credentials stored in OpenBao, protected GitHub environment `pr-e2e` plus the authorized org
-team/role for `/e2e`, branch protection/ruleset updates, and Hermes profile/room setup. Agents
+credentials stored in OpenBao, protected GitHub environment `pr-e2e` restricted to `develop`
+(no `/e2e` comment-trigger team/role; manual dispatch is gated by repo `admin`/`maintain`/
+`write`), branch protection/ruleset updates, and Hermes profile/room setup. Agents
 can prepare docs, scripts, and workflow changes up to those steps. Confirm OpenBao is live,
 available, and functional before marking the rollout complete.
 
@@ -95,9 +97,10 @@ Update `llm/skills/ci-test-command/SKILL.md` to say:
   nightly/dispatch and non-blocking.
 - Nightly full suites and cloud mobile runs are change-gated: unchanged, docs-only, and
   irrelevant-suite scheduled runs skip; manual dispatch is the explicit override.
-- `/e2e` is separate from `/test`: trusted org members only, same-repo PRs, explicit narrow
-  selector/auto selection, no auto-run on PR open/push, no full suite on demand, disposable
-  env + tunnel, and a sticky PR report/demo comment. Never ask users to paste vendor secrets.
+- PR/branch E2E is manual `workflow_dispatch` only (not `/e2e` comments and not automatic on
+  open/push): repo `admin`/`maintain`/`write` permission, same-repo refs only, explicit narrow
+  selector/auto selection, disposable env + tunnel, and a sticky PR report/demo when a PR
+  number is supplied. Never ask users to paste vendor secrets.
 - Device/browser cloud calls go through the provider adapter; do not hardcode BrowserStack in
   policy or product workflow logic. OpenBao secret brokerage is required for completion:
   secret-bearing plans/PRs are not complete until OpenBao is live, available, and functional

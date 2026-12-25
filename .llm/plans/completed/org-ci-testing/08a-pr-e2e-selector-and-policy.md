@@ -1,5 +1,10 @@
 # 08a — On-demand PR E2E selector, command contract, and policy
 
+> **Trigger update (2026-12-25):** the `/e2e` PR-comment trigger and org-team comment-auth
+> path below are retired by operator decision. The selector manifest/CLI remain; plan 08b now
+> uses manual `workflow_dispatch` authorized by repo `admin`/`maintain`/`write`. Keep this
+> completed plan as history; current policy lives in `docs/testing/PR-ON-DEMAND-E2E.md`.
+
 **Repo:** org-shared + podverse · **Covers:** R1, R2, R5, R7, R9, R12–R15 · **Depends on:** none
 for the selector/command/policy work (plan 01 already merged; plan 02's final report contract is
 only referenced in docs), plus OpenBao live, available, and functional for plan completion. Can

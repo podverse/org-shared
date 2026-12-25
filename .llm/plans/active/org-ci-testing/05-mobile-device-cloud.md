@@ -2,6 +2,13 @@
 
 **Repo:** org-shared (decision/doc) + podverse (spike and adapter) · **Covers:** R2, R5, R6, R9, R11, R15 · **Depends on:** 04 for Phase C (plan 01 is merged), plus OpenBao live, available, and functional for plan completion (`.llm/plans/active/openbao-platform/` and `.llm/plans/active/openbao-browserstack/`). Phase A docs and spike preparation can start immediately; Phase B needs the operator to confirm OSS-plan credentials and limits; Phase C only after 04 merges and the spike returns go. This plan is not complete until OpenBao is live, available, and functional and BrowserStack credentials load through OpenBao.
 
+**Status (2026-12-25):** Phase A is documented and the Phase B Android spike ran 2026-12-24 with
+no-go at `tab-more` (APK #30 on `Google Pixel 10 Pro-16.0`, iOS build not spent). A bounded
+follow-up is approved: Android first reusing APK #30 (one flow/tunnel/parallel), conditional at
+most one `.next` internal iOS build and one `hello-world` run on `iPhone 17 Pro-26` only if
+Android passes; no beta/production, full suite, or paid capacity. Phase C and 08b stay blocked
+until that follow-up returns go.
+
 ## Goal
 
 Use Podverse's **already-confirmed BrowserStack open-source plan** to answer one question with
@@ -71,8 +78,8 @@ Write `docs/testing/DEVICE-CLOUD.md` with the comparison and the active-plan ins
   3. Choose one parallel/session for CI and keep usage bounded to measured nightly/smoke/pr runs.
      Scheduled cloud runs must use the plan 04 mobile change gate: compare against the last
      commit where mobile jobs actually ran, skip unchanged/docs-only/web-only nights before any
-     BrowserStack API call, and let manual dispatch be the explicit override. Plan 08's PR
-     command reuses the same provider and tunnel with its own authorized selector gate.
+     BrowserStack API call, and let manual dispatch be the explicit override. Plan 08's manual
+     PR workflow reuses the same provider and tunnel with its own selector gate.
   4. **OpenBao completion gate:** this plan is not complete until OpenBao is live, available,
      and functional and the BrowserStack credentials load through OpenBao OIDC in the
      implemented workflow/local path. GitHub environment secrets and local files are
@@ -109,6 +116,22 @@ Run a time-boxed spike with one or two simple flows (`hello-world`, then `api-he
 If the spike cannot run reliably without a large rewrite (e.g., dev client/tunnel fails for a
 core flow), stop and keep nightly mobile on the self-hosted runner path; report the blocker.
 
+### Approved follow-up (2026-12-25)
+
+- Reuse APK #30 (no EAS build) for one bounded Android `tab-more` diagnosis on
+  `Google Pixel 10 Pro-16.0`: one flow, one `BrowserStackLocal` tunnel, one parallel, artifact
+  download by API, cancel on failure.
+- If Android passes, spend at most one existing-signing `.next` `internal` iOS build and run
+  `hello-world` on `iPhone 17 Pro-26` under the same one-flow/one-tunnel/one-parallel limits.
+  `beta`/`production` remain manual-only; never buy capacity or run the full suite.
+- Use a short-lived local OpenBao token with `bao login -no-print` (never print/paste token
+  values); load BrowserStack credentials through the OpenBao loader/wrapper. Revoke/delete any
+  token that was displayed and re-login before live calls. If the operator has not completed
+  that login, stop at that operator-only step.
+- Fix/verify the BrowserStack artifact endpoint paths for `commands_log`/`crash_logs` (404) and
+  `network_log` (400) before Phase C adapter work. Record the follow-up outcome (go/no-go) in
+  `docs/testing/DEVICE-CLOUD.md` and PR #94.
+
 ## Phase C — adapter and workflow integration (only if spike succeeds)
 
 - Implement `scripts/ci/device-cloud.mjs` and `scripts/ci/providers/browserstack.mjs` behind a
@@ -138,16 +161,21 @@ core flow), stop and keep nightly mobile on the self-hosted runner path; report 
     `mobile-store-builds-on-demand.mdc` only for the `internal` CI dev-client workflow below.
   - Add `.github/workflows/mobile-internal-build.yml` (weekly schedule + manual
     `workflow_dispatch`) using `EXPO_TOKEN` loaded through OpenBao
-    (`secret/ci/podverse/providers/expo` or configured provider path) with four hard
-    anti-runaway guards: (1) native fingerprint gate — skip with 0 EAS builds if the current
-    fingerprint matches the newest finished `internal` build on EAS; (2) pre-build static
-    checks (lint, type-check, mobile unit tests, `check-eas-mobile-packages.mjs`); (3) single
-    attempt only (`max-attempts: 1`, single concurrency, no retries); (4) 7-day per-platform
-    cooldown via EAS `build:list` unless the operator passes `force=true` on manual dispatch.
-  - Nightly and PR `/e2e` cloud runs reuse the cached `internal` dev-client binaries (re-uploading
-    from EAS to BrowserStack only when BrowserStack's 30-day upload expires) and serve live JS
-    from the commit/PR via Metro. If the commit's native fingerprint does not match the cached
-    `internal` build, report the mismatch clearly instead of silently testing stale native code.
+    `secret/ci/podverse/providers/expo` with logical key `token` mapped to `EXPO_TOKEN`, with
+    four hard anti-runaway guards: (1) native fingerprint gate — skip with 0 EAS builds if the
+    current fingerprint matches the newest finished `internal` build on EAS; (2) pre-build
+    static checks (lint, type-check, mobile unit tests, `check-eas-mobile-packages.mjs`); (3)
+    single attempt only (`max-attempts: 1`, single concurrency, no retries); (4) 7-day
+    per-platform cooldown via EAS `build:list` unless the operator passes `force=true` on
+    manual dispatch.
+  - Operator action deferred until Phase B returns go: store `EXPO_TOKEN` at
+    `secret/ci/podverse/providers/expo` key `token` using secure input, verify only the key
+    name, and verify OpenBao OIDC read access when Phase C wires the workflow.
+  - Nightly and manual PR E2E cloud runs reuse the cached `internal` dev-client binaries
+    (re-uploading from EAS to BrowserStack only when BrowserStack's 30-day upload expires) and
+    serve live JS from the commit/PR via Metro. If the commit's native fingerprint does not
+    match the cached `internal` build, report the mismatch clearly instead of silently testing
+    stale native code.
 - Add unit tests for argument validation, capability checks, API response/failure parsing,
   concurrency/busy gating, fingerprint matching, and report conversion using fixture JSON (no
   network calls in tests).
@@ -155,11 +183,17 @@ core flow), stop and keep nightly mobile on the self-hosted runner path; report 
   repo variables/secrets are configured and the plan 04 mobile change gate says mobile-relevant
   paths changed since the last mobile run; otherwise skip without calling BrowserStack. Keep
   the self-hosted runner path as fallback. Upload the same report artifacts and summary.
-- After at least a week of stable mobile smoke runs, add mobile smoke to the deploy gate through
-  the cloud job. A cloud outage must produce an infra handoff, not a false product bug.
+  Scheduled nightly stays on `develop` only; manual `workflow_dispatch` may target any ref.
+- Decision: after at least one week of stable cloud mobile smoke runs, add mobile smoke to the
+  deploy gate through the cloud job; keep the current Linux gate (unit/API/web/management-web)
+  unchanged until then. A cloud outage must produce an infra handoff, not a false product bug.
+- Cloud artifact retention follows the shared split: nightly 30 days; smoke, PR, and cloud demo
+  artifacts 14 days.
 - Add a short local-debug note: local dev and coding agents default to local simulators/emulators
   for fast iteration; local BrowserStack is available on explicit opt-in against a local
   ephemeral test stack.
+- PR E2E integration is manual `workflow_dispatch` only (no `/e2e` comment trigger); see plan
+  08b for authorization and sticky-PR report details.
 
 ## Verification
 
@@ -178,7 +212,11 @@ Operator after merge: confirm OpenBao is live, available, and functional; popula
 `nightly-e2e` and `pr-e2e` are transition-only fallback), then dispatch
 `gh workflow run nightly-e2e.yml --ref develop` and inspect the downloaded `nightly-report`
 artifact. Confirm the provider/tunnel credentials load through OpenBao OIDC with no secret
-values in logs or artifacts. Never paste the keys in chat or commit them.
+values in logs or artifacts. Never paste the keys in chat or commit them. Use a short-lived
+local `bao login -no-print` token for operator/agent runs and never pipe the Podverse devshell
+banner into JSON parsers. Store `EXPO_TOKEN` at `secret/ci/podverse/providers/expo` key `token`
+only after Phase B returns go; verify key names only and OpenBao OIDC read access when wiring
+Phase C.
 
 ## Done when
 
@@ -198,3 +236,5 @@ values in logs or artifacts. Never paste the keys in chat or commit them.
   cloud web selector; no vendor assumptions leak into policy or orchestration.
 - If no-go: the doc records why, the blocker is reported, and local/self-hosted remains the
   documented path without buying a plan.
+- The follow-up scope/outcome is recorded, and `EXPO_TOKEN` remains unstored until Phase B
+  returns go.
