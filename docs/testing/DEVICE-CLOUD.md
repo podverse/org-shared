@@ -9,17 +9,17 @@ Status:
 - **Phase A (this document):** complete pending review.
 - **BrowserStack OSS plan:** already confirmed for Podverse. Do not submit another application,
   start a trial, or buy a paid plan.
-- **Phase B spike:** operator gate cleared 2026-12-24; prepared only, not run. Credentials were
-  verified in OpenBao and with a read-only `devices.json` check, the
-  [plan limits](#plan-limits-to-confirm) are confirmed, target devices are selected, EAS
-  internal-profile signing permission is granted, and the bounded live calls are approved.
-  Temporary local Hermes or OpenBao-loaded credentials bootstrap the spike, but plan completion
-  still requires a real/staging cloud run that loads credentials through OpenBao.
+- **Phase B spike:** ran 2026-12-24 on Android against `Podverse Next` build 30; result
+  **no-go (pause)**. Dev-client launch through the Local Testing tunnel and artifact downloads
+  worked, but the single `hello-world` flow failed 3/3 attempts after the stale local Metro was
+  fixed: tapping `tab-more` did not navigate to `more-screen` on `Google Pixel 10 Pro-16.0`
+  (Maestro 1.39.13 twice and 2.12.0 once). The iOS build was not spent. Keep local/self-hosted
+  Maestro; see [Spike record to fill](#5-spike-record-to-fill).
 - **OpenBao completion gate:** this plan and related secret-bearing plans/PRs are not complete
   until OpenBao is live, available, and functional and BrowserStack credentials load through
   OpenBao. A mock, sealed, local-only, or deferred OpenBao does not satisfy completion.
-- **Phase C adapter and workflow integration:** not implemented. Start only after plan 04 is
-  merged and the spike records a go decision.
+- **Phase C adapter and workflow integration:** not implemented and not started. The spike
+  returned no-go; do not start Phase C unless a bounded follow-up spike returns go.
 
 GitHub-hosted Linux runners remain the default for web and API smoke and nightly jobs; no device
 cloud is needed for those. Local Maestro remains the developer debugging path. The cloud is for
@@ -176,7 +176,7 @@ shape. Names may follow repository style, but the responsibility split is fixed:
   08a/08b's cloud web selector. Local Playwright on the runner remains the default fast web
   path; cloud browser sessions require an explicit cloud selector.
 
-## Phase B spike runbook (operator gate cleared, not run)
+## Phase B spike runbook (ran 2026-12-24, no-go)
 
 **Operator gate — cleared 2026-12-24 for the bounded Phase B spike.** This runbook covers one
 smoke flow only: `hello-world`. The operator confirmed all of the following; keep the scope
@@ -361,15 +361,15 @@ tunnel when done.
 
 ### 5. Spike record to fill
 
-| Field                                     | Result                             |
-| ----------------------------------------- | ---------------------------------- |
-| Date and Podverse commit                  | `pending`                          |
-| App build references (iOS/Android)        | `pending`                          |
-| Device IDs and OS versions                | `pending`                          |
-| Wall clock per platform                   | `pending`                          |
-| Result and flake attempts                 | `pending`                          |
-| Failure clarity (if any)                  | `pending`                          |
-| API/fixtures/test-assets behavior check   | `not run — hello-world is UI-only` |
-| Simple web spec tunnel check              | `pending`                          |
-| Artifact download check (no dashboard)    | `pending`                          |
-| Go/no-go decision and flow changes needed | `pending`                          |
+| Field                                     | Result                                                                                                                                                                                                                                                                                                 |
+| ----------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Date and Podverse commit                  | `2026-12-24`; Android EAS build from `1e20b451c` (only docs/skill and `org-shared` pointer differ from `origin/develop` `c770920f4`)                                                                                                                                                                   |
+| App build references (iOS/Android)        | Android: EAS build `ec4d29c9-723b-4afe-b75d-15d58258efaa` (number 30) -> BrowserStack `bs://75bad6d595b5e46ae2055455c640acbf9e53f0e6`; test suite `bs://bc101edd2d9f56f1d4b02a34dba45b8212dab884`. iOS: not built (quota preserved after Android no-go).                                               |
+| Device IDs and OS versions                | `Google Pixel 10 Pro-16.0` (Android) tested; `iPhone 17 Pro-26` not run                                                                                                                                                                                                                                |
+| Wall clock per platform                   | Android BrowserStack builds: 142s (stale Metro failure), 118s, 166s, 124s; sessions 125s, 97s, 143s, 107s; home screen appeared 54-92s after launch. iOS: not run.                                                                                                                                     |
+| Result and flake attempts                 | **0/3 passed after fixing local Metro** (0/4 total): 3/3 launched the dev client and reached `home-screen`; 3/3 failed at `open-more-smoke` because `tab-more` did not navigate to `more-screen` (Maestro 1.39.13 x2, 2.12.0 x1).                                                                      |
+| Failure clarity (if any)                  | Location is clear: `tapOn: id: tab-more` reports a UI change but the screen remains Home and `more-screen` never appears on the cloud device. Root cause is not identified; it could be the real-device tab-bar touch/navigation behavior or the flow tap, and needs a bounded follow-up before retry. |
+| API/fixtures/test-assets behavior check   | `not run — hello-world is UI-only`; the expected API config request to `10.0.2.2:4230` was canceled and did not block Home rendering.                                                                                                                                                                  |
+| Simple web spec tunnel check              | `not run — Android core flow no-go`; revisit only if the mobile blocker is resolved.                                                                                                                                                                                                                   |
+| Artifact download check (no dashboard)    | Passed for Android: video, screenshots, device log, Maestro log and commands downloaded by API. The `commands_log`/`crash_logs` metadata URLs returned 404 and `network_log` returned 400; correct those artifact paths before Phase C.                                                                |
+| Go/no-go decision and flow changes needed | **No-Go (pause).** Keep local/self-hosted Maestro; do not start Phase C or buy paid capacity. Revisit only after identifying/fixing the `tab-more` real-device interaction and rerunning a bounded Android spike; no product flow change was made.                                                     |
