@@ -31,8 +31,14 @@ confirming the plan's limits, and validating backend reachability from real devi
   suites, platforms, devices/browsers, spec/flow references, provider capabilities, and
   selection caps; plan 08a references these device/browser IDs instead of duplicating them)
 - `.github/workflows/nightly-e2e.yml` (edit in Phase C only, after 04 is merged — optional
-  cloud mobile jobs when provider is enabled and the plan 04 mobile change gate says
-  mobile-relevant paths changed; do not alter 04's report/gate logic beyond the mobile job seam)
+  cloud mobile jobs on `ubuntu-latest` when provider is enabled and the plan 04 mobile change
+  gate says mobile-relevant paths changed; fail fast as `cloud-busy` if another CI cloud run is
+  active; do not alter 04's report/gate logic beyond the mobile job seam)
+- `.github/workflows/mobile-internal-build.yml` (new in Phase C only, after the spike returns
+  go — weekly scheduled + manual `workflow_dispatch` EAS `internal` dev-client build workflow
+  only, using `EXPO_TOKEN` via OpenBao, gated by native fingerprint, pre-build static checks,
+  1-attempt cap, and 7-day per-platform cooldown unless `force=true`; `beta`/`production` store
+  builds remain strictly manual-only)
 - `.github/workflows/smoke-mobile.yml` (new in Phase C only, after the spike and a stable cloud
   job — mobile smoke flows; do not edit plan 03's `ci.yml`)
 - `scripts/mobile/e2e-device.sh` / `apps/mobile/e2e/shared/connect-dev-client.yaml` (edit only
@@ -113,16 +119,47 @@ core flow), stop and keep nightly mobile on the self-hosted runner path; report 
   the provider module and manifest capabilities, not policy/workflows. Provider credentials
   must load through the OpenBao wrapper/path (`secret/ci/podverse/providers/browserstack`) for
   plan completion; GitHub environment secrets remain transition-only fallback.
+- **Execution topology & concurrency:**
+  - Cloud mobile CI jobs run on GitHub-hosted `ubuntu-latest` with a per-run disposable stack
+    (Postgres, seeded API, test-assets, Metro) and per-run `BrowserStackLocal` tunnel with a
+    unique `localIdentifier`, always torn down on `always()`. Never depend on the operator's
+    workstation or alpha/beta/prod.
+  - Enforce **max 1 active CI cloud E2E run** across `nightly-e2e.yml` and `pr-e2e.yml`:
+    pre-flight check via GitHub Actions API before starting any stack or BrowserStack call,
+    plus a workflow concurrency guard against simultaneous race triggers. CI fails fast instead
+    of queueing (`nightly-e2e.yml` skips as `cloud-busy` in the job summary; `pr-e2e.yml`
+    updates the PR sticky comment with a link to the active run), making zero BrowserStack
+    calls when busy.
+  - Reserve at least 1 of the 5 BrowserStack parallels for opt-in local runs. In local opt-in
+    mode, the adapter checks BrowserStack plan/parallel availability and waits/retries politely
+    up to 2–3 minutes before failing clearly if busy.
+- **`internal` EAS binary lifecycle (budget-safe):**
+  - `beta` and `production` store builds remain 100% manual-only; update
+    `mobile-store-builds-on-demand.mdc` only for the `internal` CI dev-client workflow below.
+  - Add `.github/workflows/mobile-internal-build.yml` (weekly schedule + manual
+    `workflow_dispatch`) using `EXPO_TOKEN` loaded through OpenBao
+    (`secret/ci/podverse/providers/expo` or configured provider path) with four hard
+    anti-runaway guards: (1) native fingerprint gate — skip with 0 EAS builds if the current
+    fingerprint matches the newest finished `internal` build on EAS; (2) pre-build static
+    checks (lint, type-check, mobile unit tests, `check-eas-mobile-packages.mjs`); (3) single
+    attempt only (`max-attempts: 1`, single concurrency, no retries); (4) 7-day per-platform
+    cooldown via EAS `build:list` unless the operator passes `force=true` on manual dispatch.
+  - Nightly and PR `/e2e` cloud runs reuse the cached `internal` dev-client binaries (re-uploading
+    from EAS to BrowserStack only when BrowserStack's 30-day upload expires) and serve live JS
+    from the commit/PR via Metro. If the commit's native fingerprint does not match the cached
+    `internal` build, report the mismatch clearly instead of silently testing stale native code.
 - Add unit tests for argument validation, capability checks, API response/failure parsing,
-  and report conversion using fixture JSON (no network calls in tests).
-- In `nightly-e2e.yml`, let the mobile matrix choose the cloud adapter when repo
-  variables/secrets are configured and the plan 04 mobile change gate says mobile-relevant
+  concurrency/busy gating, fingerprint matching, and report conversion using fixture JSON (no
+  network calls in tests).
+- In `nightly-e2e.yml`, let the mobile matrix choose the cloud adapter on `ubuntu-latest` when
+  repo variables/secrets are configured and the plan 04 mobile change gate says mobile-relevant
   paths changed since the last mobile run; otherwise skip without calling BrowserStack. Keep
   the self-hosted runner path as fallback. Upload the same report artifacts and summary.
 - After at least a week of stable mobile smoke runs, add mobile smoke to the deploy gate through
   the cloud job. A cloud outage must produce an infra handoff, not a false product bug.
-- Add a short local-debug note: developers still run Maestro locally against simulators; the
-  cloud is for unattended CI coverage and real-device confidence.
+- Add a short local-debug note: local dev and coding agents default to local simulators/emulators
+  for fast iteration; local BrowserStack is available on explicit opt-in against a local
+  ephemeral test stack.
 
 ## Verification
 

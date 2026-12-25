@@ -28,11 +28,15 @@ videos, and a sanitized demo report.
   posts the resolved selection/no-test reason without starting a stack or provider. Missing or
   ambiguous mappings require an explicit selector; never run the full suite or broad device
   matrix on demand. Use plan 05 manifest device IDs and caps; one standard device per platform.
-- **Ephemeral environment only.** Each run starts a private stack on the runner (throwaway
-  Postgres, seeded API/web, test-assets, Metro/app build as needed), exposes only the required
-  endpoints through the provider's secure tunnel, and tears everything down on `always()`. Do
-  not use alpha, beta, or production, do not attach real data, and do not create public preview
-  ingress. Keep one per-run random database/app secret and fixture-only seed data.
+- **Ephemeral environment only.** Each run starts a private stack inside a GitHub-hosted
+  `ubuntu-latest` job (throwaway Postgres, seeded API/web, test-assets, Metro as needed),
+  reuses the cached `internal` dev-client binary from EAS/BrowserStack (serving live PR JS via
+  Metro; if the PR changes native code so the fingerprint mismatches, post a clear notice
+  instead of running against stale native code), exposes only the required endpoints through
+  the provider's secure tunnel with a unique `localIdentifier`, and tears everything down on
+  `always()`. Do not use alpha, beta, or production, do not attach real data, do not depend on
+  the operator's workstation, and do not create public preview ingress. Keep one per-run random
+  database/app secret and fixture-only seed data.
 - **Vendor-neutral execution.** Invoke the plan 05 `device-cloud` provider interface and
   manifest; BrowserStack remains the first adapter (App Automate for iOS/Android; Automate for
   optional web cloud) and Playwright on the free Linux runner remains the default fast web
@@ -45,11 +49,15 @@ videos, and a sanitized demo report.
   report/demo bundle plus screenshots/videos from the provider; optionally upload through an
   authenticated short-lived publisher or fall back to Actions artifact links. Keep fixture-only
   data public-safe, redact secrets/tokens, and use 14-day retention for PR artifacts.
-- **Concurrency and cost.** One active run per PR; repeated `/e2e` while a run is active reuses
-  or cancels the stale run per concurrency policy rather than stacking runs. If the PR head
-  moves before completion, mark the result stale in the sticky comment rather than pretending
-  it tested the new head. Selection caps, one device per platform, and cancellation protect
-  BrowserStack OSS limits.
+- **Concurrency, fail-fast busy check, and cost.** Allow at most **1 active CI cloud E2E run**
+  across both `nightly-e2e.yml` and `pr-e2e.yml`. Before starting any stack or BrowserStack
+  call, check the GitHub Actions API for any in-progress cloud E2E run (and guard against
+  simultaneous race triggers). If another CI cloud run is active — whether nightly or another
+  PR — fail fast with zero BrowserStack calls and update the PR's sticky comment explaining why
+  it was skipped with a link to the active run (do not silently queue multiple CI cloud runs).
+  If the PR head moves before completion, mark the result stale in the sticky comment rather
+  than pretending it tested the new head. Selection caps, one device per platform, and the
+  single-active-CI-run cap keep at least 1 BrowserStack parallel reserved for opt-in local runs.
 - **Triage boundary.** Report failures stay on the PR sticky comment; plan 06 triage does not
   file public issues for on-demand runs by default.
 
@@ -76,15 +84,18 @@ videos, and a sanitized demo report.
 
 1. On a PR comment, validate command grammar and org-team + repo permission. If unauthorized or
    not `/e2e ...`, exit before checkout/secret exposure. An authorized comment gets an
-   acknowledgement and one sticky comment; repeated `/e2e` while a run is active reuses or
-   cancels the stale run rather than stacking runs.
+   acknowledgement and one sticky comment. Before starting any stack or provider call, check
+   for any in-progress `nightly-e2e.yml` or `pr-e2e.yml` cloud run; if busy, fail fast, make
+   zero provider calls, and update the sticky comment with the reason and active run link.
 2. Resolve `HEAD` and PR base from the API, not comment-provided refs. Record SHA; if the PR
    head moves before completion, mark the result stale in the sticky comment.
 3. Resolve the selector (or `plan`). If no tests are selected (for example docs-only changes),
    post the plan/no-test reason and make no provider call. For `plan`, do not start the stack.
-4. For a run, start the ephemeral stack, build/cache the app artifact for the SHA, open the
-   provider tunnel, run selected web/mobile suites, download normalized reports and
-   screenshots/videos, always close tunnel/stack, and upload artifacts (14-day retention).
+4. For a run, start the ephemeral stack on `ubuntu-latest`, verify native fingerprint parity
+   with the cached `internal` dev-client binary (re-upload to BrowserStack only if missing or
+   expired; never trigger `eas build` from `/e2e`), open the per-run provider tunnel, run
+   selected web/mobile suites, download normalized reports and screenshots/videos, always close
+   tunnel/stack, and upload artifacts (14-day retention).
 5. Update the sticky comment with final status and links; write the same concise result to the
    job summary.
 

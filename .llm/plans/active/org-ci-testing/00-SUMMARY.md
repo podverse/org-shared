@@ -226,12 +226,34 @@ functional before any secret-bearing plan/PR in this set is completed.
 4. **Retention:** assume 30-day artifacts; choose shorter if report size becomes a cost concern.
 
 Resolved:
-- BrowserStack's open-source plan is already confirmed for Podverse; plan 05 proceeds with its
-  API credentials/limits and does not re-apply or buy a plan.
+- BrowserStack's open-source plan is already confirmed for Podverse (5 App Automate parallels, 5
+  Automate Desktop & Mobile parallels, both Sponsored through 27 Apr 2027); plan 05 proceeds
+  with its API credentials/limits and does not re-apply or buy a plan.
+- **Hybrid CI vs local mobile model:** CI runs mobile E2E on BrowserStack; local dev/agents
+  default to local simulators/emulators for fast iteration, with local BrowserStack available on
+  explicit operator opt-in against a local ephemeral test stack.
+- **Per-run ephemeral CI runner stacks:** mobile and PR cloud E2E jobs spin up their own
+  disposable Postgres, seeded API, test-assets, Metro, and `BrowserStackLocal` tunnel (unique
+  `localIdentifier`) inside GitHub-hosted `ubuntu-latest` jobs, tearing everything down on
+  `always()`. Never depend on the operator workstation or alpha/beta/prod.
+- **Cross-workflow concurrency, fail-fast CI, and reserved local slot:** allow at most **1
+  active CI cloud E2E run** across `nightly-e2e.yml` and `pr-e2e.yml`. If a cloud run is
+  already active, CI fails fast with zero BrowserStack calls (PR `/e2e` replies on the sticky
+  comment with a link to the active run; `nightly-e2e.yml` skips as `cloud-busy` in the job
+  summary). This keeps at least 1 BrowserStack parallel reserved for opt-in local runs; local
+  opt-in runs wait/retry politely up to 2–3 minutes if BrowserStack parallels are busy.
+- **`internal` EAS binary lifecycle (protecting the $45/mo Expo Starter credit):** `beta` and
+  `production` store builds stay 100% manual-only. For `internal` dev-client CI binaries only,
+  add a weekly scheduled + manual `workflow_dispatch` workflow using `EXPO_TOKEN` from OpenBao,
+  protected by a native fingerprint gate (skip with 0 builds when native code did not change),
+  pre-build static checks, 1 attempt max (no retries), and a 7-day per-platform cooldown unless
+  the operator passes `force=true` on manual dispatch. Nightly and `/e2e` reuse the cached
+  `internal` binaries via Metro (serving live JS from the commit/PR under test) and fail
+  clearly on native fingerprint mismatch instead of silently testing stale native code.
 - PR/on-demand browser-device testing is explicit PR-comment triggered (not automatic on open
-  or push), authorized org members only, same-repo branches initially, selector-capped, and
-  runs in a disposable runner-local environment with a secure tunnel (no shared alpha/beta/prod
-  or public preview ingress).
+  or push), authorized Podverse org team members only (same-repo branches only, server-side
+  check before checkout/secrets), selector-capped, and runs in a disposable runner-local
+  environment with a secure tunnel (no shared alpha/beta/prod or public preview ingress).
 - BrowserStack is the first provider adapter, not a policy dependency; web fast-path stays
   local Playwright unless a cloud browser selector is requested.
 - **OpenBao is required, not optional:** any plan or PR with a secret or credential step is

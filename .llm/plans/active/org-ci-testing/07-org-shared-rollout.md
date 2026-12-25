@@ -42,8 +42,11 @@ Document the order a monorepo follows:
    BrowserStack's OSS plan is already confirmed for Podverse, so configure API credentials and
    verify plan limits instead of re-applying; run the tunnel/build spike before committing;
    apply a mobile-relevant path gate so scheduled cloud jobs are skipped on unchanged,
-   docs-only, and web-only changes; keep cloud usage bounded to measured CI runs and keep
-   vendor details inside the provider module.
+   docs-only, and web-only changes; run per-job ephemeral stacks on `ubuntu-latest`, enforce
+   max 1 active CI cloud run with fail-fast busy replies/skips (reserving at least 1 parallel
+   for opt-in local runs), gate weekly/manual `internal` dev-client builds by native
+   fingerprint + pre-build checks + 1-attempt cap + 7-day cooldown, and keep vendor details
+   inside the provider module.
 7. **On-demand PR verification and local agent loop** — add a selector manifest/CLI mapping
    changed paths/areas to the narrowest web specs and mobile flows; let trusted org members
    (including the operator) trigger only on same-repo PRs via explicit `/e2e` comments (no
