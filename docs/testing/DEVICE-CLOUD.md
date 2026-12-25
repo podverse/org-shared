@@ -17,11 +17,15 @@ Status:
   Maestro; see [Spike record to fill](#5-spike-record-to-fill).
 - **Follow-up spike (2026-12-25):** bounded Android diagnosis first, reusing APK #30 (no EAS
   build) on `Google Pixel 10 Pro-16.0` with one flow, one tunnel, and one parallel. If Android
-  passes, at most one existing-signing `.next` `internal` iOS build and one `hello-world` run on
-  `iPhone 17 Pro-26` under the same limits. No beta/production builds, full suite, or paid
+  passes, at most one EAS-managed `.next` `internal` iOS build and one `hello-world` run on
+  `iPhone 17 Pro-26` under the same limits. The operator approved EAS-managed `.next` internal
+  iOS provisioning profiles on 2026-12-25 (reuse the existing distribution certificate; no
+  beta/production or store submission). No beta/production builds, full suite, or paid
   capacity. **Android result: passed** once the mobile E2E API and test-assets were reachable
-  through the tunnel (root cause below). **iOS verification is pending the operator-only
-  interactive EAS build/run**; Phase C/08b remain blocked until iOS passes and Phase B returns
+  through the tunnel (root cause below). **iOS verification is pending:** EAS found no
+  finished `internal` iOS build and the first build attempt stopped at missing internal iOS
+  provisioning profiles (no build started; build number incremented 40→41). Rerun the approved
+  EAS-managed internal build. Phase C/08b remain blocked until iOS passes and Phase B returns
   go. See [Follow-up result (2026-12-25)](#follow-up-result-2026-12-25).
 - **OpenBao completion gate:** this plan and related secret-bearing plans/PRs are not complete
   until OpenBao is live, available, and functional and BrowserStack credentials load through
@@ -233,12 +237,16 @@ limits below unless the operator approves a new gate.
    Never paste values into chat, a PR, commit, or shell output.
 2. Every row in [Plan limits to confirm](#plan-limits-to-confirm) is confirmed.
 3. Confirmed target device IDs: iOS `iPhone 17 Pro-26`, Android `Google Pixel 10 Pro-16.0`.
-4. Operator is signed in to EAS as `podverse` (Owner) and approved using the existing
-   EAS-managed `.next` `internal`-profile signing credentials for one manual dev-client build
-   per platform. Stay on the `Podverse Next` (`.next`) app identity until production convergence
-   gate `4.25` is explicitly approved. Reuse an existing finished `internal` build for the
-   current commit when available; never create new signing credentials, never run automatic
-   EAS builds, and do not publish to beta or any store track.
+4. Operator is signed in to EAS as `podverse` (Owner) and approved using EAS-managed `.next`
+   `internal`-profile signing credentials for manual dev-client builds. Keep the app identity on
+   `Podverse Next` (`.next`); production convergence gate `4.25` is separate. Stay on the
+   `Podverse Next` app identity until production convergence gate `4.25` is explicitly approved.
+   Reuse an existing finished `internal` build for the current commit when available. Never run
+   automatic EAS builds, never create new signing credentials (superseded 2026-12-25 for `.next`
+   internal iOS: the operator approved EAS-managed internal-distribution provisioning profiles
+   for `PodverseNext` and `ImageNotification`, reusing the existing distribution certificate;
+   stop before creating a new certificate or registering a device UDID unless separately
+   approved), and do not publish to beta or any store track.
 5. Operator approved the time-boxed live calls: one flow (`hello-world`), one device per
    platform, one tunnel (`podverse-spike`), one parallel/session at a time, artifact download
    by API, and cancellation of a stuck build.
@@ -263,8 +271,11 @@ needs a large rewrite, stop and report the blocker; keep self-hosted Maestro.
   `ec4d29c9-723b-4afe-b75d-15d58258efaa`) for one bounded Android `tab-more` diagnosis on
   `Google Pixel 10 Pro-16.0`: one flow, one `BrowserStackLocal` tunnel, one parallel, artifact
   download by API, cancel on failure. No EAS build cost.
-- If Android passes, spend at most one existing-signing `.next` `internal` iOS build and one
-  `hello-world` run on `iPhone 17 Pro-26` under the same limits. `beta`/`production` stay
+- If Android passes, spend at most one EAS-managed `.next` `internal` iOS build and one
+  `hello-world` run on `iPhone 17 Pro-26` under the same limits. The operator approved
+  EAS-managed `.next` internal iOS provisioning profiles for `PodverseNext` and
+  `ImageNotification` on 2026-12-25 (reuse the existing distribution certificate; stop before a
+  new certificate or device UDID if not explicitly covered). `beta`/`production` stay
   manual-only; no full suite or paid capacity.
 - Before Phase C adapter work, fix/verify BrowserStack artifact endpoint paths for
   `commands_log`/`crash_logs` (404) and `network_log` (400).
@@ -286,10 +297,16 @@ needs a large rewrite, stop and report the blocker; keep self-hosted Maestro.
   set `EXPO_PUBLIC_MOBILE_API_BASE_URL_IOS` and `..._ANDROID` to
   `http://bs-local.com:4230/api/v2` (through the same `podverse-spike` tunnel). Do not assume
   `hello-world` is UI-only enough to skip the API/config endpoint.
-- **iOS:** pending. No finished `internal` iOS build was found in the recent EAS build list;
-  the operator must run the interactive `.next` internal build/download on the approved `.next`
-  signing setup, then run `hello-world` on `iPhone 17 Pro-26` with the same tunnel/API/Metro
-  stack. Do not start Phase C/08b until that returns go.
+- **iOS:** pending. No finished `internal` iOS build was found in the recent EAS build list.
+  The first operator-triggered `internal` build attempt stopped at missing internal-distribution
+  provisioning profiles for `PodverseNext` and `ImageNotification` before any build started; it
+  incremented the remote build number from 40 to 41. The operator approved EAS-managed `.next`
+  internal iOS provisioning profiles on 2026-12-25 (reuse the existing distribution certificate;
+  no beta/production or store submission). Rerun `bash scripts/mobile/eas-store.sh build
+--platform ios --profile internal` in an interactive terminal; if EAS asks for a new
+  distribution certificate or a device UDID, stop and report before approving. Then run
+  `hello-world` on `iPhone 17 Pro-26` with the same tunnel/API/Metro stack. Do not start Phase
+  C/08b until that returns go.
 - **Artifact endpoint corrections:** session JSON `commands_log` is `/commandslogs` (not
   `commandlogs`); `maestro_commands` is `/commandlogs`; `network_log` 400 is
   `BROWSERSTACK_NETWORK_LOGS_NOT_CAPTURED` (app not configured), not a bad path; request
@@ -305,12 +322,15 @@ serves the bundle. A standalone E2E build would need that flag baked in at build
 that only if the dev-client/tunnel path fails and a small shared change is proven necessary.
 
 EAS builds are operator-triggered only. Never add a workflow or other automatic trigger that runs
-`eas build` for this spike or Phase C, and never create new signing credentials. Keep the app
-identity on `Podverse Next` (`.next`); production convergence gate `4.25` is separate and not
-part of this runbook. Before building, check for an existing finished `internal` build for the
-current commit and reuse/download it when present. EAS build numbers auto-increment remotely, so
-never rebuild a version that has already been built; build only the missing platform, one manual
-build per platform, and record its build ID and commit in the spike record.
+`eas build` for this spike or Phase C. Keep the app identity on `Podverse Next` (`.next`);
+production convergence gate `4.25` is separate and not part of this runbook. The only approved
+signing-credential creation for this follow-up is EAS-managed `.next` internal iOS provisioning
+profiles (2026-12-25; reuse the existing distribution certificate, no new certificate or device
+UDID unless separately approved, no store credentials). Before building, check for an existing
+finished `internal` build for the current commit and reuse/download it when present. EAS build
+numbers auto-increment remotely, so never rebuild a version that has already been built; build
+only the missing platform, one manual build per platform, and record its build ID and commit in
+the spike record.
 
 From the Podverse worktree root, sign in if needed, check existing builds, and build/download
 the missing platform (build commands are interactive and use existing EAS credentials; outputs
@@ -462,15 +482,15 @@ Local Testing tunnel when done.
 
 ### 5. Spike record to fill
 
-| Field                                     | Result                                                                                                                                                                                                                                                                                                                                                              |
-| ----------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Date and Podverse commit                  | `2026-12-24`; Android EAS build from `1e20b451c` (only docs/skill and `org-shared` pointer differ from `origin/develop` `c770920f4`)                                                                                                                                                                                                                                |
-| App build references (iOS/Android)        | Android: EAS build `ec4d29c9-723b-4afe-b75d-15d58258efaa` (number 30) -> BrowserStack `bs://75bad6d595b5e46ae2055455c640acbf9e53f0e6`; test suite `bs://bc101edd2d9f56f1d4b02a34dba45b8212dab884`. iOS: not built (quota preserved after Android no-go).                                                                                                            |
-| Device IDs and OS versions                | `Google Pixel 10 Pro-16.0` (Android) tested; `iPhone 17 Pro-26` not run                                                                                                                                                                                                                                                                                             |
-| Wall clock per platform                   | Android BrowserStack builds: 142s (stale Metro failure), 118s, 166s, 124s; sessions 125s, 97s, 143s, 107s; home screen appeared 54-92s after launch. iOS: not run.                                                                                                                                                                                                  |
-| Result and flake attempts                 | **0/3 passed after fixing local Metro** (0/4 total): 3/3 launched the dev client and reached `home-screen`; 3/3 failed at `open-more-smoke` because `tab-more` did not navigate to `more-screen` (Maestro 1.39.13 x2, 2.12.0 x1).                                                                                                                                   |
-| Failure clarity (if any)                  | Location is clear: `tapOn: id: tab-more` reports a UI change but the screen remains Home and `more-screen` never appears on the cloud device. Root cause is not identified; it could be the real-device tab-bar touch/navigation behavior or the flow tap, and needs a bounded follow-up before retry.                                                              |
-| API/fixtures/test-assets behavior check   | `not run — hello-world is UI-only`; the expected API config request to `10.0.2.2:4230` was canceled and did not block Home rendering.                                                                                                                                                                                                                               |
-| Simple web spec tunnel check              | `not run — Android core flow no-go`; revisit only if the mobile blocker is resolved.                                                                                                                                                                                                                                                                                |
-| Artifact download check (no dashboard)    | Passed for Android: video, screenshots, device log, Maestro log and commands downloaded by API. The `commands_log`/`crash_logs` metadata URLs returned 404 and `network_log` returned 400; correct those artifact paths before Phase C.                                                                                                                             |
-| Go/no-go decision and flow changes needed | **No-Go (pause) on 2026-12-24.** Root cause found in the 2026-12-25 follow-up: the UI-only run's startup `/config` failure showed the dev LogBox toast over the tab bar. With API/test-assets reachable through the tunnel, Android `hello-world` passed (build `3bf2a1c6...`, 49s test); iOS verification is pending the operator-only `.next` internal build/run. |
+| Field                                     | Result                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| ----------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Date and Podverse commit                  | `2026-12-24`; Android EAS build from `1e20b451c` (only docs/skill and `org-shared` pointer differ from `origin/develop` `c770920f4`)                                                                                                                                                                                                                                                                                                                                   |
+| App build references (iOS/Android)        | Android: EAS build `ec4d29c9-723b-4afe-b75d-15d58258efaa` (number 30) -> BrowserStack `bs://75bad6d595b5e46ae2055455c640acbf9e53f0e6`; test suite `bs://bc101edd2d9f56f1d4b02a34dba45b8212dab884`. iOS: not built (quota preserved after Android no-go).                                                                                                                                                                                                               |
+| Device IDs and OS versions                | `Google Pixel 10 Pro-16.0` (Android) tested; `iPhone 17 Pro-26` not run                                                                                                                                                                                                                                                                                                                                                                                                |
+| Wall clock per platform                   | Android BrowserStack builds: 142s (stale Metro failure), 118s, 166s, 124s; sessions 125s, 97s, 143s, 107s; home screen appeared 54-92s after launch. iOS: not run.                                                                                                                                                                                                                                                                                                     |
+| Result and flake attempts                 | **0/3 passed after fixing local Metro** (0/4 total): 3/3 launched the dev client and reached `home-screen`; 3/3 failed at `open-more-smoke` because `tab-more` did not navigate to `more-screen` (Maestro 1.39.13 x2, 2.12.0 x1).                                                                                                                                                                                                                                      |
+| Failure clarity (if any)                  | Location is clear: `tapOn: id: tab-more` reports a UI change but the screen remains Home and `more-screen` never appears on the cloud device. Root cause is not identified; it could be the real-device tab-bar touch/navigation behavior or the flow tap, and needs a bounded follow-up before retry.                                                                                                                                                                 |
+| API/fixtures/test-assets behavior check   | `not run — hello-world is UI-only`; the expected API config request to `10.0.2.2:4230` was canceled and did not block Home rendering.                                                                                                                                                                                                                                                                                                                                  |
+| Simple web spec tunnel check              | `not run — Android core flow no-go`; revisit only if the mobile blocker is resolved.                                                                                                                                                                                                                                                                                                                                                                                   |
+| Artifact download check (no dashboard)    | Passed for Android: video, screenshots, device log, Maestro log and commands downloaded by API. The `commands_log`/`crash_logs` metadata URLs returned 404 and `network_log` returned 400; correct those artifact paths before Phase C.                                                                                                                                                                                                                                |
+| Go/no-go decision and flow changes needed | **No-Go (pause) on 2026-12-24.** Root cause found in the 2026-12-25 follow-up: the UI-only run's startup `/config` failure showed the dev LogBox toast over the tab bar. With API/test-assets reachable through the tunnel, Android `hello-world` passed (build `3bf2a1c6...`, 49s test); iOS verification is pending the approved EAS-managed `.next` internal build/run (first attempt stopped at missing internal provisioning profiles; number incremented 40→41). |
