@@ -11,8 +11,10 @@ suffices.
 
 When done, commit, push, and open the PR (URL to operator). Draft only when unsafe to merge
 (incomplete, stacked, checks/live verification owed), or includes unmerged plans. Mark ready
-once safe. Ask only on ambiguity, failing check, or operator step. Never edit or commit in the
-primary checkout unless told to.
+once safe. Never merge a draft PR or ask the operator to merge one; plan-only draft PRs stay
+draft and are never merged. If plan content is needed in another draft PR, move the plans into
+that PR instead of merging the plan draft. Ask only on ambiguity, failing check, or operator
+step. Never edit or commit in the primary checkout unless told to.
 
 Before a PR with completed plans is ready, move them to `.llm/plans/completed/`, commit and
 push, then delete them in a second commit and push; they stay in history. See **plan-completion**.
