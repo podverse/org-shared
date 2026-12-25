@@ -34,8 +34,19 @@ when MetaBoost has a suite worth gating.
 
 The digest includes pass/fail counts, suite status, links to new or known triage issues, and
 operator handoffs. Automation should use API credentials and scripts rather than manual
-dashboard review or typed vendor inputs. The job behavior, GitHub App permissions, and
-fingerprint marker format belong to the triage contract in plan 06.
+dashboard review or typed vendor inputs.
+
+The watched runs and report artifacts are:
+
+- `nightly-e2e.yml` on `develop`, artifact `nightly-report`, summary
+  `reports/test-run-summary.json`.
+- Deploy-gate smoke runs from `publish-staging.yml` and `ci.yml`, artifact `smoke-report`,
+  summary `test-run-summary.json`.
+
+On-demand `pr-e2e.yml` failures stay on the PR sticky comment and are not filed as public
+triage issues by default. Skipped runs with no report summary artifact never create issues or
+mark prior fingerprints recovered. The job behavior, GitHub App permissions, and issue
+publishing rules live in [`podverse/bots` `docs/test-triage.md`](https://github.com/podverse/bots/blob/main/docs/test-triage.md).
 
 ## Report privacy
 
@@ -49,10 +60,15 @@ issues. Use short artifact retention so old reports do not accumulate.
 
 ## Failure fingerprints and labels
 
-Failure fingerprints and issue labels belong to the triage contract in plan 06. Fingerprints
-are the stable idempotency key for deduping failures across runs.
+Failure fingerprints are the stable idempotency key for deduping failures across runs. The
+[triage contract](https://github.com/podverse/bots/blob/main/docs/test-triage.md) carries the
+hidden `<!-- ci-test-fingerprint: <fingerprint> -->` marker in each issue body, dedupes open
+issues by fingerprint, and refuses a second issue for the same stable fingerprint.
 
 The generic labels in [LABELS](/docs/LABELS.md) support this contract:
 
-- `ci-test-bot` marks issues opened or updated by the CI test triage app.
+- `ci-test-bot` marks issues opened or updated by the CI test triage app; comment scripts
+  refuse an issue that lacks it.
 - `flaky-test` tracks a known flaky test, including its quarantine or fix.
+
+Issues also use the matching `priority:high`, `priority:medium`, or `priority:low` label.
