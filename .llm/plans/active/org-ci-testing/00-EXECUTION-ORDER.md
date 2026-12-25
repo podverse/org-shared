@@ -6,6 +6,9 @@ starting plans that depend on it; then rebase dependent branches onto the update
 
 Plan 01 is already implemented on org-shared `main` (PR #82: `docs/testing/TEST-TIERS.md`,
 `docs/testing/TEST-REPORTING.md`, and the `ci-test-bot` / `flaky-test` labels). Do not rerun it.
+Plan 04 (podverse #1043) and plan 08a (org-shared #96, podverse #1031) are also implemented and
+merged; their plan files are archived under
+[`completed/org-ci-testing/`](../../completed/org-ci-testing/). Do not rerun them.
 
 Podverse branches that consume org-shared files set the `org-shared` submodule pointer to the
 same merged org-shared commit that contains plan 02 (and plan 08a selector files where needed).
@@ -19,11 +22,12 @@ Do not edit org-shared files from a podverse-only branch.
    the operator-assisted BrowserStack spike in Podverse). Phase A docs/spike prep can start
    immediately; Phase B needs operator credentials/limits; no product adapter or workflow edit
    until Phase C. Disjoint from 02 and can run as a separate draft PR in parallel with 02.
-3. `08a-pr-e2e-selector-and-policy.md` (org-shared `docs/testing/PR-ON-DEMAND-E2E.md` +
+3. [`08a-pr-e2e-selector-and-policy.md`](../../completed/org-ci-testing/08a-pr-e2e-selector-and-policy.md)
+   (completed — org-shared #96, podverse #1031): org-shared `docs/testing/PR-ON-DEMAND-E2E.md` +
    `scripts/testing/e2e-select.*`; podverse `scripts/testing/e2e-manifest.json`,
-   `scripts/ci/pr-e2e-command.*`, and local selector docs). No workflow or provider call.
-   Files are disjoint from 02, 05 Phase A/B, and the OpenBao loader docs/scripts; can start now
-   alongside them. Merge before 08b.
+   `scripts/ci/pr-e2e-command.*`, and local selector docs. No workflow or provider call.
+   Files were disjoint from 02, 05 Phase A/B, and the OpenBao loader docs/scripts; merged before
+   08b. Do not rerun.
 
 The separate OpenBao plan sets can also proceed now: `openbao-platform` edits the cluster repo
 and `openbao-browserstack` edits `scripts/testing/openbao-secrets.*` (disjoint from 02's
@@ -40,10 +44,11 @@ main commit containing plan 02; none edits org-shared files from a podverse-only
 4. `03-podverse-smoke-deploy-gate.md` (podverse: `ci.yml`, `publish-staging.yml`,
    `publish-main.yml`, `scripts/testing/smoke-suite.json`, `scripts/ci/run-smoke.sh`,
    `package.json`, publish helper scripts, `docs/testing/SMOKE-GATE.md`).
-5. `04-podverse-nightly-full-e2e.md` (podverse: new `nightly-e2e.yml`, nightly scripts,
-   `scripts/e2e-html-steps-reporter.ts`, `docs/testing/NIGHTLY-E2E.md`). Must not edit
-   `ci.yml`, publish workflows, `package.json`, or smoke scripts; plan 03 owns those. Runs
-   concurrently with 03.
+5. [`04-podverse-nightly-full-e2e.md`](../../completed/org-ci-testing/04-podverse-nightly-full-e2e.md)
+   (completed — podverse #1043): podverse new `nightly-e2e.yml`, nightly scripts,
+   `scripts/e2e-html-steps-reporter.ts`, `docs/testing/NIGHTLY-E2E.md`. Must not edit
+   `ci.yml`, publish workflows, `package.json`, or smoke scripts; plan 03 owns those. Ran
+   concurrently with 03. Do not rerun.
 
 ## Lane 3 — after 04 merges (parallel; coordinate only where noted)
 
