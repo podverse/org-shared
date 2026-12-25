@@ -6,9 +6,9 @@ starting plans that depend on it; then rebase dependent branches onto the update
 
 Plan 01 is already implemented on org-shared `main` (PR #82: `docs/testing/TEST-TIERS.md`,
 `docs/testing/TEST-REPORTING.md`, and the `ci-test-bot` / `flaky-test` labels). Do not rerun it.
-Plan 04 (podverse #1043) and plan 08a (org-shared #96, podverse #1031) are also implemented and
-merged; their plan files are archived under
-[`completed/org-ci-testing/`](../../completed/org-ci-testing/). Do not rerun them.
+Plan 02 (org-shared #95), plan 03 (podverse #1046), plan 04 (podverse #1043), and plan 08a
+(org-shared #96, podverse #1031) are also implemented and merged; their plan files are archived
+under [`completed/org-ci-testing/`](../../completed/org-ci-testing/). Do not rerun them.
 
 Podverse branches that consume org-shared files set the `org-shared` submodule pointer to the
 same merged org-shared commit that contains plan 02 (and plan 08a selector files where needed).
@@ -16,8 +16,9 @@ Do not edit org-shared files from a podverse-only branch.
 
 ## Lane 1 — start now
 
-1. `02-shared-test-report-contract.md` (org-shared; critical path for all Podverse workflow
-   plans). Owns `docs/testing/TEST-REPORT-SCHEMA.md` and `scripts/testing/test-report/**`.
+1. [`02-shared-test-report-contract.md`](../../completed/org-ci-testing/02-shared-test-report-contract.md)
+   (completed — org-shared #95): org-shared `docs/testing/TEST-REPORT-SCHEMA.md` and
+   `scripts/testing/test-report/**`. Do not rerun.
 2. `05-mobile-device-cloud.md` Phase A/B only (org-shared `docs/testing/DEVICE-CLOUD.md` plus
    the operator-assisted BrowserStack spike in Podverse). Phase A docs/spike prep can start
    immediately; Phase B needs operator credentials/limits; no product adapter or workflow edit
@@ -41,9 +42,10 @@ satisfy completion.
 Each podverse branch sets the `org-shared` submodule pointer to the same merged org-shared
 main commit containing plan 02; none edits org-shared files from a podverse-only branch.
 
-4. `03-podverse-smoke-deploy-gate.md` (podverse: `ci.yml`, `publish-staging.yml`,
-   `publish-main.yml`, `scripts/testing/smoke-suite.json`, `scripts/ci/run-smoke.sh`,
-   `package.json`, publish helper scripts, `docs/testing/SMOKE-GATE.md`).
+4. [`03-podverse-smoke-deploy-gate.md`](../../completed/org-ci-testing/03-podverse-smoke-deploy-gate.md)
+   (completed — podverse #1046): podverse `ci.yml`, `publish-staging.yml`, `publish-main.yml`,
+   `scripts/testing/smoke-suite.json`, `scripts/ci/run-smoke.sh`, `package.json`, publish helper
+   scripts, `docs/testing/SMOKE-GATE.md`. Do not rerun.
 5. [`04-podverse-nightly-full-e2e.md`](../../completed/org-ci-testing/04-podverse-nightly-full-e2e.md)
    (completed — podverse #1043): podverse new `nightly-e2e.yml`, nightly scripts,
    `scripts/e2e-html-steps-reporter.ts`, `docs/testing/NIGHTLY-E2E.md`. Must not edit
