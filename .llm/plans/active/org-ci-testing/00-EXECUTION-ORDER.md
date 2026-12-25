@@ -10,7 +10,7 @@ Plan 02 (org-shared #95), plan 03 (podverse #1046), plan 04 (podverse #1043), pl
 (org-shared #130, podverse-bots #8), and plan 08a (org-shared #96, podverse #1031) are also
 implemented; their plan files are archived under
 [`completed/org-ci-testing/`](../../completed/org-ci-testing/). Plan 06's podverse-bots PR #8
-is ready for merge. Do not rerun them.
+merged. Do not rerun them.
 
 Podverse branches that consume org-shared files set the `org-shared` submodule pointer to the
 same merged org-shared commit that contains plan 02 (and plan 08a selector files where needed).
@@ -57,7 +57,7 @@ main commit containing plan 02; none edits org-shared files from a podverse-only
 ## Lane 3 — after 04 merges (parallel; coordinate only where noted)
 
 6. [`06-test-triage-hermes-job.md`](../../completed/org-ci-testing/06-test-triage-hermes-job.md)
-   (completed — org-shared #130, podverse-bots #8 ready for merge): podverse-bots + org-shared
+   (completed — org-shared #130, podverse-bots #8 merged): podverse-bots + org-shared
    `TEST-REPORTING.md` edit; reads smoke/nightly reports. Do not rerun.
 7. `05-mobile-device-cloud.md` Phase C only after Phase B returns go and 04 is merged
    (provider adapter/manifest, nightly cloud mobile jobs, tests/docs). Do not edit 04-owned
