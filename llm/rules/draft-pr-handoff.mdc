@@ -28,7 +28,9 @@ An OpenBao-live or similar completion gate only blocks plan completion. If part 
 can be implemented before that gate, keep that slice in **Next agent work** and say exactly
 where the session must stop.
 
-Plan-only draft PRs stay draft until their work is complete; never mark one ready or merge
-it. When a slice is implemented in another PR, update this draft's handoff so the draft no
-longer reads as unstarted work. Keep each tracked worktree clean and pushed, mapped to one
-branch and one owning draft PR or plan; do not leave work only in a worktree or chat.
+Never merge a draft PR or ask the operator to merge one. Plan-only draft PRs stay draft and
+are never marked ready or merged; when plan content is needed in another draft PR, move the
+plans into that PR instead of merging the plan draft. When a slice is implemented in another
+PR, update this draft's handoff so the draft no longer reads as unstarted work. Keep each
+tracked worktree clean and pushed, mapped to one branch and one owning draft PR or plan; do
+not leave work only in a worktree or chat.

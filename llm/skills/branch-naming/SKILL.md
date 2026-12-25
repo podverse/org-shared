@@ -16,6 +16,8 @@ Open a pull request as a draft only when it is not safe to merge as is (for exam
 incomplete work, a stack on an unmerged PR, or checks/live verification still owed), or when
 it includes plan changes whose plan has not been merged yet. The agent marks its own PR ready
 as soon as it is safe to merge; do not leave that to the operator or leave a safe PR in draft.
+Never merge a draft PR, and never ask the operator to merge one. Plan-only draft PRs stay
+draft and are never merged.
 
 A branch name is `<type>/<slug>`.
 
@@ -93,4 +95,6 @@ Every draft PR body with unfinished work carries a `## Handoff` section: **Done*
 and blockers** (write `none` when empty). Keep it current when work lands, a blocker
 changes, or a session pauses or archives. An OpenBao-live or other completion gate does
 not block startable work; record the slice and where it must stop. Plan-only draft PRs
-stay draft and are never marked ready or merged. See the `draft-pr-handoff` rule.
+stay draft and are never marked ready or merged. If plan content is needed in another draft
+PR, move the plans into that PR instead of merging the plan draft. See the `draft-pr-handoff`
+rule.
