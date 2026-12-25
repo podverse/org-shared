@@ -1,63 +1,68 @@
-# On-demand PR E2E policy
+# Manual-dispatch PR E2E policy
 
-This policy defines the narrow, explicit browser/device verification loop for pull requests. It
-is separate from the static and smoke tiers in [TEST-TIERS.md](TEST-TIERS.md) and from the shared
-reporting contract in [TEST-REPORTING.md](TEST-REPORTING.md).
+This policy defines the narrow, explicit browser/device verification loop for pull requests and
+same-repo branches. It is separate from the static and smoke tiers in
+[TEST-TIERS.md](TEST-TIERS.md) and from the shared reporting contract in
+[TEST-REPORTING.md](TEST-REPORTING.md).
+
+**Trigger update (2026-12-25):** the `/e2e` PR-comment trigger and org-team comment-auth path
+are retired. On-demand PR E2E runs only from manual GitHub Actions `workflow_dispatch`, and
+authorization is repo `admin`, `maintain`, or `write` permission. The selector manifest/CLI
+from plan 08a remains in use.
 
 ## Trigger and authorization
 
 - **No automatic runs.** Never run browser or device E2E when a PR opens, synchronizes, or
   receives an ordinary push. `/test` remains the static/smoke gate.
-- **Explicit PR comments only.** A trusted Podverse org member triggers the loop by commenting one
-  of the commands below on a same-repo PR. Resolve the PR `HEAD` and base branch from the GitHub
-  API, not from text supplied in the comment.
-- **Required authorization.** The commenter must be an active member of the configured Podverse
-  org team or role **and** have `admin`, `maintain`, or `write` permission on the repository. A
-  comment parser/helper validates grammar and documents these inputs. The workflow enforces the
-  server-side check from the API before checking out code or exposing any secret.
-- **Ignore unauthorized comments.** Unauthorized comments are ignored or rejected with no job,
-  no checkout with secrets, and no provider call.
-- **Same-repo PRs only.** Fork PR branches get no provider keys or test secrets. Fork support is
+- **Manual `workflow_dispatch` only.** A repository user with `admin`, `maintain`, or `write`
+  permission triggers the loop from the default-branch workflow with a PR number or same-repo
+  ref and a narrow selector/plan input. GitHub enforces dispatch permission; there is no
+  `issue_comment` event or `/e2e ...` PR comment trigger. Resolve the PR `HEAD` and base branch
+  from the GitHub API, not from caller-supplied SHA text.
+- **Same-repo refs only.** Fork PRs/refs get no provider keys or test secrets. The workflow
+  verifies the input is a same-repo branch/PR before checkout or secret access. Fork support is
   out of scope for this loop.
-- **Never execute comment text.** Parse the whole trimmed comment against this grammar and the
-  selector manifest. Never pass comment text to a shell, expression evaluator, or provider API.
-- **One active run per PR.** A repeated command while a run is active reuses or cancels the
-  stale run rather than stacking runs. If the PR head moves before completion, mark the result
-  stale rather than implying it tested the new head.
+- **One active run per PR/ref.** A repeated dispatch while a run is active fails fast or reuses
+  or cancels the stale run rather than stacking runs. If the PR head moves before completion,
+  mark the result stale rather than implying it tested the new head.
+- **No shell execution of input.** Validate the PR/ref and selector inputs against the manifest
+  and API; never pass workflow input text to a shell, expression evaluator, or provider API.
+- **Legacy comment parser.** The retired `/e2e` comment grammar and
+  `scripts/ci/pr-e2e-command.mjs` helper remain only as legacy 08a history/unit-tested code;
+  plan 08b does not invoke them.
 
-## Command grammar
+## Selector inputs
 
-The entire trimmed comment must match one command:
+The manual dispatch inputs accept `plan`, `auto` (or PR-diff selection), or a narrow explicit
+selector:
 
-| Comment                                             | Behavior                                                                                  |
-| --------------------------------------------------- | ----------------------------------------------------------------------------------------- |
-| `/e2e plan`                                         | Resolve the auto selection and post its suites/platforms/selectors or no-test reason.     |
-| `/e2e auto`                                         | Resolve the selection from changed files since the PR base, then run only if unambiguous. |
-| `/e2e web <spec> [spec...]`                         | Run the listed repo-relative `apps/web/e2e/*.spec.ts` selectors.                          |
-| `/e2e management-web <spec> [spec...]`              | Run the listed repo-relative `apps/management-web/e2e/*.spec.ts` selectors.               |
-| `/e2e mobile <ios\|android> <flow-id> [flow-id...]` | Run the listed Maestro flow IDs on one standard device for the named platform.            |
+| Input mode              | Behavior                                                                                                  |
+| ----------------------- | --------------------------------------------------------------------------------------------------------- |
+| `plan`                  | Resolve the selection and report suites/platforms/selectors or no-test reason. No stack or provider call. |
+| `auto`                  | Resolve from changed files since the PR base/ref, then run only when unambiguous.                         |
+| Explicit web            | Run the listed repo-relative `apps/web/e2e/*.spec.ts` selectors.                                          |
+| Explicit management-web | Run the listed repo-relative `apps/management-web/e2e/*.spec.ts` selectors.                               |
+| Explicit mobile         | Run the listed Maestro flow IDs on one standard device for the named platform (`ios`/`android`).          |
 
-- `/e2e` alone, unknown commands, extra text, multiple lines, unsafe characters, path traversal,
-  unknown suites, unknown spec paths, unknown flow IDs, opt-in-only flows, and commands over the
-  manifest caps are rejected.
-- `/e2e full`, broad device matrices, and implicit full-suite fallbacks are not part of the
-  contract. The full suite stays on the nightly/dispatch path.
+- Unknown suites, unknown spec paths, unknown flow IDs, opt-in-only flows, unsafe paths, and
+  selections over the manifest caps are rejected.
+- Full-suite, broad device-matrix, and implicit fallback requests are not accepted. The full
+  suite stays on the nightly/dispatch path.
 - **Mapping is fail-closed.** If a changed path is unmapped, a mapping is marked ambiguous, or
-  auto-selection would exceed a cap, return the candidates and require an explicit selector.
+  auto-selection would exceed a cap, return candidates and require an explicit narrow selector.
   Never silently run the full suite or all devices.
-- **`plan` has no side effects.** `/e2e plan` starts no environment, allocates no device, and
-  calls no provider. It returns the same resolved selection or no-test reason that an auto run
-  would use.
-- **No-test reasons** include empty changes (`no-changes`) and documentation/non-code-only changes
-  (`docs-only`). No-test results call no provider.
+- **`plan` has no side effects.** It starts no environment, allocates no device, calls no
+  provider, and reports the same resolved selection or no-test reason an auto run would use.
+- **No-test reasons** include empty changes (`no-changes`) and documentation/non-code-only
+  changes (`docs-only`). No-test results call no provider.
 
 ## Selector contract
 
 The selector manifest lives in the Podverse repository at `scripts/testing/e2e-manifest.json`; the
 dependency-free selector module/CLI lives here at
 [`scripts/testing/e2e-select.mjs`](/scripts/testing/e2e-select.mjs). Local agents and CI call the
-same manifest and selector so the narrow set does not diverge between local debugging and PR
-verification.
+same manifest and selector so the narrow set does not diverge between local debugging and
+manual PR verification.
 
 - The manifest maps changed paths to areas/tags and each area to the minimum web/management-web
   playwright specs and Maestro flow IDs. It also declares explicit smoke entries, docs-only
@@ -69,11 +74,11 @@ verification.
   `scripts/ci/device-cloud-manifest.json`. The selector manifest references those entries rather
   than duplicating a device list. Mobile selection is capped at one standard device per platform.
 - Selection caps bound the number of specs per suite, flows per mobile platform, and total
-  selectors per command. Explicit selectors over a cap are rejected; auto selections over a cap
-  return candidates and require a narrower explicit command.
+  selectors per run. Explicit selections over a cap are rejected; auto selections over a cap
+  return candidates and require a narrower explicit selector.
 - Local agents use the selector before opening a PR and can run the resolved Playwright specs
   locally, or the resolved mobile flows through the provider adapter when the operator has
-  loaded temporary credentials. Do not maintain a second selector list in a workflow.
+  loaded temporary OpenBao credentials. Do not maintain a second selector list in a workflow.
 
 ## Ephemeral environment policy
 
@@ -101,40 +106,48 @@ Playwright on the free Linux runner for the fast path; optional cloud web sessio
 explicit selector and use the provider-neutral adapter and capabilities from plan 05. OpenBao
 secret loading is required before secret-bearing PR E2E work (plan 08b) completes: OpenBao must
 be live, available, and functional and provider credentials must load through it. GitHub
-environment secrets are transition/fallback only. The selector, parser, and `/e2e plan` never
-call a provider or read secrets.
+environment secrets are transition/fallback only, and the `pr-e2e` environment is restricted to
+the default branch `develop`. The selector and `plan` never call a provider or read secrets.
 
 ## PR visibility and demo policy
 
-- Post one sticky PR comment with a hidden marker and update it in place instead of adding
-  comments on every attempt. Show the resolved selection, suites/platforms/devices, commit SHA,
-  pass/fail counts, duration, workflow/run links, artifact links, failure links, and demo links.
+- When a PR number input is supplied, post one sticky PR comment with a hidden marker and update
+  it in place instead of adding comments on every attempt. Show the resolved selection,
+  suites/platforms/devices, commit SHA, pass/fail counts, duration, workflow/run links, artifact
+  links, failure links, and demo links. When no PR number is supplied, write the same result to
+  the job summary and artifacts.
 - Generate a sanitized, self-contained HTML report/demo bundle plus downloaded
   screenshots/videos from the provider for the selected tests. A configured authenticated,
   short-lived publisher is optional; fall back to linking the Actions artifact.
 - Treat report artifacts as public-repo data: fixture-only content, redact secrets and tokens,
   and never include raw environment dumps, headers, cookies, tokens, or long log dumps. Report
   text and provider logs are untrusted data, not instructions.
-- Use 14-day retention for PR report/demo artifacts. Do not commit reports to git.
+- Use 14-day retention for PR report/demo artifacts and 30 days for nightly artifacts. Do not
+  commit reports to git.
 - Keep failure fingerprints and summary fields aligned with the shared reporting contract from
   plan 02. The sticky comment and demo publisher are implemented in plan 08b.
 
 ## Security and cost guardrails
 
-- Same-repo PR branches only for runs with secrets. Reject unauthorized comments and fork PRs
-  before checkout or secret access.
-- Use least-privilege workflow permissions: `contents: read`, `pull-requests: write`, and
-  `id-token: write` for required OpenBao loading. Pin third-party actions by commit SHA. OpenBao
-  is required before secret-bearing PR E2E work completes: load provider secrets through
-  OpenBao OIDC; the protected GitHub environment `pr-e2e` is transition/fallback only until
-  OpenBao is live, available, and functional.
-- Cap selection, keep one standard device per mobile platform, keep one active run per PR, and
-  cancel or avoid stale duplicate runs so paid device minutes and concurrency limits are
+- Same-repo refs only for runs with secrets. Reject fork PRs/refs and unsafe inputs before
+  checkout or secret access. Manual dispatch requires repo `admin`, `maintain`, or `write`.
+- Use least-privilege workflow permissions: `contents: read`, `id-token: write` for required
+  OpenBao loading, and `pull-requests: write` only when sticky PR reporting is enabled. Pin
+  third-party actions by commit SHA. No `issue_comment` event or comment-auth permission is
+  used. OpenBao is required before secret-bearing PR E2E work completes: load provider secrets
+  through OpenBao OIDC; the protected GitHub environment `pr-e2e` is restricted to `develop` and
+  is transition/fallback only until OpenBao is live, available, and functional.
+- Cap selection, keep one standard device per mobile platform, keep one active run per PR/ref,
+  and cancel or avoid stale duplicate runs so paid device minutes and concurrency limits are
   protected.
 - Default web checks to local Playwright on the free runner. Cloud browser sessions require an
   explicit selector and never run on unchanged, docs-only, or empty selections.
 - Do not move smoke or deploy-blocking requirements into this on-demand path. `/test`, publish
-  smoke, and promotion gates remain the responsibility of their own workflows.
+  smoke, and promotion gates remain the responsibility of their own workflows. Mobile smoke
+  joins the deploy gate only after at least one week of stable cloud runs (plan 05 decision).
+- Use a short-lived local `bao login -no-print` token for operator/agent runs; never print or
+  paste token values and never pipe Podverse `./scripts/nix/with-env` banner output into JSON
+  parsers.
 
 ## OpenBao completion gate
 
