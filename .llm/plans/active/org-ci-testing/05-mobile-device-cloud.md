@@ -6,8 +6,15 @@
 no-go at `tab-more` (APK #30 on `Google Pixel 10 Pro-16.0`, iOS build not spent). A bounded
 follow-up is approved: Android first reusing APK #30 (one flow/tunnel/parallel), conditional at
 most one `.next` internal iOS build and one `hello-world` run on `iPhone 17 Pro-26` only if
-Android passes; no beta/production, full suite, or paid capacity. Phase C and 08b stay blocked
-until that follow-up returns go.
+Android passes; no beta/production, full suite, or paid capacity. **Follow-up Android result:
+passed** (build `3bf2a1c658255ab5a4b2e1ef2df470e1c5ee0e1f`, session
+`a53f57c4c00921b755ecf89275cd9c317c23950e`, 49s test) after starting the mobile E2E API and
+test-assets through the tunnel and pointing both API base URLs at
+`http://bs-local.com:4230/api/v2`. Root cause of the original `tab-more` failure: the startup
+`/config` failure logged an error and showed the dev LogBox toast over the bottom tab bar, so
+the first tap hit/dismissed the toast instead of the tab. **iOS verification is pending the
+operator-only interactive `.next` `internal` EAS build/download + `hello-world` run on
+`iPhone 17 Pro-26`.** Phase C and 08b stay blocked until iOS passes and Phase B returns go.
 
 ## Goal
 
@@ -131,6 +138,17 @@ core flow), stop and keep nightly mobile on the self-hosted runner path; report 
 - Fix/verify the BrowserStack artifact endpoint paths for `commands_log`/`crash_logs` (404) and
   `network_log` (400) before Phase C adapter work. Record the follow-up outcome (go/no-go) in
   `docs/testing/DEVICE-CLOUD.md` and PR #94.
+- Follow-up runbook correction: even `hello-world` calls `GET /config` at startup. Start
+  `npm run mobile:e2e:api:bg` and `npm run mobile:e2e:test-assets:bg` alongside Metro, and set
+  `EXPO_PUBLIC_MOBILE_API_BASE_URL_IOS`/`..._ANDROID` to `http://bs-local.com:4230/api/v2`
+  before `npm run mobile:dev:e2e`; otherwise the API error logs and the dev LogBox toast covers
+  the bottom tab bar, swallowing the first tab tap.
+- Follow-up outcome (2026-12-25): Android `hello-world` passed after that runbook correction
+  (BrowserStack build `3bf2a1c658255ab5a4b2e1ef2df470e1c5ee0e1f`, session
+  `a53f57c4c00921b755ecf89275cd9c317c23950e`, test 49s). It was a harness/config gap, not a
+  product navigation bug. iOS remains pending the operator-only interactive `.next` `internal`
+  build/download + `hello-world` run; do not start Phase C/08b until iOS passes and Phase B
+  returns go.
 
 ## Phase C — adapter and workflow integration (only if spike succeeds)
 
