@@ -27,6 +27,7 @@
             gnumake
             jq
             nodejs_26
+            openbao
             opencode
           ];
         };
