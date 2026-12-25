@@ -94,13 +94,35 @@ copy a limit from another account.
 
 ### Usage rules and call guards
 
-- Keep one parallel/session for CI and bound usage to measured nightly, smoke, and PR runs.
+- **Hybrid CI vs local model:** CI runs mobile E2E on BrowserStack; local developers and coding
+  agents default to local simulators/emulators for fast iteration, with local BrowserStack
+  available on explicit opt-in against a local ephemeral test stack.
+- **Per-run ephemeral CI runner stacks:** mobile and PR cloud jobs start their own disposable
+  Postgres, seeded API, test-assets, Metro, and `BrowserStackLocal` tunnel (with a unique
+  `localIdentifier`) inside GitHub-hosted `ubuntu-latest` jobs and tear everything down on
+  `always()`. Never depend on the operator workstation or alpha/beta/prod.
+- **Max 1 active CI cloud run + fail-fast + reserved local slot:** allow at most 1 active CI
+  cloud E2E run across `nightly-e2e.yml` and `pr-e2e.yml`, checked via the GitHub Actions API
+  before starting any stack or BrowserStack call (plus a workflow concurrency guard against
+  race triggers). When busy, CI fails fast with zero BrowserStack calls (PR `/e2e` replies on
+  the sticky comment with a link to the active run; `nightly-e2e.yml` skips as `cloud-busy` in
+  the summary). This reserves at least 1 of the 5 App Automate parallels for opt-in local runs;
+  local opt-in runs wait/retry politely up to 2–3 minutes if BrowserStack parallels are busy.
+- **`internal` EAS dev-client binary lifecycle:** `beta` and `production` store builds stay
+  100% manual-only. For Phase C `internal` CI binaries, use a weekly scheduled + manual
+  `workflow_dispatch` workflow (`EXPO_TOKEN` via OpenBao) with four hard anti-runaway guards:
+  (1) native fingerprint gate — skip with 0 EAS builds if unchanged; (2) pre-build static
+  checks (lint, type-check, mobile unit tests, `check-eas-mobile-packages.mjs`); (3) single
+  attempt max (no retries); (4) 7-day per-platform cooldown unless the operator passes
+  `force=true` on manual dispatch. Nightly and `/e2e` reuse the cached `internal` binaries via
+  Metro (re-uploading to BrowserStack only when its 30-day upload expires) and report native
+  fingerprint mismatches clearly instead of silently testing stale native code.
 - Scheduled cloud runs must use the plan 04 mobile change gate: compare against the last commit
   where mobile jobs actually ran, and skip unchanged, docs-only, or web-only nights before any
   BrowserStack API call. Manual dispatch is the explicit override.
 - PR/on-demand cloud runs reuse the same provider and tunnel with the plans 08a/08b authorized
-  selector gate. Unauthorized, unchanged, docs-only, or empty selections make zero provider
-  calls.
+  team-member selector gate (same-repo PRs only, checked server-side before checkout/secrets).
+  Unauthorized, unchanged, docs-only, or empty selections make zero provider calls.
 - Confirm the gate, credentials, selector caps, and required operator approval before uploading
   an app, starting a tunnel, or calling any BrowserStack endpoint.
 - Always tear down Local Testing tunnels after a run. Upload only fixture data; redact logs and
