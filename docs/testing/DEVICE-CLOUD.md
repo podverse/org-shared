@@ -20,13 +20,18 @@ Status:
   passes, at most one EAS-managed `.next` `internal` iOS build and one `hello-world` run on
   `iPhone 17 Pro-26` under the same limits. The operator approved EAS-managed `.next` internal
   iOS provisioning profiles on 2026-12-25 (reuse the existing distribution certificate; no
-  beta/production or store submission). No beta/production builds, full suite, or paid
-  capacity. **Android result: passed** once the mobile E2E API and test-assets were reachable
-  through the tunnel (root cause below). **iOS verification is pending:** EAS found no
-  finished `internal` iOS build and the first build attempt stopped at missing internal iOS
-  provisioning profiles (no build started; build number incremented 40→41). Rerun the approved
-  EAS-managed internal build. Phase C/08b remain blocked until iOS passes and Phase B returns
-  go. See [Follow-up result (2026-12-25)](#follow-up-result-2026-12-25).
+  beta/production or store submission) and approved registering **one** real device UDID in the
+  Podverse LLC Apple team because EAS requires at least one registered device before creating an
+  ad-hoc profile. Register the device only; do not install the EAS build on it (BrowserStack
+  re-signs the uploaded `.ipa` for its own devices; its UDID is not needed). Stop before
+  registering additional devices or creating a new distribution certificate. No
+  beta/production builds, full suite, or paid capacity. **Android result: passed** once the
+  mobile E2E API and test-assets were reachable through the tunnel (root cause below). **iOS
+  verification is pending:** EAS found no finished `internal` iOS build and the first build
+  attempt stopped at missing internal iOS provisioning profiles before any build started;
+  EAS incremented remote build number 40→41. Register one device, rerun the approved
+  EAS-managed internal build, and verify. Phase C/08b remain blocked until iOS passes and
+  Phase B returns go. See [Follow-up result (2026-12-25)](#follow-up-result-2026-12-25).
 - **OpenBao completion gate:** this plan and related secret-bearing plans/PRs are not complete
   until OpenBao is live, available, and functional and BrowserStack credentials load through
   OpenBao. A mock, sealed, local-only, or deferred OpenBao does not satisfy completion.
@@ -245,8 +250,13 @@ limits below unless the operator approves a new gate.
    automatic EAS builds, never create new signing credentials (superseded 2026-12-25 for `.next`
    internal iOS: the operator approved EAS-managed internal-distribution provisioning profiles
    for `PodverseNext` and `ImageNotification`, reusing the existing distribution certificate;
-   stop before creating a new certificate or registering a device UDID unless separately
-   approved), and do not publish to beta or any store track.
+   stop before creating a new certificate unless separately approved). The operator also
+   approved registering **one** real device UDID in the Podverse LLC Apple team (2026-12-25;
+   required by EAS for ad-hoc profiles). Register the UDID only, do not install this EAS build on
+   that device, do not register additional devices without approval, and note BrowserStack
+   re-signs the uploaded `.ipa` for its own devices (no BrowserStack UDID registration needed;
+   re-signing drops certain entitlements such as push/App Groups/Apple Pay). Do not publish to
+   beta or any store track.
 5. Operator approved the time-boxed live calls: one flow (`hello-world`), one device per
    platform, one tunnel (`podverse-spike`), one parallel/session at a time, artifact download
    by API, and cancellation of a stuck build.
@@ -275,8 +285,11 @@ needs a large rewrite, stop and report the blocker; keep self-hosted Maestro.
   `hello-world` run on `iPhone 17 Pro-26` under the same limits. The operator approved
   EAS-managed `.next` internal iOS provisioning profiles for `PodverseNext` and
   `ImageNotification` on 2026-12-25 (reuse the existing distribution certificate; stop before a
-  new certificate or device UDID if not explicitly covered). `beta`/`production` stay
-  manual-only; no full suite or paid capacity.
+  new certificate if not explicitly covered) and approved registering **one** real device UDID
+  in the Podverse LLC Apple team so EAS can create the ad-hoc profile. Register the UDID only;
+  do not install the EAS build on that device; BrowserStack re-signs the uploaded `.ipa` for its
+  own devices (no BrowserStack UDID needed). `beta`/`production` stay manual-only; no full
+  suite or paid capacity.
 - Before Phase C adapter work, fix/verify BrowserStack artifact endpoint paths for
   `commands_log`/`crash_logs` (404) and `network_log` (400).
 
@@ -298,15 +311,20 @@ needs a large rewrite, stop and report the blocker; keep self-hosted Maestro.
   `http://bs-local.com:4230/api/v2` (through the same `podverse-spike` tunnel). Do not assume
   `hello-world` is UI-only enough to skip the API/config endpoint.
 - **iOS:** pending. No finished `internal` iOS build was found in the recent EAS build list.
-  The first operator-triggered `internal` build attempt stopped at missing internal-distribution
-  provisioning profiles for `PodverseNext` and `ImageNotification` before any build started; it
-  incremented the remote build number from 40 to 41. The operator approved EAS-managed `.next`
-  internal iOS provisioning profiles on 2026-12-25 (reuse the existing distribution certificate;
-  no beta/production or store submission). Rerun `bash scripts/mobile/eas-store.sh build
---platform ios --profile internal` in an interactive terminal; if EAS asks for a new
-  distribution certificate or a device UDID, stop and report before approving. Then run
-  `hello-world` on `iPhone 17 Pro-26` with the same tunnel/API/Metro stack. Do not start Phase
-  C/08b until that returns go.
+  The first operator-triggered `internal` build attempt stopped before starting at missing
+  internal-distribution provisioning profiles for `PodverseNext` and `ImageNotification`; it
+  incremented the remote build number from 40 to 41. EAS requires at least one registered device
+  before it will create an ad-hoc profile. The operator approved EAS-managed `.next` internal
+  iOS provisioning profiles (reuse existing distribution certificate; no beta/production or
+  store submission) and registering **one** real device UDID on 2026-12-25. Register the device
+  with `eas device:create` (do not install the EAS build on it); rerun `bash
+scripts/mobile/eas-store.sh build --platform ios --profile internal`; if EAS asks for another
+  device, a new distribution certificate, or anything beyond the two `.next` internal profiles,
+  stop and report. Then run `hello-world` on `iPhone 17 Pro-26` with the same tunnel/API/Metro
+  stack. BrowserStack re-signs uploaded `.ipa` apps with its own provisioning profile, so a
+  BrowserStack UDID is not needed; re-signing drops certain entitlements (push/App Groups/
+  Associated Domains/Keychain groups/Apple Pay) to note for later tests. Do not start Phase
+  C/08b until iOS returns go.
 - **Artifact endpoint corrections:** session JSON `commands_log` is `/commandslogs` (not
   `commandlogs`); `maestro_commands` is `/commandlogs`; `network_log` 400 is
   `BROWSERSTACK_NETWORK_LOGS_NOT_CAPTURED` (app not configured), not a bad path; request
@@ -324,9 +342,11 @@ that only if the dev-client/tunnel path fails and a small shared change is prove
 EAS builds are operator-triggered only. Never add a workflow or other automatic trigger that runs
 `eas build` for this spike or Phase C. Keep the app identity on `Podverse Next` (`.next`);
 production convergence gate `4.25` is separate and not part of this runbook. The only approved
-signing-credential creation for this follow-up is EAS-managed `.next` internal iOS provisioning
-profiles (2026-12-25; reuse the existing distribution certificate, no new certificate or device
-UDID unless separately approved, no store credentials). Before building, check for an existing
+signing-credential changes for this follow-up are EAS-managed `.next` internal iOS provisioning
+profiles (2026-12-25; reuse the existing distribution certificate, no new certificate unless
+separately approved, no store credentials) plus registering **one** real device UDID in the
+Podverse LLC Apple team so EAS can create the ad-hoc profile. Register the UDID only; do not
+install the EAS build on that device. Before building, check for an existing
 finished `internal` build for the current commit and reuse/download it when present. EAS build
 numbers auto-increment remotely, so never rebuild a version that has already been built; build
 only the missing platform, one manual build per platform, and record its build ID and commit in
