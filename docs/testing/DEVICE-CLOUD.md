@@ -9,10 +9,12 @@ Status:
 - **Phase A (this document):** complete pending review.
 - **BrowserStack OSS plan:** already confirmed for Podverse. Do not submit another application,
   start a trial, or buy a paid plan.
-- **Phase B spike:** prepared only, not run. Live BrowserStack calls are blocked until the
-  operator supplies credentials and confirms the plan limits in
-  [Plan limits to confirm](#plan-limits-to-confirm). Temporary local Hermes credentials may
-  bootstrap the spike, but they do not satisfy plan completion.
+- **Phase B spike:** operator gate cleared 2026-12-24; prepared only, not run. Credentials were
+  verified in OpenBao and with a read-only `devices.json` check, the
+  [plan limits](#plan-limits-to-confirm) are confirmed, target devices are selected, EAS
+  internal-profile signing permission is granted, and the bounded live calls are approved.
+  Temporary local Hermes or OpenBao-loaded credentials bootstrap the spike, but plan completion
+  still requires a real/staging cloud run that loads credentials through OpenBao.
 - **OpenBao completion gate:** this plan and related secret-bearing plans/PRs are not complete
   until OpenBao is live, available, and functional and BrowserStack credentials load through
   OpenBao. A mock, sealed, local-only, or deferred OpenBao does not satisfy completion.
@@ -45,26 +47,27 @@ without measured need.
 
 ## Active BrowserStack OSS plan
 
-The BrowserStack open-source plan is already confirmed for Podverse. Remaining setup is
-credentials, plan-limit confirmation, and a bounded Phase B spike.
+The BrowserStack open-source plan is already confirmed for Podverse. Credentials and plan limits
+are confirmed; remaining setup is the bounded Phase B spike and plan completion through OpenBao.
 
 ### Credentials and storage
 
 Use only these names in docs, scripts, and workflow references. Never commit values, paste them
 into chat or pull requests, echo them in logs, or include them in reports or artifacts.
 
-| Name                            | Purpose and locations                                                                                                                                                                                                             |
-| ------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `BROWSERSTACK_USERNAME`         | BrowserStack account username from the confirmed OSS plan. Store in the operator's local Hermes environment for the spike and in GitHub environment secrets `nightly-e2e` and `pr-e2e`. Later optional OpenBao KV key `username`. |
-| `BROWSERSTACK_ACCESS_KEY`       | BrowserStack access key from the confirmed OSS plan. Store in the operator's local Hermes environment for the spike and in GitHub environment secrets `nightly-e2e` and `pr-e2e`. Later optional OpenBao KV key `access_key`.     |
-| `BROWSERSTACK_LOCAL_IDENTIFIER` | Non-secret tunnel identifier used only to match a Local Testing connection to a build; optional for the spike.                                                                                                                    |
+| Name                            | Purpose and locations                                                                                                                                                                                                                                                      |
+| ------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `BROWSERSTACK_USERNAME`         | BrowserStack account username from the confirmed OSS plan. Stored in OpenBao KV `secret/ci/podverse/providers/browserstack` key `username` (key name verified 2026-12-24); local Hermes env and GitHub environment secrets `nightly-e2e`/`pr-e2e` are transition fallback. |
+| `BROWSERSTACK_ACCESS_KEY`       | BrowserStack access key from the confirmed OSS plan. Stored in OpenBao KV `secret/ci/podverse/providers/browserstack` key `access_key` (key name verified 2026-12-24); local Hermes env and GitHub environment secrets `nightly-e2e`/`pr-e2e` are transition fallback.     |
+| `BROWSERSTACK_LOCAL_IDENTIFIER` | Non-secret tunnel identifier used only to match a Local Testing connection to a build; optional for the spike.                                                                                                                                                             |
 
-The future OpenBao path is `secret/ci/podverse/providers/browserstack` (KV v2 API path
+The OpenBao path is `secret/ci/podverse/providers/browserstack` (KV v2 API path
 `/v1/secret/data/ci/podverse/providers/browserstack`) with logical keys `username` and
-`access_key`. OpenBao is required for plan completion: GitHub environment secrets and local
-Hermes files are bootstrap/transition fallback only, and plan 05/related PRs are not complete
-until OpenBao is live, available, and functional and the credential path loads through it.
-Only the provider module owns BrowserStack environment variable names and credential mapping.
+`access_key`; both key names were verified present on 2026-12-24. OpenBao is live, available,
+and functional, but plan completion still requires a real/staging cloud run loading credentials
+through OpenBao OIDC. GitHub environment secrets and local Hermes files are
+bootstrap/transition fallback only, and plan 05/related PRs are not complete until the
+credential path loads through OpenBao. Only the provider module owns BrowserStack environment variable names and credential mapping.
 
 EAS login and app signing stay in EAS for the `internal` profile: the operator signs in to the
 Podverse Expo account and uses the existing iOS certificate/provisioning profile and Android
@@ -72,20 +75,22 @@ keystore. Do not put those credentials in the repository or the BrowserStack var
 
 ### Plan limits to confirm
 
-**All values below are deliberately unverified placeholders.** Do not guess a value or copy a
-limit from another account. The operator must confirm each row from the BrowserStack account or
-plan details before any live BrowserStack call. Update this table with the verified values as
-part of Phase B; keeping a row `TBD — UNVERIFIED` blocks the spike.
+Values below were confirmed from the Podverse BrowserStack account on 2026-12-24. The active
+plan is Sponsored / open-source, account organization `Podverse`, role Owner. Both Sponsored
+subscriptions expire 27 Apr 2027, and the open-source program advertises lifetime access for
+eligible projects, so confirm renewal terms with BrowserStack before relying on them beyond
+that date. Re-check these values only if the plan changes or lapses; do not guess a value or
+copy a limit from another account.
 
-| Limit or entitlement                              | Verified value     | Verification note                                                                              |
-| ------------------------------------------------- | ------------------ | ---------------------------------------------------------------------------------------------- |
-| Parallel App Automate sessions                    | `TBD — UNVERIFIED` | Confirm on the account/plan page or ask BrowserStack support.                                  |
-| Included device minutes or usage allowance        | `TBD — UNVERIFIED` | Confirm whether the plan is metered, capped, or unlimited.                                     |
-| OSS attribution or logo requirements              | `TBD — UNVERIFIED` | Confirm required footer/badge or reporting wording.                                            |
-| Registered project/org for the OSS plan           | `TBD — UNVERIFIED` | Confirm that `podverse` / `org-shared` is the registered project.                              |
-| Maestro framework support and version constraints | `TBD — UNVERIFIED` | Confirm Maestro is enabled for this account and which version is the default.                  |
-| Local Testing tunnel allowance                    | `TBD — UNVERIFIED` | Confirm Local Testing is available and whether it has a separate limit.                        |
-| Automate browser sessions under the same plan     | `TBD — UNVERIFIED` | Optional for plans 08a/08b's web-cloud selector; do not block the mobile spike on this answer. |
+| Limit or entitlement                              | Verified value                                                                                                                                         | Verification note                                                                                                                                 |
+| ------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Parallel App Automate sessions                    | `5`                                                                                                                                                    | Account Plan Details: App Automate (Sponsored), 5 parallel tests, expires 27 Apr 2027.                                                            |
+| Included device minutes or usage allowance        | Unlimited usage, subject to 5 concurrent sessions per product                                                                                          | BrowserStack open-source program docs and account Plan Details; no minute cap shown. Fair-use terms may still apply; keep runs bounded.           |
+| OSS attribution or logo requirements              | BrowserStack logo, link, and acknowledgment in README/docs of repos using BrowserStack; not inside the app UI                                          | Operator accepted this attribution. Exact vendor wording was not confirmed with support; keep acknowledgment visible on repos using BrowserStack. |
+| Registered project/org for the OSS plan           | `Podverse` / `podverse`                                                                                                                                | Account Plan Details organization and operator confirmed project name.                                                                            |
+| Maestro framework support and version constraints | Supported on App Automate for real Android and iOS. Pin `maestroVersion` `2.12.0` (latest documented); default is `1.39.13`; Rhino removed in `2.6.1`. | BrowserStack Maestro docs; operator confirmed. Do not rely on Rhino in flows run on `2.6.1` or newer.                                             |
+| Local Testing tunnel allowance                    | Included with App Automate/Maestro; use one tunnel (`podverse-spike`) and tear down after the spike                                                    | BrowserStack docs and account Plan Details; separate concurrent tunnel limit not published. No separate usage charge expected.                    |
+| Automate browser sessions under the same plan     | Included via Automate Desktop & Mobile (Sponsored): `5` parallel tests, expires 27 Apr 2027                                                            | Account Plan Details; separate entitlement pool from App Automate.                                                                                |
 
 ### Usage rules and call guards
 
@@ -171,29 +176,33 @@ shape. Names may follow repository style, but the responsibility split is fixed:
   08a/08b's cloud web selector. Local Playwright on the runner remains the default fast web
   path; cloud browser sessions require an explicit cloud selector.
 
-## Phase B spike runbook (prepared, not run)
+## Phase B spike runbook (operator gate cleared, not run)
 
-**Operator gate — stop before live calls.** This runbook is prepared for one smoke flow only:
-`hello-world`. Do not call BrowserStack, upload an app, or start a tunnel until the operator
-provides all of the following:
+**Operator gate — cleared 2026-12-24 for the bounded Phase B spike.** This runbook covers one
+smoke flow only: `hello-world`. The operator confirmed all of the following; keep the scope
+limits below unless the operator approves a new gate.
 
-1. `BROWSERSTACK_USERNAME` and `BROWSERSTACK_ACCESS_KEY` from the confirmed OSS plan in the
-   local Hermes environment (use a secure prompt or out-of-repo secret store; never paste values
-   into chat, a PR, commit, or shell output).
-2. Confirmation of every row in [Plan limits to confirm](#plan-limits-to-confirm), including
-   parallel sessions, device minutes/usage, attribution/logo requirements, registered project,
-   Local Testing, Maestro support, and the optional Automate browser answer.
-3. Confirmed target device IDs from BrowserStack's device list for one iOS device and one
-   Android device. The placeholders `<UNVERIFIED_IOS_DEVICE>` and
-   `<UNVERIFIED_ANDROID_DEVICE>` must be replaced from that list; do not guess device strings.
-4. Operator EAS login and permission to use the existing `internal` profile signing credentials
-   to build dev-client binaries for iOS and Android.
-5. Explicit approval to make the time-boxed live calls after items 1–4 are confirmed.
+1. `BROWSERSTACK_USERNAME` and `BROWSERSTACK_ACCESS_KEY` are in OpenBao at
+   `secret/ci/podverse/providers/browserstack` (key names `username` and `access_key` verified;
+   never print values). Credentials were validated with a read-only `devices.json` request.
+   Never paste values into chat, a PR, commit, or shell output.
+2. Every row in [Plan limits to confirm](#plan-limits-to-confirm) is confirmed.
+3. Confirmed target device IDs: iOS `iPhone 17 Pro-26`, Android `Google Pixel 10 Pro-16.0`.
+4. Operator is signed in to EAS as `podverse` (Owner) and approved using the existing
+   EAS-managed `.next` `internal`-profile signing credentials for one manual dev-client build
+   per platform. Stay on the `Podverse Next` (`.next`) app identity until production convergence
+   gate `4.25` is explicitly approved. Reuse an existing finished `internal` build for the
+   current commit when available; never create new signing credentials, never run automatic
+   EAS builds, and do not publish to beta or any store track.
+5. Operator approved the time-boxed live calls: one flow (`hello-world`), one device per
+   platform, one tunnel (`podverse-spike`), one parallel/session at a time, artifact download
+   by API, and cancellation of a stuck build.
 
-Phase B may use temporary local Hermes credentials as bootstrap only. Plan completion still
-requires OpenBao live, available, and functional with the BrowserStack credential path verified
-through OpenBao. Scope and time-box: one flow (`hello-world`) on one device per platform, one
-tunnel, one parallel. Do not run the full mobile suite or add paid capacity during the spike.
+Phase B may use temporary local Hermes credentials or OpenBao-loaded credentials for the spike.
+OpenBao is live, available, and functional, but plan completion still requires the BrowserStack
+credential path verified through OpenBao in a real/staging cloud run. Scope and time-box: one
+flow (`hello-world`) on one device per platform, one tunnel, one parallel. Do not run the full
+mobile suite or add paid capacity during the spike.
 Record wall clock, failure clarity, flake rate, whether local API/fixtures/test-assets behave the
 same on real devices, whether a simple web spec can use the same tunnel/provider, and a
 go/no-go decision in this document. If the dev-client/tunnel path fails for this core flow or
@@ -208,12 +217,26 @@ profile; do not invent one or use store profiles as test binaries. For this dev-
 serves the bundle. A standalone E2E build would need that flag baked in at build time; revisit
 that only if the dev-client/tunnel path fails and a small shared change is proven necessary.
 
-From the Podverse worktree root, sign in if needed and build/download each platform (commands
-are interactive and use existing EAS credentials; outputs land in `.artifacts/mobile-builds/`):
+EAS builds are operator-triggered only. Never add a workflow or other automatic trigger that runs
+`eas build` for this spike or Phase C, and never create new signing credentials. Keep the app
+identity on `Podverse Next` (`.next`); production convergence gate `4.25` is separate and not
+part of this runbook. Before building, check for an existing finished `internal` build for the
+current commit and reuse/download it when present. EAS build numbers auto-increment remotely, so
+never rebuild a version that has already been built; build only the missing platform, one manual
+build per platform, and record its build ID and commit in the spike record.
+
+From the Podverse worktree root, sign in if needed, check existing builds, and build/download
+the missing platform (build commands are interactive and use existing EAS credentials; outputs
+land in `.artifacts/mobile-builds/`):
 
 ```bash
 make mobile_eas_login
+bash scripts/mobile/eas-store.sh list --platform ios --profile internal
+# Reuse if a matching finished internal build exists; otherwise build only the missing platform:
+bash scripts/mobile/eas-store.sh download --platform ios --profile internal
 bash scripts/mobile/eas-store.sh build --platform ios --profile internal
+bash scripts/mobile/eas-store.sh list --platform android --profile internal
+bash scripts/mobile/eas-store.sh download --platform android --profile internal
 bash scripts/mobile/eas-store.sh build --platform android --profile internal
 ```
 
@@ -298,7 +321,7 @@ curl -sS -u "$BROWSERSTACK_USERNAME:$BROWSERSTACK_ACCESS_KEY" \
   -d '{
     "app": "<IOS_APP_URL>",
     "testSuite": "<TEST_SUITE_URL>",
-    "devices": ["<UNVERIFIED_IOS_DEVICE>"],
+    "devices": ["iPhone 17 Pro-26"],
     "local": "true",
     "localIdentifier": "podverse-spike",
     "project": "podverse-device-cloud-spike",
@@ -318,7 +341,7 @@ curl -sS -u "$BROWSERSTACK_USERNAME:$BROWSERSTACK_ACCESS_KEY" \
 
 Repeat against
 `https://api-cloud.browserstack.com/app-automate/maestro/v2/android/build` with
-`<ANDROID_APP_URL>` and `<UNVERIFIED_ANDROID_DEVICE>`. Each response returns a `build_id`.
+`<ANDROID_APP_URL>` and `Google Pixel 10 Pro-16.0`. Each response returns a `build_id`.
 
 Poll the build without opening the dashboard:
 
@@ -338,15 +361,15 @@ tunnel when done.
 
 ### 5. Spike record to fill
 
-| Field                                     | Result                               |
-| ----------------------------------------- | ------------------------------------ |
-| Date and Podverse commit                  | `pending`                            |
-| App build references (iOS/Android)        | `pending`                            |
-| Device IDs and OS versions                | `pending`                            |
-| Wall clock per platform                   | `pending`                            |
-| Result and flake attempts                 | `pending`                            |
-| Failure clarity (if any)                  | `pending`                            |
-| API/fixtures/test-assets behavior check   | `not run — hello-world is UI-only`   |
-| Simple web spec tunnel check              | `pending`                            |
-| Artifact download check (no dashboard)    | `pending`                            |
-| Go/no-go decision and flow changes needed | `pending — blocked on operator gate` |
+| Field                                     | Result                             |
+| ----------------------------------------- | ---------------------------------- |
+| Date and Podverse commit                  | `pending`                          |
+| App build references (iOS/Android)        | `pending`                          |
+| Device IDs and OS versions                | `pending`                          |
+| Wall clock per platform                   | `pending`                          |
+| Result and flake attempts                 | `pending`                          |
+| Failure clarity (if any)                  | `pending`                          |
+| API/fixtures/test-assets behavior check   | `not run — hello-world is UI-only` |
+| Simple web spec tunnel check              | `pending`                          |
+| Artifact download check (no dashboard)    | `pending`                          |
+| Go/no-go decision and flow changes needed | `pending`                          |
