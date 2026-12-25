@@ -15,11 +15,14 @@ Status:
   fixed: tapping `tab-more` did not navigate to `more-screen` on `Google Pixel 10 Pro-16.0`
   (Maestro 1.39.13 twice and 2.12.0 once). The iOS build was not spent. Keep local/self-hosted
   Maestro; see [Spike record to fill](#5-spike-record-to-fill).
-- **Follow-up spike (approved 2026-12-25):** bounded Android diagnosis first, reusing APK #30
-  (no EAS build) on `Google Pixel 10 Pro-16.0` with one flow, one tunnel, and one parallel. If
-  Android passes, at most one existing-signing `.next` `internal` iOS build and one
-  `hello-world` run on `iPhone 17 Pro-26` under the same limits. No beta/production builds,
-  full suite, or paid capacity. Result pending; Phase C/08b remain blocked until it returns go.
+- **Follow-up spike (2026-12-25):** bounded Android diagnosis first, reusing APK #30 (no EAS
+  build) on `Google Pixel 10 Pro-16.0` with one flow, one tunnel, and one parallel. If Android
+  passes, at most one existing-signing `.next` `internal` iOS build and one `hello-world` run on
+  `iPhone 17 Pro-26` under the same limits. No beta/production builds, full suite, or paid
+  capacity. **Android result: passed** once the mobile E2E API and test-assets were reachable
+  through the tunnel (root cause below). **iOS verification is pending the operator-only
+  interactive EAS build/run**; Phase C/08b remain blocked until iOS passes and Phase B returns
+  go. See [Follow-up result (2026-12-25)](#follow-up-result-2026-12-25).
 - **OpenBao completion gate:** this plan and related secret-bearing plans/PRs are not complete
   until OpenBao is live, available, and functional and BrowserStack credentials load through
   OpenBao. A mock, sealed, local-only, or deferred OpenBao does not satisfy completion.
@@ -266,6 +269,32 @@ needs a large rewrite, stop and report the blocker; keep self-hosted Maestro.
 - Before Phase C adapter work, fix/verify BrowserStack artifact endpoint paths for
   `commands_log`/`crash_logs` (404) and `network_log` (400).
 
+### Follow-up result (2026-12-25)
+
+- **Android passed:** BrowserStack build `3bf2a1c658255ab5a4b2e1ef2df470e1c5ee0e1f` (session
+  `a53f57c4c00921b755ecf89275cd9c317c23950e`, `hello-world`, `Google Pixel 10 Pro-16.0`,
+  APK #30 app reference) with the tunnel, Metro, mobile E2E API (:4230), and test-assets (:2111)
+  running; test duration 49s, session 103s, build 121s. The flow reached `hello-world-screen`.
+- **Root cause of the `tab-more` no-go:** the app makes a startup `GET /config` request. A
+  UI-only cloud run without the API left `EXPO_PUBLIC_MOBILE_API_BASE_URL_ANDROID` at `10.0.2.2`,
+  the request failed/canceled, and `console.error('API request error: ...')` triggered the React
+  Native dev LogBox error toast at the bottom of the screen over the tab bar. The first
+  `tapOn tab-more` hit/dismissed the LogBox toast instead of the tab (a diagnostic build with a
+  normal Browse button tap navigated correctly while the toast was present; no tab `onPress`
+  fired). This was a harness/runbook gap, not a product navigation bug.
+- **Runbook correction:** start the mobile E2E API and test-assets before launching Metro and
+  set `EXPO_PUBLIC_MOBILE_API_BASE_URL_IOS` and `..._ANDROID` to
+  `http://bs-local.com:4230/api/v2` (through the same `podverse-spike` tunnel). Do not assume
+  `hello-world` is UI-only enough to skip the API/config endpoint.
+- **iOS:** pending. No finished `internal` iOS build was found in the recent EAS build list;
+  the operator must run the interactive `.next` internal build/download on the approved `.next`
+  signing setup, then run `hello-world` on `iPhone 17 Pro-26` with the same tunnel/API/Metro
+  stack. Do not start Phase C/08b until that returns go.
+- **Artifact endpoint corrections:** session JSON `commands_log` is `/commandslogs` (not
+  `commandlogs`); `maestro_commands` is `/commandlogs`; `network_log` 400 is
+  `BROWSERSTACK_NETWORK_LOGS_NOT_CAPTURED` (app not configured), not a bad path; request
+  `crash_logs` only when `crash_logs_count > 0` and a metadata URL is present.
+
 ### 1. Build candidate binaries
 
 Use the existing EAS `internal` profile: it is a development-client, internal-distribution build
@@ -304,12 +333,22 @@ repository.
 
 ### 2. Establish Metro reachability through a tunnel
 
-`hello-world` is UI-only, so the first spike needs only the Metro bundle, not the API or
-test-assets server. Start the E2E Metro server on the host and leave it running:
+`hello-world` still calls `GET /config` at startup. Run the mobile E2E API (:4230) and
+test-assets (:2111) alongside Metro, and point both mobile API base URLs at the tunnel host so
+the app does not fail config and show the dev LogBox toast over the tab bar. Start the services
+and E2E Metro server on the host and leave them running:
 
 ```bash
+npm run mobile:e2e:api:bg
+npm run mobile:e2e:test-assets:bg
+EXPO_PUBLIC_MOBILE_API_BASE_URL_IOS=http://bs-local.com:4230/api/v2 \
+EXPO_PUBLIC_MOBILE_API_BASE_URL_ANDROID=http://bs-local.com:4230/api/v2 \
 npm run mobile:dev:e2e
 ```
+
+Check `curl http://localhost:4230/api/v2/health` returns OK before starting the BrowserStack
+build. The same `podverse-spike` tunnel exposes Metro (:8081), the API (:4230), and test-assets
+(:2111) to the device.
 
 Download the BrowserStack Local binary from BrowserStack's official releases, keep it out of the
 repository, and start one tunnel with the tunnel identifier used by the build request:
@@ -320,19 +359,20 @@ repository, and start one tunnel with the tunnel identifier used by the build re
 
 Do not echo the key or run this with logging that prints it. On a BrowserStack device,
 `localhost` and `127.0.0.1` resolve to the device itself. Use `bs-local.com` with the same port
-to reach the host through the tunnel (`http://bs-local.com:8081` for Metro). The existing
-`apps/mobile/e2e/shared/connect-dev-client-launcher.yaml` hardcodes `localhost:8081` for iOS
-and `10.0.2.2:8081` for Android, so the spike needs the smallest spike-only change to point the
-dev-client connection at `http://bs-local.com:8081` (for example via a temporary env-driven
-Metro URL in that shared flow; keep the change local and uncommitted until the spike proves it is
-a small shared change worth keeping). Check that the app permits cleartext traffic to
-`bs-local.com`; Android's base network config allows cleartext, while iOS transport security
+to reach the host through the tunnel (`http://bs-local.com:8081` for Metro,
+`http://bs-local.com:4230/api/v2` for the API, `http://bs-local.com:2111` for test-assets). The
+existing `apps/mobile/e2e/shared/connect-dev-client-launcher.yaml` hardcodes `localhost:8081`
+for iOS and `10.0.2.2:8081` for Android, so the spike needs the smallest spike-only change to
+point the dev-client connection at `http://bs-local.com:8081` (for example via a temporary
+env-driven Metro URL in that shared flow; keep the change local and uncommitted until the spike
+proves it is a small shared change worth keeping). Check that the app permits cleartext traffic
+to `bs-local.com`; Android's base network config allows cleartext, while iOS transport security
 must be verified on the real build. If this needs a broad native change, stop and report it.
 
-For a later `api-health` spike (not part of this runbook), `EXPO_PUBLIC_MOBILE_API_BASE_URL_IOS`
-and `EXPO_PUBLIC_MOBILE_API_BASE_URL_ANDROID` must point at the reachable tunnel host
-(`http://bs-local.com:4230/api/v2`) and the API/test-assets services must be reachable through
-the same tunnel. Those local values must not use `localhost` or `10.0.2.2` on cloud devices.
+Those local values must not use `localhost` or `10.0.2.2` on cloud devices. If the API is not
+reachable, the startup `/config` failure logs an error and the dev LogBox toast covers the
+bottom tab bar; a tab tap can dismiss the toast instead of navigating. Run the API/test-assets
+stack and confirm `/config` succeeds rather than dismissing the toast as a flow workaround.
 
 ### 3. Prepare and upload the single-flow test suite
 
@@ -410,24 +450,27 @@ curl -sS -u "$BROWSERSTACK_USERNAME:$BROWSERSTACK_ACCESS_KEY" \
 
 Fetch session details and media/log URLs from
 `/app-automate/maestro/v2/builds/$BUILD_ID/sessions/$SESSION_ID` (video, test cases, and test
-IDs), then download artifacts under `.artifacts/device-cloud-spike/` (gitignored). Per-test logs
-are at `GET /app-automate/maestro/v2/builds/$BUILD_ID/sessions/tests/$TEST_ID/devicelogs`,
-`GET /app-automate/maestro/builds/$BUILD_ID/sessions/tests/$TEST_ID/commandlogs`, and
-`GET /app-automate/maestro/builds/$BUILD_ID/sessions/tests/$TEST_ID/networklogs`. Cancel a stuck
-build with `POST` to `/app-automate/maestro/builds/$BUILD_ID/stop`. Stop the Local Testing
-tunnel when done.
+IDs), then download artifacts under `.artifacts/device-cloud-spike/` (gitignored). Prefer the
+URLs returned in the session/test JSON rather than constructing paths: `device_log` ends in
+`/devicelogs`, `maestro_log` in `/maestrologs`, `maestro_commands` in `/commandlogs`,
+`commands_log` in `/commandslogs`, and `screenshots` in `/maestroScreenshot`. Only request
+`crash_logs` when `crash_logs_count > 0` and a metadata URL is present. `network_log`
+(`/networklogs`) can return 400 `BROWSERSTACK_NETWORK_LOGS_NOT_CAPTURED` when the app is not
+configured for network logs; treat that as unavailable and do not block UI-only flows on it.
+Cancel a stuck build with `POST` to `/app-automate/maestro/builds/$BUILD_ID/stop`. Stop the
+Local Testing tunnel when done.
 
 ### 5. Spike record to fill
 
-| Field                                     | Result                                                                                                                                                                                                                                                                                                 |
-| ----------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Date and Podverse commit                  | `2026-12-24`; Android EAS build from `1e20b451c` (only docs/skill and `org-shared` pointer differ from `origin/develop` `c770920f4`)                                                                                                                                                                   |
-| App build references (iOS/Android)        | Android: EAS build `ec4d29c9-723b-4afe-b75d-15d58258efaa` (number 30) -> BrowserStack `bs://75bad6d595b5e46ae2055455c640acbf9e53f0e6`; test suite `bs://bc101edd2d9f56f1d4b02a34dba45b8212dab884`. iOS: not built (quota preserved after Android no-go).                                               |
-| Device IDs and OS versions                | `Google Pixel 10 Pro-16.0` (Android) tested; `iPhone 17 Pro-26` not run                                                                                                                                                                                                                                |
-| Wall clock per platform                   | Android BrowserStack builds: 142s (stale Metro failure), 118s, 166s, 124s; sessions 125s, 97s, 143s, 107s; home screen appeared 54-92s after launch. iOS: not run.                                                                                                                                     |
-| Result and flake attempts                 | **0/3 passed after fixing local Metro** (0/4 total): 3/3 launched the dev client and reached `home-screen`; 3/3 failed at `open-more-smoke` because `tab-more` did not navigate to `more-screen` (Maestro 1.39.13 x2, 2.12.0 x1).                                                                      |
-| Failure clarity (if any)                  | Location is clear: `tapOn: id: tab-more` reports a UI change but the screen remains Home and `more-screen` never appears on the cloud device. Root cause is not identified; it could be the real-device tab-bar touch/navigation behavior or the flow tap, and needs a bounded follow-up before retry. |
-| API/fixtures/test-assets behavior check   | `not run — hello-world is UI-only`; the expected API config request to `10.0.2.2:4230` was canceled and did not block Home rendering.                                                                                                                                                                  |
-| Simple web spec tunnel check              | `not run — Android core flow no-go`; revisit only if the mobile blocker is resolved.                                                                                                                                                                                                                   |
-| Artifact download check (no dashboard)    | Passed for Android: video, screenshots, device log, Maestro log and commands downloaded by API. The `commands_log`/`crash_logs` metadata URLs returned 404 and `network_log` returned 400; correct those artifact paths before Phase C.                                                                |
-| Go/no-go decision and flow changes needed | **No-Go (pause).** Keep local/self-hosted Maestro; do not start Phase C or buy paid capacity. Revisit only after identifying/fixing the `tab-more` real-device interaction and rerunning a bounded Android spike; no product flow change was made.                                                     |
+| Field                                     | Result                                                                                                                                                                                                                                                                                                                                                              |
+| ----------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Date and Podverse commit                  | `2026-12-24`; Android EAS build from `1e20b451c` (only docs/skill and `org-shared` pointer differ from `origin/develop` `c770920f4`)                                                                                                                                                                                                                                |
+| App build references (iOS/Android)        | Android: EAS build `ec4d29c9-723b-4afe-b75d-15d58258efaa` (number 30) -> BrowserStack `bs://75bad6d595b5e46ae2055455c640acbf9e53f0e6`; test suite `bs://bc101edd2d9f56f1d4b02a34dba45b8212dab884`. iOS: not built (quota preserved after Android no-go).                                                                                                            |
+| Device IDs and OS versions                | `Google Pixel 10 Pro-16.0` (Android) tested; `iPhone 17 Pro-26` not run                                                                                                                                                                                                                                                                                             |
+| Wall clock per platform                   | Android BrowserStack builds: 142s (stale Metro failure), 118s, 166s, 124s; sessions 125s, 97s, 143s, 107s; home screen appeared 54-92s after launch. iOS: not run.                                                                                                                                                                                                  |
+| Result and flake attempts                 | **0/3 passed after fixing local Metro** (0/4 total): 3/3 launched the dev client and reached `home-screen`; 3/3 failed at `open-more-smoke` because `tab-more` did not navigate to `more-screen` (Maestro 1.39.13 x2, 2.12.0 x1).                                                                                                                                   |
+| Failure clarity (if any)                  | Location is clear: `tapOn: id: tab-more` reports a UI change but the screen remains Home and `more-screen` never appears on the cloud device. Root cause is not identified; it could be the real-device tab-bar touch/navigation behavior or the flow tap, and needs a bounded follow-up before retry.                                                              |
+| API/fixtures/test-assets behavior check   | `not run — hello-world is UI-only`; the expected API config request to `10.0.2.2:4230` was canceled and did not block Home rendering.                                                                                                                                                                                                                               |
+| Simple web spec tunnel check              | `not run — Android core flow no-go`; revisit only if the mobile blocker is resolved.                                                                                                                                                                                                                                                                                |
+| Artifact download check (no dashboard)    | Passed for Android: video, screenshots, device log, Maestro log and commands downloaded by API. The `commands_log`/`crash_logs` metadata URLs returned 404 and `network_log` returned 400; correct those artifact paths before Phase C.                                                                                                                             |
+| Go/no-go decision and flow changes needed | **No-Go (pause) on 2026-12-24.** Root cause found in the 2026-12-25 follow-up: the UI-only run's startup `/config` failure showed the dev LogBox toast over the tab bar. With API/test-assets reachable through the tunnel, Android `hello-world` passed (build `3bf2a1c6...`, 49s test); iOS verification is pending the operator-only `.next` internal build/run. |
