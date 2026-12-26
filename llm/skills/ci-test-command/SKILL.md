@@ -17,9 +17,38 @@ An unauthorized `/test` fails the gate job and does not set the required status.
 
 - **Podverse and MetaBoost.** Checks run when a writer comments `/test`. They do
   not run on every pull request. Do not comment `/test` after opening a pull
-  request. The required status is `validate`. End-to-end suites stay out of this
-  workflow. A pull request that changes guidance paths also runs the guidance
-  budget check, without `/test`. That workflow is `guidance.yml`.
+  request; agents do not trigger reruns. The required status is `validate`. A
+  pull request that changes guidance paths also runs the guidance budget check,
+  without `/test`. That workflow is `guidance.yml`.
+  - Podverse `/test` includes the static and smoke tier (unit, API integration,
+    web and management-web smoke). Full Playwright and Maestro stay
+    nightly/manual-dispatch and do not block deploy by themselves. Smoke is
+    required before publish and production promotion.
+  - Mobile smoke joins the deploy gate only after at least one week of stable
+    cloud mobile smoke runs; a cloud outage is an infrastructure handoff, not a
+    product failure.
+  - MetaBoost remains `/test` static/smoke as adopted; do not claim nightly or
+    mobile suites exist until they do.
+- **Nightly and cloud runs.** Scheduled nightly full suites and cloud mobile runs
+  are change-gated: unchanged SHA (`no-changes`), docs-only changes (`docs-only`),
+  and irrelevant-suite path changes skip; manual `workflow_dispatch` is the
+  explicit override. Scheduled nightly stays on `develop`; manual dispatch accepts
+  any ref. Skipped runs write only a short summary and no test-summary artifact.
+- **Manual PR/branch E2E.** PR/branch E2E is manual `workflow_dispatch` only:
+  never `/e2e` PR comments, never automatic on open/push, and no fork refs. Repo
+  `admin`/`maintain`/`write` permission is required; use same-repo refs only, an
+  explicit narrow selector or `plan`/`auto` selection, and a disposable
+  runner-local seeded environment with a secure tunnel (never alpha/beta/prod or
+  public preview ingress). When a PR number is supplied, post one sticky PR
+  report/demo; otherwise use the job summary/artifacts. Never ask users to paste
+  vendor secrets; `/test` stays the static/smoke gate.
+- **Device/browser cloud and secrets.** Device/browser cloud calls go through the
+  provider-neutral adapter; do not hardcode BrowserStack in policy or product
+  workflow logic. OpenBao secret brokerage is required for completion:
+  secret-bearing plans/PRs are not complete until OpenBao is live, available, and
+  functional and provider/CI secrets load through it; GitHub environment secrets
+  (`pr-e2e`, `nightly-e2e`) are transition/fallback only. Never log secret
+  values.
 - **Partytime.** Checks run on every pull request whose head branch is in
   `podverse/partytime`. A fork pull request runs when a writer comments `/test`.
   An agent may comment `/test` to re-run. The required status is `validate`,
@@ -32,3 +61,7 @@ An unauthorized `/test` fails the gate job and does not set the required status.
 
 - Do not treat a comment that merely contains `/test` as the command.
 - Do not widen the gate to `author_association` or to read access.
+- Do not add `/e2e` PR-comment triggers or automatic PR/branch E2E runs; use
+  manual `workflow_dispatch` with the selector caps.
+- Do not put vendor API details or credentials in policy, workflow logic, logs,
+  or artifacts; load them through OpenBao on secret-bearing paths.
