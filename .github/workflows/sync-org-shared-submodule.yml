@@ -101,7 +101,7 @@ jobs:
         run: |
           set -euo pipefail
           gh api --method PUT "repos/${{ github.repository }}/pulls/$PR_NUMBER/merge" \
-            -f merge_method=squash \
+            -f merge_method=merge \
             -f sha="$PR_HEAD_SHA" >/dev/null
           gh api --method DELETE "repos/${{ github.repository }}/git/refs/heads/$PR_BRANCH" \
             || echo "sync-submodule: warning: merged PR #$PR_NUMBER but could not delete branch $PR_BRANCH" >&2
