@@ -28,7 +28,17 @@ go**; Phase C and 08b are unblocked after plan 04 merges and in plan order. Oper
 still pending: store `EXPO_TOKEN` now that Phase B returned go (OpenBao
 `secret/ci/podverse/providers/expo` key `token`), create the `pr-e2e` environment restricted to
 `develop`, and verify real/staging OpenBao OIDC. The plan stays active until Phase C and the
-OpenBao completion gate are done.
+OpenBao completion gate are done. **Phase C implementation (2026-12-26):** implemented in
+Podverse draft PR #1084 (issue #1082) — provider-neutral `device-cloud.mjs`, BrowserStack
+provider, manifest, nightly cloud mobile jobs with busy/concurrency guards, cached internal EAS
+app resolution, and the weekly/manual internal EAS build guard workflow; fixture/unit tests
+passed locally. Live BrowserStack/OpenBao/EAS verification is still owed, so the PR stays
+draft and the plan remains active.
+
+## Issue
+
+- Podverse implementation: https://github.com/podverse/podverse/issues/1082
+- Plan/docs tracking: https://github.com/podverse/org-shared/issues/91
 
 ## Goal
 
@@ -259,14 +269,16 @@ node --test scripts/ci/nightly-change-gate.test.mjs scripts/ci/device-cloud.test
 Operator after merge: confirm OpenBao is live, available, and functional; populate
 `secret/ci/podverse/providers/browserstack` with `BROWSERSTACK_USERNAME` and
 `BROWSERSTACK_ACCESS_KEY` from the confirmed OSS plan (GitHub environment secrets
-`nightly-e2e` and `pr-e2e` are transition-only fallback), then dispatch
+`nightly-e2e` and `pr-e2e` are transition-only fallback), set `OPENBAO_ADDR`,
+`OPENBAO_ROLE`, and `PODVERSE_MOBILE_CLOUD_ENABLED=true`, then dispatch
+`gh workflow run mobile-internal-build.yml` once to seed the finished internal build and
 `gh workflow run nightly-e2e.yml --ref develop` and inspect the downloaded `nightly-report`
 artifact. Confirm the provider/tunnel credentials load through OpenBao OIDC with no secret
 values in logs or artifacts. Never paste the keys in chat or commit them. Use a short-lived
 local `bao login -no-print` token for operator/agent runs and never pipe the Podverse devshell
 banner into JSON parsers. Store `EXPO_TOKEN` at `secret/ci/podverse/providers/expo` key `token`
-only after Phase B returns go; verify key names only and OpenBao OIDC read access when wiring
-Phase C.
+(Phase B returned go; Phase C uses it in the internal build and cloud app resolution); verify
+key names only and OpenBao OIDC read access.
 
 ## Done when
 
@@ -287,4 +299,6 @@ Phase C.
 - If no-go: the doc records why, the blocker is reported, and local/self-hosted remains the
   documented path without buying a plan.
 - The follow-up scope/outcome is recorded (Phase B returned go 2026-12-25: Android and iOS
-  passed); `EXPO_TOKEN` storage is now unblocked and remains an operator step.
+  passed); Phase C is implemented in Podverse PR #1084 (issue #1082) pending live
+  OpenBao/BrowserStack/EAS verification, and `EXPO_TOKEN` storage is unblocked and remains an
+  operator step.

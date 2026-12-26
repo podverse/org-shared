@@ -35,10 +35,11 @@ Do not edit org-shared files from a podverse-only branch.
    chunk `HMRClient.registerBundle` called `DevSettings.reload`, looping ~24 MB bundle downloads,
    and the cold bundle exceeded the 20s timeout. Metro with `EXPO_NO_METRO_LAZY=1` and
    `TIMEOUT_SLOWEST=120000` passed `hello-world` (86.2s test; API health ok). **Phase B returned
-   go; Phase C/08b are unblocked** after plan 04 merges. Operator steps remain: store
-   `EXPO_TOKEN` (OpenBao `secret/ci/podverse/providers/expo` key `token`), create the
-   `develop`-restricted `pr-e2e` environment, verify real/staging OpenBao OIDC; keep plan draft
-   PRs #89/#94 draft and unmerged.
+   go; Phase C/08b are unblocked** after plan 04 merges. Phase C is implemented in Podverse
+   draft PR #1084 (issue #1082) pending live BrowserStack/OpenBao/EAS verification. Operator
+   steps remain: store `EXPO_TOKEN` (OpenBao `secret/ci/podverse/providers/expo` key `token`),
+   create the `develop`-restricted `pr-e2e` environment, verify real/staging OpenBao OIDC; keep
+   plan draft PRs #89/#94 draft and unmerged.
 3. [`08a-pr-e2e-selector-and-policy.md`](../../completed/org-ci-testing/08a-pr-e2e-selector-and-policy.md)
    (completed — org-shared #96, podverse #1031): org-shared `docs/testing/PR-ON-DEMAND-E2E.md` +
    `scripts/testing/e2e-select.*`; podverse `scripts/testing/e2e-manifest.json`,
@@ -78,6 +79,8 @@ main commit containing plan 02; none edits org-shared files from a podverse-only
 7. `05-mobile-device-cloud.md` Phase C only after Phase B returns go and 04 is merged
    (provider adapter/manifest, nightly cloud mobile jobs, tests/docs). Do not edit 04-owned
    change-gate/report logic except the mobile job seam; do not edit 03-owned workflow files.
+   Status: implemented in Podverse draft PR #1084 (issue #1082) pending live
+   BrowserStack/OpenBao/EAS verification and merge before 08b.
 8. `08b-pr-e2e-workflow-and-demo.md` after 03, 05 Phase C, and 08a (new `pr-e2e.yml` on manual
    `workflow_dispatch` only, ephemeral environment runner, sticky PR report/demo when PR number
    input supplied, `PR-E2E.md` workflow sections; `/e2e` comment trigger retired). Can run

@@ -248,11 +248,12 @@ All open decisions in this set are settled:
   `DevSettings.reload`) and the 20s timeout was shorter than the cold ~26 MB bundle download.
   Metro with `EXPO_NO_METRO_LAZY=1` and `TIMEOUT_SLOWEST=120000` passed `hello-world` on build
   #43 (86.2s test; API base `http://bs-local.com:4230/api/v2`, API health ok). **Phase B
-  returned go; Phase C/08b are unblocked** after plan 04 merges. Operator steps remain: store
-  `EXPO_TOKEN` now that Phase B returned go (OpenBao `secret/ci/podverse/providers/expo` key
-  `token`), create the `develop`-restricted `pr-e2e` environment, verify real/staging OpenBao
-  OIDC; keep plan draft PRs #89/#94 draft and unmerged. OpenBao local spike use stays via a
-  short-lived `bao login -no-print` token.
+  returned go; Phase C/08b are unblocked** after plan 04 merges. Phase C is implemented in
+  Podverse draft PR #1084 (issue #1082) pending live BrowserStack/OpenBao/EAS verification.
+  Operator steps remain: store `EXPO_TOKEN` now that Phase B returned go (OpenBao
+  `secret/ci/podverse/providers/expo` key `token`), create the `develop`-restricted `pr-e2e`
+  environment, verify real/staging OpenBao OIDC; keep plan draft PRs #89/#94 draft and
+  unmerged. OpenBao local spike use stays via a short-lived `bao login -no-print` token.
 - **PR E2E trigger:** manual `workflow_dispatch` only, authorized by repo
   `admin`/`maintain`/`write` (same-repo refs only). The `/e2e` PR-comment trigger and its
   org-team/comment-auth path are retired; the selector CLI/manifest remain. Sticky PR reporting
