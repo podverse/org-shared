@@ -2,12 +2,15 @@
 
 **Repo:** org-shared · **Covers:** R2, R11 · **Depends on:** 02–06, 05 Phase C, 08a/08b, and
 OpenBao live, available, and functional with `openbao-platform` and `openbao-browserstack`
-verified (plan 01 is merged). **Status (2026-12-26): active.** Plans 02/03/04/05/06/08a/08b and
+verified (plan 01 is merged). **Status (2026-12-26): complete.** Plans 02/03/04/05/06/08a/08b and
 the OpenBao plan sets are complete; live OIDC verification passed via setup-check `51904268627`
 and mobile PR E2E `51904339862`, and post-fix local web run `51907163488` passed 2/2 with clean
-artifacts. This rollout's own docs/guidance work (`docs/testing/ADOPTION.md`,
-`ci-test-command` skill edit) is still outstanding, so keep plan 07 active until that work is
-done and verified.
+artifacts. Plan 07 rollout docs/guidance merged in org-shared #143
+(`docs/testing/ADOPTION.md`, `docs/testing/TEST-TIERS.md`, the `ci-test-command` skill edit, and
+the README testing pointer); verification passed `node agent-tools/guidance-inventory/check.mjs`
+(14 pre-existing warnings, 0 failures), `node --test scripts/testing/test-report/report.test.mjs
+scripts/testing/e2e-select.test.mjs` (17/17), Prettier, and `git diff --check`. All plans in
+this set are complete and archived under `completed/org-ci-testing/`.
 
 ## Goal
 

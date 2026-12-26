@@ -2,17 +2,16 @@
 
 Status (2026-12-26): plans 01, 02 (org-shared #95), 03 (podverse #1046), 04 (podverse #1043),
 05 (podverse #1085/#1090/#1097, live-verified), 06 (org-shared #130, podverse-bots #8), 08a
-(org-shared #96, podverse #1031), and the OpenBao platform/browserstack plan sets are complete
-and archived under [`completed/org-ci-testing/`](../../completed/org-ci-testing/) and
-`.llm/plans/completed/`. Plan 08b (podverse #1096) is also implemented and live-verified and
-is archived under `completed/org-ci-testing/`. Plan 07 remains active only for its own rollout
-docs/guidance work. Live evidence: setup-check `51904268627` (OpenBao OIDC loaded BrowserStack 2
-keys + Expo 1 key; BrowserStack plan and Expo auth APIs HTTP 200), OpenBao-backed mobile PR E2E
-`51904339862` (`mobile ios hello-world`, `iPhone 17 Pro-26`, 1/1, ~167s, clean artifacts, no
-fallback; `pr-e2e`/`nightly-e2e` zero secrets), and post-fix local web run `51907163488`
-(`web apps/web/e2e/smoke.spec.ts`, 2/2 passed on local Playwright Chromium, stable-skip cloud
-gate, clean artifacts). Parallel lanes and file ownership are in
-[00-EXECUTION-ORDER.md](00-EXECUTION-ORDER.md).
+(org-shared #96, podverse #1031), 08b (podverse #1096, live-verified), 07 (org-shared #143), and
+the OpenBao platform/browserstack plan sets are complete and archived under
+`completed/org-ci-testing/` and `.llm/plans/completed/`. Live evidence: setup-check `51904268627`
+(OpenBao OIDC loaded BrowserStack 2 keys + Expo 1 key; BrowserStack plan and Expo auth APIs
+HTTP 200), OpenBao-backed mobile PR E2E `51904339862` (`mobile ios hello-world`,
+`iPhone 17 Pro-26`, 1/1, ~167s, clean artifacts, no fallback; `pr-e2e`/`nightly-e2e` zero
+secrets), post-fix local web run `51907163488` (`web apps/web/e2e/smoke.spec.ts`, 2/2 passed on
+local Playwright Chromium, stable-skip cloud gate, clean artifacts), and plan 07 docs/guidance
+merge #143 (guidance check 0 failures; 17/17 report/selector tests). Parallel lanes and file
+ownership are in [00-EXECUTION-ORDER.md](00-EXECUTION-ORDER.md).
 
 ## Request ledger
 
@@ -214,21 +213,22 @@ Never log secret values or put them in artifacts; local operators use a short-li
 | Plan                                                                                                                                          | Repo                                  | Change                                                                                                                         | Depends on                                                                                                          |
 | --------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------- |
 | 01 (done — org-shared PR #82)                                                                                                                 | org-shared                            | Test-tier policy, deploy-gate contract, labels, quarantine/reporting rules                                                     | none                                                                                                                |
-| [02-shared-test-report-contract.md](../../completed/org-ci-testing/02-shared-test-report-contract.md) (done — org-shared #95)                 | org-shared                            | Shared machine-readable report schema + summary/fingerprint tooling                                                            | none (01 is done)                                                                                                   |
-| [03-podverse-smoke-deploy-gate.md](../../completed/org-ci-testing/03-podverse-smoke-deploy-gate.md) (done — podverse #1046)                   | podverse                              | Fast smoke suite wired into `/test` and publish/promotion gates                                                                | 02; parallel-safe with 04 and 08a                                                                                   |
-| [04-podverse-nightly-full-e2e.md](../../completed/org-ci-testing/04-podverse-nightly-full-e2e.md) (done — podverse #1043)                     | podverse                              | Scheduled 4am Central full E2E workflow with change gating, reports and artifacts                                              | 02; parallel-safe with 03 and 08a                                                                                   |
-| [05-mobile-device-cloud.md](../../completed/org-ci-testing/05-mobile-device-cloud.md) (done — podverse #1085/#1090/#1097, live-verified)      | org-shared + podverse                 | Provider-neutral device/browser cloud adapter using the confirmed BrowserStack OSS plan; change-gated runs, tunnel/build spike | complete; OpenBao live verification passed via runs `51904268627` and `51904339862`                                 |
-| [06-test-triage-hermes-job.md](../../completed/org-ci-testing/06-test-triage-hermes-job.md) (done — org-shared #130, podverse-bots #8 merged) | podverse-bots + org-shared + podverse | Hermes failure-triage job, GitHub App, scripts, issue proposals                                                                | 02, 03, 04; runs parallel with 05 Phase C and 08b                                                                   |
-| [07-org-shared-rollout.md](07-org-shared-rollout.md) (active)                                                                                 | org-shared                            | Portable rollout docs/templates and MetaBoost checklist                                                                        | 02–06, 05 Phase C, 08a/08b, OpenBao live/available/functional — dependencies complete; rollout docs/guidance remain |
-| [08a-pr-e2e-selector-and-policy.md](../../completed/org-ci-testing/08a-pr-e2e-selector-and-policy.md) (done — org-shared #96, podverse #1031) | org-shared + podverse                 | Selector manifest/CLI, PR command/auth parser, on-demand policy                                                                | none — completed; `/e2e` comment trigger retired by 2026-12-25 decision, selector CLI/manifest retained             |
-| [08b-pr-e2e-workflow-and-demo.md](../../completed/org-ci-testing/08b-pr-e2e-workflow-and-demo.md) (done — podverse #1096, live-verified)      | podverse                              | Manual-dispatch PR/branch workflow, ephemeral env runner, sticky PR report/demo when PR input supplied                         | 03, 05 Phase C, selector CLI/manifest; live mobile/OpenBao and local web run `51907163488` passed                   |
+| [02-shared-test-report-contract.md](02-shared-test-report-contract.md) (done — org-shared #95)                 | org-shared                            | Shared machine-readable report schema + summary/fingerprint tooling                                                            | none (01 is done)                                                                                                   |
+| [03-podverse-smoke-deploy-gate.md](03-podverse-smoke-deploy-gate.md) (done — podverse #1046)                   | podverse                              | Fast smoke suite wired into `/test` and publish/promotion gates                                                                | 02; parallel-safe with 04 and 08a                                                                                   |
+| [04-podverse-nightly-full-e2e.md](04-podverse-nightly-full-e2e.md) (done — podverse #1043)                     | podverse                              | Scheduled 4am Central full E2E workflow with change gating, reports and artifacts                                              | 02; parallel-safe with 03 and 08a                                                                                   |
+| [05-mobile-device-cloud.md](05-mobile-device-cloud.md) (done — podverse #1085/#1090/#1097, live-verified)      | org-shared + podverse                 | Provider-neutral device/browser cloud adapter using the confirmed BrowserStack OSS plan; change-gated runs, tunnel/build spike | complete; OpenBao live verification passed via runs `51904268627` and `51904339862`                                 |
+| [06-test-triage-hermes-job.md](06-test-triage-hermes-job.md) (done — org-shared #130, podverse-bots #8 merged) | podverse-bots + org-shared + podverse | Hermes failure-triage job, GitHub App, scripts, issue proposals                                                                | 02, 03, 04; runs parallel with 05 Phase C and 08b                                                                   |
+| [07-org-shared-rollout.md](07-org-shared-rollout.md) (done — org-shared #143)       | org-shared                            | Portable rollout docs/templates and MetaBoost checklist                                                                        | 02–06, 05 Phase C, 08a/08b, OpenBao live/available/functional — complete; docs/guidance merged in #143            |
+| [08a-pr-e2e-selector-and-policy.md](08a-pr-e2e-selector-and-policy.md) (done — org-shared #96, podverse #1031) | org-shared + podverse                 | Selector manifest/CLI, PR command/auth parser, on-demand policy                                                                | none — completed; `/e2e` comment trigger retired by 2026-12-25 decision, selector CLI/manifest retained             |
+| [08b-pr-e2e-workflow-and-demo.md](08b-pr-e2e-workflow-and-demo.md) (done — podverse #1096, live-verified)      | podverse                              | Manual-dispatch PR/branch workflow, ephemeral env runner, sticky PR report/demo when PR input supplied                         | 03, 05 Phase C, selector CLI/manifest; live mobile/OpenBao and local web run `51907163488` passed                   |
 
 OpenBao platform setup and BrowserStack secret integration are complete and archived under
 `.llm/plans/completed/openbao-platform/` and
 `.llm/plans/completed/openbao-browserstack/`; live OpenBao OIDC loading passed in setup-check
 `51904268627` and mobile PR E2E `51904339862`, with zero transition secrets remaining.
 Plan 08b is complete and archived after podverse #1102 merged and local web run `51907163488`
-passed 2/2; plan 07 remains active only for its own rollout docs/guidance work.
+passed 2/2. Plan 07 is complete and archived after org-shared #143 merged; all plans in this
+set are complete.
 
 ## Resolved operator decisions (2026-12-25)
 
@@ -263,7 +263,8 @@ All open decisions in this set are settled:
   via a short-lived `bao login -no-print` token. Plan 08b live checks passed, including the
   pre-fix local web dispatch `51905792611` that exposed a skipped-`needs` bug in #1100, fixed
   by podverse #1102 (merged `2604339`); post-fix local web run `51907163488` passed 2/2 with
-  clean artifacts. Plan 08b is complete; only plan 07 rollout docs remain active.
+  clean artifacts. Plan 08b is complete; plan 07 rollout docs followed in org-shared #143 and
+  all plans in this set are complete.
 - **PR E2E trigger:** manual `workflow_dispatch` only, authorized by repo
   `admin`/`maintain`/`write` (same-repo refs only). The `/e2e` PR-comment trigger and its
   org-team/comment-auth path are retired; the selector CLI/manifest remain. Sticky PR reporting

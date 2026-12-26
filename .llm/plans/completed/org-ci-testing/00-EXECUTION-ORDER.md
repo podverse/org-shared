@@ -9,11 +9,12 @@ Plan 01 is already implemented on org-shared `main` (PR #82: `docs/testing/TEST-
 Plan 02 (org-shared #95), plan 03 (podverse #1046), plan 04 (podverse #1043), plan 05
 (podverse #1085/#1090/#1097, live-verified), plan 06 (org-shared #130, podverse-bots #8), and
 plan 08a (org-shared #96, podverse #1031) are also implemented; their plan files are archived
-under [`completed/org-ci-testing/`](../../completed/org-ci-testing/). Plan 06's podverse-bots
-PR #8 merged. Do not rerun them. Plan 08b (podverse #1096) is also complete and archived
-after live verification passed for plan/no-test/rejection/busy, OpenBao-backed mobile, and the
-post-fix local web run `51907163488` (2/2 local Playwright, clean artifacts). Plan 07 remains
-active only for its rollout docs/guidance.
+under `completed/org-ci-testing/`. Plan 06's podverse-bots PR #8 merged. Do not rerun them. Plan
+08b (podverse #1096) is also complete and archived after live verification passed for
+plan/no-test/rejection/busy, OpenBao-backed mobile, and the post-fix local web run `51907163488`
+(2/2 local Playwright, clean artifacts). Plan 07 is complete in org-shared #143 (rollout docs
+and shared guidance merged; guidance inventory and 17/17 report/selector tests passed), so all
+plans in this set are complete and archived.
 
 Podverse branches that consume org-shared files set the `org-shared` submodule pointer to the
 same merged org-shared commit that contains plan 02 (and plan 08a selector files where needed).
@@ -21,16 +22,16 @@ Do not edit org-shared files from a podverse-only branch.
 
 ## Lane 1 — start now
 
-1. [`02-shared-test-report-contract.md`](../../completed/org-ci-testing/02-shared-test-report-contract.md)
+1. [`02-shared-test-report-contract.md`](02-shared-test-report-contract.md)
    (completed — org-shared #95): org-shared `docs/testing/TEST-REPORT-SCHEMA.md` and
    `scripts/testing/test-report/**`. Do not rerun.
-2. [`05-mobile-device-cloud.md`](../../completed/org-ci-testing/05-mobile-device-cloud.md)
+2. [`05-mobile-device-cloud.md`](05-mobile-device-cloud.md)
    (completed — podverse #1085/#1090/#1097, live-verified): Phase A/B docs and BrowserStack
    spike passed; Phase C adapter/workflows merged and live-verified via setup-check
    `51904268627` (OpenBao OIDC loaded BrowserStack 2 keys + Expo 1 key; provider APIs HTTP 200)
    and mobile PR E2E `51904339862` (`mobile ios hello-world`, `iPhone 17 Pro-26`, 1/1, ~167s;
    clean artifacts, no fallback). `pr-e2e` and `nightly-e2e` have zero secrets. Do not rerun.
-3. [`08a-pr-e2e-selector-and-policy.md`](../../completed/org-ci-testing/08a-pr-e2e-selector-and-policy.md)
+3. [`08a-pr-e2e-selector-and-policy.md`](08a-pr-e2e-selector-and-policy.md)
    (completed — org-shared #96, podverse #1031): org-shared `docs/testing/PR-ON-DEMAND-E2E.md` +
    `scripts/testing/e2e-select.*`; podverse `scripts/testing/e2e-manifest.json`,
    `scripts/ci/pr-e2e-command.*`, and local selector docs. No workflow or provider call.
@@ -51,11 +52,11 @@ satisfy completion.
 Each podverse branch sets the `org-shared` submodule pointer to the same merged org-shared
 main commit containing plan 02; none edits org-shared files from a podverse-only branch.
 
-4. [`03-podverse-smoke-deploy-gate.md`](../../completed/org-ci-testing/03-podverse-smoke-deploy-gate.md)
+4. [`03-podverse-smoke-deploy-gate.md`](03-podverse-smoke-deploy-gate.md)
    (completed — podverse #1046): podverse `ci.yml`, `publish-staging.yml`, `publish-main.yml`,
    `scripts/testing/smoke-suite.json`, `scripts/ci/run-smoke.sh`, `package.json`, publish helper
    scripts, `docs/testing/SMOKE-GATE.md`. Do not rerun.
-5. [`04-podverse-nightly-full-e2e.md`](../../completed/org-ci-testing/04-podverse-nightly-full-e2e.md)
+5. [`04-podverse-nightly-full-e2e.md`](04-podverse-nightly-full-e2e.md)
    (completed — podverse #1043): podverse new `nightly-e2e.yml`, nightly scripts,
    `scripts/e2e-html-steps-reporter.ts`, `docs/testing/NIGHTLY-E2E.md`. Must not edit
    `ci.yml`, publish workflows, `package.json`, or smoke scripts; plan 03 owns those. Ran
@@ -63,14 +64,14 @@ main commit containing plan 02; none edits org-shared files from a podverse-only
 
 ## Lane 3 — after 04 merges (parallel; coordinate only where noted)
 
-6. [`06-test-triage-hermes-job.md`](../../completed/org-ci-testing/06-test-triage-hermes-job.md)
+6. [`06-test-triage-hermes-job.md`](06-test-triage-hermes-job.md)
    (completed — org-shared #130, podverse-bots #8 merged): podverse-bots + org-shared
    `TEST-REPORTING.md` edit; reads smoke/nightly reports. Do not rerun.
-7. [`05-mobile-device-cloud.md`](../../completed/org-ci-testing/05-mobile-device-cloud.md)
+7. [`05-mobile-device-cloud.md`](05-mobile-device-cloud.md)
    (completed — podverse #1085/#1090/#1097, live-verified): provider adapter/manifest, nightly
    cloud mobile jobs, weekly/manual internal EAS build guard workflow, tests/docs merged; live
    OpenBao verification passed via runs `51904268627` and `51904339862`. Do not rerun.
-8. [`08b-pr-e2e-workflow-and-demo.md`](../../completed/org-ci-testing/08b-pr-e2e-workflow-and-demo.md)
+8. [`08b-pr-e2e-workflow-and-demo.md`](08b-pr-e2e-workflow-and-demo.md)
    (completed — podverse #1096, live-verified): manual-dispatch `pr-e2e.yml`, ephemeral
    environment runner, sticky PR report/demo, selector integration. Live checks passed for
    plan/no-test/rejection/busy, setup-check `51904268627`, OpenBao mobile run `51904339862`,
@@ -79,8 +80,10 @@ main commit containing plan 02; none edits org-shared files from a podverse-only
 
 ## Lane 4 — rollout
 
-9. `07-org-shared-rollout.md` (org-shared; active — all plan and OpenBao dependencies are
-   complete and live-verified; only this rollout's own docs/guidance work remains).
+9. [`07-org-shared-rollout.md`](07-org-shared-rollout.md) (completed — org-shared #143,
+   docs/guidance merged): `docs/testing/ADOPTION.md`, updated `TEST-TIERS.md` and
+   `ci-test-command` skill, and README testing pointer; guidance inventory passed with 0
+   failures and report/selector tests passed 17/17. Do not rerun.
 
 ## Related plan sets (completed)
 
