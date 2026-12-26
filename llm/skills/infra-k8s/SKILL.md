@@ -37,3 +37,6 @@ For public versus Tailscale-only exposure, Cloudflare Tunnel rules, LAN/firewall
 Tailscale ACL boundaries, read the `infra-network-exposure` skill and the
 [`k.podcastdj.com` network exposure record](https://github.com/mitchdowney/k.podcastdj.com/blob/main/docs/k8s/NETWORK-EXPOSURE.md)
 before adding ingress or DNS.
+
+For secret/token/certificate expiry, OpenBao KV `custom_metadata`, and unused-credential review,
+read the `secret-expiry-tracking` skill before adding or rotating credentials.
