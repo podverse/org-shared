@@ -1,0 +1,53 @@
+---
+name: secret-expiry-tracking
+description: Use when adding, rotating, reviewing, or removing secrets, tokens, keys, or certificates; or when adding expiry reminders and bot notifications.
+---
+
+# Secret expiry tracking and unused-credential review
+
+Every long-lived credential, token, or key has an owner, purpose, and next rotation/expiry date.
+Prefer short-lived/dynamic credentials (OpenBao OIDC/leases, provider-issued tokens) and automated
+certificate renewal (cert-manager). Static credentials need an explicit date and safety-net
+reminder. See the canonical homelab record and script:
+[`k.podcastdj.com/docs/k8s/SECRET-EXPIRY-TRACKING.md`](https://github.com/mitchdowney/k.podcastdj.com/blob/main/docs/k8s/SECRET-EXPIRY-TRACKING.md).
+
+## OpenBao metadata
+
+- For a credential stored in OpenBao KV v2, set non-secret `custom_metadata` on create/rotate:
+  `owner`, `purpose`, `rotation_due_at` (`YYYY-MM-DD`), and optionally `rotation_interval_days`,
+  `last_reviewed_at`, `review_interval_days`, `verification_method`, `notes`.
+- Use `bao kv metadata put -custom-metadata=... secret/...`; never put secret values in metadata,
+  inventory JSON, docs, reminders, logs, issues, or chat.
+- Update metadata when rotating; delete the KV path and metadata after revocation. A metadata-only
+  policy may read/list `secret/metadata/*` for reports without any `secret/data/*` access.
+
+## Notifications and inventories
+
+- Hermes General rooms run the credential-rotation no-agent jobs at 10:00 Central. The inventory
+  is `~/.hermes/jobs/upkeep/credential-rotation.json` (template in
+  [`mitchdowney/bots`](https://github.com/mitchdowney/bots/blob/main/hermes-air/guidance/upkeep/credential-rotation.json)).
+- Add every static credential/token outside OpenBao (provider keys, Tailscale auth keys, GitHub App
+  keys, OAuth client secrets stored elsewhere, etc.) with its room and due date. Items use the
+  shared default `rotate_on` when rotating together; otherwise set an item-level `rotate_on`.
+- Reminders start 7 days before a due date and repeat daily after it until the date moves or the
+  item is removed. Podverse credentials go to Podverse General, MetaBoost to MetaBoost General,
+  everything else to Personal General. There is no Upkeep room.
+- Certificates are auto-renewed by cert-manager and covered by expiry/failure alerts; do not add
+  auto-renewed certificates to the credential-rotation JSON unless a certificate is manual.
+
+## Safe expiry/use verification
+
+There is no universal cross-provider API for token expiry or last use. Use
+`k.podcastdj.com/scripts/openbao/expiry-report.sh` for a metadata-only report. Where a provider
+offers a read-only expiry/status endpoint, a scheduled job may call it with the credential loaded
+from OpenBao, printing only expiry/status and never the credential. Never guess an expiry date; if
+no endpoint exists, the operator records the date from the provider.
+
+## Unused credentials
+
+Do not auto-revoke or delete credentials from age or metadata alone. Schedule a review using
+`last_reviewed_at`/`review_interval_days` (and `review-overdue` in the expiry report), provider
+audit/last-used evidence where available, and owner confirmation. For a confirmed unused or
+duplicate credential, revoke it in the provider, remove its OpenBao path or external store, remove
+its reminder inventory item, and record the decision; never print values or leave the reminder
+pointing at a removed credential.

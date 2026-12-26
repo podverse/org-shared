@@ -21,6 +21,9 @@ ship (for example, MetaBoost skips mobile jobs until it adds a mobile app).
   transition/fallback when OpenBao cannot yet deliver the value (for example bootstrap material
   such as unseal shares). Document OpenBao KV paths and logical key names only; never values.
   Let the operator populate OpenBao through hidden input and never ask for a secret value in chat.
+  Track every credential/token expiry or rotation date with the `secret-expiry-tracking` skill:
+  KV v2 `custom_metadata` for OpenBao secrets, the Hermes credential-rotation inventory for external
+  ones, and evidence-based review for credentials that appear unused.
   Give every credential/key a short, operator-friendly label or description of at most 50
   characters where the vendor or store supports one: state what it is for and who or what uses
   it (plus its OpenBao path or rotation owner when useful), without repeating scopes or IDs
