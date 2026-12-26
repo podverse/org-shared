@@ -26,20 +26,22 @@ Status:
   re-signs the uploaded `.ipa` for its own devices; its UDID is not needed). Stop before
   registering additional devices or creating a new distribution certificate. No
   beta/production builds, full suite, or paid capacity. **Android result: passed** once the
-  mobile E2E API and test-assets were reachable through the tunnel (root cause below). **iOS
-  build #42 completed** (`podverse-next-5.6.0-42-internal-ios.ipa`, commit `488ef4e51`) after
-  registering one device and creating the `.next` internal profiles, and BrowserStack installed
-  and launched it on `iPhone 17 Pro-26`; however the flow is blocked on iOS ATS blocking
-  cleartext `http://bs-local.com:8081` (`NSURLErrorDomain -1022`). The operator approved the
-  gated `bs-local.com` ATS exception and a second internal iOS build on 2026-12-25; the code
-  change is in Podverse PR #1077 (pending one operator-triggered EAS build). Phase C/08b remain
-  blocked until iOS passes and Phase B returns go. See
-  [Follow-up result (2026-12-25)](#follow-up-result-2026-12-25).
+  mobile E2E API and test-assets were reachable through the tunnel (root cause below).
+  **iOS result: passed** on 2026-12-25 with EAS internal build #43
+  (`podverse-next-5.6.0-43-internal-ios.ipa`, EAS build
+  `8da8ced5-9bda-4aef-a59e-92d1736f0226`) once Metro ran with `EXPO_NO_METRO_LAZY=1` and the
+  BrowserStack Maestro env raised `TIMEOUT_SLOWEST` to `120000` (root cause and workaround
+  below). **Phase B returns go**: Phase C/08b may proceed after plan 04 merges and in plan
+  order, subject to the remaining operator gates (store `EXPO_TOKEN` now that Phase B returned
+  go, create the `develop`-restricted `pr-e2e` environment, and verify real/staging OpenBao
+  OIDC). See [Follow-up result (2026-12-25)](#follow-up-result-2026-12-25).
 - **OpenBao completion gate:** this plan and related secret-bearing plans/PRs are not complete
   until OpenBao is live, available, and functional and BrowserStack credentials load through
   OpenBao. A mock, sealed, local-only, or deferred OpenBao does not satisfy completion.
-- **Phase C adapter and workflow integration:** not implemented and not started. The spike
-  returned no-go; do not start Phase C unless the bounded follow-up returns go.
+- **Phase C adapter and workflow integration:** not implemented and not started. The Phase B
+  follow-up returned go on 2026-12-25 (Android and iOS passed); proceed after plan 04 merges
+  and in plan order, while keeping the OpenBao completion gate and operator
+  secret/environment steps.
 
 GitHub-hosted Linux runners remain the default for web and API smoke and nightly jobs; no device
 cloud is needed for those. Local Maestro remains the developer debugging path. The cloud is for
@@ -323,17 +325,40 @@ needs a large rewrite, stop and report the blocker; keep self-hosted Maestro.
      the server list; add optional onboarding handling to the shared launcher flow.
   2. After entering URL manually on `iPhone 17 Pro-26` (402×874 points), the URL field center is
      at `50%,42%` (not `50%,34%`); Connect enables and taps after that correction.
-  3. **Blocked on iOS ATS:** with Connect working, CFNetwork rejects the bundle URL:
-     `NSURLErrorDomain -1022: the App Transport Security policy requires the use of a secure
-connection.` `app.config.ts` only had `NSAllowsLocalNetworking: true`; cleartext
-     `http://bs-local.com:8081` was not allowed. BrowserStack re-signs the app, so its UDID is
-     not needed; re-signing drops certain entitlements (push/App Groups/Associated Domains/
-     Keychain groups/Apple Pay) to note for later tests. **Operator approved option 1 on
-     2026-12-25:** add a `bs-local.com` ATS exception gated to `EAS_BUILD_PROFILE=internal` in
-     `app.config.ts` (beta/production unchanged), plus the shared launcher-flow onboarding and
-     URL-field point fixes. Implemented in Podverse PR #1077 (`fix/ios-cloud-ats-dev-client`);
-     one second internal iOS EAS build (#43) remains operator-triggered, then BrowserStack
-     re-verification. Do not start Phase C/08b until iOS passes and Phase B returns go.
+  3. **First iOS blocker — HTTP ATS:** with Connect working, CFNetwork rejected the bundle URL
+     `http://bs-local.com:8081` with `NSURLErrorDomain -1022` because `app.config.ts` only had
+     `NSAllowsLocalNetworking: true`; cleartext `http://bs-local.com:8081` was not allowed.
+     BrowserStack re-signs the app, so its UDID is not needed; re-signing drops certain
+     entitlements (push/App Groups/Associated Domains/Keychain groups/Apple Pay) to note for
+     later tests. **Operator approved option 1 on 2026-12-25:** add a `bs-local.com` ATS
+     exception gated to `EAS_BUILD_PROFILE=internal` in `app.config.ts` (beta/production
+     unchanged), plus the shared onboarding and URL-field fixes. Merged in Podverse PR #1077;
+     the operator-triggered internal build #43 completed as
+     `podverse-next-5.6.0-43-internal-ios.ipa` (EAS build
+     `8da8ced5-9bda-4aef-a59e-92d1736f0226`) with the exception present in the IPA.
+  4. **Second iOS blocker — WebSocket/HMR reload loop and cold-bundle timeout:** BrowserStack
+     with build #43 fetched the manifest and bundle, but the app stayed on `Downloading X%...`
+     and repeatedly fetched the ~24 MB bundle. Root cause: the internal debug dev client opens
+     WebSockets to `ws://bs-local.com:8081/hot` (HMR) and
+     `ws://bs-local.com:8081/inspector/network` (network inspector); ATS blocks cleartext
+     `ws://` with -1022 (and the tunnel PAC proxy does not proxy those sockets). `HMRClient`
+     records the HMR connection error; a later Expo Router lazy-chunk load calls
+     `HMRClient.registerBundle`, which calls
+     `DevSettings.reload('Bundle Splitting – Metro disconnected')` and loops. The cold bundle
+     download (~24 MB) over BrowserStack Local also takes ~14–45s, longer than the 20s
+     `TIMEOUT_SLOWEST` default.
+  5. **Workaround (validated, no new EAS build):** start Metro with `EXPO_NO_METRO_LAZY=1`
+     (full initial bundle, 3992 modules / 26,043,503 bytes, so no lazy `registerBundle` call)
+     and set BrowserStack Maestro `setEnvVariables.TIMEOUT_SLOWEST` to `120000`. Build #43
+     then passed BrowserStack build `9b41cc8fe1afd6e15df04ba394879dde278ac8d9`, session
+     `a48b597e7ca18fab2d4ad02bd1d3c3033b22e254`, test
+     `a48b597e7ca18fab2d4ad02bd1d3c3033b22e254bc8ce2dc` on `iPhone 17 Pro-26` (session reports
+     iPhone 17 Pro / iOS 26.6): `hello-world` passed in 86.2s test / 121s session / 138s
+     build, reaching `home-screen` and the full More → E2E → Smoke screen. The screenshot
+     shows `Hello World Testing 123`, API base URL `http://bs-local.com:4230/api/v2`, and
+     `API health: ok`; the device log has one bundle GET (26,044,398 bytes) and no reload loop.
+     The remaining 18 ATS `ws://` failures from the debug inspector/HMR are non-blocking noise.
+     **Phase B returns go; Phase C/08b are unblocked.**
 - **Artifact endpoint corrections:** session JSON `commands_log` is `/commandslogs` (not
   `commandlogs`); `maestro_commands` is `/commandlogs`; `network_log` 400 is
   `BROWSERSTACK_NETWORK_LOGS_NOT_CAPTURED` (app not configured), not a bad path; request
@@ -384,12 +409,16 @@ repository.
 
 `hello-world` still calls `GET /config` at startup. Run the mobile E2E API (:4230) and
 test-assets (:2111) alongside Metro, and point both mobile API base URLs at the tunnel host so
-the app does not fail config and show the dev LogBox toast over the tab bar. Start the services
-and E2E Metro server on the host and leave them running:
+the app does not fail config and show the dev LogBox toast over the tab bar. Start Metro with
+`EXPO_NO_METRO_LAZY=1` for cloud runs: ATS blocks the debug dev client's cleartext WebSockets
+(`ws://bs-local.com:8081`), and lazy chunk registration would otherwise call
+`DevSettings.reload('Bundle Splitting – Metro disconnected')` in a loop. Start the services and
+E2E Metro server on the host and leave them running:
 
 ```bash
 npm run mobile:e2e:api:bg
 npm run mobile:e2e:test-assets:bg
+EXPO_NO_METRO_LAZY=1 \
 EXPO_PUBLIC_MOBILE_API_BASE_URL_IOS=http://bs-local.com:4230/api/v2 \
 EXPO_PUBLIC_MOBILE_API_BASE_URL_ANDROID=http://bs-local.com:4230/api/v2 \
 npm run mobile:dev:e2e
@@ -458,7 +487,9 @@ curl -sS -u "$BROWSERSTACK_USERNAME:$BROWSERSTACK_ACCESS_KEY" \
 
 Start one build per platform with the saved app and suite references. Set the timeout
 variables from `apps/mobile/e2e/shared/timeouts.env` through `setEnvVariables`; the flows
-reference `${TIMEOUT_*}`. Use the confirmed device ID and `local: "true"` with the matching
+reference `${TIMEOUT_*}`. Raise `TIMEOUT_SLOWEST` to at least `120000` for iOS cloud runs:
+the cold ~26 MB dev-client bundle download through the tunnel takes tens of seconds, longer
+than the local 20s default. Use the confirmed device ID and `local: "true"` with the matching
 `localIdentifier`.
 
 ```bash
@@ -481,7 +512,7 @@ curl -sS -u "$BROWSERSTACK_USERNAME:$BROWSERSTACK_ACCESS_KEY" \
       "TIMEOUT_FAST": "5000",
       "TIMEOUT_SLOW": "8000",
       "TIMEOUT_SLOWER": "12000",
-      "TIMEOUT_SLOWEST": "20000"
+      "TIMEOUT_SLOWEST": "120000"
     }
   }'
 ```
@@ -511,15 +542,15 @@ Local Testing tunnel when done.
 
 ### 5. Spike record to fill
 
-| Field                                     | Result                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
-| ----------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Date and Podverse commit                  | `2026-12-24`; Android EAS build from `1e20b451c` (only docs/skill and `org-shared` pointer differ from `origin/develop` `c770920f4`)                                                                                                                                                                                                                                                                                                                                   |
-| App build references (iOS/Android)        | Android: EAS build `ec4d29c9-723b-4afe-b75d-15d58258efaa` (number 30) -> BrowserStack `bs://75bad6d595b5e46ae2055455c640acbf9e53f0e6`; test suite `bs://bc101edd2d9f56f1d4b02a34dba45b8212dab884`. iOS: not built (quota preserved after Android no-go).                                                                                                                                                                                                               |
-| Device IDs and OS versions                | `Google Pixel 10 Pro-16.0` (Android) tested; `iPhone 17 Pro-26` not run                                                                                                                                                                                                                                                                                                                                                                                                |
-| Wall clock per platform                   | Android BrowserStack builds: 142s (stale Metro failure), 118s, 166s, 124s; sessions 125s, 97s, 143s, 107s; home screen appeared 54-92s after launch. iOS: not run.                                                                                                                                                                                                                                                                                                     |
-| Result and flake attempts                 | **0/3 passed after fixing local Metro** (0/4 total): 3/3 launched the dev client and reached `home-screen`; 3/3 failed at `open-more-smoke` because `tab-more` did not navigate to `more-screen` (Maestro 1.39.13 x2, 2.12.0 x1).                                                                                                                                                                                                                                      |
-| Failure clarity (if any)                  | Location is clear: `tapOn: id: tab-more` reports a UI change but the screen remains Home and `more-screen` never appears on the cloud device. Root cause is not identified; it could be the real-device tab-bar touch/navigation behavior or the flow tap, and needs a bounded follow-up before retry.                                                                                                                                                                 |
-| API/fixtures/test-assets behavior check   | `not run — hello-world is UI-only`; the expected API config request to `10.0.2.2:4230` was canceled and did not block Home rendering.                                                                                                                                                                                                                                                                                                                                  |
-| Simple web spec tunnel check              | `not run — Android core flow no-go`; revisit only if the mobile blocker is resolved.                                                                                                                                                                                                                                                                                                                                                                                   |
-| Artifact download check (no dashboard)    | Passed for Android: video, screenshots, device log, Maestro log and commands downloaded by API. The `commands_log`/`crash_logs` metadata URLs returned 404 and `network_log` returned 400; correct those artifact paths before Phase C.                                                                                                                                                                                                                                |
-| Go/no-go decision and flow changes needed | **No-Go (pause) on 2026-12-24.** Root cause found in the 2026-12-25 follow-up: the UI-only run's startup `/config` failure showed the dev LogBox toast over the tab bar. With API/test-assets reachable through the tunnel, Android `hello-world` passed (build `3bf2a1c6...`, 49s test); iOS verification is pending the approved EAS-managed `.next` internal build/run (first attempt stopped at missing internal provisioning profiles; number incremented 40→41). |
+| Field                                     | Result                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| ----------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Date and Podverse commit                  | `2026-12-24` initial + `2026-12-25` follow-up (go). Android from `1e20b451c`; iOS build #43 from `origin/develop` after PR #1077 (`9e8a9b60d`); iOS build #42 was `488ef4e51`.                                                                                                                                                                                                                                                                                                                                                                                |
+| App build references (iOS/Android)        | Android: EAS build `ec4d29c9-723b-4afe-b75d-15d58258efaa` (number 30) -> BrowserStack `bs://75bad6d595b5e46ae2055455c640acbf9e53f0e6`. iOS: EAS build `8da8ced5-9bda-4aef-a59e-92d1736f0226` (number 43) -> BrowserStack `bs://c9e95c90453b7eac464827965ce24806d5a0eeef`. Test suite `bs://e51126532fe57be15260a888d94d1e5f28935407` (`hello-world.yaml`); iOS runs used `maestroVersion` `2.12.0`, `localIdentifier` `podverse-spike`.                                                                                                                       |
+| Device IDs and OS versions                | `Google Pixel 10 Pro-16.0` (Android); `iPhone 17 Pro-26` (iOS session reports iPhone 17 Pro / iOS 26.6).                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| Wall clock per platform                   | Android: 49s test / 103s session / 121s build on the pass. iOS: 86.2s test / 121s session / 138s build on the pass. iOS cold ~26 MB bundle download took tens of seconds through the tunnel; earlier iOS attempts failed after a 255s test (reload loop / 20s timeout).                                                                                                                                                                                                                                                                                       |
+| Result and flake attempts                 | **Go.** Android: initial 0/3 (LogBox/tab) then 1/1 pass. iOS: HTTP-ATS blocker, then WS/HMR reload-loop/timeout blockers, then 1/1 pass after the no-lazy Metro + 120s timeout workaround. Both full `hello-world` flows reached `home-screen` and the Smoke screen.                                                                                                                                                                                                                                                                                          |
+| Failure clarity (if any)                  | Root causes clear, no product bug: Android missing API/test-assets produced a LogBox toast over the tab bar; iOS first lacked the cleartext HTTP ATS exception for `bs-local.com`, then `ws://bs-local.com:8081` HMR/inspector WebSockets failed and lazy chunk registration called `DevSettings.reload`; cold bundle download exceeded `TIMEOUT_SLOWEST=20000`.                                                                                                                                                                                              |
+| API/fixtures/test-assets behavior check   | Passed on both: API (:4230) and test-assets (:2111) reachable via `http://bs-local.com:...`; iOS device log shows `:4230` traffic and screenshot shows `API base URL: http://bs-local.com:4230/api/v2` and `API health: ok`.                                                                                                                                                                                                                                                                                                                                  |
+| Simple web spec tunnel check              | `not run` (mobile Phase B spike only); revisit with Phase C/browser adapter.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| Artifact download check (no dashboard)    | Passed for Android and iOS using session JSON URLs: `commandlogs` (commands), `devicelogs`, `maestrologs`, `maestroScreenshot`, video. `commandslog` 404 and `network_log` 400 `BROWSERSTACK_NETWORK_LOGS_NOT_CAPTURED` were metadata-path expectations; `crash_logs_count` was 0.                                                                                                                                                                                                                                                                            |
+| Go/no-go decision and flow changes needed | **Go (2026-12-25)**: Phase B follow-up passed Android + iOS; Phase C/08b are unblocked after plan 04 merges. Runbook changes: start mobile E2E API + test-assets, use `bs-local.com` URLs, run Metro with `EXPO_NO_METRO_LAZY=1`, set Maestro `TIMEOUT_SLOWEST` >= `120000`; ATS `bs-local.com` exception stays internal-only. Remaining operator steps: store `EXPO_TOKEN` (`secret/ci/podverse/providers/expo` key `token`), create `pr-e2e` env restricted to `develop`, verify real/staging OpenBao OIDC; keep plan draft PRs #89/#94 draft and unmerged. |
