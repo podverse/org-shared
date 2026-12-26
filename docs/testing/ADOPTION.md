@@ -57,14 +57,14 @@ completion.
    committing. Run the tunnel/build spike before committing to a cloud. Apply a
    mobile-relevant path gate so scheduled cloud jobs are skipped on unchanged, docs-only, and
    web-only changes. Run per-job ephemeral stacks on `ubuntu-latest` with a unique tunnel and
-   teardown on `always()`. Allow at most **1 active CI cloud run** across nightly and PR/branch
+   teardown on `always()`. Allow at most **1 active CI cloud run** across nightly and On-demand E2E
    cloud workflows; fail fast with a busy reply/skip when one is active, reserving at least one
    provider parallel for opt-in local runs. Gate weekly/manual `internal` EAS dev-client builds
    by native fingerprint, pre-build checks, a one-attempt cap, and a 7-day per-platform cooldown
    unless the operator passes `force=true`. Keep vendor env names, paths, and API details
    inside the provider module/manifest, never in core policy or workflow logic; keep local
    simulators/emulators as the fast debugging path.
-7. **Manual PR verification and local agent loop.** Add one selector manifest/CLI mapping
+7. **On-demand E2E and local agent loop.** Add one selector manifest/CLI mapping
    changed paths/areas to the narrowest web/management-web specs and mobile flows; local agents
    and CI use the same selector. Let repo writers (`admin`, `maintain`, or `write`) trigger
    only through manual `workflow_dispatch` on the default branch with a PR/ref input and a
@@ -126,7 +126,7 @@ Podverse-specific paths into another repo.
   [`scripts/testing/e2e-select.mjs`](/scripts/testing/e2e-select.mjs), Podverse manifest in
   `scripts/testing/e2e-manifest.json`. The `/e2e` PR-comment trigger is retired; manual
   `workflow_dispatch` is the only trigger.
-- **Plan 08b (manual-dispatch PR/branch workflow and demo):**
+- **Plan 08b (manual-dispatch On-demand E2E workflow and demo):**
   [podverse #1096](https://github.com/podverse/podverse/pull/1096); `.github/workflows/on-demand-e2e.yml`,
   ephemeral runner-local stack, sticky PR report/demo only when a PR number is supplied, and
   post-fix local web run `51907163488` (2/2 Playwright Chromium, cloud gate skipped, clean
@@ -199,7 +199,7 @@ The operator completes or confirms:
   job summaries; skipped runs write no test-summary artifact.
 - Existing mobile/browser cloud work (if any) uses the provider-neutral adapter, ephemeral
   stacks, one-active-CI-run concurrency guard, relevant-path gating, and OpenBao loading.
-- Manual PR verification is `workflow_dispatch`-only, writer-authorized, same-repo-ref-only,
+- On-demand E2E is `workflow_dispatch`-only, writer-authorized, same-repo-ref-only,
   selector-capped, disposable-environment-only, and reports to the PR sticky comment/artifacts
   without public ingress.
 - OpenBao is live and verified end to end with no secret values in logs or artifacts.

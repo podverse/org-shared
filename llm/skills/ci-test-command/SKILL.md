@@ -34,7 +34,7 @@ An unauthorized `/test` fails the gate job and does not set the required status.
   and irrelevant-suite path changes skip; manual `workflow_dispatch` is the
   explicit override. Scheduled nightly stays on `develop`; manual dispatch accepts
   any ref. Skipped runs write only a short summary and no test-summary artifact.
-- **On-demand E2E.** PR/branch E2E is manual `workflow_dispatch` only:
+- **On-demand E2E.** On-demand E2E is manual `workflow_dispatch` only:
   never `/e2e` PR comments, never automatic on open/push, and no fork refs. Repo
   `admin`/`maintain`/`write` permission is required; use same-repo refs only, an
   explicit narrow selector or `plan`/`auto` selection, and a disposable
@@ -61,7 +61,7 @@ An unauthorized `/test` fails the gate job and does not set the required status.
 
 - Do not treat a comment that merely contains `/test` as the command.
 - Do not widen the gate to `author_association` or to read access.
-- Do not add `/e2e` PR-comment triggers or automatic PR/branch E2E runs; use
+- Do not add `/e2e` PR-comment triggers or automatic On-demand E2E runs; use
   manual `workflow_dispatch` with the selector caps.
 - Do not put vendor API details or credentials in policy, workflow logic, logs,
   or artifacts; load them through OpenBao on secret-bearing paths.

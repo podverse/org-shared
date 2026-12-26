@@ -145,7 +145,7 @@ the first adapter, not a policy dependency.
 - BrowserStack's OSS plan is already confirmed for Podverse: verify its limits and load API
   credentials through OpenBao; do not re-apply or buy a paid plan.
 - Run per-job ephemeral stacks on `ubuntu-latest` with a unique tunnel and teardown on
-  `always()`. Allow at most one active CI cloud run across nightly and PR/branch workflows;
+  `always()`. Allow at most one active CI cloud run across nightly and On-demand E2E workflows;
   fail fast with a busy reply/skip and reserve at least one provider parallel for opt-in local
   runs.
 - Gate scheduled mobile cloud jobs on mobile-relevant paths so unchanged, docs-only, and

@@ -149,8 +149,8 @@ copy a limit from another account.
   hard anti-runaway guards: (1) native fingerprint gate — skip with 0 EAS builds if unchanged;
   (2) pre-build static checks (lint, type-check, mobile unit tests,
   `check-eas-mobile-packages.mjs`); (3) single attempt max (no retries); (4) 7-day per-platform
-  cooldown unless the operator passes `force=true` on manual dispatch. Nightly and manual PR
-  E2E reuse the cached `internal` binaries via Metro (re-uploading to BrowserStack only when
+  cooldown unless the operator passes `force=true` on manual dispatch. Nightly and On-demand E2E
+  reuse the cached `internal` binaries via Metro (re-uploading to BrowserStack only when
   its 30-day upload expires) and report native fingerprint mismatches clearly instead of
   silently testing stale native code. `EXPO_TOKEN` storage is deferred until the follow-up
   spike returns go; never paste token values or print them with `bao login` (use `-no-print`).

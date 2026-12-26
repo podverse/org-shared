@@ -66,7 +66,7 @@ The selector manifest lives in the Podverse repository at `scripts/testing/e2e-m
 dependency-free selector module/CLI lives here at
 [`scripts/testing/e2e-select.mjs`](/scripts/testing/e2e-select.mjs). Local agents and CI call the
 same manifest and selector so the narrow set does not diverge between local debugging and
-manual PR verification.
+On-demand E2E.
 
 - The manifest maps changed paths to areas/tags and each area to the minimum web/management-web
   playwright specs and Maestro flow IDs. It also declares explicit smoke entries, docs-only
