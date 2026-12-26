@@ -38,10 +38,11 @@ Stop or leave the command to the operator only for a clear, good reason or preca
   or credentials, vendor UI steps, merging a pull request, deleting an issue, publishing or
   releasing, or pushing to or merging a protected branch unless the active skill or rule
   explicitly allows it.
-  - Marking a draft pull request ready is not automatically operator-only. If repo policy gives
-    a condition for marking ready (for example, "mark ready once safe"), check whether that
-    condition is met and run the ready command yourself. Hand it over only when policy forbids
-    it or the operator must still make a review or other decision first.
+  - Marking a draft pull request ready is expected agent work when repo policy says it is
+    safe. If repo policy gives a condition for marking ready (for example, "mark ready once
+    safe"), check whether that condition is met and run `gh pr ready` yourself; never ask the
+    operator to mark it. Hand it over only when policy forbids a safe ready or the operator
+    must still make a review or other decision first.
   - Likewise, update a PR branch or rerun its checks when that is safe prep for the operator's
     review or merge; hand over only the step that remains operator-only.
 - It needs an interactive prompt you cannot answer, a missing credential, or a decision only
