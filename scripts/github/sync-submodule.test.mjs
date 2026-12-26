@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
@@ -177,6 +177,95 @@ test('dry run updates nothing and reports the fast-forward pointer change', () =
     assert.match(result.stdout, /chore\/sync-org-shared-/);
     assert.match(readFileSync(out, 'utf8'), /action=dry-run/);
     assert.equal(git(['status', '--porcelain'], consumer), '');
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('non-dry sync validates a real staged gitlink diff and opens the pointer PR', () => {
+  const root = mkdtempSync(path.join(os.tmpdir(), 'sync-submodule-test-'));
+  try {
+    const upstream = path.join(root, 'upstream');
+    const origin = path.join(root, 'origin.git');
+    const consumer = path.join(root, 'consumer');
+    const bin = path.join(root, 'bin');
+    git(['init', '-q', '-b', 'main', upstream], root);
+    writeFileSync(path.join(upstream, 'file.txt'), 'one\n');
+    git(['add', 'file.txt'], upstream);
+    git(
+      ['-c', 'user.name=Test', '-c', 'user.email=test@example.com', 'commit', '-q', '-m', 'old'],
+      upstream
+    );
+    const oldSha = git(['rev-parse', 'HEAD'], upstream);
+    writeFileSync(path.join(upstream, 'file.txt'), 'two\n');
+    git(['add', 'file.txt'], upstream);
+    git(
+      ['-c', 'user.name=Test', '-c', 'user.email=test@example.com', 'commit', '-q', '-m', 'new'],
+      upstream
+    );
+    const newSha = git(['rev-parse', 'HEAD'], upstream);
+
+    git(['init', '-q', '--bare', origin], root);
+    git(['init', '-q', '-b', 'develop', consumer], root);
+    git(['remote', 'add', 'origin', origin], consumer);
+    git(['update-index', '--add', '--cacheinfo', `160000,${oldSha},org-shared`], consumer);
+    git(
+      ['-c', 'user.name=Test', '-c', 'user.email=test@example.com', 'commit', '-q', '-m', 'init'],
+      consumer
+    );
+    git(['push', '-q', '-u', 'origin', 'develop'], consumer);
+    mkdirSync(path.join(consumer, 'org-shared'));
+    mkdirSync(bin);
+    const gh = path.join(bin, 'gh');
+    writeFileSync(
+      gh,
+      [
+        '#!/usr/bin/env bash',
+        'set -euo pipefail',
+        'if [[ "$1" == "pr" && "$2" == "list" ]]; then',
+        '  printf "%s\\n" "[]"',
+        'elif [[ "$1" == "pr" && "$2" == "create" ]]; then',
+        '  printf "%s\\n" "https://github.com/owner/repo/pull/42"',
+        'else',
+        '  printf "unexpected gh args: %s\\n" "$*" >&2',
+        '  exit 1',
+        'fi',
+        '',
+      ].join('\n')
+    );
+    chmodSync(gh, 0o755);
+
+    const result = spawnSync(
+      process.execPath,
+      [
+        SCRIPT,
+        '--base-branch',
+        'develop',
+        '--upstream-url',
+        upstream,
+        '--upstream-branch',
+        'main',
+        '--repo',
+        'owner/repo',
+      ],
+      {
+        cwd: consumer,
+        encoding: 'utf8',
+        env: { ...process.env, PATH: `${bin}:${process.env.PATH}` },
+      }
+    );
+    assert.equal(result.status, 0, result.stderr);
+    assert.match(result.stdout, /opened pointer-only PR #42/);
+    const branch = `chore/sync-org-shared-${newSha.slice(0, 12)}`;
+    assert.equal(
+      git(['ls-tree', `refs/heads/${branch}`, '--', 'org-shared'], consumer),
+      `160000 commit ${newSha}\torg-shared`
+    );
+    assert.equal(
+      git(['diff-tree', '--no-commit-id', '--name-only', '-r', `${branch}^`, branch], consumer),
+      'org-shared'
+    );
+    git(['show-ref', '--verify', `refs/heads/${branch}`], origin);
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
