@@ -18,6 +18,10 @@ time, not as a wall of questions. Ask one, wait for an answer or for the operato
 the step, then ask the next. Finish the work only after every item is resolved and the
 operator says to go ahead.
 
+Marking a safe implementation PR ready (`gh pr ready`) is agent work, not an operator step
+or an open item. Run it yourself once the repo's ready condition is met; never ask the
+operator to mark it ready.
+
 ## Gather the open items
 
 Collect everything still undecided or unfinished in the scope:
@@ -32,6 +36,9 @@ Collect everything still undecided or unfinished in the scope:
 - Blocked runs (plan-runner `RUNNER-STATUS: BLOCKED`), deferred entries, and unfinished
   todos
 - Conflicts or known gaps that someone has to settle before the work can finish
+
+Do not put marking a safe implementation PR ready (`gh pr ready`) on the operator list.
+Do it yourself before asking for the operator's review or merge.
 
 Read-only research is fine here (PR body, plan files, checks, final messages in
 `.artifacts/plan-runner/`, worktree status). Make no edits while gathering or asking.
@@ -53,7 +60,8 @@ For each item:
 2. Ask with `AskQuestion` when there are obvious options. Put the recommended option
    first and add "(Recommended)" to its label. Mark only one option recommended; if none
    stands out, say so. For an operator-only step, ask the operator to do it and report
-   the result; never ask for a secret value in chat.
+   the result; never ask for a secret value in chat. Do not ask the operator to mark a
+   safe implementation PR ready; run `gh pr ready` yourself.
 3. Stop the turn and wait for the reply.
 4. When the reply is unclear, partial, or raises a new question, follow up on the same
    item before moving on. An item is resolved only when you could act on the answer
