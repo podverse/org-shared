@@ -44,11 +44,16 @@ An unauthorized `/test` fails the gate job and does not set the required status.
   vendor secrets; `/test` stays the static/smoke gate.
 - **Device/browser cloud and secrets.** Device/browser cloud calls go through the
   provider-neutral adapter; do not hardcode BrowserStack in policy or product
-  workflow logic. OpenBao secret brokerage is required for completion:
-  secret-bearing plans/PRs are not complete until OpenBao is live, available, and
-  functional and provider/CI secrets load through it; GitHub environment secrets
-  (`on-demand-e2e`, `nightly-e2e`) are transition/fallback only. Never log secret
-  values.
+  workflow logic. OpenBao secret brokerage over Tailscale WIF
+  (`OPENBAO_TAILSCALE_ENABLED`, `tailscale/github-action` pinned by SHA) is
+  required for completion: secret-bearing plans/PRs are not complete until
+  OpenBao is live, available, and functional and provider/CI secrets load
+  through it; GitHub environment secrets (`on-demand-e2e`, `nightly-e2e`) are
+  transition/fallback only. Pin all workflow actions and reusable workflows to
+  full commit SHAs, set `persist-credentials: false` on checkouts that do not
+  push, and keep untrusted PR code out of `id-token: write` / Tailscale jobs.
+  See the `org-ci-and-secrets-standard` skill for new apps and repos. Never log
+  secret values.
 - **Partytime.** Checks run on every pull request whose head branch is in
   `podverse/partytime`. A fork pull request runs when a writer comments `/test`.
   An agent may comment `/test` to re-run. The required status is `validate`,

@@ -50,8 +50,7 @@ completion.
    prior failures recovered.
 6. **Mobile/device cloud provider selection** (only if the repo has a mobile app or needs
    cloud browsers). Use the org-shared device-cloud comparison and provider-neutral interface;
-   the reference comparison and runbook live in `docs/testing/DEVICE-CLOUD.md` (plan 05 draft
-   [org-shared #94](https://github.com/podverse/org-shared/pull/94) until merged). BrowserStack's
+   the reference comparison and runbook live in [DEVICE-CLOUD.md](DEVICE-CLOUD.md). BrowserStack's
    OSS plan is **already confirmed for Podverse**: verify its limits and load API credentials
    through OpenBao instead of re-applying or buying a plan; other repos compare vendors before
    committing. Run the tunnel/build spike before committing to a cloud. Apply a

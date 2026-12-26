@@ -1,0 +1,52 @@
+---
+name: org-ci-and-secrets-standard
+description: Use when adding a new app, repo, CI workflow, or secret-bearing automation in the Podverse org (including MetaBoost or future mobile apps). Defines the org-wide OpenBao, Tailscale WIF, BrowserStack device-cloud, E2E, and workflow security standard.
+---
+
+# Org-wide CI, secrets, and device-cloud standard
+
+Every product monorepo and new app in the Podverse org follows the same CI,
+secret-brokerage, and testing architecture. Podverse is the reference
+implementation; MetaBoost and future apps maintain parity for every surface they
+ship (for example, MetaBoost skips mobile jobs until it adds a mobile app).
+
+## Required standards
+
+- **OpenBao + Tailscale WIF for CI secrets:** Never store long-lived provider or
+  signing secrets directly in GitHub Actions as the final state. Load secrets
+  through `org-shared/scripts/testing/openbao-provider-wrapper.mjs` (or
+  `openbao-secrets.mjs`) using GitHub Actions OIDC (`id-token: write`) against a
+  dedicated per-workflow OpenBao JWT role in `k.podcastdj.com` (`token_ttl: 120`,
+  `token_max_ttl: 120`, `token_num_uses: 1`, `token_no_default_policy: true`,
+  exact `repository`, `ref`, and `workflow_ref` bound claims). Because OpenBao is
+  tailnet-only, join Tailscale first with the SHA-pinned `tailscale/github-action`
+  WIF step (`OPENBAO_TAILSCALE_ENABLED == 'true'`, `TS_OAUTH_CLIENT_ID`,
+  `TS_AUDIENCE`, `tags: tag:ci-openbao`). See `org-shared/docs/testing/OPENBAO-CI-SECRETS.md`.
+- **Provider-neutral device cloud (BrowserStack):** Whenever an app adds mobile
+  or cloud-browser E2E, route calls through a provider-neutral adapter and
+  manifest (BrowserStack is the org standard provider), enforce at most 1 active
+  CI cloud run via the busy lock, verify any downloaded tunnel binary
+  (`BrowserStackLocal`) against a pinned SHA256 checksum, and pin CLI versions
+  (never `@latest`). See `org-shared/docs/testing/DEVICE-CLOUD.md`.
+- **Test tiers and reporting parity:** Adopt `org-shared/docs/testing/ADOPTION.md`
+  for every monorepo:
+  1. Static + curated smoke gate (`scripts/testing/smoke-suite.json`,
+     `scripts/ci/run-smoke.sh`) in `/test` (`ci.yml`) and before staging/main
+     publish, emitting normalized `test-run-summary.json` / `.md` via
+     `org-shared/scripts/testing/test-report/`.
+  2. Change-gated `nightly-e2e.yml` at 04:00 `America/Chicago` (dual-UTC cron)
+     with `mode=setup` for fast OpenBao/provider readiness probes when applicable.
+  3. Manual `workflow_dispatch`-only `on-demand-e2e.yml` using
+     `org-shared/scripts/testing/e2e-select.mjs` and a repo
+     `scripts/testing/e2e-manifest.json` (same-repo refs only, no `/e2e` comment
+     trigger, disposable runner-local stack, sticky PR comment).
+- **Workflow supply-chain and isolation hygiene:**
+  - Pin all third-party actions and reusable workflow calls (`uses:`) to full
+    40-character commit SHAs.
+  - Set `persist-credentials: false` on `actions/checkout` unless the job
+    explicitly pushes with the checkout token.
+  - Protect every OpenBao/secret-bearing workflow job with a branch-restricted
+    GitHub `environment:` and never mix untrusted PR code execution with
+    `id-token: write`, Tailscale WIF, or provider secrets (split web-only vs
+    cloud-credentialed jobs; run OpenBao wrappers from trusted default-branch
+    code).
