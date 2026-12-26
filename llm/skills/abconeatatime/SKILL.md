@@ -68,10 +68,12 @@ When every item is resolved:
 
 1. List each item with its decision or outcome, one line each.
 2. Say what you will do to finish the session's work (files, plans, commands, PR body or
-   plan handoff updates). Keep plan-only draft PRs draft and do not merge.
+   plan handoff updates). Keep plan-only draft PRs draft and do not merge; mark a safe
+   implementation PR ready yourself (`gh pr ready`) once its remaining work is done.
 3. Ask whether to proceed, and wait. Do the work only after the operator says yes.
 
 Then finish the work, following the repo's usual rules: no tests run by the agent, a
-verification block at the end, and git or publish commands left to the operator. Update
-the PR body or plan handoff with the decisions and remaining steps so a later session can
-continue.
+verification block at the end, and commit, push, merge, and publish commands left to the
+operator. `gh pr ready` for a safe implementation PR is expected agent work, not an operator
+step. Update the PR body or plan handoff with the decisions and remaining steps so a later
+session can continue.
