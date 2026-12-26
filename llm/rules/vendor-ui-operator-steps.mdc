@@ -14,3 +14,9 @@ Start from the dashboard they land on after login and walk through each screen i
 they must choose between records, modes, or settings, name each choice and say which one
 fits. Include how to verify the result in the UI. If you do not know the current labels or a
 control moved, check current vendor documentation or say so and ask; do not invent clicks.
+
+When creating a credential, token, API key, OAuth client, or other key in a vendor UI, set a
+descriptive name and description that state its purpose, scopes, consumer, and storage or
+rotation path so the operator can identify it later. Include the exact label in the
+click-by-click steps. When the operator asks to identify existing keys, propose clear
+descriptions for each; edit the vendor UI only when asked.

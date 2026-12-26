@@ -21,6 +21,9 @@ ship (for example, MetaBoost skips mobile jobs until it adds a mobile app).
   transition/fallback when OpenBao cannot yet deliver the value (for example bootstrap material
   such as unseal shares). Document OpenBao KV paths and logical key names only; never values.
   Let the operator populate OpenBao through hidden input and never ask for a secret value in chat.
+  Name every credential/key descriptively where the vendor or store supports labels or
+  descriptions: state its purpose, scopes, consumer, and OpenBao path or rotation owner, and
+  include that exact label in operator setup steps.
 - **OpenBao + Tailscale WIF for CI secrets:** Never store long-lived provider or
   signing secrets directly in GitHub Actions as the final state. Load secrets
   through `org-shared/scripts/testing/openbao-provider-wrapper.mjs` (or
