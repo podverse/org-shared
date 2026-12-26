@@ -12,6 +12,21 @@ ship (for example, MetaBoost skips mobile jobs until it adds a mobile app).
 
 ## Required standards
 
+- **OpenBao first for secrets:** Prefer OpenBao as the final store for every secret or credential
+  whenever OpenBao can deliver it — CI provider keys, signing keys, operator/automation tokens,
+  vendor OAuth client credentials for read-only verification, and other long-lived credentials.
+  Load values through short-lived OIDC or operator tokens with exact-path least-privilege
+  policies; never put final values in GitHub Actions secrets, repo files, SOPS manifests, issues,
+  chat, or command history. Use GitHub Actions environment secrets or operator-local files only as
+  transition/fallback when OpenBao cannot yet deliver the value (for example bootstrap material
+  such as unseal shares). Document OpenBao KV paths and logical key names only; never values.
+  Let the operator populate OpenBao through hidden input and never ask for a secret value in chat.
+  Give every credential/key a short, operator-friendly label or description of at most 50
+  characters where the vendor or store supports one: state what it is for and who or what uses
+  it (plus its OpenBao path or rotation owner when useful), without repeating scopes or IDs
+  already shown. Prefer plain ASCII letters and digits only so it passes vendors that require
+  alphanumeric characters, and keep the same <=50-character style across all vendors. Include
+  that exact label in operator setup steps.
 - **OpenBao + Tailscale WIF for CI secrets:** Never store long-lived provider or
   signing secrets directly in GitHub Actions as the final state. Load secrets
   through `org-shared/scripts/testing/openbao-provider-wrapper.mjs` (or
@@ -40,6 +55,11 @@ ship (for example, MetaBoost skips mobile jobs until it adds a mobile app).
      `org-shared/scripts/testing/e2e-select.mjs` and a repo
      `scripts/testing/e2e-manifest.json` (same-repo refs only, no `/e2e` comment
      trigger, disposable runner-local stack, sticky PR comment).
+- **Network exposure boundary:** public exposure is only for product web/API (and MCP when its
+  alpha web/API are public) through the version-pinned, egress-restricted Cloudflare Tunnel;
+  management web/API, OpenBao, Argo CD, Grafana, Forgejo, and Garage/S3 are Tailscale-only.
+  Tailscale ACLs are the tailnet control layer. See the `infra-network-exposure` skill and the
+  canonical [`k.podcastdj.com` network exposure record](https://github.com/mitchdowney/k.podcastdj.com/blob/main/docs/k8s/NETWORK-EXPOSURE.md).
 - **Workflow supply-chain and isolation hygiene:**
   - Pin all third-party actions and reusable workflow calls (`uses:`) to full
     40-character commit SHAs.

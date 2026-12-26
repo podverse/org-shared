@@ -14,3 +14,13 @@ Start from the dashboard they land on after login and walk through each screen i
 they must choose between records, modes, or settings, name each choice and say which one
 fits. Include how to verify the result in the UI. If you do not know the current labels or a
 control moved, check current vendor documentation or say so and ask; do not invent clicks.
+
+When creating a credential, token, API key, OAuth client, or other key in a vendor UI, set a
+short, operator-friendly name and description of at most 50 characters that state what it is
+for and who or what uses it (and its storage/rotation path when useful) so the operator can
+identify it later. Keep this <=50-character style for keys across all vendors. Prefer plain
+ASCII letters and digits only so the label passes vendors that allow only alphanumeric
+characters (for example `PodverseGitHubActionsCIOpenBao`). Do not repeat scopes, IDs, or other
+fields the UI already shows. Include the exact label in the click-by-click steps. When the
+operator asks to identify existing keys, propose concise <=50-character alphanumeric
+descriptions for each; edit the vendor UI only when asked.

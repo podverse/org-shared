@@ -32,3 +32,8 @@ A base deployment names the image without a real tag. The overlay sets the tag i
 Do not commit a decrypted secret. Encrypt with SOPS. Create secrets with the scripts in `infra/k8s/scripts/secret-generators/`. Reference them with `secretRef` in the Deployment `envFrom`.
 
 Each product keeps its own k8s skill. `infra/k8s/INFRA-K8S.md` holds the shared workflow.
+
+For public versus Tailscale-only exposure, Cloudflare Tunnel rules, LAN/firewall policy, and
+Tailscale ACL boundaries, read the `infra-network-exposure` skill and the
+[`k.podcastdj.com` network exposure record](https://github.com/mitchdowney/k.podcastdj.com/blob/main/docs/k8s/NETWORK-EXPOSURE.md)
+before adding ingress or DNS.
