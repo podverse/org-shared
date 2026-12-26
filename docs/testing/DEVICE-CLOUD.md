@@ -304,6 +304,14 @@ OpenBao/wiring operational notes (see [OPENBAO-CI-SECRETS.md](OPENBAO-CI-SECRETS
   `force=true` to bypass only the cooldown when new matching binaries are needed.
 - OpenBao wrapper status lines report provider path and auth mode only (never values), so
   workflow logs can show whether OIDC or the transition fallback was used.
+- BrowserStack Maestro request limits observed in live nightly runs: the test-suite upload
+  returns HTTP 422 when the zip includes markdown docs, `shared/timeouts.env`, or unselected
+  flows, so pack only selected root flow YAML, `shared/*.yaml`, and `scripts/*.js`; and the
+  build request rejects `[execute]` payloads of 1000 characters or more with
+  `[BROWSERSTACK_INVALID_SYNTAX]`. Omit `execute` when the packed suite already contains
+  exactly the selected flows (BrowserStack runs all root flows), and keep explicit `execute`
+  for short/capped subsets. Provider errors surface only the sanitized BrowserStack message
+  and `[BROWSERSTACK_*]` code, with credentials redacted and response bodies never logged.
 
 ## Phase B spike runbook (ran 2026-12-24, no-go)
 
