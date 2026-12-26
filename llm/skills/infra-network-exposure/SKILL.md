@@ -43,6 +43,7 @@ before asking the operator again.
   credential (`policy_file:read` plus required read scopes), never a write token. Store that
   OAuth client's `client_id`/`client_secret` in OpenBao (not GitHub Actions or repo files); see
   the matrix and `k.podcastdj.com/docs/k8s/OPENBAO.md`. Give each Tailscale credential a short,
-  operator-friendly (<=50 characters) name/description by purpose (for example read-only ACL
-  audit, CI workload identity federation, or cluster operator) rather than repeating its
-  visible scopes, so the operator can identify it in the admin console.
+  operator-friendly (<=50 characters, plain ASCII letters/digits only when the UI requires
+  alphanumeric) name/description by purpose (for example read-only ACL audit, CI workload
+  identity federation, or cluster operator) rather than repeating its visible scopes, so the
+  operator can identify it in the admin console.

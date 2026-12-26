@@ -24,8 +24,9 @@ ship (for example, MetaBoost skips mobile jobs until it adds a mobile app).
   Give every credential/key a short, operator-friendly label or description of at most 50
   characters where the vendor or store supports one: state what it is for and who or what uses
   it (plus its OpenBao path or rotation owner when useful), without repeating scopes or IDs
-  already shown. Keep the same <=50-character style across all vendors and include that exact
-  label in operator setup steps.
+  already shown. Prefer plain ASCII letters and digits only so it passes vendors that require
+  alphanumeric characters, and keep the same <=50-character style across all vendors. Include
+  that exact label in operator setup steps.
 - **OpenBao + Tailscale WIF for CI secrets:** Never store long-lived provider or
   signing secrets directly in GitHub Actions as the final state. Load secrets
   through `org-shared/scripts/testing/openbao-provider-wrapper.mjs` (or
