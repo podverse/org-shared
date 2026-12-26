@@ -246,9 +246,10 @@ All open decisions in this set are settled:
   `podverse-next-5.6.0-42-internal-ios.ipa`) and BrowserStack installed/launched it on
   `iPhone 17 Pro-26`, but iOS ATS blocks cleartext `http://bs-local.com:8081`
   (`NSURLErrorDomain -1022`); onboarding and URL-field point (`50%,42%`) flow fixes were also
-  proven needed. Operator approval is pending for a native ATS exception for `bs-local.com`
-  gated to `internal` builds plus a second internal iOS EAS build; Phase C/08b stay blocked
-  until iOS passes and Phase B returns go. OpenBao local spike use is via a short-lived
+  proven needed. The operator approved option 1 on 2026-12-25: a native ATS exception for
+  `bs-local.com` gated to `internal` builds plus a second internal iOS EAS build (#43),
+  implemented in Podverse PR #1077. The operator-triggered build remains, then BrowserStack
+  re-verification; Phase C/08b stay blocked until iOS passes and Phase B returns go. OpenBao local spike use is via a short-lived
   `bao login -no-print` token; `EXPO_TOKEN` storage is deferred until Phase B go.
 - **PR E2E trigger:** manual `workflow_dispatch` only, authorized by repo
   `admin`/`maintain`/`write` (same-repo refs only). The `/e2e` PR-comment trigger and its

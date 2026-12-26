@@ -12,14 +12,17 @@ most one EAS-managed `.next` internal iOS build and one `hello-world` run on
 test-assets through the tunnel and pointing both API base URLs at
 `http://bs-local.com:4230/api/v2`. Root cause of the original `tab-more` failure: the startup
 `/config` failure logged an error and showed the dev LogBox toast over the bottom tab bar, so
-the first tap hit/dismissed the toast instead of the tab. **iOS verification is pending:** EAS build #42 completed (`podverse-next-5.6.0-42-internal-ios.ipa`,
-commit `488ef4e51`) after registering one device and creating the `.next` internal iOS profiles;
-BrowserStack installed and launched it on `iPhone 17 Pro-26`, but the flow is blocked on iOS
-ATS rejecting cleartext `http://bs-local.com:8081` (`NSURLErrorDomain -1022`). The shared
-launcher flow also needs optional first-launch onboarding handling and the URL-field point
-correction (`50%,42%` on 402×874). Fixing ATS requires a native config exception for
-`bs-local.com` gated to `internal` builds and a second internal iOS EAS build; operator
-approval is pending. Phase C and 08b stay blocked until iOS passes and Phase B returns go.
+the first tap hit/dismissed the toast instead of the tab. **iOS verification is pending:** EAS
+build #42 completed (`podverse-next-5.6.0-42-internal-ios.ipa`, commit `488ef4e51`) after
+registering one device and creating the `.next` internal iOS profiles; BrowserStack installed
+and launched it on `iPhone 17 Pro-26`, but the flow is blocked on iOS ATS rejecting cleartext
+`http://bs-local.com:8081` (`NSURLErrorDomain -1022`). The shared launcher flow also needs
+optional first-launch onboarding handling and the URL-field point correction (`50%,42%` on
+402×874). The operator approved option 1 on 2026-12-25: a native config exception for
+`bs-local.com` gated to `internal` builds plus a second internal iOS EAS build (#43),
+implemented in Podverse PR #1077 (`fix/ios-cloud-ats-dev-client`). The operator-triggered EAS
+build remains, then BrowserStack re-verification. Phase C and 08b stay blocked until iOS
+passes and Phase B returns go.
 
 ## Goal
 
@@ -164,8 +167,10 @@ core flow), stop and keep nightly mobile on the self-hosted runner path; report 
   `http://bs-local.com:8081` (`NSURLErrorDomain -1022`). The shared launcher flow also needs
   optional first-launch onboarding handling and the URL-field point correction (`50%,42%` on
   402×874) proven in the BrowserStack runs. Fixing ATS requires a native config exception for
-  `bs-local.com` gated to `internal` builds and a **second** internal iOS EAS build; operator
-  approval is pending. Do not start Phase C/08b until iOS passes and Phase B returns go.
+  `bs-local.com` gated to `internal` builds and a **second** internal iOS EAS build (#43);
+  operator approved option 1 on 2026-12-25. Implemented in Podverse PR #1077
+  (`fix/ios-cloud-ats-dev-client`); the operator-triggered EAS build remains, then BrowserStack
+  re-verification. Do not start Phase C/08b until iOS passes and Phase B returns go.
 
 ## Phase C — adapter and workflow integration (only if spike succeeds)
 

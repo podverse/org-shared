@@ -33,9 +33,10 @@ Do not edit org-shared files from a podverse-only branch.
    `.next` internal provisioning profiles) and BrowserStack installed/launched it on
    `iPhone 17 Pro-26`, but iOS ATS blocks cleartext `http://bs-local.com:8081`
    (`NSURLErrorDomain -1022`); onboarding and URL-field point (`50%,42%`) flow fixes were proven
-   needed. Operator approval is pending for a native ATS exception for `bs-local.com` gated to
-   `internal` builds plus a second internal iOS EAS build. Phase C waits on that iOS
-   verification and a Phase B go.
+   needed. The operator approved option 1 on 2026-12-25: a native ATS exception for
+   `bs-local.com` gated to `internal` builds plus a second internal iOS EAS build (#43),
+   implemented in Podverse PR #1077. The operator-triggered EAS build remains, then BrowserStack
+   re-verification. Phase C waits on that iOS verification and a Phase B go.
 3. [`08a-pr-e2e-selector-and-policy.md`](../../completed/org-ci-testing/08a-pr-e2e-selector-and-policy.md)
    (completed — org-shared #96, podverse #1031): org-shared `docs/testing/PR-ON-DEMAND-E2E.md` +
    `scripts/testing/e2e-select.*`; podverse `scripts/testing/e2e-manifest.json`,
