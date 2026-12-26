@@ -266,6 +266,11 @@ token and any provider key as absent from prompts, logs, commits, and reports.
    before marking any secret-bearing plan or PR complete. GitHub environment secrets are
    transition/fallback only. A mock, sealed, local-only, or deferred OpenBao does not satisfy
    completion; no dependent plan is complete on fallback-only setup.
+6. **Verified 2026-12-26:** setup-check run `51904268627` loaded BrowserStack (2 keys) and Expo
+   (1 key) via OIDC with provider APIs HTTP 200 and empty transition env; mobile PR E2E run
+   `51904339862` passed `mobile ios hello-world` on `iPhone 17 Pro-26` (1/1, ~167s) with clean
+   logs/artifacts and no fallback. Both `pr-e2e` and `nightly-e2e` have zero environment
+   secrets; no migrated secrets remain.
 
 ## Tests
 
