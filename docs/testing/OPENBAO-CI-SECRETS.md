@@ -20,6 +20,7 @@ workflow branch.
 | Provider     | KV path                                     | API path                                             | Logical keys             | Environment variables                              |
 | ------------ | ------------------------------------------- | ---------------------------------------------------- | ------------------------ | -------------------------------------------------- |
 | BrowserStack | `secret/ci/podverse/providers/browserstack` | `/v1/secret/data/ci/podverse/providers/browserstack` | `username`, `access_key` | `BROWSERSTACK_USERNAME`, `BROWSERSTACK_ACCESS_KEY` |
+| Expo/EAS     | `secret/ci/podverse/providers/expo`         | `/v1/secret/data/ci/podverse/providers/expo`         | `token`                  | `EXPO_TOKEN`                                       |
 
 Only the paths and key names are documented here. Never commit, paste, or print the values.
 
@@ -128,23 +129,50 @@ Selection and fallback:
 
 ### Podverse workflow wiring
 
-Workflow and manifest wiring belongs to Podverse plans 05 Phase C and 08b. When those land:
+Workflow wiring is live for the device-cloud public provider path:
 
-- Add the BrowserStack provider entry above (plus any other manifest fields those plans define) to
-  `scripts/ci/device-cloud-manifest.json`. Another provider adds an entry and KV path, not a new
-  workflow branch.
-- Wrap only the provider-adapter/tunnel command in `scripts/ci/with-device-cloud-secrets.mjs` (or
-  invoke the shared wrapper from it). Do not load credentials for unrelated test steps.
-- In `.github/workflows/pr-e2e.yml` and `.github/workflows/nightly-e2e.yml`, grant
-  `id-token: write` at the narrowest scope and load provider secrets through OpenBao; plan
-  completion requires OpenBao live, available, and functional and the workflow using the OpenBao
-  path. Keep GitHub environment secret fallback only for transition when variables are unset.
-  Keep the plan 04 change gate and plans 08a/08b selector/actor gates unchanged.
-- Do not add placeholder workflows before plans 05 Phase C and 08b land.
+- `scripts/ci/device-cloud-manifest.json` carries the BrowserStack and Expo credential mappings
+  above. Another provider adds an entry and KV path, not a new workflow branch.
+- `.github/workflows/nightly-e2e.yml` (`mobile-cloud`) and
+  `.github/workflows/mobile-internal-build.yml` request `id-token: write` and invoke
+  `openbao-provider-wrapper.mjs` around provider/EAS commands only. Remote repo variables
+  `OPENBAO_ADDR` and `OPENBAO_ROLE` select OIDC; when unset, the transition GitHub environment
+  secret fallback is used and is not completion. `PODVERSE_MOBILE_E2E_CLOUD_ENABLED=true`
+  enables the cloud mobile matrix. Keep the plan 04 change gate and plans 08a/08b selector/actor
+  gates unchanged.
+- `.github/workflows/pr-e2e.yml` remains plan 08b; add its `podverse-ci-pr-e2e` wiring and
+  `pr-e2e` environment restriction when that plan lands. Do not add placeholder workflows.
 
-As of this loader change, Podverse does not yet have `scripts/ci/device-cloud-manifest.json`,
-`.github/workflows/pr-e2e.yml`, or `.github/workflows/nightly-e2e.yml`; workflow wiring stays
-blocked until those plans are implemented.
+### Branch-bound OIDC role and policy updates
+
+The `podverse-ci-nightly` JWT role is bound to `refs/heads/develop`, so live OIDC verification
+must run on `develop` after the workflow is merged; a `workflow_dispatch` from a feature branch
+does not satisfy the `ref`/`workflow_ref` claims. When a new workflow or provider path joins the
+role:
+
+- Add each workflow to `bound_claims.workflow_ref` as an exact
+  `podverse/podverse/.github/workflows/<workflow>.yml@refs/heads/develop` entry. OpenBao accepts
+  a list of strings for a bound claim (a match against any item is sufficient). Keep the
+  `repository` and `ref` claims exact; do not use a broad `workflow_ref` wildcard.
+- Add only exact `secret/data/ci/podverse/providers/<provider>` `read` capabilities to the
+  role's policy (for nightly: `browserstack`, `expo`, plus `nightly/*`). Never grant a broad
+  `secret/*` read or list/metadata access.
+- Inspect the current non-secret configuration before editing:
+  `bao read -format=json auth/jwt/role/podverse-ci-nightly` and
+  `bao policy read podverse-ci-nightly`. Verify the same way after the update.
+
+`bao write <path> key=value` sends a JSON-looking value for a map/list field such as
+`bound_claims` as a plain string; OpenBao rejects it with `expected type
+'map[string]interface {}', got unconvertible type 'string'`. Write the whole role payload as JSON
+through stdin instead so nested maps/lists stay typed:
+
+```bash
+printf '%s' '{"role_type":"jwt","user_claim":"sub","bound_audiences":["openbao"],"bound_claims":{"ref":"refs/heads/develop","repository":"podverse/podverse","workflow_ref":["podverse/podverse/.github/workflows/nightly-e2e.yml@refs/heads/develop","podverse/podverse/.github/workflows/mobile-internal-build.yml@refs/heads/develop"]},"bound_claims_type":"string","token_policies":["podverse-ci-nightly"],"token_ttl":900,"token_max_ttl":900,"token_no_default_policy":true}' | bao write auth/jwt/role/podverse-ci-nightly -
+```
+
+Preserve the role's existing TTLs, audience, and policy list when updating it; reading the role
+first avoids dropping unrelated claims. Policy writes also accept stdin with `bao policy write
+<policy-name> -`.
 
 ## Operator populate and rotation
 
@@ -156,7 +184,15 @@ bao kv put secret/ci/podverse/providers/browserstack username="$BROWSERSTACK_USE
 unset BROWSERSTACK_USERNAME BROWSERSTACK_ACCESS_KEY
 ```
 
-Confirm only key names (never values):
+To keep a single value out of shell history and process arguments, read it silently and pipe it
+into `key=-` (`bao kv put` reads a `-` value from stdin). In fish, for example:
+
+```fish
+read -s --line | bao kv put secret/ci/podverse/providers/expo token=-
+```
+
+Wait for the silent `read>` prompt, paste the value once, press Enter, then run the key-name check
+separately. Confirm only key names (never values):
 
 ```bash
 bao kv get -format=json secret/ci/podverse/providers/browserstack | jq -r '.data.data | keys[]'
@@ -170,7 +206,8 @@ and keep audit/snapshot material out of git and CI artifacts.
 ## Local operator and agent flow
 
 An operator with a short-lived `bao login` can run the same wrapper locally without exporting
-long-lived keys to the shell:
+long-lived keys to the shell. The wrapper requires `--manifest` plus `--provider`; for an ad-hoc
+one-provider check, invoke the loader directly with `--path`/`--map` instead:
 
 ```bash
 export OPENBAO_ADDR=https://openbao.podcastdj.com
@@ -179,6 +216,12 @@ bao login -no-print -method=userpass username=operator
 node scripts/testing/openbao-provider-wrapper.mjs \
   --manifest path/to/device-cloud-manifest.json \
   --provider browserstack \
+  -- <command> [args...]
+# Ad-hoc one-provider local check (wrapper rejects --path/--map):
+node scripts/testing/openbao-secrets.mjs \
+  --addr https://openbao.podcastdj.com \
+  --path secret/ci/podverse/providers/expo \
+  --map token=EXPO_TOKEN \
   -- <command> [args...]
 ```
 
