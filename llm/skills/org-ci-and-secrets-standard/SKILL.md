@@ -12,6 +12,15 @@ ship (for example, MetaBoost skips mobile jobs until it adds a mobile app).
 
 ## Required standards
 
+- **OpenBao first for secrets:** Prefer OpenBao as the final store for every secret or credential
+  whenever OpenBao can deliver it — CI provider keys, signing keys, operator/automation tokens,
+  vendor OAuth client credentials for read-only verification, and other long-lived credentials.
+  Load values through short-lived OIDC or operator tokens with exact-path least-privilege
+  policies; never put final values in GitHub Actions secrets, repo files, SOPS manifests, issues,
+  chat, or command history. Use GitHub Actions environment secrets or operator-local files only as
+  transition/fallback when OpenBao cannot yet deliver the value (for example bootstrap material
+  such as unseal shares). Document OpenBao KV paths and logical key names only; never values.
+  Let the operator populate OpenBao through hidden input and never ask for a secret value in chat.
 - **OpenBao + Tailscale WIF for CI secrets:** Never store long-lived provider or
   signing secrets directly in GitHub Actions as the final state. Load secrets
   through `org-shared/scripts/testing/openbao-provider-wrapper.mjs` (or

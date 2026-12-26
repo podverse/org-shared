@@ -40,5 +40,6 @@ before asking the operator again.
 - **Tailscale ACLs are the tailnet control:** the node trusts `tailscale0` on all ports (Kubernetes
   API, etcd, kubelet, SSH, admin ingress), so never assume default all-to-all. Required grants
   include `tag:ci-openbao` reaching only `tag:openbao:443`. Verify with a read-only trust
-  credential (`policy_file:read` plus required read scopes), never a write token; see the matrix
-  and `k.podcastdj.com/docs/k8s/OPENBAO.md`.
+  credential (`policy_file:read` plus required read scopes), never a write token. Store that
+  OAuth client's `client_id`/`client_secret` in OpenBao (not GitHub Actions or repo files); see
+  the matrix and `k.podcastdj.com/docs/k8s/OPENBAO.md`.
