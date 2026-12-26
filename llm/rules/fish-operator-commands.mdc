@@ -1,5 +1,5 @@
 ---
-description: Commands the operator pastes parse in fish; split blocks by step and output handling
+description: Commands the operator pastes parse in fish; run remote steps from the workstation
 alwaysApply: false
 ---
 
@@ -29,3 +29,11 @@ Split them into separate blocks, labelled before each fence:
 
 Never ask the operator to paste a secret value. A copy-back block must not contain a command
 that can print one. Keep commands with the same handling together.
+
+## Remote machines
+
+When a step runs on another machine — the Air, a server, a cluster host — give commands that
+run from the operator's workstation, normally `ssh <host> '<command>'` using the documented
+SSH alias (for example `ssh air '...'`). Do not tell the operator to open a shell on the
+remote machine and paste commands there. If no SSH path exists, say so and give the remote
+commands. Keep remote blocks fish-safe and split copy-back from secret-bearing output.
