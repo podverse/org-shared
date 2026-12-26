@@ -12,17 +12,23 @@ most one EAS-managed `.next` internal iOS build and one `hello-world` run on
 test-assets through the tunnel and pointing both API base URLs at
 `http://bs-local.com:4230/api/v2`. Root cause of the original `tab-more` failure: the startup
 `/config` failure logged an error and showed the dev LogBox toast over the bottom tab bar, so
-the first tap hit/dismissed the toast instead of the tab. **iOS verification is pending:** EAS
-build #42 completed (`podverse-next-5.6.0-42-internal-ios.ipa`, commit `488ef4e51`) after
-registering one device and creating the `.next` internal iOS profiles; BrowserStack installed
-and launched it on `iPhone 17 Pro-26`, but the flow is blocked on iOS ATS rejecting cleartext
-`http://bs-local.com:8081` (`NSURLErrorDomain -1022`). The shared launcher flow also needs
-optional first-launch onboarding handling and the URL-field point correction (`50%,42%` on
-402×874). The operator approved option 1 on 2026-12-25: a native config exception for
-`bs-local.com` gated to `internal` builds plus a second internal iOS EAS build (#43),
-implemented in Podverse PR #1077 (`fix/ios-cloud-ats-dev-client`). The operator-triggered EAS
-build remains, then BrowserStack re-verification. Phase C and 08b stay blocked until iOS
-passes and Phase B returns go.
+the first tap hit/dismissed the toast instead of the tab. **Follow-up iOS result: passed** on
+2026-12-25 with EAS internal build #43 (`podverse-next-5.6.0-43-internal-ios.ipa`, EAS
+`8da8ced5-9bda-4aef-a59e-92d1736f0226`) after two resolved blockers: (1) cleartext HTTP ATS for
+`http://bs-local.com:8081`, fixed by the internal-only `bs-local.com` exception in Podverse PR
+#1077 plus the shared onboarding/URL-field flow fixes; and (2) the debug dev client's
+`ws://bs-local.com:8081` HMR/network-inspector WebSockets are ATS-blocked, so a later lazy
+chunk's `HMRClient.registerBundle` called `DevSettings.reload('Bundle Splitting – Metro
+disconnected')` in a loop, while the cold ~26 MB bundle exceeded the 20s `TIMEOUT_SLOWEST`.
+Starting Metro with `EXPO_NO_METRO_LAZY=1` and setting BrowserStack Maestro `TIMEOUT_SLOWEST`
+to `120000` passed `hello-world` in 86.2s test / 121s session (BrowserStack build
+`9b41cc8fe1afd6e15df04ba394879dde278ac8d9`, session
+`a48b597e7ca18fab2d4ad02bd1d3c3033b22e254`, full flow + API health ok). **Phase B returned
+go**; Phase C and 08b are unblocked after plan 04 merges and in plan order. Operator-only steps
+still pending: store `EXPO_TOKEN` now that Phase B returned go (OpenBao
+`secret/ci/podverse/providers/expo` key `token`), create the `pr-e2e` environment restricted to
+`develop`, and verify real/staging OpenBao OIDC. The plan stays active until Phase C and the
+OpenBao completion gate are done.
 
 ## Goal
 
@@ -160,17 +166,21 @@ core flow), stop and keep nightly mobile on the self-hosted runner path; report 
 - Follow-up outcome (2026-12-25): Android `hello-world` passed after that runbook correction
   (BrowserStack build `3bf2a1c658255ab5a4b2e1ef2df470e1c5ee0e1f`, session
   `a53f57c4c00921b755ecf89275cd9c317c23950e`, test 49s). It was a harness/config gap, not a
-  product navigation bug. EAS internal iOS build #42 completed (`488ef4e51`,
-  `podverse-next-5.6.0-42-internal-ios.ipa`) after registering one device and creating the
-  `.next` internal provisioning profiles; BrowserStack installed/launched it on
-  `iPhone 17 Pro-26`, but verification is blocked on iOS ATS rejecting cleartext
-  `http://bs-local.com:8081` (`NSURLErrorDomain -1022`). The shared launcher flow also needs
-  optional first-launch onboarding handling and the URL-field point correction (`50%,42%` on
-  402×874) proven in the BrowserStack runs. Fixing ATS requires a native config exception for
-  `bs-local.com` gated to `internal` builds and a **second** internal iOS EAS build (#43);
-  operator approved option 1 on 2026-12-25. Implemented in Podverse PR #1077
-  (`fix/ios-cloud-ats-dev-client`); the operator-triggered EAS build remains, then BrowserStack
-  re-verification. Do not start Phase C/08b until iOS passes and Phase B returns go.
+  product navigation bug. EAS internal iOS build #42 (`488ef4e51`) first hit HTTP ATS blocking
+  `http://bs-local.com:8081`; Podverse PR #1077 added the internal-only `bs-local.com` ATS
+  exception plus optional first-launch onboarding handling and the URL-field point correction
+  (`50%,42%` on 402×874). Build #43 (`podverse-next-5.6.0-43-internal-ios.ipa`, EAS
+  `8da8ced5-9bda-4aef-a59e-92d1736f0226`) fetched over the tunnel but looped reloading the ~24
+  MB bundle: `ws://bs-local.com:8081` HMR/inspector WebSockets fail under ATS, and Expo
+  Router's lazy chunk `HMRClient.registerBundle` then calls `DevSettings.reload('Bundle
+  Splitting – Metro disconnected')`; the cold bundle also exceeded the 20s timeout. Starting
+  Metro with `EXPO_NO_METRO_LAZY=1` and setting `TIMEOUT_SLOWEST=120000` made build #43 pass
+  `hello-world` in 86.2s test / 121s session (BrowserStack build
+  `9b41cc8fe1afd6e15df04ba394879dde278ac8d9`, session
+  `a48b597e7ca18fab2d4ad02bd1d3c3033b22e254`; screenshot shows API base URL
+  `http://bs-local.com:4230/api/v2`, API health ok). **Phase B returned go.** Phase C/08b are
+  unblocked after plan 04 merges and in plan order; operator-only steps remain for
+  `EXPO_TOKEN`, the `pr-e2e` environment, and real/staging OpenBao OIDC verification.
 
 ## Phase C — adapter and workflow integration (only if spike succeeds)
 
@@ -276,5 +286,5 @@ Phase C.
   cloud web selector; no vendor assumptions leak into policy or orchestration.
 - If no-go: the doc records why, the blocker is reported, and local/self-hosted remains the
   documented path without buying a plan.
-- The follow-up scope/outcome is recorded, and `EXPO_TOKEN` remains unstored until Phase B
-  returns go.
+- The follow-up scope/outcome is recorded (Phase B returned go 2026-12-25: Android and iOS
+  passed); `EXPO_TOKEN` storage is now unblocked and remains an operator step.

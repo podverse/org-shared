@@ -27,16 +27,18 @@ Do not edit org-shared files from a podverse-only branch.
    until Phase C. Disjoint from 02 and can run as a separate draft PR in parallel with 02.
    Status: Phase B ran 2026-12-24 and returned no-go at `tab-more` on Android; a bounded
    follow-up (Android first reusing APK #30, conditional one iOS internal build/run after
-   Android passes) is approved. Follow-up Android passed 2026-12-25 once the mobile E2E API and
+   Android passes) was approved. Follow-up Android passed 2026-12-25 once the mobile E2E API and
    test-assets were reachable through the tunnel (`/config` failure had shown a dev LogBox toast
-   over the tab bar). EAS internal iOS build #42 completed (`488ef4e51`, one registered device,
-   `.next` internal provisioning profiles) and BrowserStack installed/launched it on
-   `iPhone 17 Pro-26`, but iOS ATS blocks cleartext `http://bs-local.com:8081`
-   (`NSURLErrorDomain -1022`); onboarding and URL-field point (`50%,42%`) flow fixes were proven
-   needed. The operator approved option 1 on 2026-12-25: a native ATS exception for
-   `bs-local.com` gated to `internal` builds plus a second internal iOS EAS build (#43),
-   implemented in Podverse PR #1077. The operator-triggered EAS build remains, then BrowserStack
-   re-verification. Phase C waits on that iOS verification and a Phase B go.
+   over the tab bar). iOS build #42 hit HTTP ATS (`http://bs-local.com:8081`), fixed by the
+   internal-only `bs-local.com` exception in Podverse PR #1077 plus onboarding/URL-field flow
+   fixes. Build #43 then hit ATS-blocked `ws://bs-local.com:8081` HMR/inspector WebSockets: lazy
+   chunk `HMRClient.registerBundle` called `DevSettings.reload`, looping ~24 MB bundle downloads,
+   and the cold bundle exceeded the 20s timeout. Metro with `EXPO_NO_METRO_LAZY=1` and
+   `TIMEOUT_SLOWEST=120000` passed `hello-world` (86.2s test; API health ok). **Phase B returned
+   go; Phase C/08b are unblocked** after plan 04 merges. Operator steps remain: store
+   `EXPO_TOKEN` (OpenBao `secret/ci/podverse/providers/expo` key `token`), create the
+   `develop`-restricted `pr-e2e` environment, verify real/staging OpenBao OIDC; keep plan draft
+   PRs #89/#94 draft and unmerged.
 3. [`08a-pr-e2e-selector-and-policy.md`](../../completed/org-ci-testing/08a-pr-e2e-selector-and-policy.md)
    (completed — org-shared #96, podverse #1031): org-shared `docs/testing/PR-ON-DEMAND-E2E.md` +
    `scripts/testing/e2e-select.*`; podverse `scripts/testing/e2e-manifest.json`,

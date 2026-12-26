@@ -236,21 +236,23 @@ All open decisions in this set are settled:
 - **Nightly branch:** scheduled nightly stays on `develop` only; manual `workflow_dispatch` may
   target any ref. `staging`/`main` are not scheduled.
 - **Retention:** nightly artifacts 30 days; smoke, PR, and cloud demo artifacts 14 days.
-- **Plan 05 Phase B follow-up:** bounded follow-up approved after the 2026-12-24 Android no-go:
-  reuse APK #30 on `Google Pixel 10 Pro-16.0` first (one flow/tunnel/parallel); if Android
-  passes, at most one `.next` internal iOS build and one `hello-world` run on
-  `iPhone 17 Pro-26`; no beta/production, full suite, or paid capacity. Follow-up Android
-  passed 2026-12-25 once the mobile E2E API and test-assets were reachable through the tunnel
-  and API base URLs used `bs-local.com` (the previous `/config` failure had shown a dev LogBox
-  toast over the tab bar). EAS internal iOS build #42 completed (`488ef4e51`,
-  `podverse-next-5.6.0-42-internal-ios.ipa`) and BrowserStack installed/launched it on
-  `iPhone 17 Pro-26`, but iOS ATS blocks cleartext `http://bs-local.com:8081`
-  (`NSURLErrorDomain -1022`); onboarding and URL-field point (`50%,42%`) flow fixes were also
-  proven needed. The operator approved option 1 on 2026-12-25: a native ATS exception for
-  `bs-local.com` gated to `internal` builds plus a second internal iOS EAS build (#43),
-  implemented in Podverse PR #1077. The operator-triggered build remains, then BrowserStack
-  re-verification; Phase C/08b stay blocked until iOS passes and Phase B returns go. OpenBao local spike use is via a short-lived
-  `bao login -no-print` token; `EXPO_TOKEN` storage is deferred until Phase B go.
+- **Plan 05 Phase B follow-up (go, 2026-12-25):** bounded follow-up started from the 2026-12-24
+  Android no-go: reuse APK #30 on `Google Pixel 10 Pro-16.0` first; if Android passes, at most
+  one `.next` internal iOS build and one `hello-world` run on `iPhone 17 Pro-26`; no
+  beta/production, full suite, or paid capacity. Android passed once the mobile E2E API and
+  test-assets were reachable through the tunnel (the previous `/config` failure had shown a dev
+  LogBox toast over the tab bar). iOS build #42 hit HTTP ATS on `http://bs-local.com:8081`;
+  Podverse PR #1077 added the internal-only `bs-local.com` ATS exception plus onboarding and
+  URL-field point fixes. Build #43 then hit a WebSocket/HMR reload loop (`ws://bs-local.com:8081`
+  HMR/inspector sockets are ATS-blocked; lazy chunk `HMRClient.registerBundle` called
+  `DevSettings.reload`) and the 20s timeout was shorter than the cold ~26 MB bundle download.
+  Metro with `EXPO_NO_METRO_LAZY=1` and `TIMEOUT_SLOWEST=120000` passed `hello-world` on build
+  #43 (86.2s test; API base `http://bs-local.com:4230/api/v2`, API health ok). **Phase B
+  returned go; Phase C/08b are unblocked** after plan 04 merges. Operator steps remain: store
+  `EXPO_TOKEN` now that Phase B returned go (OpenBao `secret/ci/podverse/providers/expo` key
+  `token`), create the `develop`-restricted `pr-e2e` environment, verify real/staging OpenBao
+  OIDC; keep plan draft PRs #89/#94 draft and unmerged. OpenBao local spike use stays via a
+  short-lived `bao login -no-print` token.
 - **PR E2E trigger:** manual `workflow_dispatch` only, authorized by repo
   `admin`/`maintain`/`write` (same-repo refs only). The `/e2e` PR-comment trigger and its
   org-team/comment-auth path are retired; the selector CLI/manifest remain. Sticky PR reporting
