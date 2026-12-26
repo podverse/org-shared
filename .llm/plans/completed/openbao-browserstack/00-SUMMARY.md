@@ -24,12 +24,12 @@ verification and cleanup checks are complete.
 
 ## Requests
 
-| Row | Request |
-| --- | --- |
-| B1 | Make BrowserStack API credentials (`BROWSERSTACK_USERNAME`, `BROWSERSTACK_ACCESS_KEY`) available to CI/provider execution through OpenBao short-lived OIDC tokens rather than long-lived GitHub secrets. |
-| B2 | Keep the secret delivery vendor-neutral behind the provider adapter so future providers can use the same loader/path convention. |
-| B3 | Keep a GitHub environment secret fallback only during transition, fail closed on a configured-but-broken OpenBao path, and never expose credentials in logs, reports, PR comments, or test artifacts. Plan completion requires OpenBao live, available, and functional. |
-| B4 | Support local operator/agent cloud runs with a short-lived OpenBao login when available, without committing tokens or keys. |
+| Row | Request                                                                                                                                                                                                                                                                 |
+| --- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| B1  | Make BrowserStack API credentials (`BROWSERSTACK_USERNAME`, `BROWSERSTACK_ACCESS_KEY`) available to CI/provider execution through OpenBao short-lived OIDC tokens rather than long-lived GitHub secrets.                                                                |
+| B2  | Keep the secret delivery vendor-neutral behind the provider adapter so future providers can use the same loader/path convention.                                                                                                                                        |
+| B3  | Keep a GitHub environment secret fallback only during transition, fail closed on a configured-but-broken OpenBao path, and never expose credentials in logs, reports, PR comments, or test artifacts. Plan completion requires OpenBao live, available, and functional. |
+| B4  | Support local operator/agent cloud runs with a short-lived OpenBao login when available, without committing tokens or keys.                                                                                                                                             |
 
 ## Decisions
 
@@ -140,7 +140,7 @@ verification and cleanup checks are complete.
     `mobile ios hello-world`) succeeded on `iPhone 17 Pro-26` (1/1 passed, ~167s,
     device-cloud duration 167s, result artifact `pr-e2e-report` clean). Logs show
     `openbao-provider-wrapper: loaded 2 credential(s) for provider browserstack ... via oidc
-    auth` and `loaded 1 credential(s) for provider expo ... via oidc auth`; `pr-e2e` and
+auth` and `loaded 1 credential(s) for provider expo ... via oidc auth`; `pr-e2e` and
     `nightly-e2e` environments still have zero secrets and no secret values appear in logs or
     artifacts.
   - Plan-only PR #87 updated, plans archived under
