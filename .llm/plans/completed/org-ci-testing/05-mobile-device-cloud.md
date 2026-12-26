@@ -181,7 +181,7 @@ core flow), stop and keep nightly mobile on the self-hosted runner path; report 
   `8da8ced5-9bda-4aef-a59e-92d1736f0226`) fetched over the tunnel but looped reloading the ~24
   MB bundle: `ws://bs-local.com:8081` HMR/inspector WebSockets fail under ATS, and Expo
   Router's lazy chunk `HMRClient.registerBundle` then calls `DevSettings.reload('Bundle
-  Splitting – Metro disconnected')`; the cold bundle also exceeded the 20s timeout. Starting
+Splitting – Metro disconnected')`; the cold bundle also exceeded the 20s timeout. Starting
   Metro with `EXPO_NO_METRO_LAZY=1` and setting `TIMEOUT_SLOWEST=120000` made build #43 pass
   `hello-world` in 86.2s test / 121s session (BrowserStack build
   `9b41cc8fe1afd6e15df04ba394879dde278ac8d9`, session

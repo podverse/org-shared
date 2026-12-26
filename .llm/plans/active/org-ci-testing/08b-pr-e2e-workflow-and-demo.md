@@ -90,8 +90,7 @@ report.
   `develop` for transition/fallback secrets; updates sticky comment only when PR input is
   supplied; never checks out fork/untrusted code with secrets)
 - `scripts/ci/run-pr-e2e.sh` (new — starts/cleans ephemeral stack, launches only selected
-  suites, invokes plan 05 adapter with tunnel/backend config, writes normalized summary via plan
-  02)
+  suites, invokes plan 05 adapter with tunnel/backend config, writes normalized summary via plan 02)
 - `scripts/ci/pr-e2e-comment.mjs` (new — create/update a single sticky comment when a PR number
   is supplied; sanitize output; include report/demo links and status table; no raw logs/secrets)
 - `scripts/ci/publish-pr-demo.mjs` (new — builds sanitized HTML demo bundle and optionally

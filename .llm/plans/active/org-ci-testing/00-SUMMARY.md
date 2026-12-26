@@ -16,23 +16,23 @@ secrets). Parallel lanes and file ownership are in
 
 ## Request ledger
 
-| Row | Request |
-| --- | --- |
-| R1 | Add tests to CI instead of deferring every test run to the operator. |
-| R2 | Keep CI affordable for an open-source company with a small budget. |
-| R3 | Define a relatively quick smoke tier that must pass and can block a deploy. |
-| R4 | Run the long web, API, iOS, and Android E2E suites automatically once per day at 4am U.S. Central on the current branch state, without blocking deploys. |
-| R5 | Compare BrowserStack and other device-testing options for the best rate and compatibility. |
-| R6 | Drive as much as possible with API keys and agents so the operator does not manually review dashboards or type inputs on vendor websites. |
-| R7 | Share reports in a durable, useful place (Hermes, GitHub, or another choice). |
-| R8 | Add a bot like Alpha Triage that sweeps test failures, checks for existing open issues, and proposes fixes, including classifying bad tests versus real product problems. |
-| R9 | Evaluate whether a third-party device platform can simplify and replace parts of the local E2E process. |
-| R10 | Save this planning in org-shared in a new branch and sibling worktree. |
-| R11 | Keep the process reusable across monorepos, including a future MetaBoost mobile app. |
-| R12 | Run targeted browser/device E2E for local agent-driven feature work and PRs using the quickest narrow subset that covers the touched areas. |
-| R13 | Run PR/on-demand E2E only on authorized manual `workflow_dispatch` by the operator or repo writers; no public/arbitrary triggers and no automatic run on every PR or push. |
-| R14 | Use an isolated, non-production, non-public test environment for on-demand/PR runs, separate from alpha, beta, and production. |
-| R15 | Show results and a demo link/screenshots/videos in the PR without manual vendor dashboard review, while keeping the provider layer vendor-neutral so BrowserStack can be replaced later. |
+| Row | Request                                                                                                                                                                                                                                              |
+| --- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| R1  | Add tests to CI instead of deferring every test run to the operator.                                                                                                                                                                                 |
+| R2  | Keep CI affordable for an open-source company with a small budget.                                                                                                                                                                                   |
+| R3  | Define a relatively quick smoke tier that must pass and can block a deploy.                                                                                                                                                                          |
+| R4  | Run the long web, API, iOS, and Android E2E suites automatically once per day at 4am U.S. Central on the current branch state, without blocking deploys.                                                                                             |
+| R5  | Compare BrowserStack and other device-testing options for the best rate and compatibility.                                                                                                                                                           |
+| R6  | Drive as much as possible with API keys and agents so the operator does not manually review dashboards or type inputs on vendor websites.                                                                                                            |
+| R7  | Share reports in a durable, useful place (Hermes, GitHub, or another choice).                                                                                                                                                                        |
+| R8  | Add a bot like Alpha Triage that sweeps test failures, checks for existing open issues, and proposes fixes, including classifying bad tests versus real product problems.                                                                            |
+| R9  | Evaluate whether a third-party device platform can simplify and replace parts of the local E2E process.                                                                                                                                              |
+| R10 | Save this planning in org-shared in a new branch and sibling worktree.                                                                                                                                                                               |
+| R11 | Keep the process reusable across monorepos, including a future MetaBoost mobile app.                                                                                                                                                                 |
+| R12 | Run targeted browser/device E2E for local agent-driven feature work and PRs using the quickest narrow subset that covers the touched areas.                                                                                                          |
+| R13 | Run PR/on-demand E2E only on authorized manual `workflow_dispatch` by the operator or repo writers; no public/arbitrary triggers and no automatic run on every PR or push.                                                                           |
+| R14 | Use an isolated, non-production, non-public test environment for on-demand/PR runs, separate from alpha, beta, and production.                                                                                                                       |
+| R15 | Show results and a demo link/screenshots/videos in the PR without manual vendor dashboard review, while keeping the provider layer vendor-neutral so BrowserStack can be replaced later.                                                             |
 | R16 | Use OpenBao as the required short-lived secret broker for CI/preview/provider runs; any plan or PR with a secret/credential step is not completed until OpenBao is live, available, and functional, with GitHub secrets only as transition/fallback. |
 
 ## What exists today (checked 2026-12-22)
@@ -62,12 +62,12 @@ secrets). Parallel lanes and file ownership are in
 
 ### 1. Four test tiers
 
-| Tier | Contents | Trigger | Budget target | Blocks deploy? |
-| --- | --- | --- | --- | --- |
-| Static | Existing migration/DB contracts, lint, type-check, OpenAPI, builds | `/test` and publish workflows | Today's time | Yes, already |
-| Smoke | Fast deterministic subset: root unit tests, API integration smoke or full API smoke, web and management-web smoke specs; mobile smoke flows join through the cloud job after at least a week of stable runs | `/test`, every staging publish, production promotion (web/API/unit/management-web today; mobile after stability) | ≤ 10 min on Linux; mobile smoke target ≤ 15 min if separate | **Yes** |
-| Full | All unit, API integration, Playwright (all configs), mobile Maestro on iOS and Android | Nightly at 04:00 `America/Chicago` on `develop` when relevant changes exist since the last tested commit; manual dispatch for any ref | Hours, unattended | No |
-| Triage | Failure normalization, dedupe, issue creation, proposed fixes, quarantine proposals | After smoke/nightly failures | N/A | No; can gate a proposed quarantine/fix PR through normal review |
+| Tier   | Contents                                                                                                                                                                                                    | Trigger                                                                                                                               | Budget target                                               | Blocks deploy?                                                  |
+| ------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------- | --------------------------------------------------------------- |
+| Static | Existing migration/DB contracts, lint, type-check, OpenAPI, builds                                                                                                                                          | `/test` and publish workflows                                                                                                         | Today's time                                                | Yes, already                                                    |
+| Smoke  | Fast deterministic subset: root unit tests, API integration smoke or full API smoke, web and management-web smoke specs; mobile smoke flows join through the cloud job after at least a week of stable runs | `/test`, every staging publish, production promotion (web/API/unit/management-web today; mobile after stability)                      | ≤ 10 min on Linux; mobile smoke target ≤ 15 min if separate | **Yes**                                                         |
+| Full   | All unit, API integration, Playwright (all configs), mobile Maestro on iOS and Android                                                                                                                      | Nightly at 04:00 `America/Chicago` on `develop` when relevant changes exist since the last tested commit; manual dispatch for any ref | Hours, unattended                                           | No                                                              |
+| Triage | Failure normalization, dedupe, issue creation, proposed fixes, quarantine proposals                                                                                                                         | After smoke/nightly failures                                                                                                          | N/A                                                         | No; can gate a proposed quarantine/fix PR through normal review |
 
 - Smoke is curated explicitly (tagged tests/flows or a manifest), not "whatever finishes fast
   today". Keep the list small and stable; move flaky tests out to the full suite with an issue.
@@ -130,15 +130,15 @@ Prices below are approximate public list prices checked December 2026; verify wi
 before any purchase. BrowserStack's open-source plan is already confirmed for Podverse; other
 vendors also run separate open-source programs.
 
-| Option | Approximate cost | Maestro fit | Notes |
-| --- | --- | --- | --- |
-| GitHub-hosted Ubuntu runner | Free for public repos (standard runners) | Web/API yes; Android emulator possible, iOS no | Best default for smoke + nightly web/API. macOS runner needed for iOS simulator builds/runs. |
-| Local operator Mac/simulators | Existing hardware, $0 marginal | Full local fit | Not unattended/reliable for nightly; ties up operator computer. |
-| BrowserStack App Automate | **Open-source plan already confirmed for Podverse**; otherwise ~$175–$199/mo per parallel (annual) | Supports Maestro on real devices | Use the existing OSS plan; REST API and CI integration avoid dashboard work. Confirm plan limits and set API-key secrets. Needs reachable backend/tunnel or standalone E2E build. |
-| AWS Device Farm | $0.17/device-minute or ~$250/mo per slot | No first-class Maestro; custom environment | Good pay-as-you-go for low volume but more integration work; iOS Maestro is simulator-oriented. |
-| Maestro Cloud | ~$250/device/mo | Native Maestro | Convenient but expensive at this budget; one parallel is already $250/mo. |
-| Sauce Labs | ~$149–$199/mo per parallel | Device cloud; check Maestro support | Enterprise-oriented; not cheaper than BrowserStack at list price. |
-| TestMu AI / LambdaTest / TestingBot | ~$29–$199/mo per parallel depending on tier | Check current Maestro support | Lower entry price; smaller device matrix/less familiar than BrowserStack. |
+| Option                              | Approximate cost                                                                                   | Maestro fit                                    | Notes                                                                                                                                                                             |
+| ----------------------------------- | -------------------------------------------------------------------------------------------------- | ---------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| GitHub-hosted Ubuntu runner         | Free for public repos (standard runners)                                                           | Web/API yes; Android emulator possible, iOS no | Best default for smoke + nightly web/API. macOS runner needed for iOS simulator builds/runs.                                                                                      |
+| Local operator Mac/simulators       | Existing hardware, $0 marginal                                                                     | Full local fit                                 | Not unattended/reliable for nightly; ties up operator computer.                                                                                                                   |
+| BrowserStack App Automate           | **Open-source plan already confirmed for Podverse**; otherwise ~$175–$199/mo per parallel (annual) | Supports Maestro on real devices               | Use the existing OSS plan; REST API and CI integration avoid dashboard work. Confirm plan limits and set API-key secrets. Needs reachable backend/tunnel or standalone E2E build. |
+| AWS Device Farm                     | $0.17/device-minute or ~$250/mo per slot                                                           | No first-class Maestro; custom environment     | Good pay-as-you-go for low volume but more integration work; iOS Maestro is simulator-oriented.                                                                                   |
+| Maestro Cloud                       | ~$250/device/mo                                                                                    | Native Maestro                                 | Convenient but expensive at this budget; one parallel is already $250/mo.                                                                                                         |
+| Sauce Labs                          | ~$149–$199/mo per parallel                                                                         | Device cloud; check Maestro support            | Enterprise-oriented; not cheaper than BrowserStack at list price.                                                                                                                 |
+| TestMu AI / LambdaTest / TestingBot | ~$29–$199/mo per parallel depending on tier                                                        | Check current Maestro support                  | Lower entry price; smaller device matrix/less familiar than BrowserStack.                                                                                                         |
 
 Recommendation:
 
@@ -211,17 +211,17 @@ Never log secret values or put them in artifacts; local operators use a short-li
 
 ## Plan set
 
-| Plan | Repo | Change | Depends on |
-| --- | --- | --- | --- |
-| 01 (done — org-shared PR #82) | org-shared | Test-tier policy, deploy-gate contract, labels, quarantine/reporting rules | none |
-| [02-shared-test-report-contract.md](../../completed/org-ci-testing/02-shared-test-report-contract.md) (done — org-shared #95) | org-shared | Shared machine-readable report schema + summary/fingerprint tooling | none (01 is done) |
-| [03-podverse-smoke-deploy-gate.md](../../completed/org-ci-testing/03-podverse-smoke-deploy-gate.md) (done — podverse #1046) | podverse | Fast smoke suite wired into `/test` and publish/promotion gates | 02; parallel-safe with 04 and 08a |
-| [04-podverse-nightly-full-e2e.md](../../completed/org-ci-testing/04-podverse-nightly-full-e2e.md) (done — podverse #1043) | podverse | Scheduled 4am Central full E2E workflow with change gating, reports and artifacts | 02; parallel-safe with 03 and 08a |
-| [05-mobile-device-cloud.md](../../completed/org-ci-testing/05-mobile-device-cloud.md) (done — podverse #1085/#1090/#1097, live-verified) | org-shared + podverse | Provider-neutral device/browser cloud adapter using the confirmed BrowserStack OSS plan; change-gated runs, tunnel/build spike | complete; OpenBao live verification passed via runs `51904268627` and `51904339862` |
-| [06-test-triage-hermes-job.md](../../completed/org-ci-testing/06-test-triage-hermes-job.md) (done — org-shared #130, podverse-bots #8 merged) | podverse-bots + org-shared + podverse | Hermes failure-triage job, GitHub App, scripts, issue proposals | 02, 03, 04; runs parallel with 05 Phase C and 08b |
-| [07-org-shared-rollout.md](07-org-shared-rollout.md) (active) | org-shared | Portable rollout docs/templates and MetaBoost checklist | 02–06, 05 Phase C, 08a/08b, OpenBao live/available/functional; stays active while 08b/local-web fix and rollout docs remain open |
-| [08a-pr-e2e-selector-and-policy.md](../../completed/org-ci-testing/08a-pr-e2e-selector-and-policy.md) (done — org-shared #96, podverse #1031) | org-shared + podverse | Selector manifest/CLI, PR command/auth parser, on-demand policy | none — completed; `/e2e` comment trigger retired by 2026-12-25 decision, selector CLI/manifest retained |
-| [08b-pr-e2e-workflow-and-demo.md](08b-pr-e2e-workflow-and-demo.md) (active — podverse #1096 merged; local web fix #1102 open under #1099) | podverse | Manual-dispatch PR/branch workflow, ephemeral env runner, sticky PR report/demo when PR input supplied | 03, 05 Phase C, selector CLI/manifest; live mobile/OpenBao verification passed, explicit local web dispatch remains |
+| Plan                                                                                                                                          | Repo                                  | Change                                                                                                                         | Depends on                                                                                                                       |
+| --------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------- |
+| 01 (done — org-shared PR #82)                                                                                                                 | org-shared                            | Test-tier policy, deploy-gate contract, labels, quarantine/reporting rules                                                     | none                                                                                                                             |
+| [02-shared-test-report-contract.md](../../completed/org-ci-testing/02-shared-test-report-contract.md) (done — org-shared #95)                 | org-shared                            | Shared machine-readable report schema + summary/fingerprint tooling                                                            | none (01 is done)                                                                                                                |
+| [03-podverse-smoke-deploy-gate.md](../../completed/org-ci-testing/03-podverse-smoke-deploy-gate.md) (done — podverse #1046)                   | podverse                              | Fast smoke suite wired into `/test` and publish/promotion gates                                                                | 02; parallel-safe with 04 and 08a                                                                                                |
+| [04-podverse-nightly-full-e2e.md](../../completed/org-ci-testing/04-podverse-nightly-full-e2e.md) (done — podverse #1043)                     | podverse                              | Scheduled 4am Central full E2E workflow with change gating, reports and artifacts                                              | 02; parallel-safe with 03 and 08a                                                                                                |
+| [05-mobile-device-cloud.md](../../completed/org-ci-testing/05-mobile-device-cloud.md) (done — podverse #1085/#1090/#1097, live-verified)      | org-shared + podverse                 | Provider-neutral device/browser cloud adapter using the confirmed BrowserStack OSS plan; change-gated runs, tunnel/build spike | complete; OpenBao live verification passed via runs `51904268627` and `51904339862`                                              |
+| [06-test-triage-hermes-job.md](../../completed/org-ci-testing/06-test-triage-hermes-job.md) (done — org-shared #130, podverse-bots #8 merged) | podverse-bots + org-shared + podverse | Hermes failure-triage job, GitHub App, scripts, issue proposals                                                                | 02, 03, 04; runs parallel with 05 Phase C and 08b                                                                                |
+| [07-org-shared-rollout.md](07-org-shared-rollout.md) (active)                                                                                 | org-shared                            | Portable rollout docs/templates and MetaBoost checklist                                                                        | 02–06, 05 Phase C, 08a/08b, OpenBao live/available/functional; stays active while 08b/local-web fix and rollout docs remain open |
+| [08a-pr-e2e-selector-and-policy.md](../../completed/org-ci-testing/08a-pr-e2e-selector-and-policy.md) (done — org-shared #96, podverse #1031) | org-shared + podverse                 | Selector manifest/CLI, PR command/auth parser, on-demand policy                                                                | none — completed; `/e2e` comment trigger retired by 2026-12-25 decision, selector CLI/manifest retained                          |
+| [08b-pr-e2e-workflow-and-demo.md](08b-pr-e2e-workflow-and-demo.md) (active — podverse #1096 merged; local web fix #1102 open under #1099)     | podverse                              | Manual-dispatch PR/branch workflow, ephemeral env runner, sticky PR report/demo when PR input supplied                         | 03, 05 Phase C, selector CLI/manifest; live mobile/OpenBao verification passed, explicit local web dispatch remains              |
 
 OpenBao platform setup and BrowserStack secret integration are complete and archived under
 `.llm/plans/completed/openbao-platform/` and
@@ -233,6 +233,7 @@ remains active while that dependency and its rollout docs are open.
 ## Resolved operator decisions (2026-12-25)
 
 All open decisions in this set are settled:
+
 - **Mobile smoke blocking deploys:** keep the current plan 03 gate (unit/API/web/management-web);
   add mobile smoke to the deploy gate through the cloud job only after at least one week of
   stable cloud mobile smoke runs.
@@ -268,6 +269,7 @@ All open decisions in this set are settled:
   remains when a PR number input is supplied; `pr-e2e` stays restricted to `develop`.
 
 Resolved:
+
 - BrowserStack's open-source plan is already confirmed for Podverse (5 App Automate parallels, 5
   Automate Desktop & Mobile parallels, both Sponsored through 27 Apr 2027); plan 05 proceeds
   with its API credentials/limits and does not re-apply or buy a plan.
