@@ -144,6 +144,13 @@ Workflow wiring is live for the device-cloud public provider path:
   `OPENBAO_ON_DEMAND_E2E_ROLE` selects the dedicated `podverse-ci-on-demand-e2e` role and the
   `on-demand-e2e` environment is restricted to `develop`. The legacy `/e2e` comment trigger
   remains retired.
+- **Tailscale VPN access (WIF):** OpenBao is reachable only on the Tailscale tailnet, never
+  on the public internet. Every CI job that loads OpenBao credentials must join the tailnet
+  first using the SHA-pinned `tailscale/github-action` Workload Identity Federation step when
+  `vars.OPENBAO_ADDR != '' && vars.OPENBAO_TAILSCALE_ENABLED == 'true'`, passing
+  `oauth-client-id: ${{ secrets.TS_OAUTH_CLIENT_ID }}`, `audience: ${{ secrets.TS_AUDIENCE }}`,
+  and `tags: tag:ci-openbao`. Do not run untrusted PR code in the same job as `id-token: write`
+  and Tailscale unless isolated to mobile-only trusted scripts.
 
 ### Branch-bound OIDC role and policy updates
 
@@ -169,7 +176,7 @@ role:
 through stdin instead so nested maps/lists stay typed:
 
 ```bash
-printf '%s' '{"role_type":"jwt","user_claim":"sub","bound_audiences":["openbao"],"bound_claims":{"ref":"refs/heads/develop","repository":"podverse/podverse","workflow_ref":["podverse/podverse/.github/workflows/nightly-e2e.yml@refs/heads/develop","podverse/podverse/.github/workflows/mobile-internal-build.yml@refs/heads/develop"]},"bound_claims_type":"string","token_policies":["podverse-ci-nightly"],"token_ttl":900,"token_max_ttl":900,"token_no_default_policy":true}' | bao write auth/jwt/role/podverse-ci-nightly -
+printf '%s' '{"role_type":"jwt","user_claim":"sub","bound_audiences":["openbao"],"bound_claims":{"ref":"refs/heads/develop","repository":"podverse/podverse","workflow_ref":"podverse/podverse/.github/workflows/nightly-e2e.yml@refs/heads/develop"},"bound_claims_type":"string","token_policies":["podverse-ci-nightly"],"token_ttl":120,"token_max_ttl":120,"token_num_uses":1,"token_no_default_policy":true}' | bao write auth/jwt/role/podverse-ci-nightly -
 ```
 
 Preserve the role's existing TTLs, audience, and policy list when updating it; reading the role
