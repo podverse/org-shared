@@ -34,10 +34,16 @@ the operator's approval, stop and hand over that command with the reason.
 
 Stop or leave the command to the operator only for a clear, good reason or precaution:
 
-- The action is operator-only under the repo's rules: entering or revealing secrets or
-  credentials, vendor UI steps, merging a pull request or marking a draft ready when policy
-  forbids it, deleting an issue, publishing or releasing, or pushing to or merging a protected
-  branch unless the active skill or rule explicitly allows it.
+- The action is operator-only under the repo's rules. Examples: entering or revealing secrets
+  or credentials, vendor UI steps, merging a pull request, deleting an issue, publishing or
+  releasing, or pushing to or merging a protected branch unless the active skill or rule
+  explicitly allows it.
+  - Marking a draft pull request ready is not automatically operator-only. If repo policy gives
+    a condition for marking ready (for example, "mark ready once safe"), check whether that
+    condition is met and run the ready command yourself. Hand it over only when policy forbids
+    it or the operator must still make a review or other decision first.
+  - Likewise, update a PR branch or rerun its checks when that is safe prep for the operator's
+    review or merge; hand over only the step that remains operator-only.
 - It needs an interactive prompt you cannot answer, a missing credential, or a decision only
   the operator can make.
 - It is destructive, irreversible, or outside the requested scope, such as deleting a
