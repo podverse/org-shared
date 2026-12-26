@@ -43,7 +43,7 @@ The watched runs and report artifacts are:
 - Deploy-gate smoke runs from `publish-staging.yml` and `ci.yml`, artifact `smoke-report`,
   summary `test-run-summary.json`.
 
-On-demand `pr-e2e.yml` failures stay on the PR sticky comment and are not filed as public
+On-demand `on-demand-e2e.yml` failures stay on the PR sticky comment and are not filed as public
 triage issues by default. Skipped runs with no report summary artifact never create issues or
 mark prior fingerprints recovered. The job behavior, GitHub App permissions, and issue
 publishing rules live in `podverse/bots` `docs/test-triage.md`.

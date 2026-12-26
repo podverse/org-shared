@@ -4,13 +4,13 @@ This guide is the order an adopting monorepo follows to adopt the org-wide test 
 report contract, deploy smoke gate, device/browser cloud, and failure triage without
 re-discovering decisions. The policy lives in [TEST-TIERS.md](TEST-TIERS.md),
 [TEST-REPORTING.md](TEST-REPORTING.md), [TEST-REPORT-SCHEMA.md](TEST-REPORT-SCHEMA.md),
-[PR-ON-DEMAND-E2E.md](PR-ON-DEMAND-E2E.md), and
+[ON-DEMAND-E2E.md](ON-DEMAND-E2E.md), and
 [OPENBAO-CI-SECRETS.md](OPENBAO-CI-SECRETS.md). Podverse is the reference implementation;
 [its results are listed below](#podverse-reference-implementation).
 
 **OpenBao is a required completion gate.** Any secret-bearing rollout or consumer plan/PR is
 not complete until OpenBao is live, available, and functional and provider/CI secrets load
-through it. GitHub environment secrets (`pr-e2e`, `nightly-e2e`) and local operator files are
+through it. GitHub environment secrets (`on-demand-e2e`, `nightly-e2e`) and local operator files are
 transition/fallback only; mock, sealed, local-only, or deferred OpenBao does not satisfy
 completion.
 
@@ -81,7 +81,7 @@ completion.
    functional before this rollout or any secret-bearing consumer plan/PR is completed.
    Populate provider/CI secrets through the `openbao-platform` and `openbao-browserstack`
    conventions, verify least-privilege role/policy and short-lived OIDC loading, and never log
-   secret values. Keep GitHub environment secrets (`pr-e2e`, `nightly-e2e`) only as
+   secret values. Keep GitHub environment secrets (`on-demand-e2e`, `nightly-e2e`) only as
    transition/fallback until cutover. Mock, sealed, or deferred OpenBao does not satisfy
    completion.
 9. **Triage job.** Only after reports are stable, create the app-specific Hermes profile/room
@@ -115,7 +115,7 @@ Podverse-specific paths into another repo.
   `scripts/ci/device-cloud.mjs`, `scripts/ci/device-cloud-manifest.json`, and
   `scripts/ci/providers/browserstack.mjs`. Live verification: setup-check run `51904268627`
   (OpenBao OIDC loaded BrowserStack 2 keys + Expo 1 key; provider APIs HTTP 200) and
-  OpenBao-backed mobile PR E2E run `51904339862` (`mobile ios hello-world`, `iPhone 17 Pro-26`,
+  OpenBao-backed mobile On-demand E2E run `51904339862` (`mobile ios hello-world`, `iPhone 17 Pro-26`,
   1/1, clean artifacts, no fallback).
 - **Plan 06 (triage):** [org-shared #130](https://github.com/podverse/org-shared/pull/130) and
   [podverse-bots #8](https://github.com/podverse/podverse-bots/pull/8); triage workflow in
@@ -127,17 +127,17 @@ Podverse-specific paths into another repo.
   `scripts/testing/e2e-manifest.json`. The `/e2e` PR-comment trigger is retired; manual
   `workflow_dispatch` is the only trigger.
 - **Plan 08b (manual-dispatch PR/branch workflow and demo):**
-  [podverse #1096](https://github.com/podverse/podverse/pull/1096); `.github/workflows/pr-e2e.yml`,
+  [podverse #1096](https://github.com/podverse/podverse/pull/1096); `.github/workflows/on-demand-e2e.yml`,
   ephemeral runner-local stack, sticky PR report/demo only when a PR number is supplied, and
   post-fix local web run `51907163488` (2/2 Playwright Chromium, cloud gate skipped, clean
-  artifacts). The protected `pr-e2e` environment is restricted to `develop`; OpenBao is the
+  artifacts). The protected `on-demand-e2e` environment is restricted to `develop`; OpenBao is the
   primary secret path.
 
 Podverse workflow files for reference:
 [`ci.yml`](https://github.com/podverse/podverse/blob/develop/.github/workflows/ci.yml),
 [`nightly-e2e.yml`](https://github.com/podverse/podverse/blob/develop/.github/workflows/nightly-e2e.yml),
 [`mobile-internal-build.yml`](https://github.com/podverse/podverse/blob/develop/.github/workflows/mobile-internal-build.yml),
-and [`pr-e2e.yml`](https://github.com/podverse/podverse/blob/develop/.github/workflows/pr-e2e.yml).
+and [`on-demand-e2e.yml`](https://github.com/podverse/podverse/blob/develop/.github/workflows/on-demand-e2e.yml).
 
 ## MetaBoost checklist
 
@@ -172,11 +172,11 @@ The operator completes or confirms:
   paste, print, or commit values.
 - **BrowserStack credentials for Podverse:** use the already-confirmed OSS plan and load API
   credentials through OpenBao (`secret/ci/podverse/providers/browserstack`). Do not re-apply
-  or buy a plan. GitHub environment secrets (`pr-e2e`, `nightly-e2e`) are transition/fallback
+  or buy a plan. GitHub environment secrets (`on-demand-e2e`, `nightly-e2e`) are transition/fallback
   only.
 - **Optional demo/report publisher:** store any authenticated short-lived publisher
   credentials in OpenBao; otherwise PR reports link to Actions artifacts.
-- **Protected `pr-e2e` environment:** restrict it to `develop`. There is no `/e2e` comment
+- **Protected `on-demand-e2e` environment:** restrict it to `develop`. There is no `/e2e` comment
   trigger, team, or role path; manual `workflow_dispatch` is gated by repo
   `admin`/`maintain`/`write` permission.
 - **Branch protection/rulesets:** update only for required check names already produced by a
