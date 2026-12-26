@@ -14,10 +14,11 @@ metaboost.
 
 Open a pull request as a draft only when it is not safe to merge as is (for example,
 incomplete work, a stack on an unmerged PR, or checks/live verification still owed), or when
-it includes plan changes whose plan has not been merged yet. The agent marks its own PR ready
-as soon as it is safe to merge; do not leave that to the operator or leave a safe PR in draft.
-Never merge a draft PR, and never ask the operator to merge one. Plan-only draft PRs stay
-draft and are never merged.
+it includes plan changes whose plan has not been merged yet. When you are strongly confident an
+implementation PR is ready to merge, mark it ready yourself (`gh pr ready <number>`) as soon as
+it is safe; do not ask the operator to mark it or leave a safe PR in draft. Never merge a draft
+PR, and never ask the operator to merge one. Plan-only draft PRs stay draft and are never
+merged.
 
 A branch name is `<type>/<slug>`.
 
