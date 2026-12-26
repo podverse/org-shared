@@ -39,8 +39,8 @@ plan):
 - `docs/testing/OPENBAO-CI-SECRETS.md` (merged in org-shared #93 — path/key names, operator
   populate/rotate steps, fallback/cutover behavior, local `bao` flow, privacy rules)
 
-Phase 2 (present on Podverse `develop` — landed via plan 05 Phase C #1085/#1090 and plan 08b
-#1096; do not reimplement; remaining is live verification only):
+Phase 2 (merged on Podverse `develop` — landed via plan 05 Phase C #1085/#1090/#1097 and plan
+08b #1096; live verification complete):
 
 - `scripts/ci/device-cloud-manifest.json` (present — BrowserStack provider mapping:
   `secretPath` `secret/ci/podverse/providers/browserstack`, logical `username` ->
@@ -55,12 +55,11 @@ Phase 2 (present on Podverse `develop` — landed via plan 05 Phase C #1085/#109
 - `.github/workflows/pr-e2e.yml` and `.github/workflows/nightly-e2e.yml` (present — request
   `id-token: write`, pass `OPENBAO_ADDR`/`OPENBAO_ROLE`/`OPENBAO_AUDIENCE` env, wrap provider
   commands; `pr-e2e` has deployment branch policy `develop` and `OPENBAO_ROLE=podverse-ci-pr-e2e`;
-  fallback env secrets remain transition-only)
-- `docs/testing/PR-E2E.md`, `docs/testing/NIGHTLY-E2E.md` (present — non-secret env var names,
-  path/key names, fallback/cutover, local `bao` flow, privacy rules).
-  `docs/testing/DEVICE-CLOUD.md` does not exist; `NIGHTLY-E2E.md` carries the device-cloud docs.
-  `docs/testing/OPENBAO-CI-SECRETS.md` in org-shared refreshed in this PR to remove its stale
-  "pr-e2e remains plan 08b" note
+  fallback env secrets remain transition-only and none are present)
+- `docs/testing/PR-E2E.md`, `docs/testing/NIGHTLY-E2E.md`, and
+  `docs/testing/DEVICE-CLOUD.md` (present — non-secret env var names, path/key names,
+  fallback/cutover, local `bao` flow, privacy rules, live verification evidence).
+  `docs/testing/OPENBAO-CI-SECRETS.md` refreshed in this PR with the live verified run evidence
 - Unit tests/integration fixtures (present in podverse/org-shared; no real network calls or
   credentials)
 
