@@ -1,0 +1,55 @@
+# 01 — On-demand E2E cutover and verification
+
+Use this order so the live `pr-e2e` workflow and OpenBao role keep working until the
+replacement is ready.
+
+## Prerequisites
+
+- Operator has reviewed the three draft PRs:
+  - [podverse #1104](https://github.com/podverse/podverse/pull/1104)
+  - [org-shared #141](https://github.com/podverse/org-shared/pull/141)
+  - [k.podcastdj.com #54](https://github.com/mitchdowney/k.podcastdj.com/pull/54)
+- Tailscale/OpenBao cutover prerequisites from the completed #51 work are still healthy; never
+  paste secret values into chat or git.
+
+## Steps
+
+1. **Merge the OpenBao role/policy PR:** review and merge k.podcastdj.com #54. It only changes
+   policy/role templates, `verify.sh`, and docs; it does not cut off the old role.
+2. **Apply and verify OpenBao config over Tailscale:** from the k.podcastdj.com checkout:
+   - `bash ./scripts/openbao/configure.sh`
+   - `bash ./scripts/openbao/verify.sh`
+   Confirm `podverse-ci-on-demand-e2e` policy/role exist with `workflow_ref`
+   `podverse/podverse/.github/workflows/on-demand-e2e.yml@refs/heads/develop` and 2-minute/1-use
+   TTL; keep `podverse-ci-pr-e2e` intact until verification completes.
+3. **Create the new GitHub environment/variable:** create protected environment `on-demand-e2e`
+   in `podverse/podverse` restricted to `develop` with `OPENBAO_ROLE=podverse-ci-on-demand-e2e`
+   (or set repository variable `OPENBAO_ON_DEMAND_E2E_ROLE=podverse-ci-on-demand-e2e`). Do not
+   delete `pr-e2e` or `OPENBAO_PR_E2E_ROLE` yet.
+4. **Merge the docs and workflow PRs:** merge org-shared #141 and podverse #1104 (rebase first
+   if either is behind its trunk). The automatic org-shared submodule sync will update Podverse's
+   pointer to the merged org-shared docs.
+5. **Verify one narrow dispatch:** in `podverse/podverse` on `develop`, dispatch
+   `gh workflow run on-demand-e2e.yml --ref develop -f ref=develop -f selector="mobile ios hello-world"`.
+   Confirm:
+   - `on-demand-e2e` environment is used and OIDC loads BrowserStack/Expo through
+     `podverse-ci-on-demand-e2e`;
+   - logs/artifacts are clean with no fallback secrets;
+   - artifacts are named `on-demand-e2e-*` and the new sticky marker is used for PR-number
+     dispatches;
+   - no stale `pr-e2e` workflow/role is required.
+6. **Clean up old names:** delete the old `pr-e2e` GitHub environment and
+   `OPENBAO_PR_E2E_ROLE` variable, remove the old `podverse-ci-pr-e2e` OpenBao policy/role after
+   confirming no old workflow uses it, and optionally remove old `pr-e2e` sticky comments from
+   PRs (the new hidden marker creates a new comment).
+7. **Close issues and archive this plan:** close podverse #1103, org-shared #140, and
+   k.podcastdj.com #53 with verification notes; move this plan set to
+   `.llm/plans/completed/on-demand-e2e-rename/` and close the plan-only draft PR after the
+   implementation is verified.
+
+## Verification
+
+- `node --test scripts/ci/on-demand-e2e-command.test.mjs scripts/ci/on-demand-e2e-comment.test.mjs scripts/ci/on-demand-e2e-context.test.mjs scripts/ci/publish-on-demand-demo.test.mjs scripts/ci/device-cloud.test.mjs` in Podverse.
+- `node --test scripts/testing/e2e-select.test.mjs scripts/testing/openbao-secrets.test.mjs scripts/testing/openbao-provider-wrapper.test.mjs scripts/testing/test-report/report.test.mjs` in org-shared.
+- `bash -n scripts/ci/run-on-demand-e2e.sh` and `bash -n scripts/openbao/verify.sh`.
+- One narrow `on-demand-e2e.yml` dispatch succeeds on `develop` with clean OIDC logs/artifacts.
