@@ -38,11 +38,13 @@ Status:
 - **OpenBao completion gate:** this plan and related secret-bearing plans/PRs are not complete
   until OpenBao is live, available, and functional and BrowserStack credentials load through
   OpenBao. A mock, sealed, local-only, or deferred OpenBao does not satisfy completion.
-- **Phase C adapter and workflow integration:** implemented in Podverse draft PR #1084
-  (issue #1082) pending live BrowserStack/OpenBao/EAS verification. It adds the
-  provider-neutral adapter/manifest, normalized artifacts/fragments, nightly cloud mobile jobs
-  with busy/concurrency guards, and the internal EAS build guard workflow. The OpenBao
-  completion gate and operator secret/environment steps still apply.
+- **Phase C adapter and workflow integration:** implemented and merged in Podverse PR #1085
+  (issue #1082). Local fixture/type/lint checks, OpenBao OIDC loading for the mobile-internal
+  gate, and `PODVERSE_MOBILE_E2E_CLOUD_ENABLED` repo setup are verified; live nightly cloud
+  BrowserStack/mobile flow verification and the plan completion gate remain owed. The work adds
+  the provider-neutral adapter/manifest, normalized artifacts/fragments, nightly cloud mobile
+  jobs with busy/concurrency guards, and the internal EAS build guard workflow. The OpenBao
+  completion gate and remaining operator steps still apply.
 
 GitHub-hosted Linux runners remain the default for web and API smoke and nightly jobs; no device
 cloud is needed for those. Local Maestro remains the developer debugging path. The cloud is for
@@ -238,7 +240,7 @@ shape. Names may follow repository style, but the responsibility split is fixed:
 
 ### Phase C implementation (2026-12-26)
 
-Podverse draft PR #1084 (issue #1082) implements the provider-neutral contract:
+Podverse PR #1085 (issue #1082) implements the provider-neutral contract:
 
 - `scripts/ci/device-cloud-manifest.json` defines provider credential/capability metadata
   (`browserstack` plus the `expo` EAS token provider path), standard devices
@@ -261,7 +263,7 @@ Podverse draft PR #1084 (issue #1082) implements the provider-neutral contract:
   OpenBao provider wrapper, writes the app-upload cache, and always tears down services plus a
   fallback report fragment.
 - `.github/workflows/nightly-e2e.yml` adds `mobile-cloud` matrix jobs on `ubuntu-latest` when
-  `vars.PODVERSE_MOBILE_CLOUD_ENABLED == 'true'`: OpenBao OIDC (`vars.OPENBAO_ADDR`,
+  `vars.PODVERSE_MOBILE_E2E_CLOUD_ENABLED == 'true'`: OpenBao OIDC (`vars.OPENBAO_ADDR`,
   `vars.OPENBAO_ROLE`) or transition-only environment secrets, preflight max-one-active CI
   cloud run check across `nightly-e2e.yml`/`pr-e2e.yml`, shared cloud job concurrency,
   `EXPO_NO_METRO_LAZY=1`, `TIMEOUT_SLOWEST=120000`, 30-day artifacts, and the existing report
@@ -279,8 +281,29 @@ Podverse draft PR #1084 (issue #1082) implements the provider-neutral contract:
 Local debugging note: local simulators/emulators remain the default fast path for developers
 and coding agents. Local BrowserStack runs are explicit opt-in against a local ephemeral test
 stack through the same adapter; never use alpha/beta/production as a test dependency. Live
-OpenBao/BrowserStack/EAS verification is still owed for plan completion; the internal EAS and
-nightly cloud workflows remain draft until verified with real secrets/OIDC.
+OpenBao/BrowserStack/EAS nightly verification is still owed for plan completion.
+
+OpenBao/wiring operational notes (see [OPENBAO-CI-SECRETS.md](OPENBAO-CI-SECRETS.md)):
+
+- The `podverse-ci-nightly` OIDC role is bound to `refs/heads/develop`; live OIDC verification
+  must run there after the workflow lands. Its `workflow_ref` bound-claims list currently needs
+  both `podverse/podverse/.github/workflows/nightly-e2e.yml@refs/heads/develop` and
+  `podverse/podverse/.github/workflows/mobile-internal-build.yml@refs/heads/develop`, with exact
+  policy reads for the `browserstack` and `expo` provider paths (plus `nightly/*`). Write a
+  role's map/list fields as a JSON stdin document (`bao write auth/jwt/role/<name> -`) because
+  `key=value` sends `bound_claims` as a string and OpenBao rejects it.
+- `PODVERSE_MOBILE_E2E_CLOUD_ENABLED=true`, `OPENBAO_ADDR`, and `OPENBAO_ROLE` are repository
+  variables. Store the Expo token at `secret/ci/podverse/providers/expo` key `token`
+  (`EXPO_TOKEN` in the workflow) via silent stdin (`bao kv put ... token=-`); local token mode
+  can verify it with the loader, while CI uses OIDC. The package wrapper requires
+  `--manifest`/`--provider`; the lower-level loader accepts `--path`/`--map`.
+- The internal build gate distinguishes `fingerprint-match` (the newest finished internal build
+  already matches), `cooldown-active` (no matching build and a build finished within 7 days),
+  and `needs-build`/`force-cooldown-bypass`. A `cooldown-active` skip means nightly cloud will
+  fail its exact-fingerprint app check and refuse to test stale native code; use manual
+  `force=true` to bypass only the cooldown when new matching binaries are needed.
+- OpenBao wrapper status lines report provider path and auth mode only (never values), so
+  workflow logs can show whether OIDC or the transition fallback was used.
 
 ## Phase B spike runbook (ran 2026-12-24, no-go)
 
