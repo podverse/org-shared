@@ -4,14 +4,14 @@
 R12–R15 · **Depends on:** 03, 05 Phase C (completed), 08a selector manifest/CLI (02
 report/fingerprint contract via 08a and 05), plus OpenBao live, available, and functional
 (`.llm/plans/completed/openbao-platform/` and
-`.llm/plans/completed/openbao-browserstack/`). **Status (2026-12-26): active — implementation
-merged in podverse #1096 (issue #1092); live verification passed for plan/no-test/rejection/
-busy paths, OpenBao setup-check `51904268627`, and OpenBao-backed mobile run `51904339862`
+`.llm/plans/completed/openbao-browserstack/`). **Status (2026-12-26): complete.** Implementation
+merged in podverse #1096 (issue #1092). Live verification passed for plan/no-test/rejection/
+busy paths, OpenBao setup-check `51904268627`, OpenBao-backed mobile run `51904339862`
 (`ref=develop`, `mobile ios hello-world`, `iPhone 17 Pro-26`, 1/1, ~167s, clean artifacts, no
-fallback). One live check remains: explicit local web dispatch `51905792611` resolved
-`selected`/`run_web` but its `run` job was skipped because #1100's `run` job omitted `always()`
-when the cloud `gate` was skipped; podverse #1102 fixes this under #1099. Keep active until
-#1102 merges and one narrow local web dispatch passes.**
+fallback), and the post-fix explicit local web run `51907163488` (`ref=develop`,
+`web apps/web/e2e/smoke.spec.ts`, selected 2/2 passed on local Playwright Chromium, cloud gate
+skipped, clean artifacts). The pre-fix local web dispatch `51905792611` exposed the skipped-
+`needs` bug fixed by podverse #1102 under #1099; #1102 merged at `2604339` and #1099 closed.
 
 **Trigger decision (2026-12-25):** the `/e2e` PR-comment trigger is retired. Plan 08b uses
 manual `workflow_dispatch` only; it keeps the 08a selector CLI/manifest and the sticky PR
@@ -193,9 +193,12 @@ Then with a same-repo PR/branch:
 - `pr-e2e.yml` run `51905792611` (`ref=develop`, `selector=web apps/web/e2e/smoke.spec.ts`)
   resolved `selected`/`run_web=true`/`run_mobile=false` and correctly skipped the cloud gate,
   but `Run selected PR E2E` also skipped because the `run` job's `needs: [resolve, gate]`
-  condition lacked `always()`; fix PR podverse #1102 (under #1099) is open and one narrow local
-  web dispatch remains after merge. Unit tests cover stale-head marking; `pr-e2e` has zero
-  secrets and stays restricted to `develop`.
+  condition lacked `always()`. Fixed in podverse #1102 (merged at `2604339`; #1099 closed).
+- `pr-e2e.yml` run `51907163488` (`ref=develop`, `selector=web apps/web/e2e/smoke.spec.ts`,
+  post-fix): `Run selected PR E2E` ran with the cloud busy gate skipped; local Playwright
+  Chromium passed 2/2 (`apps/web/e2e/smoke.spec.ts`, suite 946ms, total 2m13s); report and demo
+  artifacts clean, one sanitized screenshot asset, no provider/OIDC calls. Unit tests cover
+  stale-head marking; `pr-e2e` has zero secrets and stays restricted to `develop`.
 
 ## OpenBao completion gate
 

@@ -10,10 +10,10 @@ Plan 02 (org-shared #95), plan 03 (podverse #1046), plan 04 (podverse #1043), pl
 (podverse #1085/#1090/#1097, live-verified), plan 06 (org-shared #130, podverse-bots #8), and
 plan 08a (org-shared #96, podverse #1031) are also implemented; their plan files are archived
 under [`completed/org-ci-testing/`](../../completed/org-ci-testing/). Plan 06's podverse-bots
-PR #8 merged. Do not rerun them. Plan 08b (podverse #1096) is implemented and live-verified
-for plan/no-test/rejection/busy and OpenBao-backed mobile paths; it stays active only for the
-explicit local web dispatch fix in podverse #1102 (under #1099). Plan 07 stays active for its
-remaining rollout docs/guidance and while 08b remains open.
+PR #8 merged. Do not rerun them. Plan 08b (podverse #1096) is also complete and archived
+after live verification passed for plan/no-test/rejection/busy, OpenBao-backed mobile, and the
+post-fix local web run `51907163488` (2/2 local Playwright, clean artifacts). Plan 07 remains
+active only for its rollout docs/guidance.
 
 Podverse branches that consume org-shared files set the `org-shared` submodule pointer to the
 same merged org-shared commit that contains plan 02 (and plan 08a selector files where needed).
@@ -70,18 +70,17 @@ main commit containing plan 02; none edits org-shared files from a podverse-only
    (completed — podverse #1085/#1090/#1097, live-verified): provider adapter/manifest, nightly
    cloud mobile jobs, weekly/manual internal EAS build guard workflow, tests/docs merged; live
    OpenBao verification passed via runs `51904268627` and `51904339862`. Do not rerun.
-8. `08b-pr-e2e-workflow-and-demo.md` (active — podverse #1096 merged): manual-dispatch
-   `pr-e2e.yml`, ephemeral environment runner, sticky PR report/demo, selector integration.
-   Live checks passed for plan/no-test/rejection/busy, setup-check `51904268627`, and OpenBao
-   mobile run `51904339862`; explicit local web dispatch `51905792611` exposed #1100's
-   skipped-`needs` bug fixed by open podverse #1102 (under #1099). Keep active until #1102
-   merges and one narrow local web dispatch passes; plan 07 waits on this too.
+8. [`08b-pr-e2e-workflow-and-demo.md`](../../completed/org-ci-testing/08b-pr-e2e-workflow-and-demo.md)
+   (completed — podverse #1096, live-verified): manual-dispatch `pr-e2e.yml`, ephemeral
+   environment runner, sticky PR report/demo, selector integration. Live checks passed for
+   plan/no-test/rejection/busy, setup-check `51904268627`, OpenBao mobile run `51904339862`,
+   and post-fix local web run `51907163488` (2/2 passed locally with cloud gate skipped, clean
+   artifacts; #1102 merged `2604339`, #1099 closed). Do not rerun.
 
 ## Lane 4 — rollout
 
-9. `07-org-shared-rollout.md` (org-shared; active — waits on 02–06/05/08a/08b and the live
-   OpenBao path, which is verified; plan 08b stays open pending #1102 local web dispatch, and
-   this rollout's docs/guidance are not implemented yet).
+9. `07-org-shared-rollout.md` (org-shared; active — all plan and OpenBao dependencies are
+   complete and live-verified; only this rollout's own docs/guidance work remains).
 
 ## Related plan sets (completed)
 
@@ -107,7 +106,8 @@ main commit containing plan 02; none edits org-shared files from a podverse-only
 - Plan 08b manual `workflow_dispatch` authorization (`admin`, `maintain`, or `write`;
   same-repo refs only) and `pr-e2e` restriction to `develop` are verified; no `/e2e`
   PR-comment trigger exists, and sticky reporting applies only with a PR number input. Local
-  web dispatch remains blocked on open podverse #1102 (#1099) until merged and re-run.
+  web dispatch passed after podverse #1102 merged (`51907163488`: 2/2 local Playwright, cloud
+  gate skipped, clean artifacts); #1099 is closed.
 - For local OpenBao/provider spike runs, use a short-lived `bao login -no-print` token kept out
   of the repo; never print or paste token values. The Podverse `with-env` banner must not be
   piped into JSON parsers.
