@@ -40,6 +40,11 @@ ship (for example, MetaBoost skips mobile jobs until it adds a mobile app).
      `org-shared/scripts/testing/e2e-select.mjs` and a repo
      `scripts/testing/e2e-manifest.json` (same-repo refs only, no `/e2e` comment
      trigger, disposable runner-local stack, sticky PR comment).
+- **Network exposure boundary:** public exposure is only for product web/API (and MCP when its
+  alpha web/API are public) through the version-pinned, egress-restricted Cloudflare Tunnel;
+  management web/API, OpenBao, Argo CD, Grafana, Forgejo, and Garage/S3 are Tailscale-only.
+  Tailscale ACLs are the tailnet control layer. See the `infra-network-exposure` skill and the
+  canonical [`k.podcastdj.com` network exposure record](https://github.com/mitchdowney/k.podcastdj.com/blob/main/docs/k8s/NETWORK-EXPOSURE.md).
 - **Workflow supply-chain and isolation hygiene:**
   - Pin all third-party actions and reusable workflow calls (`uses:`) to full
     40-character commit SHAs.
