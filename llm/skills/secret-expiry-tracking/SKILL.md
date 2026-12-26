@@ -37,11 +37,19 @@ reminder. See the canonical homelab record and script:
 
 ## Safe expiry/use verification
 
-There is no universal cross-provider API for token expiry or last use. Use
-`k.podcastdj.com/scripts/openbao/expiry-report.sh` for a metadata-only report. Where a provider
-offers a read-only expiry/status endpoint, a scheduled job may call it with the credential loaded
-from OpenBao, printing only expiry/status and never the credential. Never guess an expiry date; if
-no endpoint exists, the operator records the date from the provider.
+Never make the operator look up and type an expiry date when a provider API, authenticated
+response, or creation response can supply it. Agents with OpenBao access should run a read-only
+provider probe: load the credential into memory/env (never argv, logs, or chat), call the provider,
+emit only status/expiry metadata, and update KV `custom_metadata`
+(`rotation_due_at`, `verification_method=provider-api`) without printing values. Capture expiry at
+creation (for example Tailscale auth keys, Cloudflare tokens, GitHub PAT creation responses), and
+compute policy due dates from creation date + `rotation_interval_days` for non-expiring static
+keys. Use `k.podcastdj.com/scripts/openbao/expiry-report.sh` for a metadata-only report and the
+provider matrix/probe plan in
+[`k.podcastdj.com/docs/k8s/SECRET-EXPIRY-TRACKING.md`](https://github.com/mitchdowney/k.podcastdj.com/blob/main/docs/k8s/SECRET-EXPIRY-TRACKING.md)
+(implementation tracked in issue #63). There is no universal cross-provider API; manual metadata
+entry is the bounded exception only when neither a provider API nor creation record exists, and
+must be marked `verification_method=manual`. Never guess an expiry date.
 
 ## Unused credentials
 
