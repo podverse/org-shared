@@ -116,7 +116,7 @@ broken smoke test blocks publish or deploy.
 ## On-demand PR and branch verification
 
 On-demand browser/device verification is separate from the static/smoke `/test` gate and the
-nightly full suite. Its full policy is in [PR-ON-DEMAND-E2E.md](PR-ON-DEMAND-E2E.md).
+nightly full suite. Its full policy is in [ON-DEMAND-E2E.md](ON-DEMAND-E2E.md).
 
 - Manual `workflow_dispatch` only, by repo `admin`, `maintain`, or `write` permission. There is
   no `/e2e` PR-comment trigger and no automatic run on PR open or push; `/test` remains the

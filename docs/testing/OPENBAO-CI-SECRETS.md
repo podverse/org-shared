@@ -4,7 +4,7 @@ BrowserStack API credentials can be delivered to CI and local provider commands 
 OpenBao tokens instead of long-lived GitHub environment secrets. **OpenBao is required for plan
 completion:** any plan or PR with a secret or credential step is not complete until OpenBao is
 live, available, and functional and credentials load through the loader/wrapper path. During
-transition, the GitHub environment secret flow (`pr-e2e`, `nightly-e2e`) remains a transitional
+transition, the GitHub environment secret flow (`on-demand-e2e`, `nightly-e2e`) remains a transitional
 fallback; fallback-only, mock, sealed, or deferred OpenBao does not satisfy completion. A
 configured OpenBao failure fails closed before the provider command runs.
 
@@ -140,8 +140,10 @@ Workflow wiring is live for the device-cloud public provider path:
   secret fallback is used and is not completion. `PODVERSE_MOBILE_E2E_CLOUD_ENABLED=true`
   enables the cloud mobile matrix. Keep the plan 04 change gate and plans 08a/08b selector/actor
   gates unchanged.
-- `.github/workflows/pr-e2e.yml` remains plan 08b; add its `podverse-ci-pr-e2e` wiring and
-  `pr-e2e` environment restriction when that plan lands. Do not add placeholder workflows.
+- `.github/workflows/on-demand-e2e.yml` is live for manual-dispatch PR/branch E2E;
+  `OPENBAO_ON_DEMAND_E2E_ROLE` selects the dedicated `podverse-ci-on-demand-e2e` role and the
+  `on-demand-e2e` environment is restricted to `develop`. The legacy `/e2e` comment trigger
+  remains retired.
 
 ### Branch-bound OIDC role and policy updates
 
@@ -256,7 +258,7 @@ token and any provider key as absent from prompts, logs, commits, and reports.
 3. Run a test workflow or local provider command with `OPENBAO_ADDR` configured and inspect logs
    and artifacts for clean redaction. Never paste keys into verification commands.
 4. Only after successful verification, remove duplicated values from the GitHub environment
-   secrets (`pr-e2e`, `nightly-e2e`).
+   secrets (`on-demand-e2e`, `nightly-e2e`).
 5. Confirm OpenBao is live, available, and functional (`bao status`, OIDC/secret read verified)
    before marking any secret-bearing plan or PR complete. GitHub environment secrets are
    transition/fallback only. A mock, sealed, local-only, or deferred OpenBao does not satisfy

@@ -1,35 +1,35 @@
-import { createServer } from 'node:http';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import path from 'node:path';
+import { createServer } from "node:http";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
 
 export const MOCK = {
-  username: 'mock-browserstack-user-not-real',
-  accessKey: 'mock-browserstack-key-not-real',
-  unmapped: 'mock-unmapped-value-not-real',
-  requestToken: 'mock-actions-request-token',
-  oidcJwt: 'mock-oidc-jwt',
-  clientToken: 'mock-openbao-client-token',
-  bodyLeak: 'mock-error-body-must-not-leak',
+  username: "mock-browserstack-user-not-real",
+  accessKey: "mock-browserstack-key-not-real",
+  unmapped: "mock-unmapped-value-not-real",
+  requestToken: "mock-actions-request-token",
+  oidcJwt: "mock-oidc-jwt",
+  clientToken: "mock-openbao-client-token",
+  bodyLeak: "mock-error-body-must-not-leak",
 };
 
-export const DEFAULT_ROLE = 'podverse-ci-pr-e2e';
-export const DEFAULT_PATH = 'secret/ci/podverse/providers/browserstack';
+export const DEFAULT_ROLE = "podverse-ci-on-demand-e2e";
+export const DEFAULT_PATH = "secret/ci/podverse/providers/browserstack";
 
 function sendJson(response, status, payload) {
-  response.writeHead(status, { 'content-type': 'application/json' });
+  response.writeHead(status, { "content-type": "application/json" });
   response.end(JSON.stringify(payload));
 }
 
-function sendRaw(response, status, body, contentType = 'application/json') {
-  response.writeHead(status, { 'content-type': contentType });
+function sendRaw(response, status, body, contentType = "application/json") {
+  response.writeHead(status, { "content-type": contentType });
   response.end(body);
 }
 
 async function readBody(request) {
   const chunks = [];
   for await (const chunk of request) chunks.push(chunk);
-  return Buffer.concat(chunks).toString('utf8');
+  return Buffer.concat(chunks).toString("utf8");
 }
 
 export async function startMockOpenBao(t, options = {}) {
@@ -37,7 +37,7 @@ export async function startMockOpenBao(t, options = {}) {
   const clientToken = options.clientToken ?? MOCK.clientToken;
   const requestToken = options.requestToken ?? MOCK.requestToken;
   const oidcToken = options.oidcToken ?? MOCK.oidcJwt;
-  const audience = options.audience ?? 'openbao';
+  const audience = options.audience ?? "openbao";
   const role = options.expectedRole ?? null;
   const data = options.data ?? {
     username: MOCK.username,
@@ -47,15 +47,15 @@ export async function startMockOpenBao(t, options = {}) {
   const secretPath = options.secretPath ?? DEFAULT_PATH;
 
   const server = createServer(async (request, response) => {
-    const url = new URL(request.url, 'http://127.0.0.1');
+    const url = new URL(request.url, "http://127.0.0.1");
     requests.push({ method: request.method, path: url.pathname });
 
-    if (request.method === 'GET' && url.pathname === '/oidc') {
+    if (request.method === "GET" && url.pathname === "/oidc") {
       if (request.headers.authorization !== `Bearer ${requestToken}`) {
         sendJson(response, 401, { errors: [MOCK.bodyLeak] });
         return;
       }
-      if (url.searchParams.get('audience') !== audience) {
+      if (url.searchParams.get("audience") !== audience) {
         sendJson(response, 400, { errors: [MOCK.bodyLeak] });
         return;
       }
@@ -64,20 +64,28 @@ export async function startMockOpenBao(t, options = {}) {
         return;
       }
       if ((options.oidcStatus ?? 200) !== 200) {
-        sendJson(response, options.oidcStatus, options.oidcBody ?? { errors: [MOCK.bodyLeak] });
+        sendJson(
+          response,
+          options.oidcStatus,
+          options.oidcBody ?? { errors: [MOCK.bodyLeak] },
+        );
         return;
       }
       sendJson(response, 200, options.oidcBody ?? { value: oidcToken });
       return;
     }
 
-    if (request.method === 'POST' && url.pathname === '/v1/auth/jwt/login') {
+    if (request.method === "POST" && url.pathname === "/v1/auth/jwt/login") {
       const body = await readBody(request);
       if ((options.loginStatus ?? 200) !== 200) {
         if (options.loginRaw !== undefined) {
           sendRaw(response, options.loginStatus, options.loginRaw);
         } else {
-          sendJson(response, options.loginStatus, options.loginBody ?? { errors: [MOCK.bodyLeak] });
+          sendJson(
+            response,
+            options.loginStatus,
+            options.loginBody ?? { errors: [MOCK.bodyLeak] },
+          );
         }
         return;
       }
@@ -88,7 +96,11 @@ export async function startMockOpenBao(t, options = {}) {
         sendJson(response, 400, { errors: [MOCK.bodyLeak] });
         return;
       }
-      if (!parsed || parsed.jwt !== oidcToken || (role && parsed.role !== role)) {
+      if (
+        !parsed ||
+        parsed.jwt !== oidcToken ||
+        (role && parsed.role !== role)
+      ) {
         sendJson(response, 403, { errors: [MOCK.bodyLeak] });
         return;
       }
@@ -96,16 +108,26 @@ export async function startMockOpenBao(t, options = {}) {
         sendRaw(response, 200, options.loginRaw);
         return;
       }
-      sendJson(response, 200, options.loginBody ?? { auth: { client_token: clientToken } });
+      sendJson(
+        response,
+        200,
+        options.loginBody ?? { auth: { client_token: clientToken } },
+      );
       return;
     }
 
-    if (request.method === 'GET' && url.pathname.startsWith('/v1/secret/data/')) {
-      if (request.headers['x-vault-token'] !== clientToken) {
+    if (
+      request.method === "GET" &&
+      url.pathname.startsWith("/v1/secret/data/")
+    ) {
+      if (request.headers["x-vault-token"] !== clientToken) {
         sendJson(response, 403, { errors: [MOCK.bodyLeak] });
         return;
       }
-      if (url.pathname !== `/v1/secret/data/${secretPath.replace(/^secret\//, '')}`) {
+      if (
+        url.pathname !==
+        `/v1/secret/data/${secretPath.replace(/^secret\//, "")}`
+      ) {
         sendJson(response, 404, { errors: [MOCK.bodyLeak] });
         return;
       }
@@ -114,17 +136,25 @@ export async function startMockOpenBao(t, options = {}) {
         return;
       }
       if ((options.kvStatus ?? 200) !== 200) {
-        sendJson(response, options.kvStatus, options.kvBody ?? { errors: [MOCK.bodyLeak] });
+        sendJson(
+          response,
+          options.kvStatus,
+          options.kvBody ?? { errors: [MOCK.bodyLeak] },
+        );
         return;
       }
-      sendJson(response, 200, options.kvBody ?? { data: { data, metadata: { version: 1 } } });
+      sendJson(
+        response,
+        200,
+        options.kvBody ?? { data: { data, metadata: { version: 1 } } },
+      );
       return;
     }
 
     sendJson(response, 404, { errors: [MOCK.bodyLeak] });
   });
 
-  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
   t.after(() => new Promise((resolve) => server.close(resolve)));
   const address = server.address();
   const baseUrl = `http://127.0.0.1:${address.port}`;
@@ -132,21 +162,21 @@ export async function startMockOpenBao(t, options = {}) {
 }
 
 export function makeTempDir(t) {
-  const dir = mkdtempSync(path.join(tmpdir(), 'openbao-secrets-test-'));
+  const dir = mkdtempSync(path.join(tmpdir(), "openbao-secrets-test-"));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   return dir;
 }
 
 export function baseEnv(home, extra = {}) {
   return {
-    PATH: process.env.PATH || '',
+    PATH: process.env.PATH || "",
     HOME: home,
     ...extra,
   };
 }
 
 export function recorderChild(dir, fields) {
-  const resultPath = path.join(dir, 'child-result.json');
+  const resultPath = path.join(dir, "child-result.json");
   const script = `
 const fs = require('node:fs');
 const fields = ${JSON.stringify(fields)};
@@ -157,11 +187,11 @@ for (const field of fields) {
 fs.writeFileSync(${JSON.stringify(resultPath)}, JSON.stringify(result));
 process.stdout.write('child-ok\\n');
 `;
-  return { args: [process.execPath, '-e', script], resultPath };
+  return { args: [process.execPath, "-e", script], resultPath };
 }
 
 export function writeProviderManifest(dir, providers) {
-  const file = path.join(dir, 'device-cloud-manifest.json');
+  const file = path.join(dir, "device-cloud-manifest.json");
   writeFileSync(file, JSON.stringify({ providers }, null, 2));
   return file;
 }

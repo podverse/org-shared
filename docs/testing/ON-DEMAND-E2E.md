@@ -1,4 +1,8 @@
-# Manual-dispatch PR E2E policy
+# On-demand E2E policy
+
+The workflow display name is **On-demand E2E**. Its workflow file is
+`.github/workflows/on-demand-e2e.yml`; its environment, artifact names, hidden sticky marker,
+and `podverse-ci-on-demand-e2e` OpenBao role use the matching `on-demand-e2e` names.
 
 This policy defines the narrow, explicit browser/device verification loop for pull requests and
 same-repo branches. It is separate from the static and smoke tiers in
@@ -6,8 +10,8 @@ same-repo branches. It is separate from the static and smoke tiers in
 [TEST-REPORTING.md](TEST-REPORTING.md).
 
 **Trigger update (2026-12-25):** the `/e2e` PR-comment trigger and org-team comment-auth path
-are retired. On-demand PR E2E runs only from manual GitHub Actions `workflow_dispatch`, and
-authorization is repo `admin`, `maintain`, or `write` permission. The selector manifest/CLI
+are retired. On-demand E2E runs only from manual GitHub Actions
+`workflow_dispatch`, and authorization is repo `admin`, `maintain`, or `write` permission. The selector manifest/CLI
 from plan 08a remains in use.
 
 ## Trigger and authorization
@@ -28,7 +32,7 @@ from plan 08a remains in use.
 - **No shell execution of input.** Validate the PR/ref and selector inputs against the manifest
   and API; never pass workflow input text to a shell, expression evaluator, or provider API.
 - **Legacy comment parser.** The retired `/e2e` comment grammar and
-  `scripts/ci/pr-e2e-command.mjs` helper remain only as legacy 08a history/unit-tested code;
+  `scripts/ci/on-demand-e2e-command.mjs` helper remain only as legacy 08a history/unit-tested code;
   plan 08b does not invoke them.
 
 ## Selector inputs
@@ -104,9 +108,10 @@ Policy, selector logic, and workflow logic speak in suites, platforms, devices, 
 capabilities, and selectors, never vendor API fields. Web verification defaults to local
 Playwright on the free Linux runner for the fast path; optional cloud web sessions require an
 explicit selector and use the provider-neutral adapter and capabilities from plan 05. OpenBao
-secret loading is required before secret-bearing PR E2E work (plan 08b) completes: OpenBao must
-be live, available, and functional and provider credentials must load through it. GitHub
-environment secrets are transition/fallback only, and the `pr-e2e` environment is restricted to
+secret loading is required before secret-bearing on-demand E2E work (plan 08b)
+completes: OpenBao must be live, available, and functional and provider credentials must load
+through it. GitHub
+environment secrets are transition/fallback only, and the `on-demand-e2e` environment is restricted to
 the default branch `develop`. The selector and `plan` never call a provider or read secrets.
 
 ## PR visibility and demo policy
@@ -134,8 +139,8 @@ the default branch `develop`. The selector and `plan` never call a provider or r
 - Use least-privilege workflow permissions: `contents: read`, `id-token: write` for required
   OpenBao loading, and `pull-requests: write` only when sticky PR reporting is enabled. Pin
   third-party actions by commit SHA. No `issue_comment` event or comment-auth permission is
-  used. OpenBao is required before secret-bearing PR E2E work completes: load provider secrets
-  through OpenBao OIDC; the protected GitHub environment `pr-e2e` is restricted to `develop` and
+  used. OpenBao is required before secret-bearing on-demand E2E work completes: load
+  provider secrets through OpenBao OIDC; the protected GitHub environment `on-demand-e2e` is restricted to `develop` and
   is transition/fallback only until OpenBao is live, available, and functional.
 - Cap selection, keep one standard device per mobile platform, keep one active run per PR/ref,
   and cancel or avoid stale duplicate runs so paid device minutes and concurrency limits are

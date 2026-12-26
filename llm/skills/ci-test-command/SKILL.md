@@ -34,7 +34,7 @@ An unauthorized `/test` fails the gate job and does not set the required status.
   and irrelevant-suite path changes skip; manual `workflow_dispatch` is the
   explicit override. Scheduled nightly stays on `develop`; manual dispatch accepts
   any ref. Skipped runs write only a short summary and no test-summary artifact.
-- **Manual PR/branch E2E.** PR/branch E2E is manual `workflow_dispatch` only:
+- **On-demand E2E.** PR/branch E2E is manual `workflow_dispatch` only:
   never `/e2e` PR comments, never automatic on open/push, and no fork refs. Repo
   `admin`/`maintain`/`write` permission is required; use same-repo refs only, an
   explicit narrow selector or `plan`/`auto` selection, and a disposable
@@ -47,7 +47,7 @@ An unauthorized `/test` fails the gate job and does not set the required status.
   workflow logic. OpenBao secret brokerage is required for completion:
   secret-bearing plans/PRs are not complete until OpenBao is live, available, and
   functional and provider/CI secrets load through it; GitHub environment secrets
-  (`pr-e2e`, `nightly-e2e`) are transition/fallback only. Never log secret
+  (`on-demand-e2e`, `nightly-e2e`) are transition/fallback only. Never log secret
   values.
 - **Partytime.** Checks run on every pull request whose head branch is in
   `podverse/partytime`. A fork pull request runs when a writer comments `/test`.
