@@ -38,10 +38,11 @@ Status:
 - **OpenBao completion gate:** this plan and related secret-bearing plans/PRs are not complete
   until OpenBao is live, available, and functional and BrowserStack credentials load through
   OpenBao. A mock, sealed, local-only, or deferred OpenBao does not satisfy completion.
-- **Phase C adapter and workflow integration:** not implemented and not started. The Phase B
-  follow-up returned go on 2026-12-25 (Android and iOS passed); proceed after plan 04 merges
-  and in plan order, while keeping the OpenBao completion gate and operator
-  secret/environment steps.
+- **Phase C adapter and workflow integration:** implemented in Podverse draft PR #1084
+  (issue #1082) pending live BrowserStack/OpenBao/EAS verification. It adds the
+  provider-neutral adapter/manifest, normalized artifacts/fragments, nightly cloud mobile jobs
+  with busy/concurrency guards, and the internal EAS build guard workflow. The OpenBao
+  completion gate and operator secret/environment steps still apply.
 
 GitHub-hosted Linux runners remain the default for web and API smoke and nightly jobs; no device
 cloud is needed for those. Local Maestro remains the developer debugging path. The cloud is for
@@ -234,6 +235,52 @@ shape. Names may follow repository style, but the responsibility split is fixed:
 - **Web capability:** the manifest and adapter expose optional `web`/browser targets for plans
   08a/08b's cloud web selector. Local Playwright on the runner remains the default fast web
   path; cloud browser sessions require an explicit cloud selector.
+
+### Phase C implementation (2026-12-26)
+
+Podverse draft PR #1084 (issue #1082) implements the provider-neutral contract:
+
+- `scripts/ci/device-cloud-manifest.json` defines provider credential/capability metadata
+  (`browserstack` plus the `expo` EAS token provider path), standard devices
+  (`ios-standard` = `iPhone 17 Pro-26`, `android-standard` = `Google Pixel 10 Pro-16.0`),
+  `chromium-desktop` browser capability, mobile flow exclusions/app defaults, and caps aligned
+  with `scripts/testing/e2e-manifest.json`.
+- `scripts/ci/device-cloud.mjs` exposes `plan`, `run`, `cancel`, `fetch`, `normalize`, and
+  `check-busy`. `run` prepares a cloud copy of `apps/mobile/e2e/` with the tunnel host rewritten
+  into `shared/connect-dev-client-launcher.yaml`, starts the provider tunnel, uploads app/suite,
+  polls/cancels, downloads provider artifacts, and writes `device-cloud-result.json`, a
+  minimal HTML summary, `reports/mobile/failures.json` (the existing `mobile-failures`
+  normalizer adapter), and `manifest.json`. Core orchestration never knows BrowserStack
+  credential names or payload fields.
+- `scripts/ci/providers/browserstack.mjs` is the only BrowserStack-aware module: API
+  uploads/builds/session normalization, status mapping, artifact downloads, Local tunnel
+  startup/teardown, and sanitized errors without response bodies.
+- `scripts/ci/run-nightly-mobile-cloud.sh` starts the disposable API/test-assets/Metro stack,
+  reuses the cached BrowserStack app upload for the current native fingerprint or downloads
+  the matching finished EAS `internal` artifact, runs `device-cloud.mjs` through the shared
+  OpenBao provider wrapper, writes the app-upload cache, and always tears down services plus a
+  fallback report fragment.
+- `.github/workflows/nightly-e2e.yml` adds `mobile-cloud` matrix jobs on `ubuntu-latest` when
+  `vars.PODVERSE_MOBILE_CLOUD_ENABLED == 'true'`: OpenBao OIDC (`vars.OPENBAO_ADDR`,
+  `vars.OPENBAO_ROLE`) or transition-only environment secrets, preflight max-one-active CI
+  cloud run check across `nightly-e2e.yml`/`pr-e2e.yml`, shared cloud job concurrency,
+  `EXPO_NO_METRO_LAZY=1`, `TIMEOUT_SLOWEST=120000`, 30-day artifacts, and the existing report
+  contract. The self-hosted `mobile` job remains the fallback when cloud mode is disabled.
+- `.github/workflows/mobile-internal-build.yml` is the weekly/manual internal EAS dev-client
+  workflow with `EXPO_TOKEN` from OpenBao `secret/ci/podverse/providers/expo` key `token`,
+  static checks, native fingerprint matching, single-attempt concurrency, and a 7-day
+  per-platform cooldown unless `force=true`. Guard/cache logic is in
+  `scripts/ci/mobile-internal-build.mjs`.
+- Fixture tests in `scripts/ci/device-cloud.test.mjs` and
+  `scripts/ci/providers/browserstack.test.mjs` cover manifest/capability validation, planning,
+  busy gating, provider parsing/error privacy, tunnel args, artifact/report conversion,
+  fingerprint/cooldown guards, and upload-cache expiry.
+
+Local debugging note: local simulators/emulators remain the default fast path for developers
+and coding agents. Local BrowserStack runs are explicit opt-in against a local ephemeral test
+stack through the same adapter; never use alpha/beta/production as a test dependency. Live
+OpenBao/BrowserStack/EAS verification is still owed for plan completion; the internal EAS and
+nightly cloud workflows remain draft until verified with real secrets/OIDC.
 
 ## Phase B spike runbook (ran 2026-12-24, no-go)
 
