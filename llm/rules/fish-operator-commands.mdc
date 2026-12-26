@@ -1,5 +1,5 @@
 ---
-description: Commands the operator pastes parse in fish; split blocks by whether output comes back
+description: Commands the operator pastes parse in fish; split blocks by step and output handling
 alwaysApply: false
 ---
 
@@ -8,6 +8,14 @@ alwaysApply: false
 A command the operator will copy is a fenced `bash` block that parses in fish. No `<<` heredoc,
 no `VAR=value` prefix, no `[[ ]]`, and no arrays. The agent's own shell may use those. Never put
 a heredoc in a block the operator is told to paste.
+
+## One block is one step
+
+Assume the operator runs every command in a block together before replying. If a later command
+needs an operator action, a UI setting, a decision, or an earlier command's output before it can
+run, end the block at that step and explain what the operator must do and report. Give the next
+command in a separate block after the reply. Do not rely on a comment inside the block to pause
+the operator.
 
 ## Split blocks by whether output comes back
 
