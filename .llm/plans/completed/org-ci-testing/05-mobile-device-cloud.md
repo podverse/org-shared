@@ -1,39 +1,37 @@
 # 05 — Adopt the confirmed BrowserStack device/browser cloud behind a provider adapter
 
-**Repo:** org-shared (decision/doc) + podverse (spike and adapter) · **Covers:** R2, R5, R6, R9, R11, R15 · **Depends on:** 04 for Phase C (plan 01 is merged), plus OpenBao live, available, and functional for plan completion (`.llm/plans/active/openbao-platform/` and `.llm/plans/active/openbao-browserstack/`). Phase A docs and spike preparation can start immediately; Phase B needs the operator to confirm OSS-plan credentials and limits; Phase C only after 04 merges and the spike returns go. This plan is not complete until OpenBao is live, available, and functional and BrowserStack credentials load through OpenBao.
+**Repo:** org-shared (decision/doc) + podverse (spike and adapter) · **Covers:** R2, R5, R6, R9, R11, R15 · **Depends on:** 04 for Phase C (plan 01 is merged), plus OpenBao live, available, and functional for plan completion (`.llm/plans/completed/openbao-platform/` and `.llm/plans/completed/openbao-browserstack/`). **Status: complete (2026-12-26).** Phase A/B docs and spike passed; Phase C implementation merged in Podverse #1085/#1090/#1097 (issue #1082); OpenBao-backed setup-check run `51904268627` loaded BrowserStack (2 keys) and Expo (1 key) through OIDC with provider APIs HTTP 200; OpenBao-backed mobile PR E2E run `51904339862` passed `mobile ios hello-world` on `iPhone 17 Pro-26` (1/1, ~167s) with clean logs/artifacts and no transition fallback; `pr-e2e` and `nightly-e2e` have zero secrets.
 
-**Status (2026-12-25):** Phase A is documented and the Phase B Android spike ran 2026-12-24 with
-no-go at `tab-more` (APK #30 on `Google Pixel 10 Pro-16.0`, iOS build not spent). A bounded
-follow-up is approved: Android first reusing APK #30 (one flow/tunnel/parallel), conditional at
-most one EAS-managed `.next` internal iOS build and one `hello-world` run on
-`iPhone 17 Pro-26` only if Android passes; no beta/production, full suite, or paid capacity.
-**Follow-up Android result: passed** (build `3bf2a1c658255ab5a4b2e1ef2df470e1c5ee0e1f`, session
-`a53f57c4c00921b755ecf89275cd9c317c23950e`, 49s test) after starting the mobile E2E API and
-test-assets through the tunnel and pointing both API base URLs at
-`http://bs-local.com:4230/api/v2`. Root cause of the original `tab-more` failure: the startup
-`/config` failure logged an error and showed the dev LogBox toast over the bottom tab bar, so
-the first tap hit/dismissed the toast instead of the tab. **Follow-up iOS result: passed** on
-2026-12-25 with EAS internal build #43 (`podverse-next-5.6.0-43-internal-ios.ipa`, EAS
-`8da8ced5-9bda-4aef-a59e-92d1736f0226`) after two resolved blockers: (1) cleartext HTTP ATS for
-`http://bs-local.com:8081`, fixed by the internal-only `bs-local.com` exception in Podverse PR
-#1077 plus the shared onboarding/URL-field flow fixes; and (2) the debug dev client's
+**Status detail (2026-12-25):** Phase A was documented and the Phase B Android spike ran
+2026-12-24 with no-go at `tab-more` (APK #30 on `Google Pixel 10 Pro-16.0`, iOS build not
+spent). A bounded follow-up was approved: Android first reusing APK #30 (one
+flow/tunnel/parallel), conditional at most one EAS-managed `.next` internal iOS build and one
+`hello-world` run on `iPhone 17 Pro-26` only if Android passes; no beta/production, full suite,
+or paid capacity. **Follow-up Android result: passed** (build
+`3bf2a1c658255ab5a4b2e1ef2df470e1c5ee0e1f`, session `a53f57c4c00921b755ecf89275cd9c317c23950e`,
+49s test) after starting the mobile E2E API and test-assets through the tunnel and pointing both
+API base URLs at `http://bs-local.com:4230/api/v2`. Root cause of the original `tab-more`
+failure: the startup `/config` failure logged an error and showed the dev LogBox toast over the
+bottom tab bar, so the first tap hit/dismissed the toast instead of the tab. **Follow-up iOS
+result: passed** on 2026-12-25 with EAS internal build #43 (`podverse-next-5.6.0-43-internal-ios.ipa`,
+EAS `8da8ced5-9bda-4aef-a59e-92d1736f0226`) after two resolved blockers: (1) cleartext HTTP ATS
+for `http://bs-local.com:8081`, fixed by the internal-only `bs-local.com` exception in Podverse
+PR #1077 plus the shared onboarding/URL-field flow fixes; and (2) the debug dev client's
 `ws://bs-local.com:8081` HMR/network-inspector WebSockets are ATS-blocked, so a later lazy
 chunk's `HMRClient.registerBundle` called `DevSettings.reload('Bundle Splitting – Metro
 disconnected')` in a loop, while the cold ~26 MB bundle exceeded the 20s `TIMEOUT_SLOWEST`.
 Starting Metro with `EXPO_NO_METRO_LAZY=1` and setting BrowserStack Maestro `TIMEOUT_SLOWEST`
 to `120000` passed `hello-world` in 86.2s test / 121s session (BrowserStack build
 `9b41cc8fe1afd6e15df04ba394879dde278ac8d9`, session
-`a48b597e7ca18fab2d4ad02bd1d3c3033b22e254`, full flow + API health ok). **Phase B returned
-go**; Phase C and 08b are unblocked after plan 04 merges and in plan order. Operator-only steps
-still pending: store `EXPO_TOKEN` now that Phase B returned go (OpenBao
-`secret/ci/podverse/providers/expo` key `token`), create the `pr-e2e` environment restricted to
-`develop`, and verify real/staging OpenBao OIDC. The plan stays active until Phase C and the
-OpenBao completion gate are done. **Phase C implementation (2026-12-26):** implemented in
-Podverse draft PR #1084 (issue #1082) — provider-neutral `device-cloud.mjs`, BrowserStack
-provider, manifest, nightly cloud mobile jobs with busy/concurrency guards, cached internal EAS
-app resolution, and the weekly/manual internal EAS build guard workflow; fixture/unit tests
-passed locally. Live BrowserStack/OpenBao/EAS verification is still owed, so the PR stays
-draft and the plan remains active.
+`a48b597e7ca18fab2d4ad02bd1d3c3033b22e254`, full flow + API health ok). **Phase B returned go**
+and Phase C/08b proceeded in order. **Phase C implementation (2026-12-26):** merged in Podverse
+#1085/#1090/#1097 (issue #1082) — provider-neutral
+`device-cloud.mjs`, BrowserStack provider, manifest, nightly cloud mobile jobs with
+busy/concurrency guards, cached internal EAS app resolution, and the weekly/manual internal EAS
+build guard workflow; fixture/unit tests passed. Live verification passed via setup-check
+`51904268627` and mobile PR E2E `51904339862` (clean logs/artifacts, no fallback); the earlier
+full nightly run `51900976906` was cancelled and not rerun. Plan 08b remains active only for
+the explicit local web dispatch fix in podverse #1102 under #1099.
 
 ## Issue
 
@@ -270,7 +268,7 @@ Operator after merge: confirm OpenBao is live, available, and functional; popula
 `secret/ci/podverse/providers/browserstack` with `BROWSERSTACK_USERNAME` and
 `BROWSERSTACK_ACCESS_KEY` from the confirmed OSS plan (GitHub environment secrets
 `nightly-e2e` and `pr-e2e` are transition-only fallback), set `OPENBAO_ADDR`,
-`OPENBAO_ROLE`, and `PODVERSE_MOBILE_CLOUD_ENABLED=true`, then dispatch
+`OPENBAO_ROLE`, and `PODVERSE_MOBILE_E2E_CLOUD_ENABLED=true`, then dispatch
 `gh workflow run mobile-internal-build.yml` once to seed the finished internal build and
 `gh workflow run nightly-e2e.yml --ref develop` and inspect the downloaded `nightly-report`
 artifact. Confirm the provider/tunnel credentials load through OpenBao OIDC with no secret
@@ -278,7 +276,11 @@ values in logs or artifacts. Never paste the keys in chat or commit them. Use a 
 local `bao login -no-print` token for operator/agent runs and never pipe the Podverse devshell
 banner into JSON parsers. Store `EXPO_TOKEN` at `secret/ci/podverse/providers/expo` key `token`
 (Phase B returned go; Phase C uses it in the internal build and cloud app resolution); verify
-key names only and OpenBao OIDC read access.
+key names only and OpenBao OIDC read access. **Live result (2026-12-26):** setup-check run
+`51904268627` passed (OpenBao OIDC loaded BrowserStack 2 keys + Expo 1 key; provider APIs HTTP
+200; transition env empty), and mobile PR E2E run `51904339862` passed `mobile ios hello-world`
+on `iPhone 17 Pro-26` (1/1, ~167s, clean artifacts, no fallback). `pr-e2e` and `nightly-e2e`
+still have zero secrets.
 
 ## Done when
 
@@ -299,6 +301,6 @@ key names only and OpenBao OIDC read access.
 - If no-go: the doc records why, the blocker is reported, and local/self-hosted remains the
   documented path without buying a plan.
 - The follow-up scope/outcome is recorded (Phase B returned go 2026-12-25: Android and iOS
-  passed); Phase C is implemented in Podverse PR #1084 (issue #1082) pending live
-  OpenBao/BrowserStack/EAS verification, and `EXPO_TOKEN` storage is unblocked and remains an
-  operator step.
+  passed); Phase C is merged in Podverse #1085/#1090/#1097 (issue #1082) and live-verified via
+  setup-check `51904268627` and mobile PR E2E `51904339862` (clean logs/artifacts, no fallback,
+  zero environment secrets). Plan archived as completed 2026-12-26.

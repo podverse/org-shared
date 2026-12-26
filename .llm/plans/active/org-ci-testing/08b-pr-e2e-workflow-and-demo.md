@@ -1,12 +1,17 @@
 # 08b — Manual-dispatch PR E2E workflow, ephemeral environment, and demo reports
 
 **Repo:** podverse (+ org-shared docs policy update) · **Covers:** R1, R2, R5, R6, R7, R9,
-R12–R15 · **Depends on:** 03, 05 Phase C, 08a selector manifest/CLI (02 report/fingerprint
-contract via 08a and 05), plus OpenBao live, available, and functional
-(`.llm/plans/active/openbao-platform/` and `.llm/plans/active/openbao-browserstack/`) for plan
-completion. Can run in parallel with 06 after 03 and 04/05 Phase C have merged. This plan is
-not complete until OpenBao is live, available, and functional and PR/provider secrets load
-through OpenBao.
+R12–R15 · **Depends on:** 03, 05 Phase C (completed), 08a selector manifest/CLI (02
+report/fingerprint contract via 08a and 05), plus OpenBao live, available, and functional
+(`.llm/plans/completed/openbao-platform/` and
+`.llm/plans/completed/openbao-browserstack/`). **Status (2026-12-26): active — implementation
+merged in podverse #1096 (issue #1092); live verification passed for plan/no-test/rejection/
+busy paths, OpenBao setup-check `51904268627`, and OpenBao-backed mobile run `51904339862`
+(`ref=develop`, `mobile ios hello-world`, `iPhone 17 Pro-26`, 1/1, ~167s, clean artifacts, no
+fallback). One live check remains: explicit local web dispatch `51905792611` resolved
+`selected`/`run_web` but its `run` job was skipped because #1100's `run` job omitted `always()`
+when the cloud `gate` was skipped; podverse #1102 fixes this under #1099. Keep active until
+#1102 merges and one narrow local web dispatch passes.**
 
 **Trigger decision (2026-12-25):** the `/e2e` PR-comment trigger is retired. Plan 08b uses
 manual `workflow_dispatch` only; it keeps the 08a selector CLI/manifest and the sticky PR
@@ -165,6 +170,33 @@ Then with a same-repo PR/branch:
 5. With OpenBao live, available, and functional, run an authorized same-repo manual cloud E2E
    and confirm provider/tunnel credentials load through OpenBao OIDC (no fallback), logs/
    artifacts are clean, and `bao status`/secret-path access are healthy.
+
+### Live verification record (2026-12-26)
+
+- `pr-e2e.yml` run `51901503945` (PR #1096, `selector=plan`): `needs-explicit`/`ambiguous-path`,
+  no provider call, sticky comment updated.
+- `pr-e2e.yml` run `51901506901` (`ref=develop`, `selector=plan`): `no-tests`/`no-changes`, job
+  summary/artifacts only.
+- `pr-e2e.yml` run `51901509484` (`ref=refs/tags/v1`): rejected `invalid-ref` before secrets.
+- `pr-e2e.yml` run `51901666336` (PR #1096, `selector=full`): rejected `unknown-command`, sticky
+  comment updated.
+- `pr-e2e.yml` run `51901813583` (`ref=llm/openbao-signing-plans`, `selector=plan`):
+  `no-tests`/`docs-only`, no provider call.
+- `pr-e2e.yml` runs `51903948116` and `51901816002`: `cloud-busy` fail-fast with zero provider
+  calls; PR #1096 sticky comment carried the `cloud-busy` notice and active-run link.
+- `pr-e2e.yml` run `51904339862` (`ref=develop`, `selector=mobile ios hello-world`): passed on
+  `iPhone 17 Pro-26` (1/1, ~167s, BrowserStack build
+  `c33b9559e9f192f6e585186511c5cce134183fc3`); logs show `openbao-provider-wrapper` loaded 2
+  BrowserStack keys and 1 Expo key via OIDC with no fallback; `pr-e2e-run`/`pr-e2e-report`
+  artifacts are clean with no secret values; job summary/artifacts only (no PR input).
+- `nightly-e2e.yml` setup-check run `51904268627` (`mode=setup`, `develop`) passed: OIDC loaded
+  both provider credentials and BrowserStack plan + Expo auth APIs returned HTTP 200.
+- `pr-e2e.yml` run `51905792611` (`ref=develop`, `selector=web apps/web/e2e/smoke.spec.ts`)
+  resolved `selected`/`run_web=true`/`run_mobile=false` and correctly skipped the cloud gate,
+  but `Run selected PR E2E` also skipped because the `run` job's `needs: [resolve, gate]`
+  condition lacked `always()`; fix PR podverse #1102 (under #1099) is open and one narrow local
+  web dispatch remains after merge. Unit tests cover stale-head marking; `pr-e2e` has zero
+  secrets and stays restricted to `develop`.
 
 ## OpenBao completion gate
 

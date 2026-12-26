@@ -6,11 +6,14 @@ starting plans that depend on it; then rebase dependent branches onto the update
 
 Plan 01 is already implemented on org-shared `main` (PR #82: `docs/testing/TEST-TIERS.md`,
 `docs/testing/TEST-REPORTING.md`, and the `ci-test-bot` / `flaky-test` labels). Do not rerun it.
-Plan 02 (org-shared #95), plan 03 (podverse #1046), plan 04 (podverse #1043), plan 06
-(org-shared #130, podverse-bots #8), and plan 08a (org-shared #96, podverse #1031) are also
-implemented; their plan files are archived under
-[`completed/org-ci-testing/`](../../completed/org-ci-testing/). Plan 06's podverse-bots PR #8
-merged. Do not rerun them.
+Plan 02 (org-shared #95), plan 03 (podverse #1046), plan 04 (podverse #1043), plan 05
+(podverse #1085/#1090/#1097, live-verified), plan 06 (org-shared #130, podverse-bots #8), and
+plan 08a (org-shared #96, podverse #1031) are also implemented; their plan files are archived
+under [`completed/org-ci-testing/`](../../completed/org-ci-testing/). Plan 06's podverse-bots
+PR #8 merged. Do not rerun them. Plan 08b (podverse #1096) is implemented and live-verified
+for plan/no-test/rejection/busy and OpenBao-backed mobile paths; it stays active only for the
+explicit local web dispatch fix in podverse #1102 (under #1099). Plan 07 stays active for its
+remaining rollout docs/guidance and while 08b remains open.
 
 Podverse branches that consume org-shared files set the `org-shared` submodule pointer to the
 same merged org-shared commit that contains plan 02 (and plan 08a selector files where needed).
@@ -21,25 +24,12 @@ Do not edit org-shared files from a podverse-only branch.
 1. [`02-shared-test-report-contract.md`](../../completed/org-ci-testing/02-shared-test-report-contract.md)
    (completed — org-shared #95): org-shared `docs/testing/TEST-REPORT-SCHEMA.md` and
    `scripts/testing/test-report/**`. Do not rerun.
-2. `05-mobile-device-cloud.md` Phase A/B only (org-shared `docs/testing/DEVICE-CLOUD.md` plus
-   the operator-assisted BrowserStack spike in Podverse). Phase A docs/spike prep can start
-   immediately; Phase B needs operator credentials/limits; no product adapter or workflow edit
-   until Phase C. Disjoint from 02 and can run as a separate draft PR in parallel with 02.
-   Status: Phase B ran 2026-12-24 and returned no-go at `tab-more` on Android; a bounded
-   follow-up (Android first reusing APK #30, conditional one iOS internal build/run after
-   Android passes) was approved. Follow-up Android passed 2026-12-25 once the mobile E2E API and
-   test-assets were reachable through the tunnel (`/config` failure had shown a dev LogBox toast
-   over the tab bar). iOS build #42 hit HTTP ATS (`http://bs-local.com:8081`), fixed by the
-   internal-only `bs-local.com` exception in Podverse PR #1077 plus onboarding/URL-field flow
-   fixes. Build #43 then hit ATS-blocked `ws://bs-local.com:8081` HMR/inspector WebSockets: lazy
-   chunk `HMRClient.registerBundle` called `DevSettings.reload`, looping ~24 MB bundle downloads,
-   and the cold bundle exceeded the 20s timeout. Metro with `EXPO_NO_METRO_LAZY=1` and
-   `TIMEOUT_SLOWEST=120000` passed `hello-world` (86.2s test; API health ok). **Phase B returned
-   go; Phase C/08b are unblocked** after plan 04 merges. Phase C is implemented in Podverse
-   draft PR #1084 (issue #1082) pending live BrowserStack/OpenBao/EAS verification. Operator
-   steps remain: store `EXPO_TOKEN` (OpenBao `secret/ci/podverse/providers/expo` key `token`),
-   create the `develop`-restricted `pr-e2e` environment, verify real/staging OpenBao OIDC; keep
-   plan draft PRs #89/#94 draft and unmerged.
+2. [`05-mobile-device-cloud.md`](../../completed/org-ci-testing/05-mobile-device-cloud.md)
+   (completed — podverse #1085/#1090/#1097, live-verified): Phase A/B docs and BrowserStack
+   spike passed; Phase C adapter/workflows merged and live-verified via setup-check
+   `51904268627` (OpenBao OIDC loaded BrowserStack 2 keys + Expo 1 key; provider APIs HTTP 200)
+   and mobile PR E2E `51904339862` (`mobile ios hello-world`, `iPhone 17 Pro-26`, 1/1, ~167s;
+   clean artifacts, no fallback). `pr-e2e` and `nightly-e2e` have zero secrets. Do not rerun.
 3. [`08a-pr-e2e-selector-and-policy.md`](../../completed/org-ci-testing/08a-pr-e2e-selector-and-policy.md)
    (completed — org-shared #96, podverse #1031): org-shared `docs/testing/PR-ON-DEMAND-E2E.md` +
    `scripts/testing/e2e-select.*`; podverse `scripts/testing/e2e-manifest.json`,
@@ -49,11 +39,11 @@ Do not edit org-shared files from a podverse-only branch.
    comment-auth parser path; the selector manifest/CLI continues to power local and manual
    dispatch runs.
 
-The separate OpenBao plan sets can also proceed now: `openbao-platform` edits the cluster repo
-and `openbao-browserstack` edits `scripts/testing/openbao-secrets.*` (disjoint from 02's
-`scripts/testing/test-report/**`). Their workflow integration waits for 05 Phase C and 08b.
-Any plan or PR in this set with a secret/credential step is not completed until OpenBao is
-live, available, and functional; bootstrap GitHub environment secrets/local files do not
+The separate OpenBao plan sets are complete: `.llm/plans/completed/openbao-platform/` and
+`.llm/plans/completed/openbao-browserstack/`. Live OIDC loading passed in setup-check
+`51904268627` and mobile PR E2E `51904339862`, with zero transition secrets in `pr-e2e` and
+`nightly-e2e`. Any plan or PR in this set with a secret/credential step was not completed
+without that live verification; bootstrap GitHub environment secrets/local files did not
 satisfy completion.
 
 ## Lane 2 — after 02 merges (parallel; disjoint files)
@@ -76,28 +66,30 @@ main commit containing plan 02; none edits org-shared files from a podverse-only
 6. [`06-test-triage-hermes-job.md`](../../completed/org-ci-testing/06-test-triage-hermes-job.md)
    (completed — org-shared #130, podverse-bots #8 merged): podverse-bots + org-shared
    `TEST-REPORTING.md` edit; reads smoke/nightly reports. Do not rerun.
-7. `05-mobile-device-cloud.md` Phase C only after Phase B returns go and 04 is merged
-   (provider adapter/manifest, nightly cloud mobile jobs, tests/docs). Do not edit 04-owned
-   change-gate/report logic except the mobile job seam; do not edit 03-owned workflow files.
-   Status: implemented in Podverse draft PR #1084 (issue #1082) pending live
-   BrowserStack/OpenBao/EAS verification and merge before 08b.
-8. `08b-pr-e2e-workflow-and-demo.md` after 03, 05 Phase C, and 08a (new `pr-e2e.yml` on manual
-   `workflow_dispatch` only, ephemeral environment runner, sticky PR report/demo when PR number
-   input supplied, `PR-E2E.md` workflow sections; `/e2e` comment trigger retired). Can run
-   concurrently with 06.
+7. [`05-mobile-device-cloud.md`](../../completed/org-ci-testing/05-mobile-device-cloud.md)
+   (completed — podverse #1085/#1090/#1097, live-verified): provider adapter/manifest, nightly
+   cloud mobile jobs, weekly/manual internal EAS build guard workflow, tests/docs merged; live
+   OpenBao verification passed via runs `51904268627` and `51904339862`. Do not rerun.
+8. `08b-pr-e2e-workflow-and-demo.md` (active — podverse #1096 merged): manual-dispatch
+   `pr-e2e.yml`, ephemeral environment runner, sticky PR report/demo, selector integration.
+   Live checks passed for plan/no-test/rejection/busy, setup-check `51904268627`, and OpenBao
+   mobile run `51904339862`; explicit local web dispatch `51905792611` exposed #1100's
+   skipped-`needs` bug fixed by open podverse #1102 (under #1099). Keep active until #1102
+   merges and one narrow local web dispatch passes; plan 07 waits on this too.
 
 ## Lane 4 — rollout
 
-9. `07-org-shared-rollout.md` (org-shared; after 02–06, 05 Phase C, 08a/08b, and OpenBao live,
-   available, and functional with `openbao-platform` + `openbao-browserstack` merged and
-   verified; no defer satisfies completion).
+9. `07-org-shared-rollout.md` (org-shared; active — waits on 02–06/05/08a/08b and the live
+   OpenBao path, which is verified; plan 08b stays open pending #1102 local web dispatch, and
+   this rollout's docs/guidance are not implemented yet).
 
-## Related plan sets (separate branches/PRs)
+## Related plan sets (completed)
 
-- `.llm/plans/active/openbao-platform/` — OpenBao server, TLS, storage, audit, operator access,
-  and GitHub OIDC auth/policies; must be live, available, and functional before completion.
-- `.llm/plans/active/openbao-browserstack/` — required loader/integration for BrowserStack API
-  keys through OpenBao, with GitHub environment secret fallback only transitional.
+- `.llm/plans/completed/openbao-platform/` — OpenBao server, TLS, storage, audit, operator
+  access, and GitHub OIDC auth/policies; completed.
+- `.llm/plans/completed/openbao-browserstack/` — required loader/integration for BrowserStack
+  API keys through OpenBao; completed and live-verified via runs `51904268627` and
+  `51904339862`.
 
 ## Operator-only checkpoints
 
@@ -108,13 +100,14 @@ main commit containing plan 02; none edits org-shared files from a podverse-only
   secrets (`pr-e2e`, `nightly-e2e`) or local Hermes only until OpenBao is live, available, and
   functional; populate `secret/ci/podverse/providers/browserstack`, verify OpenBao OIDC loading,
   and require OpenBao live/available/functional before marking plan 05/related PRs complete.
-- Confirm OpenBao is live, available, and functional before merging/completing secret-bearing
-  plans 05, 06, 07, 08b or their PRs; verify `bao status`, KV paths, OIDC role/policy, and
-  redacted logs/artifacts. A mock, sealed, or deferred OpenBao does not satisfy completion.
-- Confirm plan 08b's manual `workflow_dispatch` authorization (`admin`, `maintain`, or `write`
-  repo permission; same-repo refs only) and `pr-e2e` environment restriction to `develop` before
-  merging plan 08b. No `/e2e` PR-comment trigger or org-team comment-auth parser; sticky PR
-  reporting applies only when a PR number input is supplied. Forks get no test secrets.
+- OpenBao live/available/functional gate verified (PR #88; live setup-check `51904268627` and
+  mobile PR E2E `51904339862`); `pr-e2e` and `nightly-e2e` have zero secrets, logs/artifacts
+  are clean, and no fallback was used. Secret-bearing plans 05/06/07/08b were not completed on
+  mock/sealed/deferred OpenBao.
+- Plan 08b manual `workflow_dispatch` authorization (`admin`, `maintain`, or `write`;
+  same-repo refs only) and `pr-e2e` restriction to `develop` are verified; no `/e2e`
+  PR-comment trigger exists, and sticky reporting applies only with a PR number input. Local
+  web dispatch remains blocked on open podverse #1102 (#1099) until merged and re-run.
 - For local OpenBao/provider spike runs, use a short-lived `bao login -no-print` token kept out
   of the repo; never print or paste token values. The Podverse `with-env` banner must not be
   piped into JSON parsers.
