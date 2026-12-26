@@ -11,8 +11,9 @@ Consumer repositories can bump their `org-shared` submodule pointer to the lates
 4. Commits and pushes a deterministic branch `chore/sync-org-shared-<target12>`, opens a
    pointer-only pull request, and reuses an existing open automation PR for that branch if
    one is already present.
-5. Merges the pointer-only PR with the `podverse-automation` GitHub App token, using its
-   branch-ruleset bypass. No product tests run and no review approval is required.
+5. Merges the pointer-only PR with a merge commit using the `podverse-automation` GitHub App
+   token and its branch-ruleset bypass. No product tests run and no review approval is
+   required.
 
 The reusable workflow lives at
 `.github/workflows/sync-org-shared-submodule.yml` in `podverse/org-shared`. Consumer
