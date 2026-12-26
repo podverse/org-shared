@@ -140,7 +140,7 @@ Workflow wiring is live for the device-cloud public provider path:
   secret fallback is used and is not completion. `PODVERSE_MOBILE_E2E_CLOUD_ENABLED=true`
   enables the cloud mobile matrix. Keep the plan 04 change gate and plans 08a/08b selector/actor
   gates unchanged.
-- `.github/workflows/on-demand-e2e.yml` is live for manual-dispatch PR/branch E2E;
+- `.github/workflows/on-demand-e2e.yml` is live for manual-dispatch On-demand E2E;
   `OPENBAO_ON_DEMAND_E2E_ROLE` selects the dedicated `podverse-ci-on-demand-e2e` role and the
   `on-demand-e2e` environment is restricted to `develop`. The legacy `/e2e` comment trigger
   remains retired.
