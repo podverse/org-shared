@@ -1,0 +1,107 @@
+# Reusable workflow: update a consumer repository's org-shared submodule pointer
+# to a fast-forward commit on org-shared main, open a pointer-only PR, and merge it
+# with the podverse-automation GitHub App token (which must bypass the consumer
+# branch ruleset's review and required-check rules).
+
+name: Sync org-shared submodule
+
+on:
+  workflow_call:
+    inputs:
+      base_branch:
+        description: "Target branch in the caller repository"
+        required: true
+        type: string
+      submodule_path:
+        description: "Submodule path to update"
+        required: false
+        default: org-shared
+        type: string
+      upstream_repository:
+        description: "OWNER/REPO that hosts the submodule"
+        required: false
+        default: podverse/org-shared
+        type: string
+      upstream_branch:
+        description: "Branch of the upstream repository to track"
+        required: false
+        default: main
+        type: string
+      dry_run:
+        description: "Report the planned pointer update without opening or merging a PR"
+        required: false
+        default: false
+        type: boolean
+    secrets:
+      app_id:
+        required: true
+      app_private_key:
+        required: true
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout consumer repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ inputs.base_branch }}
+          fetch-depth: 1
+          submodules: false
+
+      - name: Checkout org-shared sync tool
+        run: |
+          set -euo pipefail
+          git clone --quiet --depth 1 --branch main https://github.com/podverse/org-shared.git "$RUNNER_TEMP/org-shared-sync-tool"
+
+      - name: Sync submodule pointer
+        id: sync
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GITHUB_TOKEN: ${{ github.token }}
+          TARGET_SUBMODULE: ${{ inputs.submodule_path }}
+          UPSTREAM_REPOSITORY: ${{ inputs.upstream_repository }}
+          UPSTREAM_BRANCH: ${{ inputs.upstream_branch }}
+          BASE_BRANCH: ${{ inputs.base_branch }}
+          DRY_RUN: ${{ inputs.dry_run }}
+        run: |
+          set -euo pipefail
+          args=(
+            --submodule "$TARGET_SUBMODULE"
+            --upstream-repo "$UPSTREAM_REPOSITORY"
+            --upstream-branch "$UPSTREAM_BRANCH"
+            --base-branch "$BASE_BRANCH"
+            --github-output "$GITHUB_OUTPUT"
+          )
+          if [ "$DRY_RUN" = "true" ]; then
+            args+=(--dry-run)
+          fi
+          node "$RUNNER_TEMP/org-shared-sync-tool/scripts/github/sync-submodule.mjs" "${args[@]}"
+
+      - name: Generate merge token
+        id: app-token
+        if: steps.sync.outputs.action == 'merge'
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
+        with:
+          app-id: ${{ secrets.app_id }}
+          private-key: ${{ secrets.app_private_key }}
+
+      - name: Merge pointer-only PR
+        if: steps.sync.outputs.action == 'merge'
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          PR_NUMBER: ${{ steps.sync.outputs.pr_number }}
+          PR_HEAD_SHA: ${{ steps.sync.outputs.head_sha }}
+          PR_BRANCH: ${{ steps.sync.outputs.branch }}
+        run: |
+          set -euo pipefail
+          gh api --method PUT "repos/${{ github.repository }}/pulls/$PR_NUMBER/merge" \
+            -f merge_method=merge \
+            -f sha="$PR_HEAD_SHA" >/dev/null
+          gh api --method DELETE "repos/${{ github.repository }}/git/refs/heads/$PR_BRANCH" \
+            || echo "sync-submodule: warning: merged PR #$PR_NUMBER but could not delete branch $PR_BRANCH" >&2

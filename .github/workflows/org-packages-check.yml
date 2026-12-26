@@ -34,6 +34,9 @@ jobs:
           node --test agent-tools/guidance-inventory/test/inventory.test.mjs agent-tools/guidance-inventory/test/check.test.mjs
           node agent-tools/guidance-inventory/check.mjs
 
+      - name: Test submodule sync script
+        run: node --test scripts/github/sync-submodule.test.mjs
+
       - name: Install dependencies
         run: |
           set -euo pipefail

@@ -15,6 +15,7 @@ Licensed under the GNU Affero General Public License v3.0. See [LICENSE](LICENSE
 - [`@podverse/org-tokens`](packages/tokens/README.md) under `packages/`
 - [`@podverse/org-react-web`](packages/react-web/PACKAGES-REACT-WEB.md) under `packages/`
 - [`@podverse/org-react-native`](docs/react-native-app.md) under `packages/`
+- [Testing policy, reporting, and per-monorepo adoption guide](docs/testing/ADOPTION.md) under `docs/testing/`
 - [LLM guidance](llm/README.md) under `llm/`
 - [Agent tools](agent-tools/README.md) under `agent-tools/`
 - [Local dev stack](dev-env/README.md) under `dev-env/` (shared Podverse and MetaBoost corpus)
