@@ -30,9 +30,10 @@ Status:
   build #42 completed** (`podverse-next-5.6.0-42-internal-ios.ipa`, commit `488ef4e51`) after
   registering one device and creating the `.next` internal profiles, and BrowserStack installed
   and launched it on `iPhone 17 Pro-26`; however the flow is blocked on iOS ATS blocking
-  cleartext `http://bs-local.com:8081` (`NSURLErrorDomain -1022`). An ATS exception for
-  `bs-local.com` in internal builds needs a second internal iOS build; operator approval is
-  pending. Phase C/08b remain blocked until iOS passes and Phase B returns go. See
+  cleartext `http://bs-local.com:8081` (`NSURLErrorDomain -1022`). The operator approved the
+  gated `bs-local.com` ATS exception and a second internal iOS build on 2026-12-25; the code
+  change is in Podverse PR #1077 (pending one operator-triggered EAS build). Phase C/08b remain
+  blocked until iOS passes and Phase B returns go. See
   [Follow-up result (2026-12-25)](#follow-up-result-2026-12-25).
 - **OpenBao completion gate:** this plan and related secret-bearing plans/PRs are not complete
   until OpenBao is live, available, and functional and BrowserStack credentials load through
@@ -324,14 +325,15 @@ needs a large rewrite, stop and report the blocker; keep self-hosted Maestro.
      at `50%,42%` (not `50%,34%`); Connect enables and taps after that correction.
   3. **Blocked on iOS ATS:** with Connect working, CFNetwork rejects the bundle URL:
      `NSURLErrorDomain -1022: the App Transport Security policy requires the use of a secure
-connection.` `app.config.ts` currently has only `NSAllowsLocalNetworking: true`; cleartext
-     `http://bs-local.com:8081` is not allowed. BrowserStack re-signs the app, so its UDID is not
-     needed; re-signing drops certain entitlements (push/App Groups/Associated Domains/Keychain
-     groups/Apple Pay) to note for later tests. A fix requires an ATS exception for
-     `bs-local.com` gated to the `internal` build/native config, which requires a **second**
-     internal iOS EAS build; operator approval is pending before making that native config
-     change and spending another build. Do not start Phase C/08b until iOS passes and Phase B
-     returns go.
+connection.` `app.config.ts` only had `NSAllowsLocalNetworking: true`; cleartext
+     `http://bs-local.com:8081` was not allowed. BrowserStack re-signs the app, so its UDID is
+     not needed; re-signing drops certain entitlements (push/App Groups/Associated Domains/
+     Keychain groups/Apple Pay) to note for later tests. **Operator approved option 1 on
+     2026-12-25:** add a `bs-local.com` ATS exception gated to `EAS_BUILD_PROFILE=internal` in
+     `app.config.ts` (beta/production unchanged), plus the shared launcher-flow onboarding and
+     URL-field point fixes. Implemented in Podverse PR #1077 (`fix/ios-cloud-ats-dev-client`);
+     one second internal iOS EAS build (#43) remains operator-triggered, then BrowserStack
+     re-verification. Do not start Phase C/08b until iOS passes and Phase B returns go.
 - **Artifact endpoint corrections:** session JSON `commands_log` is `/commandslogs` (not
   `commandlogs`); `maestro_commands` is `/commandlogs`; `network_log` 400 is
   `BROWSERSTACK_NETWORK_LOGS_NOT_CAPTURED` (app not configured), not a bad path; request
