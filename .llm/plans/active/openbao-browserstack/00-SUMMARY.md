@@ -1,17 +1,21 @@
 # BrowserStack API secrets through OpenBao
 
-Status: planning only. Split from the org CI testing plan set so this loader/integration can
-be developed and tested in parallel with the OpenBao platform deployment
+Status: Phase 1 complete (merged in org-shared #93); Phase 2 pending plan 05 Phase C and
+plan 08b workflow wiring. Split from the org CI testing plan set so this loader/integration
+can be developed and tested in parallel with the OpenBao platform deployment
 (`.llm/plans/active/openbao-platform/`), org-shared plan 02, and the BrowserStack provider
 adapter in plan 05 Phase C / plan 08b. **Completion gate:** this plan and every dependent
 secret-bearing plan/PR are not completed until OpenBao is live, available, and functional and
-the BrowserStack credential path is verified end to end. GitHub environment secrets remain
-transition/fallback only; a mock, sealed, or deferred OpenBao does not satisfy completion.
+the BrowserStack credential path is verified end to end. The OpenBao platform gate is met
+(live health check and PR #88 verification); completion still requires a real/staging
+BrowserStack run through OpenBao and removal of migrated GitHub environment secrets after
+verification. GitHub environment secrets remain transition/fallback only; a mock, sealed, or
+deferred OpenBao does not satisfy completion.
 
-Execution lanes: the shared loader, mock tests, and loader docs can start now in parallel with
-plan 02 and the OpenBao platform plan (disjoint files). Provider manifest wiring, workflow
-wrapper, and PR/nightly workflow edits wait for plan 05 Phase C and plan 08b; rebase then and
-do not edit those plans' files before they merge.
+Execution lanes: Phase 1 (shared loader, provider wrapper, mock tests, and loader docs) is
+merged in org-shared #93. Phase 2 (provider manifest mapping, workflow wrapper, and
+PR/nightly workflow edits) waits for plan 05 Phase C and plan 08b; rebase then and do not
+edit those plans' files before they merge.
 
 ## Requests
 
@@ -32,10 +36,12 @@ do not edit those plans' files before they merge.
 - **Generic loader:** use org-shared `scripts/testing/openbao-secrets.mjs` (dependency-free
   Node built-ins) to exchange the GitHub Actions OIDC token at OpenBao's JWT login endpoint,
   fetch only the named KV keys, and execute a child command with mapped environment variables.
-  Prefer `exec -- <command>` injection so credentials exist only in the provider/tunnel
-  process environment, not `$GITHUB_ENV` for unrelated test steps. Never print secret values;
-  support local operator use via an existing short-lived `bao login` token (outside the repo)
-  and fail closed on missing/denied secrets.
+  Use `scripts/testing/openbao-provider-wrapper.mjs` to read a provider's `secretPath` and
+  credential mapping from the device-cloud manifest and invoke the loader around the child
+  command only. Credentials exist only in the provider/tunnel process environment, not
+  `$GITHUB_ENV` for unrelated test steps. Never print secret values; support local operator
+  use via an existing short-lived `bao login` token (outside the repo) and fail closed on
+  missing/denied secrets.
 - **Provider-neutral wiring:** add a small provider credential mapping in the plan 05
   device-cloud manifest (for example BrowserStack logical keys -> `BROWSERSTACK_USERNAME` /
   `BROWSERSTACK_ACCESS_KEY`) and a generic wrapper that loads the selected provider's OpenBao
@@ -62,22 +68,33 @@ do not edit those plans' files before they merge.
 
 ## Operator-only steps
 
-- Confirm OpenBao is live, available, and functional (platform plan verified) before
-  completing this plan or dependent plans 05/08b.
-- Populate `secret/ci/podverse/providers/browserstack` in OpenBao with the confirmed OSS-plan
-  credentials using a secure prompt/temporary out-of-repo input; never paste keys into chat,
-  commits, issues, or plan docs.
-- Ensure the OpenBao JWT roles from the platform plan allow the intended Podverse workflow
-  (`pr-e2e.yml`, `nightly-e2e.yml`) to read that exact path, and confirm audit/lease TTL.
-- Run a test workflow with `OPENBAO_ADDR` set, inspect logs/artifacts for redaction, then
-  remove migrated values from GitHub environment secrets after successful verification (keep
-  them only as documented transition fallback while the plan is still in progress).
+- **Done — OpenBao platform gate:** OpenBao is live, available, and functional, verified by
+  PR #88 and the live `/v1/sys/health` response (`200`, `initialized:true`, `sealed:false`,
+  version `2.7.4`).
+- **Done — BrowserStack provider path:** `secret/ci/podverse/providers/browserstack` is
+  populated at version 1 with logical keys `username` and `access_key` (per PR #88; only key
+  names/lengths and metadata were printed, never values).
+- **Done — OIDC roles, policies, and audit:** platform roles/policies (`podverse-ci-pr-e2e`,
+  `podverse-ci-nightly`) are present; live GitHub Actions OIDC
+  verification passed for allow/deny/audit (branch-bound login 200, allowed BrowserStack path
+  read 200, unapproved provider path 403, `podverse-ci-nightly` reading a `pr-e2e` path 403,
+  develop-bound production role rejecting a branch token 400, wrong-audience token 400;
+  temporary role/workflow deleted and production roles unchanged).
+- **Pending — Phase 2 workflow verification:** after plan 05 Phase C and plan 08b merge and
+  Phase 2 wires the provider wrapper and workflows, run a real/staging BrowserStack test
+  through OpenBao OIDC with `OPENBAO_ADDR` configured, inspect logs/artifacts for clean
+  redaction and no fallback use, then remove migrated values from GitHub environment secrets
+  (`pr-e2e`, `nightly-e2e`). Verified on 2026-12-25 that `podverse/podverse` currently has no
+  GitHub environments (`total_count: 0`), so there are no migrated environment secrets to
+  remove yet; if transition secrets are added before verification, remove them only after the
+  successful run. Never paste keys into chat, commits, issues, or plan docs.
 
 ## Done when
 
 - OpenBao is live, available, and functional; `bao status` and the provider secret path verify.
+  (Met — PR #88 and live health check.)
 - The shared loader and tests pass with mock OIDC/OpenBao responses, including denied/missing
-  secret failure and no secret-value logging.
+  secret failure and no secret-value logging. (Met — merged in org-shared #93.)
 - Provider credential mapping and workflow wrapper load BrowserStack credentials through
   OpenBao OIDC; BrowserStack remains behind the provider adapter. GitHub environment secrets
   are transition/fallback only and do not satisfy completion.
@@ -86,3 +103,62 @@ do not edit those plans' files before they merge.
   complete.
 - A deferred, declined, mocked, sealed, or local-only OpenBao does not mark this plan or
   dependent secret-bearing plans complete.
+
+## Handoff
+
+- **Done:**
+  - Phase 1 shared loader, provider wrapper, fixture tests, and loader docs merged on
+    org-shared `main` in #93 (`scripts/testing/openbao-secrets.mjs`,
+    `scripts/testing/openbao-provider-wrapper.mjs`, tests/fixtures,
+    `docs/testing/OPENBAO-CI-SECRETS.md`).
+  - OpenBao platform gate is met per PR #88 and live verification: `https://openbao.podcastdj.com/v1/sys/health`
+    returns HTTP 200 (`initialized:true`, `sealed:false`, version `2.7.4`);
+    `secret/ci/podverse/providers/browserstack` is populated at version 1 with keys
+    `username` and `access_key`; live GitHub Actions OIDC allow/deny/audit verification passed
+    (branch-bound login 200, allowed path read 200, unapproved provider path 403,
+    `podverse-ci-nightly` reading a `pr-e2e` path 403, develop-bound production role rejected
+    a branch token, wrong-audience token rejected; temporary role/workflow deleted;
+    production roles unchanged).
+  - Verified on Podverse `develop`: `.github/workflows/nightly-e2e.yml` exists (plan 04
+    merged), but `scripts/ci/device-cloud-manifest.json`, `scripts/ci/device-cloud.mjs`,
+    `scripts/ci/providers/browserstack.mjs`, `scripts/ci/with-device-cloud-secrets.*`, and
+    `.github/workflows/pr-e2e.yml` do not exist yet (plan 05 Phase C and plan 08b not
+    started). GitHub environments for `podverse/podverse` are empty (`total_count: 0`), so no
+    migrated GitHub environment secrets are present to remove today.
+- **Next agent work:**
+  - Wait for plan 05 Phase C and plan 08b to merge, then rebase this branch and implement
+    Phase 2: add `scripts/ci/with-device-cloud-secrets.*`, the
+    `scripts/ci/device-cloud-manifest.json` BrowserStack provider entry (`secretPath`
+    `secret/ci/podverse/providers/browserstack`, credentials `username` ->
+    `BROWSERSTACK_USERNAME`, `access_key` -> `BROWSERSTACK_ACCESS_KEY`), wire
+    `pr-e2e.yml` and `nightly-e2e.yml` through the shared loader/wrapper with
+    `id-token: write` and non-secret `OPENBAO_ADDR`/role config, and update
+    `docs/testing/PR-E2E.md` and `docs/testing/DEVICE-CLOUD.md` (refresh
+    `docs/testing/OPENBAO-CI-SECRETS.md` if its current-state note is stale). Keep GitHub
+    environment secret fallback transition-only, fail closed when OpenBao is configured but
+    unavailable, and keep provider env names out of core workflow logic.
+  - Do not edit plan 05 Phase C or plan 08b files before they merge, and do not add
+    placeholder workflows.
+- **Operator decisions:**
+  - None open. BrowserStack OSS plan (no re-application or purchase), KV path/key convention
+    `secret/ci/podverse/providers/browserstack` (`username`, `access_key`), vendor-neutral
+    provider mapping, fail-closed behavior, and transition-only GitHub environment fallback
+    are settled.
+- **Operator actions:**
+  - None required for the OpenBao gate; it is met.
+  - After Phase 2 lands, run the real/staging BrowserStack verification through OpenBao OIDC
+    with production workflow roles on `develop`, inspect logs/artifacts for clean redaction
+    and no fallback use, then remove any migrated BrowserStack values from GitHub environment
+    secrets (`pr-e2e`, `nightly-e2e`). There are currently no GitHub environments/secrets to
+    remove; if transition secrets are provisioned before verification, remove them only after
+    the successful run.
+  - Keep OpenBao credentials/keys out of chat, commits, issues, docs, and artifacts; local
+    runs continue via a short-lived `bao login -no-print`.
+- **Open questions and blockers:**
+  - Phase 2 is blocked on plan 05 Phase C and plan 08b merging, then rebasing and wiring the
+    manifest/workflows; plan-only PRs remain draft and unmerged.
+  - Completion is blocked on a real or staging BrowserStack run through OpenBao OIDC with
+    clean logs/artifacts and removal of migrated GitHub environment secrets after
+    verification.
+  - No other open questions; the OpenBao live/available/functional gate is met. Mock, sealed,
+    local-only, or fallback-only behavior still does not satisfy completion.
