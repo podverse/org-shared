@@ -399,7 +399,7 @@ export function runCli(
     run('git', ['update-index', '--cacheinfo', `160000,${targetSha},${args.submodulePath}`], {
       env,
     });
-    validatePointerDiff(run('git', ['diff', '--cached', '--raw'], { env }).stdout, {
+    validatePointerDiff(run('git', ['diff', '--cached', '--raw', '--no-abbrev'], { env }).stdout, {
       submodulePath: args.submodulePath,
       oldSha: currentSha,
       newSha: targetSha,
