@@ -1,6 +1,8 @@
 # On-demand E2E rename and cutover
 
-Status: implementation drafted in three open draft PRs; live environment/OpenBao cutover and verification pending.
+Status: implementation drafted in three open draft PRs; OpenBao role/policy and `on-demand-e2e`
+GitHub environment/role variable applied and verified; PR merges, narrow dispatch verification, and
+old-name cleanup pending.
 
 Rename the manual-dispatch E2E workflow and every related internal identifier from `PR E2E` /
 `pr-e2e` to **On-demand E2E** / `on-demand-e2e`. The workflow is manual `workflow_dispatch` only,
@@ -27,14 +29,15 @@ Issues: [org-shared #140](https://github.com/podverse/org-shared/issues/140),
 
 ## Next step
 
-Follow [01-cutover.md](01-cutover.md): apply the new role/policy and GitHub environment, merge the
-three PRs, verify one narrow `on-demand-e2e.yml` dispatch, close the three issues, and clean up
-old `pr-e2e` environment/variable/role/policy names.
+Follow [01-cutover.md](01-cutover.md): the new OpenBao role/policy and GitHub environment/role
+variable are applied and verified; merge the three PRs, verify one narrow `on-demand-e2e.yml`
+dispatch, close the three issues, and clean up old `pr-e2e` environment/variable/role/policy names.
 
 ## Handoff
 
 - **Done:** All code/docs/role-policy renames drafted in PRs #1104, #141, and #54; local tests, lint/Prettier, YAML/bash checks passed; issues #1103/#140/#53 open and linked.
-- **Next agent work:** After operator cutover prerequisites, verify one narrow dispatch on the new workflow, then update/close PRs and issues and clean up.
-- **Operator decisions:** Confirm staging order and timing for the environment/role cutover (recommended in `01-cutover.md`).
-- **Operator actions:** Apply OpenBao `configure.sh` over Tailscale, create the restricted `on-demand-e2e` GitHub environment and role variable, merge the three PRs, verify, then delete old `pr-e2e` environment/variable/role/policy.
-- **Open questions and blockers:** Live workflow/role cutover cannot complete until the operator creates the new GitHub environment/variable and applies the new OpenBao policy/role; the old `pr-e2e` workflow remains live on `develop` until then.
+- **Cutover prerequisites (verified 2026-12-26):** `configure.sh` and `verify.sh` passed from the k.podcastdj.com #54 branch over Tailscale; `podverse-ci-on-demand-e2e` role/policy exist and the JWT role is bound to `podverse/podverse/.github/workflows/on-demand-e2e.yml@refs/heads/develop` with repository/ref `podverse/podverse` / `refs/heads/develop`, 120s TTL/max TTL, and 1 use; old `podverse-ci-pr-e2e` policy/role remain. Protected GitHub environment `on-demand-e2e` in `podverse/podverse` is restricted to `develop` and has environment variable `OPENBAO_ROLE=podverse-ci-on-demand-e2e`; old `pr-e2e` environment/variable and repo variable `OPENBAO_PR_E2E_ROLE` remain untouched.
+- **Next agent work:** Rebase if needed, re-run narrow checks, mark ready, and merge companion PRs in order k.podcastdj.com #54, org-shared #141, podverse #1104; verify one narrow `on-demand-e2e.yml` dispatch on `develop`; then clean up old names, close issues, and archive this plan.
+- **Operator decisions:** Cutover timing/order confirmed 2026-12-26: apply the new OpenBao role/policy from the k.podcastdj.com #54 branch and verify it, then create/verify the `on-demand-e2e` GitHub environment/role variable; keep old `pr-e2e` names live and all three PRs draft until the next merge/cleanup prompt. No open decisions.
+- **Operator actions:** Merge companion PRs k.podcastdj.com #54, org-shared #141, and podverse #1104; verify one narrow `on-demand-e2e.yml` dispatch, then delete old `pr-e2e` environment/`OPENBAO_PR_E2E_ROLE` variable and old `podverse-ci-pr-e2e` role/policy after verification.
+- **Open questions and blockers:** New OpenBao role/policy and GitHub environment/variable are verified; old `pr-e2e` workflow remains live on `develop` until #1104 merges. Completion gate remains: one narrow `on-demand-e2e.yml` dispatch succeeds on `develop` with clean OIDC logs/artifacts; the plan is not complete until then.

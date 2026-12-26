@@ -12,6 +12,24 @@ replacement is ready.
 - Tailscale/OpenBao cutover prerequisites from the completed #51 work are still healthy; never
   paste secret values into chat or git.
 
+## Progress — 2026-12-26
+
+- Operator confirmed cutover order/timing: apply the new OpenBao role/policy from the
+  k.podcastdj.com #54 branch and verify it first, then create/verify the protected `on-demand-e2e`
+  GitHub environment/role variable; keep old `pr-e2e` names live and all three PRs draft until the
+  next merge/cleanup prompt.
+- Step 2 applied and verified: `configure.sh` and `verify.sh` passed from the k.podcastdj.com #54
+  branch over Tailscale; `podverse-ci-on-demand-e2e` policy/role exist and the JWT role is bound to
+  `podverse/podverse/.github/workflows/on-demand-e2e.yml@refs/heads/develop` with repository/ref
+  `podverse/podverse` / `refs/heads/develop`, 120s TTL/max TTL, and 1 use; old
+  `podverse-ci-pr-e2e` policy/role remain.
+- Step 3 applied and verified: protected environment `on-demand-e2e` in `podverse/podverse` has a
+  custom deployment branch policy for `develop` only and environment variable
+  `OPENBAO_ROLE=podverse-ci-on-demand-e2e`; old `pr-e2e` environment/variable and repo variable
+  `OPENBAO_PR_E2E_ROLE` remain untouched.
+- Remaining: merge k.podcastdj.com #54, org-shared #141, and podverse #1104; verify one narrow
+  dispatch; clean up old names and close issues. Completion gate not yet met.
+
 ## Steps
 
 1. **Merge the OpenBao role/policy PR:** review and merge k.podcastdj.com #54. It only changes
