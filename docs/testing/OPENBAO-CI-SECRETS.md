@@ -129,26 +129,31 @@ Selection and fallback:
 
 ### Podverse workflow wiring
 
-Workflow wiring is live for the device-cloud public provider path:
+Workflow wiring is live for the device-cloud public provider path and manual PR E2E:
 
 - `scripts/ci/device-cloud-manifest.json` carries the BrowserStack and Expo credential mappings
   above. Another provider adds an entry and KV path, not a new workflow branch.
-- `.github/workflows/nightly-e2e.yml` (`mobile-cloud`) and
-  `.github/workflows/mobile-internal-build.yml` request `id-token: write` and invoke
-  `openbao-provider-wrapper.mjs` around provider/EAS commands only. Remote repo variables
-  `OPENBAO_ADDR` and `OPENBAO_ROLE` select OIDC; when unset, the transition GitHub environment
-  secret fallback is used and is not completion. `PODVERSE_MOBILE_E2E_CLOUD_ENABLED=true`
-  enables the cloud mobile matrix. Keep the plan 04 change gate and plans 08a/08b selector/actor
-  gates unchanged.
-- `.github/workflows/pr-e2e.yml` remains plan 08b; add its `podverse-ci-pr-e2e` wiring and
-  `pr-e2e` environment restriction when that plan lands. Do not add placeholder workflows.
+- `.github/workflows/nightly-e2e.yml` (`mobile-cloud`), `.github/workflows/mobile-internal-build.yml`,
+  and `.github/workflows/pr-e2e.yml` request `id-token: write` and invoke
+  `openbao-provider-wrapper.mjs` around provider/EAS commands only. `OPENBAO_ADDR` is a repo
+  variable; `OPENBAO_ROLE` is `podverse-ci-nightly` at repo level for nightly/internal builds and
+  is overridden to `podverse-ci-pr-e2e` by the protected `pr-e2e` environment (restricted to
+  `develop`) for PR E2E; optional `OPENBAO_AUDIENCE`. When `OPENBAO_ADDR` is unset, the
+  transition GitHub environment secret fallback is used and is not completion.
+  `PODVERSE_MOBILE_E2E_CLOUD_ENABLED=true` enables the cloud mobile matrix. Keep the plan 04
+  change gate and plans 08a/08b selector/actor gates unchanged.
+- The shared `openbao-provider-wrapper.mjs` is invoked directly from Podverse scripts/workflows;
+  no separate Podverse `with-device-cloud-secrets.*` wrapper or placeholder workflow exists.
 
 ### Branch-bound OIDC role and policy updates
 
 The `podverse-ci-nightly` JWT role is bound to `refs/heads/develop`, so live OIDC verification
 must run on `develop` after the workflow is merged; a `workflow_dispatch` from a feature branch
-does not satisfy the `ref`/`workflow_ref` claims. When a new workflow or provider path joins the
-role:
+does not satisfy the `ref`/`workflow_ref` claims. `podverse-ci-pr-e2e` is a separate role bound
+to `refs/heads/develop` and
+`podverse/podverse/.github/workflows/pr-e2e.yml@refs/heads/develop`, with exact read
+capabilities for BrowserStack, Expo, and `pr-e2e/*`; the `pr-e2e` environment variable overrides
+`OPENBAO_ROLE` to that role. When a new workflow or provider path joins a role:
 
 - Add each workflow to `bound_claims.workflow_ref` as an exact
   `podverse/podverse/.github/workflows/<workflow>.yml@refs/heads/develop` entry. OpenBao accepts
