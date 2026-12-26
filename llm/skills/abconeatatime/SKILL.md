@@ -45,7 +45,11 @@ For each item:
 
 1. Say in a sentence or two what is undecided and what each answer changes. For an
    operator step, say the exact step, the command or vendor-UI path, and how the result is
-   verified.
+   verified. When the step includes commands whose output only partly comes back to you,
+   split them into separate labelled blocks per **fish-operator-commands**: one labelled
+   "Run these and copy the output back" for sanitized, bounded output you need, and a separate
+   one labelled "Run these and do not copy the output back" for secret-bearing, sensitive, or
+   oversized output. Never put both kinds in one block.
 2. Ask with `AskQuestion` when there are obvious options. Put the recommended option
    first and add "(Recommended)" to its label. Mark only one option recommended; if none
    stands out, say so. For an operator-only step, ask the operator to do it and report

@@ -1,5 +1,5 @@
 ---
-description: Commands the operator pastes must parse in fish
+description: Commands the operator pastes parse in fish; split blocks by whether output comes back
 alwaysApply: false
 ---
 
@@ -8,3 +8,16 @@ alwaysApply: false
 A command the operator will copy is a fenced `bash` block that parses in fish. No `<<` heredoc,
 no `VAR=value` prefix, no `[[ ]]`, and no arrays. The agent's own shell may use those. Never put
 a heredoc in a block the operator is told to paste.
+
+## Split blocks by whether output comes back
+
+Group commands normally, but do not put a command whose output the agent needs in the same block
+as one whose output must not be pasted back: secret-bearing, sensitive, or too large to paste.
+Split them into separate blocks, labelled before each fence:
+
+- `Run these first and copy the output back:` for sanitized, bounded output the agent needs.
+- `Run these next and do not copy the output back:` for output that may contain secrets or is
+  too large to paste; say what to do with it instead, such as keep it local.
+
+Never ask the operator to paste a secret value. A copy-back block must not contain a command
+that can print one. Keep commands with the same handling together.
