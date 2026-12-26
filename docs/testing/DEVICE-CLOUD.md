@@ -6,7 +6,7 @@ provider-neutral adapter contract, and the prepared Phase B spike runbook.
 
 Status:
 
-- **Phase A (this document):** complete pending review.
+- **Phase A (this document):** complete.
 - **BrowserStack OSS plan:** already confirmed for Podverse. Do not submit another application,
   start a trial, or buy a paid plan.
 - **Phase B spike:** ran 2026-12-24 on Android against `Podverse Next` build 30; result
@@ -31,20 +31,26 @@ Status:
   (`podverse-next-5.6.0-43-internal-ios.ipa`, EAS build
   `8da8ced5-9bda-4aef-a59e-92d1736f0226`) once Metro ran with `EXPO_NO_METRO_LAZY=1` and the
   BrowserStack Maestro env raised `TIMEOUT_SLOWEST` to `120000` (root cause and workaround
-  below). **Phase B returns go**: Phase C/08b may proceed after plan 04 merges and in plan
-  order, subject to the remaining operator gates (store `EXPO_TOKEN` now that Phase B returned
-  go, create the `develop`-restricted `pr-e2e` environment, and verify real/staging OpenBao
-  OIDC). See [Follow-up result (2026-12-25)](#follow-up-result-2026-12-25).
+  below). **Phase B returns go**: Phase C/08b proceeded after plan 04 merged and in plan order.
+  Operator gates (Expo token, `develop`-restricted `pr-e2e` environment, OpenBao OIDC setup)
+  were completed before the live verification runs. See
+  [Follow-up result (2026-12-25)](#follow-up-result-2026-12-25).
 - **OpenBao completion gate:** this plan and related secret-bearing plans/PRs are not complete
   until OpenBao is live, available, and functional and BrowserStack credentials load through
   OpenBao. A mock, sealed, local-only, or deferred OpenBao does not satisfy completion.
-- **Phase C adapter and workflow integration:** implemented and merged in Podverse PR #1085
-  (issue #1082). Local fixture/type/lint checks, OpenBao OIDC loading for the mobile-internal
-  gate, and `PODVERSE_MOBILE_E2E_CLOUD_ENABLED` repo setup are verified; live nightly cloud
-  BrowserStack/mobile flow verification and the plan completion gate remain owed. The work adds
-  the provider-neutral adapter/manifest, normalized artifacts/fragments, nightly cloud mobile
-  jobs with busy/concurrency guards, and the internal EAS build guard workflow. The OpenBao
-  completion gate and remaining operator steps still apply.
+- **Phase C adapter and workflow integration:** complete. Implemented and merged in Podverse
+  PRs #1085/#1090/#1097 (issue #1082) and #1096 (plan 08b). Local fixture/type/lint checks,
+  OpenBao OIDC loading, and `PODVERSE_MOBILE_E2E_CLOUD_ENABLED` repo setup are verified.
+  Live verification passed: setup-check run `51904268627` loaded BrowserStack (2 keys) and Expo
+  (1 key) via OpenBao OIDC with BrowserStack plan API and Expo auth API HTTP 200; OpenBao-backed
+  mobile PR E2E run `51904339862` passed `mobile ios hello-world` on `iPhone 17 Pro-26`
+  (1/1, ~167s) with clean artifacts and no fallback. **Plan 05 and plan 08b live checks passed
+  except the explicit local web dispatch:** run `51905792611` resolved `selected`/`run_web` but
+  its `run` job was skipped because #1100's `run` job omitted `always()` after the cloud gate
+  was skipped; fix PR podverse#1102 tracks this under #1099. `pr-e2e` and `nightly-e2e`
+  still have zero environment secrets. The earlier full nightly run `51900976906` was
+  cancelled and was not rerun; setup-check plus the mobile PR E2E run verified the OpenBao
+  provider path.
 
 GitHub-hosted Linux runners remain the default for web and API smoke and nightly jobs; no device
 cloud is needed for those. Local Maestro remains the developer debugging path. The cloud is for
@@ -72,8 +78,9 @@ without measured need.
 
 ## Active BrowserStack OSS plan
 
-The BrowserStack open-source plan is already confirmed for Podverse. Credentials and plan limits
-are confirmed; remaining setup is the bounded Phase B spike and plan completion through OpenBao.
+The BrowserStack open-source plan is already confirmed for Podverse. Credentials, plan limits,
+the Phase B spike, Phase C adapter, and OpenBao-backed live verification are complete; only the
+local web PR E2E dispatch fix (podverse #1102 under #1099) remains for plan 08b live closure.
 
 ### Credentials and storage
 
@@ -89,10 +96,11 @@ into chat or pull requests, echo them in logs, or include them in reports or art
 The OpenBao path is `secret/ci/podverse/providers/browserstack` (KV v2 API path
 `/v1/secret/data/ci/podverse/providers/browserstack`) with logical keys `username` and
 `access_key`; both key names were verified present on 2026-12-24. OpenBao is live, available,
-and functional, but plan completion still requires a real/staging cloud run loading credentials
-through OpenBao OIDC. GitHub environment secrets and local Hermes files are
-bootstrap/transition fallback only, and plan 05/related PRs are not complete until the
-credential path loads through OpenBao. Only the provider module owns BrowserStack environment variable names and credential mapping.
+and functional, and the credential path was verified end to end through OIDC by setup-check run
+`51904268627` and mobile PR E2E run `51904339862`; `pr-e2e` and `nightly-e2e` have zero
+environment secrets. GitHub environment secrets and local Hermes files remain
+bootstrap/transition fallback only. Only the provider module owns BrowserStack environment
+variable names and credential mapping.
 
 EAS login and app signing stay in EAS for the `internal` profile: the operator signs in to the
 Podverse Expo account and uses the existing iOS certificate/provisioning profile and Android
@@ -170,8 +178,9 @@ copy a limit from another account.
   stdout); use an active devshell or add/consume the quiet wrapper mode.
 - Before marking this plan complete, confirm OpenBao is live, available, and functional,
   populate `secret/ci/podverse/providers/browserstack`, and verify a real/staging cloud run
-  loads credentials through OpenBao OIDC with clean logs/artifacts. GitHub environment secrets
-  and local Hermes files are transition-only fallback.
+  loads credentials through OpenBao OIDC with clean logs/artifacts. (Met — runs `51904268627`
+  and `51904339862`.) GitHub environment secrets and local Hermes files are transition-only
+  fallback.
 - A BrowserStack outage or API failure is an infrastructure handoff, not a product bug.
 
 ### Fallback
@@ -281,7 +290,10 @@ Podverse PR #1085 (issue #1082) implements the provider-neutral contract:
 Local debugging note: local simulators/emulators remain the default fast path for developers
 and coding agents. Local BrowserStack runs are explicit opt-in against a local ephemeral test
 stack through the same adapter; never use alpha/beta/production as a test dependency. Live
-OpenBao/BrowserStack/EAS nightly verification is still owed for plan completion.
+OpenBao/BrowserStack/EAS verification passed via setup-check run `51904268627` and OpenBao-backed
+mobile PR E2E run `51904339862` (clean logs/artifacts, no fallback). Explicit local web dispatch
+run `51905792611` exposed a skipped-`needs` workflow bug fixed by podverse #1102 under #1099; the
+full nightly run `51900976906` was cancelled and not rerun.
 
 OpenBao/wiring operational notes (see [OPENBAO-CI-SECRETS.md](OPENBAO-CI-SECRETS.md)):
 
@@ -344,15 +356,15 @@ limits below unless the operator approves a new gate.
    platform, one tunnel (`podverse-spike`), one parallel/session at a time, artifact download
    by API, and cancellation of a stuck build.
 
-Phase B may use temporary local Hermes credentials or OpenBao-loaded credentials for the spike.
-OpenBao is live, available, and functional, but plan completion still requires the BrowserStack
-credential path verified through OpenBao in a real/staging cloud run. Local OpenBao use must be
-a short-lived `bao login -no-print` token (never print/paste token values; revoke/delete any
-token that was displayed and re-login before live calls); load credentials only into the
-provider/tunnel command through the OpenBao loader/wrapper. Never pipe `./scripts/nix/with-env`
-banner output into `jq`/JSON parsing. Scope and time-box: one flow (`hello-world`) on one device
-per platform, one tunnel, one parallel. Do not run the full mobile suite or add paid capacity
-during the spike.
+Phase B used temporary local Hermes credentials or OpenBao-loaded credentials for the spike.
+OpenBao is live, available, and functional; the BrowserStack credential path was verified
+through OpenBao in a real/staging cloud run (setup-check run `51904268627` and mobile PR E2E run
+`51904339862`). Local OpenBao use must be a short-lived `bao login -no-print` token (never
+print/paste token values; revoke/delete any token that was displayed and re-login before live
+calls); load credentials only into the provider/tunnel command through the OpenBao loader/wrapper.
+Never pipe `./scripts/nix/with-env` banner output into `jq`/JSON parsing. Scope and time-box:
+one flow (`hello-world`) on one device per platform, one tunnel, one parallel. Do not run the
+full mobile suite or add paid capacity during the spike.
 Record wall clock, failure clarity, flake rate, whether local API/fixtures/test-assets behave the
 same on real devices, whether a simple web spec can use the same tunnel/provider, and a
 go/no-go decision in this document. If the dev-client/tunnel path fails for this core flow or
@@ -631,4 +643,4 @@ Local Testing tunnel when done.
 | API/fixtures/test-assets behavior check   | Passed on both: API (:4230) and test-assets (:2111) reachable via `http://bs-local.com:...`; iOS device log shows `:4230` traffic and screenshot shows `API base URL: http://bs-local.com:4230/api/v2` and `API health: ok`.                                                                                                                                                                                                                                                                                                                                  |
 | Simple web spec tunnel check              | `not run` (mobile Phase B spike only); revisit with Phase C/browser adapter.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
 | Artifact download check (no dashboard)    | Passed for Android and iOS using session JSON URLs: `commandlogs` (commands), `devicelogs`, `maestrologs`, `maestroScreenshot`, video. `commandslog` 404 and `network_log` 400 `BROWSERSTACK_NETWORK_LOGS_NOT_CAPTURED` were metadata-path expectations; `crash_logs_count` was 0.                                                                                                                                                                                                                                                                            |
-| Go/no-go decision and flow changes needed | **Go (2026-12-25)**: Phase B follow-up passed Android + iOS; Phase C/08b are unblocked after plan 04 merges. Runbook changes: start mobile E2E API + test-assets, use `bs-local.com` URLs, run Metro with `EXPO_NO_METRO_LAZY=1`, set Maestro `TIMEOUT_SLOWEST` >= `120000`; ATS `bs-local.com` exception stays internal-only. Remaining operator steps: store `EXPO_TOKEN` (`secret/ci/podverse/providers/expo` key `token`), create `pr-e2e` env restricted to `develop`, verify real/staging OpenBao OIDC; keep plan draft PRs #89/#94 draft and unmerged. |
+| Go/no-go decision and flow changes needed | **Go (2026-12-25)**: Phase B follow-up passed Android + iOS; Phase C/08b proceeded after plan 04 merged. Runbook changes: start mobile E2E API + test-assets, use `bs-local.com` URLs, run Metro with `EXPO_NO_METRO_LAZY=1`, set Maestro `TIMEOUT_SLOWEST` >= `120000`; ATS `bs-local.com` exception stays internal-only. Operator gates cleared and live verification passed: setup-check `51904268627` (OpenBao OIDC loaded BrowserStack/Expo, provider APIs HTTP 200) and mobile PR E2E `51904339862` (`hello-world`, `iPhone 17 Pro-26`, 1/1, ~167s, clean artifacts). Local web dispatch `51905792611` exposed #1099/#1102; plan 05 complete, plan 08b remains active pending that fix, and plan draft PRs #89/#94 stay draft and unmerged. |
