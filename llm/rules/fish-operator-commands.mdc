@@ -9,6 +9,18 @@ A command the operator will copy is a fenced `bash` block that parses in fish. N
 no `VAR=value` prefix, no `[[ ]]`, and no arrays. The agent's own shell may use those. Never put
 a heredoc in a block the operator is told to paste.
 
+## Shell assumptions
+
+Assume the operator's interactive shell already has `direnv allow` active for the repo and exports
+the OpenBao address from shell configuration (`OPENBAO_ADDR`, with `BAO_ADDR`/`VAULT_ADDR`
+recognized by the CLI and loaders). Do not prefix interactive operator commands with `direnv exec
+<repo>` or repeat `export OPENBAO_ADDR=...` / `export BAO_ADDR=...`; give plain commands such as
+`bao login -no-print -method=userpass username=operator`.
+
+Use `direnv exec <repo>` or explicit environment assignments only for non-interactive shells,
+fresh machines, or commands that must target a different repo. On a remote machine that has not
+inherited the shell environment, set those variables explicitly in that remote command.
+
 ## One block is one step
 
 Assume the operator runs every command in a block together before replying. If a later command

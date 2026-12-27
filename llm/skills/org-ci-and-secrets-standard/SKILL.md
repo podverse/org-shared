@@ -30,6 +30,13 @@ ship (for example, MetaBoost skips mobile jobs until it adds a mobile app).
   already shown. Prefer plain ASCII letters and digits only so it passes vendors that require
   alphanumeric characters, and keep the same <=50-character style across all vendors. Include
   that exact label in operator setup steps.
+- **Local shell assumptions:** Assume the operator's interactive shell already has `direnv allow`
+  active for each checkout and exports the OpenBao address from shell configuration
+  (`OPENBAO_ADDR`, with `BAO_ADDR`/`VAULT_ADDR` recognized by CLI tools and loaders). Interactive
+  operator commands stay plain: do not repeat `direnv exec` or address exports in them. Add those
+  only for non-interactive shells, fresh machines, or remote hosts that lack the shell
+  environment. `bao login` uses `-no-print` and an interactive password prompt; stored tokens stay
+  in the CLI token helper, never in repo files or command history.
 - **OpenBao + Tailscale WIF for CI secrets:** Never store long-lived provider or
   signing secrets directly in GitHub Actions as the final state. Load secrets
   through `org-shared/scripts/testing/openbao-provider-wrapper.mjs` (or
