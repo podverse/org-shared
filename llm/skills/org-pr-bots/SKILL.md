@@ -54,8 +54,9 @@ with—without sacrificing application performance or changing functionality.
 - The model never holds GitHub App private keys or runs `git push` / `gh`
   directly. Deterministic publish scripts validate the diff, run checks and
   redaction scans, mint short-lived `ghs_` installation tokens from OpenBao-backed
-  App keys (`secret/bots/air`), push a `bot/<role>/<slug>` branch, and open the
-  PR or issue.
+  App keys at the operator-configured OpenBao path (for example
+  `secret/bots/<runner>`), push a `bot/<role>/<slug>` branch, and open the PR or
+  issue.
 - There is one private **Podverse PR-bot** GitHub App for the `podverse`
   organization, set to **Only on this account** and installed only on `podverse`
   repositories. The Podverse bots and MetaBoost bots Element spaces share this
