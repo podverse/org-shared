@@ -21,7 +21,11 @@ sessions and pull requests immediately before replying.
 
 Do not edit files, create worktrees, fetch branches, commit, push, comment, open or close
 pull requests, approve, merge, or send prompts to other sessions. The only work happens
-after the operator pastes one of your prompts into a new session.
+after the operator pastes one of your prompts into a new session. The one exception is
+metadata-only on open draft PRs: when re-checking a blocked draft PR, you may add, update,
+or remove the `blocked` label and its top `> **Blocked:** ...` description line when the
+blocker changed or cleared. Do not edit any other label, PR body content, or repository
+state.
 
 This skill requires OpenCode's shared service. Check before scanning:
 
@@ -236,16 +240,30 @@ otherwise use § External pull requests.
 
 ### 3. Draft pull requests and plan sets
 
-For each draft PR that is not in progress or external, read its body, files, and state:
+For each draft PR that is not in progress or external, read its labels, top blocked banner,
+body, files, and state:
 
 ```bash
-gh pr view "$number" -R "$repo" --json title,body,headRefName,files,url,mergeable,mergeStateStatus,statusCheckRollup,isDraft
+gh pr view "$number" -R "$repo" --json title,body,headRefName,files,url,mergeable,mergeStateStatus,statusCheckRollup,isDraft,labels
 ```
 
-Re-evaluate every blocker the body names (another PR, plan, skill, or operator gate)
-against current reality. If the PR said it was draft while another PR was unmerged and
-that PR has since merged, the draft PR is now available work; include updating any
-submodule pointer, rebase, or ready state the body names.
+Check the `blocked` label and the first line of the PR body first. A blocked draft PR
+carries the `blocked` label and a top `> **Blocked:** <specific blocker and what clears
+it>` line (see the `draft-pr-handoff` rule). Re-evaluate that blocker and every blocker the
+body names (another PR, plan, skill, operator decision or action, or live/CI verification)
+against current reality:
+
+- If the blocker cleared, remove the `blocked` label and delete the top
+  `> **Blocked:**` line, then classify the PR from its unblocked handoff.
+- If it is still blocked, make sure the `blocked` label and top line are accurate; update
+  them if the blocker changed or the label or line is missing. Classify it in the matching
+  waiting, decision, or operator-action section.
+- If the PR has ready agent work, remove any `blocked` label or top line that would
+  mislead; do not label ordinary drafts with ready work as blocked.
+
+If the PR said it was draft while another PR was unmerged and that PR has since merged,
+the draft PR is now available work; include updating any submodule pointer, rebase, or
+ready state the body names.
 
 If the files include `.llm/plans/active/...`:
 
@@ -540,7 +558,7 @@ Use when a draft PR or plan has remaining work but its body does not record the 
 agent work, operator decisions, operator actions, blockers, or open questions.
 
 ```text
-Review draft pull request https://github.com/OWNER/REPO/pull/N in OWNER/REPO (head branch `<branch>`) and the plans it links. Bring the PR body and plan files up to date with a `## Handoff` section: Done, Next agent work, Operator decisions, Operator actions, and Open questions and blockers. If you can verify any steps are already met, say so; do not guess. Leave plan-only PRs draft and do not merge anything. Report the remaining work and the next prompt the operator should run.
+Review draft pull request https://github.com/OWNER/REPO/pull/N in OWNER/REPO (head branch `<branch>`) and the plans it links. Bring the PR body and plan files up to date with a `## Handoff` section: Done, Next agent work, Operator decisions, Operator actions, and Open questions and blockers. If the PR is blocked by a specific dependency, unresolved fact, operator step, or pending verification, apply the `blocked` label and put `> **Blocked:** <specific blocker and what clears it>` as the first line of the PR body; if it is unblocked, remove the label and that line. If you can verify any steps are already met, say so; do not guess. Leave plan-only PRs draft and do not merge anything. Report the remaining work and the next prompt the operator should run.
 ```
 
 ### Draft PR close-out — completed, superseded, or obsolete

@@ -96,5 +96,7 @@ and blockers** (write `none` when empty). Keep it current when work lands, a blo
 changes, or a session pauses or archives. An OpenBao-live or other completion gate does
 not block startable work; record the slice and where it must stop. Plan-only draft PRs
 stay draft and are never marked ready or merged. If plan content is needed in another draft
-PR, move the plans into that PR instead of merging the plan draft. See the `draft-pr-handoff`
-rule.
+PR, move the plans into that PR instead of merging the plan draft. A draft PR blocked by a
+specific dependency, unresolved fact, operator step, or pending verification carries the
+`blocked` label and a top `> **Blocked:** ...` line naming the blocker and what clears it;
+remove both when the blocker clears. See the `draft-pr-handoff` rule.

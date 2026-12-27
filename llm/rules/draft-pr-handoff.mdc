@@ -5,6 +5,26 @@ alwaysApply: false
 
 # Draft PR and plan handoff
 
+## Blocked draft PRs
+
+When a draft PR cannot move to its next concrete step because of a specific external
+dependency, unresolved fact, operator decision or action, or pending live/CI verification,
+apply the `blocked` label and put a top blockquote line as the very first line of the PR
+description:
+
+```markdown
+> **Blocked:** <specific blocker and what clears it>
+```
+
+Keep the blocker line short, specific, and current. Do not apply the `blocked` label to an
+ordinary draft that still has ready agent work. When the blocker is resolved or stops
+blocking the next step (the dependency merged, the operator answered or acted, the fact was
+settled, or the verification completed), remove the `blocked` label and delete the top
+`> **Blocked:**` line, then update the `## Handoff` and classification. If the blocker
+changes, update both the label and the top line instead of leaving stale text. Keep each
+blocked draft PR to one current blocker line; do not add it to plan files or PRs that are
+not blocked.
+
 Unfinished work must live in a pull request or plan, not only in a chat. Every draft PR
 body, or a plan file that body links, carries a **Handoff** section whenever work is handed
 off, put on hold, or a session archives. Keep it current as work lands. Use each item even
