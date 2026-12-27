@@ -31,21 +31,21 @@ break-glass.
    `secret/infra/github/alpha-deploy`.
 3. Document per-operator OpenBao path `secret/infra/github/agents/<handle>` (`app_id`,
    `github_app_pem`) and local `AGENT_GITHUB_APP_PATH` shell setting.
-4. Update `llm/hooks/shell_approval.py` to recognize generic App-helper invocations as risky
-   commands and classify the inner command with the existing rules: ordinary branch pushes and
-   PR/issue operations stay allowed; protected-branch pushes, merges, `--admin`, force pushes,
-   deletes, and destructive commands still ask.
-5. Add tests for credential loading, per-repo installation discovery, token-in-env, missing/
-   invalid credentials, non-bypass helper commands, and protected/merge ask behavior.
-6. Update `llm/README.md` check list and add concise guidance in the relevant skill/doc for
-   using the helper for every authenticated agent command.
+4. Add tests for credential loading, per-repo installation discovery, token-in-env, missing/
+   invalid credentials, and non-bypass helper commands.
+5. Update `llm/README.md` check list for the new test.
+6. Shell approval hook support for the generic helper is implemented in plan 03 so only one
+   branch edits `llm/hooks/shell_approval.py`.
+
+Plan 01 owns `llm/scripts/github-app-command.py`, its test module, and `llm/README.md`; it does
+not edit hook or alpha-deploy skill files.
 
 ## Done when
 
 - A workstation agent can run `gh pr create`, `git push` of a feature branch, and issue commands
   through the per-operator App without operator `gh` credentials.
-- Protected branch pushes and merges remain blocked/asking; no workstation-agent App is a
-  bypass actor.
+- Protected branch pushes and merges remain blocked by branch protection; no workstation-agent
+  App is a bypass actor.
 - Tests and `./llm/scripts/check-submodule.sh` pass.
 
 ## Workflow-edit handling

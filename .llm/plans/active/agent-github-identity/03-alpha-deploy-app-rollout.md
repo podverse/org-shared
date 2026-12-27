@@ -29,10 +29,20 @@ keeping human `admins`/`reviewers` bypass and keeping PR-bot/workstation-agent A
    not add org-shared/partytime.
 6. Confirm the private GitOps repos have no Ruleset (GitHub Free) and rely on the App's limited
    Contents/Pull requests write permission for their branches.
-7. Update `abcpodversemetaboostalphadeploy` guidance and the alpha hook allowlist so
+7. Update `abcpodversemetaboostalphadeploy` guidance and the shell approval hook allowlist so
    `podverse/org-shared` and `podverse/partytime` are not merged or pushed by the alpha deploy
    agent. When an alpha deploy needs org-shared or partytime work, stop and notify the operator,
    who runs the appropriate package-release process before alpha deploy resumes.
+8. In the same hook change, recognize the generic workstation-agent helper
+   (`llm/scripts/github-app-command.py <normal helper options>`) and classify its inner command
+   with the normal rules: ordinary branch pushes and PR/issue operations allowed; protected
+   branch pushes, merges, `--admin`, force pushes, deletes, and destructive commands still ask.
+   Update hook tests for both the generic helper and the reduced alpha scope.
+
+Plan 03 owns `llm/hooks/shell_approval.py`, `llm/hooks/test_shell_approval.py`,
+`docs/BRANCH-PROTECTION.md`, and `llm/skills/abcpodversemetaboostalphadeploy/reference.md`; it
+does not edit `llm/scripts/github-app-command.py` or `llm/README.md`. It may use the planned
+helper filename for hook tests before plan 01 merges.
 
 ## Verification
 

@@ -17,9 +17,12 @@ operator's keychain, `gh` config, or browser session.
 - Where a separate OS user is not practical, remove personal `gh` auth from the agent workspace
   and use a sandboxed terminal with a dedicated `HOME`; record that this is weaker isolation.
 
+Plan 02 owns a new `llm/skills/agent-github-identity/SKILL.md` document only; it does not edit
+`llm/README.md`, hook files, or alpha-deploy skill files.
+
 ## Implementation
 
-1. Add an operator-facing setup doc or skill section covering:
+1. Add the operator-facing setup skill section covering:
    - creating the separate agent macOS user/sandbox;
    - installing OpenBao `bao` and logging in there with the agent's short-lived session;
    - configuring `AGENT_GITHUB_APP_PATH` and the helper path;
