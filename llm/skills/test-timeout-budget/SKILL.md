@@ -11,6 +11,8 @@ Vitest tests stay fast. Do not add a long `vi.waitFor` or a polling loop to hide
 
 When a test fails at 10 seconds, tell slowness from instability, then fix the cause. Raise the timeout only when the step is slow and stable, and document that one test.
 
+For CI retries (`retries: 1`), mobile Maestro `optional: true` wait caps, and journey consolidation rules, see **e2e-efficiency-anti-patterns**.
+
 ```typescript
 await expect(portal).toBeVisible();
 
