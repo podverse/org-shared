@@ -19,12 +19,13 @@ with—without sacrificing application performance or changing functionality.
   Element room, and one job directory per role and space).
 - Space routing:
   - **MetaBoost bots** space (`metaboost-<role>` profiles): MetaBoost repositories
-    (`podverse/metaboost`, `podverse/metaboost-registry`,
-    `v4v-io/metaboost-registry`, `v4v-io/metaboost.cc`).
+    in the Podverse organization (`podverse/metaboost`,
+    `podverse/metaboost-registry`).
   - **Podverse bots** space (`podverse-<role>` profiles): Podverse and all other
-    org-wide nextgen repositories (`podverse/podverse`, `podverse/org-shared`,
-    `podverse/bots`, `podverse/partytime`, `podverse/renovate-config`,
-    `podverse/k.podcastdj.com`, `podverse/pv-nixos-flake`, `v4v-io/v4v.io`).
+    org-wide nextgen repositories in the Podverse organization
+    (`podverse/podverse`, `podverse/org-shared`, `podverse/bots`,
+    `podverse/partytime`, `podverse/renovate-config`, `podverse/k.podcastdj.com`,
+    `podverse/pv-nixos-flake`).
 
 ## Confidence routing and PR posture
 
@@ -55,6 +56,10 @@ with—without sacrificing application performance or changing functionality.
   redaction scans, mint short-lived `ghs_` installation tokens from OpenBao-backed
   App keys (`secret/bots/air`), push a `bot/<role>/<slug>` branch, and open the
   PR or issue.
+- There is one private **Podverse PR-bot** GitHub App for the `podverse`
+  organization, set to **Only on this account** and installed only on `podverse`
+  repositories. The Podverse bots and MetaBoost bots Element spaces share this
+  App and its credential set.
 - Protected branches (`main`, `develop`, `staging`, default branches) remain
   enforced by GitHub Rulesets; bots never merge PRs.
 - Operator readability and zero functional/performance regressions are mandatory:
@@ -63,14 +68,14 @@ with—without sacrificing application performance or changing functionality.
 
 ## New repository onboarding (forward-thinking)
 
-Whenever a new nextgen repository is added to the Podverse or `v4v-io`
-organization:
+Whenever a new nextgen repository is added to the `podverse` organization:
 
 1. Add the repository and its protected branches to
    `org-shared/docs/BRANCH-PROTECTION.md`.
-2. Install the applicable passive PR-bot GitHub App(s) on the new repository.
+2. Install the Podverse PR-bot GitHub App on the new repository.
 3. Add the repository entry (default branch, check commands, excluded paths,
    public/private flag, and space routing: MetaBoost vs Podverse) to the
    operator's passive-bot site inventory on the runner machine and update the
    example inventory in `podverse/bots`.
-4. Do not enroll archived or legacy v4 repositories.
+4. Do not enroll repositories outside the `podverse` organization or archived or
+   legacy v4 repositories.
