@@ -29,6 +29,28 @@ by merging the release pull request into partytime `main`. Do not push partytime
 
 Mobile changes are named in the log. This command does not build or submit them.
 
+## Dedicated GitHub App identity
+
+Every authenticated GitHub API, pull-request merge, and protected-branch git push in this
+command must run through the dedicated least-privilege `podverse-alpha-deploy` GitHub App
+helper, never through the operator's `gh` or git credentials, and never with `--admin`:
+
+```bash
+python3 <org-shared>/llm/scripts/alpha-deploy-github.py --repo <owner>/<repo> -- <command> [args...]
+```
+
+The helper reads `app_id` and `github_app_pem` from OpenBao
+`secret/infra/github/alpha-deploy`, discovers the App installation for `--repo`, mints a
+short-lived installation token, and injects it through `GH_TOKEN` and git's
+`http.extraHeader` environment (never argv). It supports `gh`, `git`, and deploy scripts
+such as `sync-develop-to-staging.sh`. Use it for every alpha deploy write/merge; plain
+read-only commands and local checks need no helper.
+
+Before starting, the operator logs in with `bao login -no-print -method=userpass
+username=operator`; the token is short-lived. If it expires during the deploy, stop and
+ask the operator to log in again—do not fall back to operator GitHub credentials. No
+persistent OpenBao login or keep-alive token is used for this interactive command.
+
 ## Checkouts
 
 Podverse commands run at the Podverse repo root. MetaBoost commands run at the MetaBoost repo
@@ -47,8 +69,9 @@ worktree and does not need a primary checkout `HEAD` to be `develop`.
 The agent runs the commands. Do not hand a step that is allowed and succeeding to the operator
 as a paste. A stop names the blocker and the one human step.
 
-Cursor's shell hook allows this command's product `develop` push, `sync-develop-to-staging.sh`,
-and `gh pr merge` without `--admin`. That merge allow includes the partytime release pull
+When invoked through the dedicated App helper, Cursor's shell hook allows this command's
+product `develop` push, `sync-develop-to-staging.sh`, and pull request merge without
+`--admin`; using operator GitHub credentials is forbidden. That merge allow includes the partytime release pull
 request into `main`. It still asks for every other risky command, including a `main` push,
 force-push, and `sync-staging-to-main.sh`. A missing transcript keeps the ask. OpenCode
 still asks. Beta and production stay out of this command.
@@ -72,7 +95,10 @@ package publish runs only when at least one product that needs it will continue.
 
 Stop that product before any write when:
 
-- `gh auth status` is not logged in. This stops both products.
+- OpenBao is not logged in (`bao token lookup` fails) or the alpha-deploy App helper cannot
+  authenticate for a required repository. This stops both products; ask the operator to run
+  `bao login -no-print -method=userpass username=operator` instead of using operator GitHub
+  credentials.
 - The worktree is dirty for a reason other than notes, a vulnerability fix, or a mechanical
   lint autofix this command is about to commit. List the paths. For `org-shared` inside a
   product repo, follow **Dirty org-shared** in `abcdeploysteps`. When its checkout is clean

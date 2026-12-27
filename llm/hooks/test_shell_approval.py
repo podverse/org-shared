@@ -406,6 +406,27 @@ class AlphaDeployAllowTest(unittest.TestCase):
             )
             self.assertEqual(allowed["permission"], "allow", str(repo))
 
+    def test_skill_allows_alpha_helper_commands(self):
+        write_transcript(self.transcript, ["abcpodversemetaboostalphadeploy"])
+        allowed = run_hook(
+            self.script,
+            {
+                "command": "python3 ../org-shared/llm/scripts/alpha-deploy-github.py --repo podverse/podverse -- gh pr merge --merge 12",
+                "cwd": str(self.podverse),
+                "transcript_path": str(self.transcript),
+            },
+        )
+        self.assertEqual(allowed["permission"], "allow")
+        admin = run_hook(
+            self.script,
+            {
+                "command": "python3 ../org-shared/llm/scripts/alpha-deploy-github.py --repo podverse/podverse -- gh pr merge --admin 12",
+                "cwd": str(self.podverse),
+                "transcript_path": str(self.transcript),
+            },
+        )
+        self.assertEqual(admin["permission"], "ask")
+
     def test_skill_keeps_asking_for_production_and_force(self):
         write_transcript(self.transcript, ["/abcpodversemetaboostalphadeploy"])
         still_ask = [
@@ -503,22 +524,30 @@ class FixAndMergeAllowTest(unittest.TestCase):
         self.legacy = make_origin_repo(self.root / "podverse-api", "podverse-api", "master")
         self.transcript = self.root / "transcript.jsonl"
 
-    def test_skill_allows_merge_including_admin(self):
+    def test_skill_allows_merge_without_admin(self):
         write_transcript(
             self.transcript,
             ["abcfixandmerge https://github.com/podverse/podverse/pull/12"],
         )
         for repo in (self.podverse, self.org_shared):
-            for command in ("gh pr merge --merge 12", "gh pr merge --merge --admin 12"):
-                allowed = run_hook(
-                    self.script,
-                    {
-                        "command": command,
-                        "cwd": str(repo),
-                        "transcript_path": str(self.transcript),
-                    },
-                )
-                self.assertEqual(allowed["permission"], "allow", "%s %s" % (repo, command))
+            allowed = run_hook(
+                self.script,
+                {
+                    "command": "gh pr merge --merge 12",
+                    "cwd": str(repo),
+                    "transcript_path": str(self.transcript),
+                },
+            )
+            self.assertEqual(allowed["permission"], "allow", str(repo))
+            admin = run_hook(
+                self.script,
+                {
+                    "command": "gh pr merge --merge --admin 12",
+                    "cwd": str(repo),
+                    "transcript_path": str(self.transcript),
+                },
+            )
+            self.assertEqual(admin["permission"], "ask", str(repo))
 
     def test_skill_keeps_asking_for_push_and_legacy_merge(self):
         write_transcript(
