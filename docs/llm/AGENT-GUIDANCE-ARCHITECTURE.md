@@ -32,6 +32,10 @@ shape `link-into-consumer.sh` already writes. A worktree resolves that link only
 `git submodule update --init --recursive`, which is already the worktree setup. The link
 points at that worktree's own submodule.
 
+The explicit-only `abc*` workflow skills also link once per computer into `~/.agents/skills`
+for repositories that are not org-shared consumers and for future repos. A consumer's own
+`.agents/skills` link takes precedence over the global link with the same ID.
+
 Do not keep a second full tree for OpenCode. Each harness is billed for the bytes it reads.
 A copy of a large file still costs that size, and the two texts drift. Cursor also loads
 every nested `AGENTS.md` from the repo root, so an OpenCode-only nested file would raise the

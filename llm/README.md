@@ -57,6 +57,21 @@ A body edit is a pull request into org-shared `main`. This repo has no `develop`
 Do not commit on `main`. Then update the submodule pointer in each wired consumer, on a
 `<type>/<slug>` branch in that consumer.
 
+## Global OpenCode workflow skills
+
+OpenCode sessions in repositories that are not org-shared consumers (`podverse/bots`,
+`partytime`, `pv-nixos-flake`, and future repos) still need the explicit-only `abc*` workflow
+skills. Link them once per computer from this checkout:
+
+```bash
+./llm/link-global-abc-skills.sh
+```
+
+The script links every `llm/skills/abc*` directory into `~/.agents/skills`, which OpenCode
+loads in every directory. A consumer repository's own `.agents/skills` link takes precedence
+over the global link with the same ID. Run the script again after moving the checkout. Do not
+copy the `abc*` skills into each repo.
+
 Do not put secrets in this repo.
 
 ## Check
@@ -67,6 +82,7 @@ MetaBoost stay unchanged.
 
 ```bash
 bash llm/test/link-into-consumer.sh
+bash llm/test/link-global-abc-skills.sh
 bash llm/test/check-submodule.sh
 bash llm/test/remove-worktree.sh
 bash llm/test/remove-remote-branch.sh
