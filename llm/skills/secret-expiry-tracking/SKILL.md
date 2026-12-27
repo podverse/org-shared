@@ -24,8 +24,8 @@ reminder. See the canonical homelab record and script:
 ## Notifications and inventories
 
 - Hermes General rooms run the credential-rotation no-agent jobs at 10:00 Central. The inventory
-  is `~/.hermes/jobs/upkeep/credential-rotation.json` (template in
-  [`mitchdowney/bots`](https://github.com/mitchdowney/bots/blob/main/hermes-air/guidance/upkeep/credential-rotation.json)).
+  is `~/.hermes/jobs/upkeep/credential-rotation.json` on the bot host; the operator's private
+  machine setup holds its template.
 - Add every static credential/token outside OpenBao (provider keys, Tailscale auth keys, GitHub App
   keys, OAuth client secrets stored elsewhere, etc.) with its room and due date. Items use the
   shared default `rotate_on` when rotating together; otherwise set an item-level `rotate_on`.
