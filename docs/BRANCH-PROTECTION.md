@@ -10,7 +10,9 @@ GitHub Rulesets are the single source of truth. The active rulesets block deleti
 non-fast-forward pushes, and direct pushes without a pull request with one approving review.
 Repos with a pull request check also require that check (`validate` or `check`). Bypass actors
 are the `admins` and `reviewers` teams, with repository-admin bypass on
-`v4v-io/metaboost-registry` and the app bypass already on `podverse/podverse`. Do not
+`v4v-io/metaboost-registry`. The dedicated `podverse-alpha-deploy` App is a bypass actor only
+on `podverse/podverse` and `podverse/metaboost`, as described in **Agent merge exception**.
+Passive PR-bot Apps and per-operator workstation-agent Apps are never bypass actors. Do not
 duplicate a ruleset with classic Settings -> Branches protection.
 
 The local pre-push hooks refuse direct pushes of `main`, `master`, `develop`, and `staging`.
@@ -39,20 +41,39 @@ stay protected by process only until the plan or visibility changes.
 
 Passive PR bots and automation Apps never merge and must never be Ruleset bypass actors. Local
 coding agents do not receive a general merge override: do not use `gh pr merge --admin` or push
-directly to a protected branch.
+directly to a protected branch. Per-operator workstation-agent Apps
+(`podverse-agent-<handle>`, used through `llm/scripts/github-app-command.py`) have no bypass,
+and their helper commands follow the normal shell rules: ordinary branch pushes and PR/issue
+operations are allowed, while protected-branch pushes, merges, `--admin`, force pushes,
+deletes, and destructive commands still ask. The generic helper does not inherit the alpha
+deploy exception.
 
 The sole explicit operator-invoked exception is `abcpodversemetaboostalphadeploy` for the alpha
-deployment flow (and the partytime stable package publish that skill owns). It may merge with
-`gh pr merge --merge` only after its required checks pass, never with `--admin`, and must stop
-when a required review or check blocks it. `abcdeployrun` still waits for the operator to merge.
+deployment flow. It uses the dedicated `podverse-alpha-deploy` GitHub App helper
+(`llm/scripts/alpha-deploy-github.py`) for every write and merge, never the operator's `gh` or
+git credentials. It may push product `develop`, run the staging sync, and merge with
+`gh pr merge --merge` only after required checks pass, never with `--admin`, and must stop when
+a required review or check blocks it. `abcdeployrun` still waits for the operator to merge.
 Other agent commands must treat branch protection as a stop, not something to override.
 
-The `admins` and `reviewers` teams are human break-glass bypass actors. Local agents using the
-operator's GitHub credentials inherit that identity, so this exception is enforced by explicit
-invocation, skill rules, and shell approval rather than by distinguishing the alpha workflow
-server-side. Do not add automation Apps as bypass actors; if stricter server-side separation is
-needed, use a dedicated deploy identity and remove human team bypass from agent-usable
-credentials.
+The `podverse-alpha-deploy` App is installed only on `podverse/podverse`,
+`podverse/metaboost`, `mitchdowney/k.podcastdj.com`, and `v4v-io/metaboost.cc`. It is a Ruleset
+bypass actor only on `podverse/podverse` and `podverse/metaboost`; do not add it to the
+partytime or org-shared rulesets, and do not install it on `podverse/org-shared` or
+`podverse/partytime`. The private GitOps repos have no GitHub Ruleset on GitHub Free; they rely
+on the App's limited Contents/Pull requests write permission for their branches.
+
+When an alpha deploy needs `org-shared` or `partytime` package work (an unpublished
+`@podverse/org-*` package, a partytime stable publish, or a partytime Podverse lock bump), the
+alpha deploy stops and notifies the operator. The operator runs `org-packages-release` or
+`standalone-package-release` (the package-release process) before the alpha deploy resumes. The
+alpha deploy agent does not merge or push `podverse/org-shared` or `podverse/partytime`, does
+not publish either package, and does not change their consumer lockfiles.
+
+The `admins` and `reviewers` teams remain human break-glass bypass actors for manual UI/CLI
+merge and recovery. Do not add passive PR-bot or workstation-agent Apps as bypass actors. Keep
+human team bypass for manual work; agents use only the dedicated App identities and must not
+use the operator's GitHub credentials.
 
 ## Protected repos
 

@@ -9,9 +9,16 @@ that is not JSON is allowed, so a harness change does not stop every command.
 When the current conversation invoked abcpodversemetaboostalphadeploy, Cursor
 allows that skill's alpha writes through the dedicated alpha-deploy App helper:
 a product develop fast-forward, the staging sync script, and a pull request
-merge without --admin. When the current conversation invoked abcfixandmerge,
+merge without --admin in the installed product and GitOps repos only. It does
+not allow org-shared or partytime merges or pushes; those stop for operator
+package-release handoff. When the current conversation invoked abcfixandmerge,
 Cursor allows that skill's pull request merge without --admin. Every other ask
 stays. A missing transcript keeps the ask. OpenCode cannot see the skill.
+
+The generic workstation-agent helper (github-app-command.py) is unwrapped and
+its inner command is classified with the normal rules: ordinary branch pushes
+and PR/issue operations are allowed; protected branch pushes, merges, --admin,
+force pushes, deletes, and destructive commands ask.
 
 OpenCode cannot run this script. opencode_config() is the same policy as
 permission patterns. Patterns cannot see the current git branch.
@@ -39,12 +46,12 @@ ALPHA_DEPLOY_MERGE_REPOS = frozenset(
     {
         "podverse",
         "metaboost",
-        "org-shared",
-        "partytime",
         "k.podcastdj.com",
         "metaboost.cc",
     }
 )
+ALPHA_DEPLOY_HELPER_SCRIPT = "alpha-deploy-github.py"
+AGENT_HELPER_SCRIPT = "github-app-command.py"
 FIX_AND_MERGE_REPOS = frozenset(
     {
         "podverse",
@@ -154,7 +161,7 @@ SYNC_SCRIPT_ASK_PATTERNS = (
     "nohup *sync-*-to-*.sh*",
 )
 
-ASK_PATTERNS = (
+BASE_ASK_PATTERNS = (
     "git push --force*",
     "git push * --force*",
     "git push -*f *",
@@ -262,6 +269,16 @@ ASK_PATTERNS = (
     "git * clean *",
     "git restore *",
     "git * restore *",
+)
+
+AGENT_HELPER_ASK_PATTERNS = tuple(
+    "*%s* %s" % (AGENT_HELPER_SCRIPT, pattern) for pattern in BASE_ASK_PATTERNS
+)
+ALPHA_HELPER_ASK_PATTERNS = ("*%s*" % ALPHA_DEPLOY_HELPER_SCRIPT,)
+ASK_PATTERNS = (
+    *BASE_ASK_PATTERNS,
+    *AGENT_HELPER_ASK_PATTERNS,
+    *ALPHA_HELPER_ASK_PATTERNS,
 )
 
 READONLY_ALLOW_PATTERNS = (
@@ -460,6 +477,9 @@ def decide(command, branch, cwd=None):
 
 def is_primary_segment(segment, cwd):
     argv = strip_wrappers(tokenize(segment))
+    inner = helper_inner_argv(argv)
+    if inner is not None:
+        argv = strip_wrappers(inner)
     if not argv or os.path.basename(argv[0]) != "git":
         return False
     named_cwd = git_dash_c(argv)
@@ -525,6 +545,9 @@ def git_mutates_primary(subcommand, rest):
 def needs_current_branch(command):
     for segment in split_segments(command):
         argv = strip_wrappers(tokenize(segment))
+        inner = helper_inner_argv(argv)
+        if inner is not None:
+            argv = strip_wrappers(inner)
         if not argv or os.path.basename(argv[0]) != "git":
             continue
         subcommand, rest = git_command(argv)
@@ -544,11 +567,18 @@ def needs_current_branch(command):
 
 
 def classify_segment(segment, branch, primary=False):
-    argv = strip_wrappers(tokenize(segment))
+    return classify_argv(strip_wrappers(tokenize(segment)), branch, primary)
+
+
+def classify_argv(argv, branch, primary=False):
     if not argv:
         return None
     if alpha_helper_parts(argv):
         return "This runs a command with the alpha-deploy GitHub App helper."
+    helper = agent_helper_parts(argv)
+    if helper:
+        _repo, inner_argv = helper
+        return classify_argv(strip_wrappers(inner_argv), branch, primary)
     if sync_script(argv):
         return "This runs a publish sync script."
     base = os.path.basename(argv[0])
@@ -1099,14 +1129,18 @@ def merge_allowed(argv):
     return False
 
 
-def alpha_helper_parts(argv):
-    if not argv or os.path.basename(argv[0]) not in ("python", "python3"):
+def helper_parts(argv, script_name):
+    if not argv:
         return None
     script_index = None
-    for index, token in enumerate(argv[1:], start=1):
-        if os.path.basename(token) == "alpha-deploy-github.py":
-            script_index = index
-            break
+    base = os.path.basename(argv[0])
+    if base == script_name:
+        script_index = 0
+    elif base in ("python", "python3"):
+        for index, token in enumerate(argv[1:], start=1):
+            if os.path.basename(token) == script_name:
+                script_index = index
+                break
     if script_index is None:
         return None
     rest = argv[script_index + 1 :]
@@ -1144,6 +1178,21 @@ def alpha_helper_parts(argv):
     if not repo or "/" not in repo or not command:
         return None
     return repo.split("/", 1)[1], command
+
+
+def alpha_helper_parts(argv):
+    return helper_parts(argv, ALPHA_DEPLOY_HELPER_SCRIPT)
+
+
+def agent_helper_parts(argv):
+    return helper_parts(argv, AGENT_HELPER_SCRIPT)
+
+
+def helper_inner_argv(argv):
+    for parts in (alpha_helper_parts(argv), agent_helper_parts(argv)):
+        if parts:
+            return parts[1]
+    return None
 
 
 def alpha_segment_allowed(segment, branch, cwd):
