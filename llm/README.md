@@ -27,18 +27,38 @@ Author a shared rule, skill, or prompt here. Repo-only guidance stays in that re
   `scripts/remove-remote-branch.sh` deletes safe remote branches after it checks that the
   repository's protected branches match `docs/BRANCH-PROTECTION.md`.
   `scripts/check-submodule.sh` fails when a consumer's `org-shared` checkout disagrees with
-  the commit that repo records. `scripts/github-app-command.py` runs `gh`, `git`, and other
-  commands with a per-operator workstation-agent GitHub App token read from OpenBao. Set
-  the local shell variable `AGENT_GITHUB_APP_PATH` to the operator's path,
-  `secret/infra/github/agents/<handle>`, which holds `app_id` and `github_app_pem`. The
-  helper defaults to that environment variable, accepts `--openbao-path`, discovers the
-  installation for `--repo`, mints a short-lived installation token, and injects it only
-  through `GH_TOKEN`/`GITHUB_TOKEN` and git `http.extraHeader` environment settings. For
-  example: `python3 llm/scripts/github-app-command.py --repo owner/repo -- gh pr create`.
-  The App has Contents, Pull requests, and Issues read/write plus Metadata read; do not
-  grant Workflows write, Administration, or Ruleset bypass. Workflow edits are prepared as
-  a patch for the operator to apply with human credentials. The separate
-  `scripts/alpha-deploy-github.py` stays on `secret/infra/github/alpha-deploy`.
+  the commit that repo records.
+- `scripts/github-app-command.py` runs one command with a per-operator workstation-agent
+  GitHub App token. `scripts/alpha-deploy-github.py` remains the dedicated helper for
+  `abcpodversemetaboostalphadeploy` and defaults to `secret/infra/github/alpha-deploy`.
+
+## Workstation-agent GitHub App helper
+
+Each operator has a `podverse-agent-<github-handle>` GitHub App for ordinary coding-agent
+work: clone/read, feature-branch commits and pushes, and pull request or issue commands. Its
+permissions are Contents, Pull requests, and Issues read/write plus Metadata read. It has no
+Administration or Ruleset bypass and is not installed with Workflows write. Workflow file
+edits stay an operator handoff.
+
+Store the App's `app_id` and `github_app_pem` in OpenBao at
+`secret/infra/github/agents/<handle>`. Set the OpenBao path in the local shell (for example
+in the operator's shell startup or direnv config):
+
+```bash
+export AGENT_GITHUB_APP_PATH=secret/infra/github/agents/<handle>
+```
+
+Run commands through the helper:
+
+```bash
+python3 llm/scripts/github-app-command.py --repo <owner>/<repo> -- <command> [args...]
+```
+
+The helper reads credentials from `--openbao-path` or `AGENT_GITHUB_APP_PATH`, discovers the
+App installation for `--repo`, mints a short-lived installation token, and injects it through
+`GH_TOKEN` and git's `http.extraHeader` environment (never argv). It supports `gh`, `git`,
+and ordinary commands. It does not print tokens. It needs a logged-in operator OpenBao
+session (`bao login -no-print -method=userpass username=operator`).
 
 ## First checkout of Podverse or MetaBoost
 

@@ -1,17 +1,17 @@
 #!/usr/bin/env python3
 """Run one command with a per-operator workstation-agent GitHub App token.
 
-The App credentials are read from OpenBao. Workstation agents set
-AGENT_GITHUB_APP_PATH, for example secret/infra/github/agents/<handle>, or pass
---openbao-path. The helper discovers the App installation for --repo, mints a
-short-lived installation token, and injects it through the environment (never
-argv) before replacing itself with the requested command.
+The App credentials stay in OpenBao. The default path comes from
+AGENT_GITHUB_APP_PATH (for example secret/infra/github/agents/<handle>) and can
+be overridden with --openbao-path. The helper discovers the App installation
+for --repo, mints a short-lived installation token, and injects it through the
+environment (GH_TOKEN and git's http.extraHeader), never argv.
 
 The workstation-agent App has Contents, Pull requests, and Issues read/write
 plus Metadata read. It must not have Workflows write, Administration, or
 Ruleset bypass.
 
-Requires a logged-in OpenBao session:
+Requires a logged-in operator OpenBao session:
   bao login -no-print -method=userpass username=operator
 """
 
@@ -44,10 +44,25 @@ def _b64url(data):
     return base64.urlsafe_b64encode(data).rstrip(b"=")
 
 
+def _credential_data(payload):
+    if not isinstance(payload, dict):
+        return {}
+    data = payload.get("data")
+    if not isinstance(data, dict):
+        return {}
+    inner = data.get("data")
+    return inner if isinstance(inner, dict) else {}
+
+
 def load_app_credentials(path=None, runner=None):
     if path is None:
         path = os.environ.get(OPENBAO_PATH_ENV, "")
-    if not isinstance(path, str) or not path.startswith("secret/"):
+    if not isinstance(path, str) or not path.strip():
+        raise HelperError(
+            OPENBAO_PATH_ENV + " is not set; set it or pass --openbao-path"
+        )
+    path = path.strip()
+    if not path.startswith("secret/"):
         raise HelperError("invalid OpenBao path")
     if runner is None:
         try:
@@ -58,8 +73,8 @@ def load_app_credentials(path=None, runner=None):
                 timeout=30,
                 check=False,
             )
-        except (OSError, subprocess.TimeoutExpired):
-            raise HelperError("OpenBao CLI is unavailable") from None
+        except (OSError, subprocess.SubprocessError):
+            raise HelperError("could not read OpenBao credentials") from None
         if out.returncode != 0:
             raise HelperError(
                 "OpenBao credential is unavailable; run bao login -no-print first"
@@ -71,9 +86,7 @@ def load_app_credentials(path=None, runner=None):
         payload = json.loads(raw)
     except (TypeError, ValueError):
         raise HelperError("OpenBao credential response is invalid") from None
-    data = payload.get("data", {}).get("data", {}) if isinstance(payload, dict) else {}
-    if not isinstance(data, dict):
-        raise HelperError("OpenBao credential response is invalid")
+    data = _credential_data(payload)
     app_id = str(data.get("app_id", "")).strip()
     private_key = data.get("github_app_pem", "")
     if not app_id.isdigit():
@@ -87,7 +100,7 @@ def _openssl_sign(private_key_pem, signing_input):
     if shutil.which("openssl") is None:
         raise HelperError("openssl is required to sign the GitHub App assertion")
     handle = tempfile.NamedTemporaryFile(
-        "w", prefix="workstation-agent-app-key-", suffix=".pem", delete=False
+        "w", prefix="github-app-key-", suffix=".pem", delete=False
     )
     path = Path(handle.name)
     try:
@@ -173,7 +186,11 @@ def find_installation_id(repo, jwt, api_url=DEFAULT_API_URL, request=None):
     if not isinstance(result, dict):
         raise HelperError("GitHub App installation response is invalid")
     installation_id = result.get("id")
-    if not isinstance(installation_id, int) or isinstance(installation_id, bool):
+    if (
+        not isinstance(installation_id, int)
+        or isinstance(installation_id, bool)
+        or installation_id <= 0
+    ):
         raise HelperError("GitHub App is not installed on " + repo)
     return str(installation_id)
 
@@ -192,7 +209,12 @@ def mint_installation_token(
         api_url=api_url,
     )
     token = result.get("token") if isinstance(result, dict) else None
-    if not isinstance(token, str) or not token.startswith("ghs_") or len(token) < 12:
+    if (
+        not isinstance(token, str)
+        or not token.startswith("ghs_")
+        or len(token) < 12
+        or any(ch.isspace() for ch in token)
+    ):
         raise HelperError("GitHub App token response was not an installation token")
     return token
 
@@ -211,11 +233,16 @@ def token_for_repo(
 
 
 def command_env(token, base_env=None):
-    if not isinstance(token, str) or not token.startswith("ghs_") or len(token) < 12:
+    if (
+        not isinstance(token, str)
+        or not token.startswith("ghs_")
+        or len(token) < 12
+        or any(ch.isspace() for ch in token)
+    ):
         raise HelperError("invalid installation token")
     env = dict(os.environ if base_env is None else base_env)
+    env.pop("GITHUB_TOKEN", None)
     env["GH_TOKEN"] = token
-    env["GITHUB_TOKEN"] = token
     env["GH_PROMPT_DISABLED"] = "1"
     env["GIT_TERMINAL_PROMPT"] = "0"
     env["GIT_CONFIG_COUNT"] = "1"
@@ -233,7 +260,7 @@ def parse_args(argv=None):
     parser.add_argument(
         "--openbao-path",
         default=os.environ.get(OPENBAO_PATH_ENV, ""),
-        help="OpenBao credential path (default: $" + OPENBAO_PATH_ENV + ")",
+        help="OpenBao path with app_id and github_app_pem (default: $" + OPENBAO_PATH_ENV + ")",
     )
     parser.add_argument(
         "--api-url", default=os.environ.get("GITHUB_API_URL", DEFAULT_API_URL)
@@ -245,10 +272,6 @@ def parse_args(argv=None):
         command = command[1:]
     if not args.repo or not REPO_RE.match(args.repo):
         parser.error("--repo must be owner/name")
-    if not args.openbao_path or not args.openbao_path.startswith("secret/"):
-        parser.error(
-            "--openbao-path or " + OPENBAO_PATH_ENV + " must be a secret/ path"
-        )
     if not command:
         parser.error("a command is required after --")
     args.command = command
@@ -264,6 +287,9 @@ def main(argv=None):
         os.execvpe(args.command[0], args.command, env)
     except HelperError as exc:
         print("github-app-command: " + str(exc), file=sys.stderr)
+        return 2
+    except OSError as exc:
+        print("github-app-command: could not run command: " + str(exc), file=sys.stderr)
         return 2
     return 0
 
