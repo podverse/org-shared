@@ -27,12 +27,13 @@ harness itself only pushes `bot/<role>/<slug>` branches and never calls merge, b
 Contents and Pull requests write, so server-side rulesets are the required backstop against
 protected-branch pushes or self-merge.
 
-Never enroll a private GitHub Free repository: it cannot have repository rulesets or classic
-branch protection, so the App token could push to its trunk or merge an unreviewed PR. Keep
-`podverse/k.podcastdj.com` and `podverse/pv-nixos-flake` out of the PR-bot App installation and
-site inventory until the organization plan changes or either repository becomes public. If a
-App installation already grants those repositories access, remove them from the installation
-and site inventory.
+Private repositories need the same protection, not an exception. GitHub Free cannot apply
+repository rulesets or classic branch protection to private repositories, so upgrade the
+organization plan (or make the repository public when appropriate) and add the same rulesets
+before granting PR-bot write access. Do not run PR-bot writes against a repository until its
+rulesets pass verification; if protection cannot be added now, remove the PR-bot App access
+until it is. This applies to `podverse/k.podcastdj.com` and `podverse/pv-nixos-flake`, which
+stay protected by process only until the plan or visibility changes.
 
 ## Protected repos
 
@@ -73,8 +74,9 @@ Archived legacy repositories are out of scope.
 These repos are private in a GitHub Free organization. GitHub refuses both repository
 rulesets and classic branch protection on them with HTTP 403 (`Upgrade to GitHub Pro or make
 this repository public to enable this feature.`). Until the organization plan changes or a
-repo becomes public, only the local pre-push hook and agent guidance apply. Do not install
-the passive PR-bot App on these repositories while rulesets are unavailable.
+repo becomes public, only the local pre-push hook and agent guidance apply. Add the same
+rulesets once the plan supports private-repo protection; keep the passive PR-bot App off or
+its PR output fail-closed until then.
 
 | Repository                  | Intended protected branch |
 | --------------------------- | ------------------------- |
