@@ -18,6 +18,7 @@ Licensed under the GNU Affero General Public License v3.0. See [LICENSE](LICENSE
 - [Testing policy, reporting, and per-monorepo adoption guide](docs/testing/ADOPTION.md) under `docs/testing/`
 - [LLM guidance](llm/README.md) under `llm/`
 - [Agent tools](agent-tools/README.md) under `agent-tools/`
+- [Worktree isolation](docs/WORKTREE-ISOLATION.md) & [`worktree-env`](worktree-env/README.md) (parallel worktree slots, ports, and E2E concurrency limits)
 - [Local dev stack](dev-env/README.md) under `dev-env/` (shared Podverse and MetaBoost corpus)
 
 ## Packages

@@ -1,0 +1,244 @@
+import assert from 'node:assert/strict'
+import fs from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
+import test from 'node:test'
+import { loadWorkstationConfig } from '../src/config.mjs'
+import { computeSlotEnv } from '../src/ports.mjs'
+import { acquireE2eToken } from '../src/semaphore.mjs'
+import { acquireSlot, listSlotStatus, pruneSlots, releaseSlot } from '../src/slots.mjs'
+
+function makeTmpDir(prefix) {
+  return fs.mkdtempSync(path.join(os.tmpdir(), prefix))
+}
+
+test('loadWorkstationConfig reads workstation.env and respects env overrides', () => {
+  const stateDir = makeTmpDir('wt-cfg-')
+  try {
+    fs.writeFileSync(
+      path.join(stateDir, 'workstation.env'),
+      'WORKTREE_MAX_SLOTS=3\nWORKTREE_MAX_CONCURRENT_E2E=1\n',
+      'utf8'
+    )
+    const fromFile = loadWorkstationConfig({ WORKTREE_STATE_DIR: stateDir })
+    assert.equal(fromFile.maxSlots, 3)
+    assert.equal(fromFile.maxConcurrentE2e, 1)
+
+    const fromEnv = loadWorkstationConfig({
+      WORKTREE_STATE_DIR: stateDir,
+      WORKTREE_MAX_SLOTS: '6',
+      WORKTREE_MAX_CONCURRENT_E2E: '3',
+    })
+    assert.equal(fromEnv.maxSlots, 6)
+    assert.equal(fromEnv.maxConcurrentE2e, 3)
+  } finally {
+    fs.rmSync(stateDir, { recursive: true, force: true })
+  }
+})
+
+test('computeSlotEnv preserves slot 0 legacy defaults and isolates slots 1..4 with zero collisions', () => {
+  const pv0 = computeSlotEnv('podverse', 0)
+  assert.equal(pv0.WORKTREE_SLOT, '0')
+  assert.equal(pv0.DB_PORT, '5432')
+  assert.equal(pv0.DB_APP_NAME, 'podverse_app')
+  assert.equal(pv0.TEST_DB_NAME, 'podverse_app_test')
+  assert.equal(pv0.KEYVALDB_DB, '0')
+  assert.equal(pv0.TEST_KEYVALDB_DB, '1')
+  assert.equal(pv0.API_PORT, '3000')
+  assert.equal(pv0.WEB_PORT, '3002')
+  assert.equal(pv0.E2E_WEB_API_PORT, '4030')
+  assert.equal(pv0.E2E_WEB_PORT, '4032')
+
+  const mb0 = computeSlotEnv('metaboost', 0)
+  assert.equal(mb0.WORKTREE_SLOT, '0')
+  assert.equal(mb0.DB_PORT, '5532')
+  assert.equal(mb0.DB_APP_NAME, 'metaboost_app')
+  assert.equal(mb0.MAILER_PORT, '1026')
+  assert.equal(mb0.MAILPIT_HTTP_PORT, '8026')
+  assert.notEqual(pv0.MAILER_PORT, mb0.MAILER_PORT)
+  assert.notEqual(pv0.MAILPIT_HTTP_PORT, mb0.MAILPIT_HTTP_PORT)
+
+  // Verify zero app/test port collisions across all slots 0..4 of both repos
+  const appPortKeys = [
+    'API_PORT',
+    'WEB_SIDECAR_PORT',
+    'WEB_PORT',
+    'MANAGEMENT_API_PORT',
+    'MANAGEMENT_WEB_SIDECAR_PORT',
+    'MANAGEMENT_WEB_PORT',
+    'MCP_HTTP_PORT',
+    'TEST_ASSETS_PORT',
+    'E2E_WEB_API_PORT',
+    'E2E_WEB_SIDECAR_PORT',
+    'E2E_WEB_PORT',
+    'E2E_WEB_REGISTRY_PORT',
+    'E2E_MANAGEMENT_API_PORT',
+    'E2E_MANAGEMENT_SIDECAR_PORT',
+    'E2E_MANAGEMENT_WEB_PORT',
+    'E2E_MANAGEMENT_REGISTRY_PORT',
+    'E2E_MOBILE_API_PORT',
+    'VITEST_API_PORT',
+    'VITEST_MANAGEMENT_API_PORT',
+  ]
+
+  const seenPorts = new Map()
+  for (const repo of ['podverse', 'metaboost']) {
+    for (let slot = 0; slot <= 4; slot += 1) {
+      const env = computeSlotEnv(repo, slot)
+      for (const key of appPortKeys) {
+        if (!env[key]) continue
+        const label = `${repo}:slot${slot}:${key}`
+        assert.equal(
+          seenPorts.has(env[key]),
+          false,
+          `Port collision on ${env[key]}: ${seenPorts.get(env[key])} vs ${label}`
+        )
+        seenPorts.set(env[key], label)
+      }
+    }
+  }
+
+  // Verify slot 2 DB names and Valkey DB indices
+  const pv2 = computeSlotEnv('podverse', 2)
+  assert.equal(pv2.DB_APP_NAME, 'podverse_app_s2')
+  assert.equal(pv2.TEST_DB_NAME, 'podverse_app_test_s2')
+  assert.equal(pv2.KEYVALDB_DB, '4')
+  assert.equal(pv2.TEST_KEYVALDB_DB, '5')
+  assert.equal(pv2.API_PORT, '13200')
+  assert.equal(pv2.E2E_WEB_PORT, '13232')
+  assert.equal(pv2.MQ_QUEUE_PREFIX, 's2-')
+  assert.equal(pv2.MEILI_INDEX_PREFIX, 's2_')
+
+  // Verify future next-gen repo with custom basePort
+  const nextGen1 = computeSlotEnv('nextgen', 1, { basePort: 15000 })
+  assert.equal(nextGen1.DB_APP_NAME, 'nextgen_app_s1')
+  assert.equal(nextGen1.API_PORT, '15100')
+})
+
+test('acquireSlot assigns sticky slots, enforces cap, reclaims stale dirs, and releases', () => {
+  const stateDir = makeTmpDir('wt-state-')
+  const wt1 = makeTmpDir('wt-1-')
+  const wt2 = makeTmpDir('wt-2-')
+  const wt3 = makeTmpDir('wt-3-')
+  const env = { WORKTREE_STATE_DIR: stateDir, WORKTREE_MAX_SLOTS: '2' }
+
+  try {
+    const primary = acquireSlot({
+      cwd: wt1,
+      repoName: 'podverse',
+      isPrimary: true,
+      branch: 'develop',
+      env,
+    })
+    assert.equal(primary.slot, 0)
+
+    const a1 = acquireSlot({
+      cwd: wt1,
+      repoName: 'podverse',
+      isPrimary: false,
+      branch: 'feature/one',
+      env,
+    })
+    assert.equal(a1.slot, 1)
+    assert.equal(a1.reused, false)
+
+    // Re-acquiring returns same sticky slot
+    const a1Again = acquireSlot({
+      cwd: wt1,
+      repoName: 'podverse',
+      isPrimary: false,
+      branch: 'feature/one',
+      env,
+    })
+    assert.equal(a1Again.slot, 1)
+    assert.equal(a1Again.reused, true)
+
+    const a2 = acquireSlot({
+      cwd: wt2,
+      repoName: 'podverse',
+      isPrimary: false,
+      branch: 'feature/two',
+      env,
+    })
+    assert.equal(a2.slot, 2)
+
+    // Exceeding WORKTREE_MAX_SLOTS=2 throws actionable error
+    assert.throws(
+      () =>
+        acquireSlot({
+          cwd: wt3,
+          repoName: 'podverse',
+          isPrimary: false,
+          branch: 'feature/three',
+          env,
+        }),
+      /No free worktree slots for "podverse" \(limit: 2\)/
+    )
+
+    // Deleting wt1 directory allows automatic stale-slot reclamation
+    fs.rmSync(wt1, { recursive: true, force: true })
+    const a3 = acquireSlot({
+      cwd: wt3,
+      repoName: 'podverse',
+      isPrimary: false,
+      branch: 'feature/three',
+      env,
+    })
+    assert.equal(a3.slot, 1)
+
+    // Release by path frees slot 2
+    const released = releaseSlot({ worktreePath: wt2, env })
+    assert.equal(released.length, 1)
+    assert.equal(released[0].slot, 2)
+
+    const status = listSlotStatus({ repoName: 'podverse', env })
+    assert.deepEqual(Object.keys(status.repos.podverse), ['1'])
+
+    // Prune after deleting wt3 clears slot 1
+    fs.rmSync(wt3, { recursive: true, force: true })
+    const pruned = pruneSlots({ repoName: 'podverse', env })
+    assert.equal(pruned.length, 1)
+    assert.equal(pruned[0].slot, 1)
+  } finally {
+    fs.rmSync(stateDir, { recursive: true, force: true })
+    fs.rmSync(wt1, { recursive: true, force: true })
+    fs.rmSync(wt2, { recursive: true, force: true })
+    fs.rmSync(wt3, { recursive: true, force: true })
+  }
+})
+
+test('acquireE2eToken enforces maxConcurrentE2e and reclaims dead-PID locks', async () => {
+  const stateDir = makeTmpDir('wt-e2e-')
+  const env = { WORKTREE_STATE_DIR: stateDir, WORKTREE_MAX_CONCURRENT_E2E: '2' }
+
+  try {
+    const t1 = await acquireE2eToken({ env, label: 'run-1' })
+    const t2 = await acquireE2eToken({ env, label: 'run-2' })
+    assert.equal(t1.token, 1)
+    assert.equal(t2.token, 2)
+
+    // Third concurrent acquire times out while t1 & t2 are held
+    await assert.rejects(
+      () => acquireE2eToken({ env, label: 'run-3', pollMs: 20, timeoutMs: 60 }),
+      /Timed out waiting for an E2E concurrency slot/
+    )
+
+    // Releasing t1 allows run-3 to acquire token 1 immediately
+    t1.release()
+    const t3 = await acquireE2eToken({ env, label: 'run-3', pollMs: 20, timeoutMs: 200 })
+    assert.equal(t3.token, 1)
+
+    // Simulate a crashed process holding token 2 (dead PID)
+    fs.writeFileSync(
+      path.join(t2.tokenDir, 'owner.json'),
+      JSON.stringify({ pid: 99999999, label: 'crashed' })
+    )
+    const t4 = await acquireE2eToken({ env, label: 'run-4', pollMs: 20, timeoutMs: 200 })
+    assert.equal(t4.token, 2)
+
+    t3.release()
+    t4.release()
+  } finally {
+    fs.rmSync(stateDir, { recursive: true, force: true })
+  }
+})

@@ -1,0 +1,13 @@
+{
+  "name": "@podverse/org-worktree-env",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Org-wide parallel git worktree slot allocator, port/namespace mapper, and E2E concurrency limiter.",
+  "bin": {
+    "worktree-slot": "./bin/worktree-slot.mjs"
+  },
+  "scripts": {
+    "test": "node --test test/*.test.mjs"
+  }
+}

@@ -1,0 +1,35 @@
+# `worktree-env`
+
+Zero-dependency Node ESM slot allocator, port/namespace mapper, and machine-wide E2E concurrency
+limiter for parallel git worktrees across `podverse`, `metaboost`, and future org monorepos.
+
+See [docs/WORKTREE-ISOLATION.md](../docs/WORKTREE-ISOLATION.md) for the full org-wide architecture
+and workstation tuning guide.
+
+## Commands
+
+```bash
+# Acquire (or reuse) the sticky slot number for the current checkout (primary = 0)
+./bin/worktree-slot.mjs acquire
+
+# Print shell exports (or --format dotenv / json) for the current checkout's slot
+./bin/worktree-slot.mjs env --format shell
+
+# Show all active slots and workstation limits
+./bin/worktree-slot.mjs status
+
+# Release a slot manually (remove-worktree.sh runs this automatically)
+./bin/worktree-slot.mjs release --path ../podverse_feature_foo
+
+# Reclaim stale slots whose directories no longer exist
+./bin/worktree-slot.mjs prune
+
+# Run an E2E command under the machine-wide concurrency semaphore
+./bin/worktree-slot.mjs exec-e2e --label "podverse:web-e2e" -- npm run test:e2e
+```
+
+## Tests
+
+```bash
+node --test test/*.test.mjs
+```

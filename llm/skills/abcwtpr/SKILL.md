@@ -89,8 +89,7 @@ second slug.
    gate can run:
    - **podverse:** `direnv allow` on the worktree from the creating shell, then in the
      worktree `make local_env_worktree_setup` and `npm run deps:init`.
-   - **metaboost:** `make local_env_setup`, then `./scripts/nix/with-env npm run deps:init`.
-     There is no `make local_env_worktree_setup`.
+   - **metaboost:** `make local_env_worktree_setup`, then `./scripts/nix/with-env npm run deps:init`.
 6. Edit, run the gate, commit, and open the pull request in the worktree. Use absolute
    paths under that directory when this chat's workspace is still the primary checkout.
 7. Leave the primary checkout's other uncommitted work where it is. When this chat wrote
