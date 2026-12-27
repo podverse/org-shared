@@ -66,9 +66,10 @@ Ask before creating a session (show the prompt and say what needs confirming) wh
 
 Creation rules:
 
-- Always use DeepSeek V4.1 Flash 1214 Fast: model `opencode-go/deepseek-v4.1-flash-fast`
-  (provider id `opencode-go`, model id `deepseek-v4.1-flash-fast`). Never silently fall
-  back to another model or provider; if it is unavailable, report that and ask.
+- Always use DeepSeek V4.1 Flash 1214 (regular, not Fast): model
+  `opencode-go/deepseek-v4.1-flash` (provider id `opencode-go`, model id
+  `deepseek-v4.1-flash`). Never select a Fast variant. Never silently fall back to another
+  model or provider; if it is unavailable, report that and ask.
 - Give each session a short descriptive title with the repository and PR, plan, or task,
   the exact prompt text, and the local checkout directory for the target repository (the
   repository's primary checkout; the new session creates its own sibling worktree per
