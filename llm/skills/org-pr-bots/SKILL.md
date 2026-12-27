@@ -62,7 +62,13 @@ with—without sacrificing application performance or changing functionality.
   repositories. The Podverse bots and MetaBoost bots Element spaces share this
   App and its credential set.
 - Protected branches (`main`, `develop`, `staging`, default branches) remain
-  enforced by GitHub Rulesets; bots never merge PRs.
+  enforced by GitHub Rulesets; bots never merge PRs. Only repositories with
+  verified server-side Rulesets covering every protected/default branch with
+  `deletion`, `non_fast_forward`, and `pull_request` requiring at least one
+  approving review are eligible, and the PR-bot App integration must not be a
+  bypass actor. Private GitHub Free repositories cannot have rulesets and must
+  not be enrolled; remove them from the App installation and site inventory.
+  (See `org-shared/docs/BRANCH-PROTECTION.md`.)
 - Operator readability and zero functional/performance regressions are mandatory:
   do not over-abstract, do not introduce speculative indirection, and abort if
   checks fail.
@@ -73,10 +79,18 @@ Whenever a new nextgen repository is added to the `podverse` organization:
 
 1. Add the repository and its protected branches to
    `org-shared/docs/BRANCH-PROTECTION.md`.
-2. Install the Podverse PR-bot GitHub App on the new repository.
-3. Add the repository entry (default branch, check commands, excluded paths,
-   public/private flag, and space routing: MetaBoost vs Podverse) to the
+2. Before enrolling in passive PR bots, verify its active GitHub Rulesets cover
+   every protected branch and the default branch with `deletion`,
+   `non_fast_forward`, and `pull_request` requiring at least one approving
+   review (plus required checks where configured), and confirm the PR-bot App
+   integration is not a bypass actor. Private GitHub Free repositories cannot
+   have rulesets and stay excluded.
+3. Install the Podverse PR-bot GitHub App only after the server-side protection
+   is verified and only on the intended repository.
+4. Add the public repository entry (default branch, check commands, excluded
+   paths, `public: true`, and space routing: MetaBoost vs Podverse) to the
    operator's passive-bot site inventory on the runner machine and update the
-   example inventory in `podverse/bots`.
-4. Do not enroll repositories outside the `podverse` organization or archived or
+   example inventory in `podverse/bots`. The harness refuses `public: false` and
+   repositories outside the inventory.
+5. Do not enroll repositories outside the `podverse` organization or archived or
    legacy v4 repositories.

@@ -21,11 +21,12 @@ There is no separate Org bots space:
 - MetaBoost jobs (including MetaBoost repos such as `podverse/metaboost` and
   `podverse/metaboost-registry`) run under `metaboost-*` profiles and report to
   the **MetaBoost bots** space.
-- Podverse and all other org-wide jobs (including `podverse/podverse`,
-  `podverse/org-shared`, `podverse/bots`, `podverse/partytime`,
-  `podverse/renovate-config`, `podverse/k.podcastdj.com`, and
-  `podverse/pv-nixos-flake`) run under `podverse-*` profiles and report to the
-  **Podverse bots** space.
+- Podverse and all other eligible org-wide jobs (including `podverse/podverse`,
+  `podverse/org-shared`, `podverse/bots`, `podverse/partytime`, and
+  `podverse/renovate-config`) run under `podverse-*` profiles and report to the
+  **Podverse bots** space. Repositories without server-side branch protection,
+  including private GitHub Free repositories, are not enrolled in PR-bot jobs
+  until protected.
 
 Each distinct bot role gets its own room in the applicable space and its own
 Hermes profile. Do not merge two roles into one room or profile.
