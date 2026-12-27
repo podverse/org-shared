@@ -74,11 +74,18 @@ Creation rules:
   repository's primary checkout; the new session creates its own sibling worktree per
   repo rules). Do not use this session's directory when the target is another repository.
 - Use the OpenCode shared service session API or tool to create the session.
+- Immediately after creating each session, open it in a new OpenCode desktop tab with the
+  `opencode://session/<sessionID>` deep link (on macOS: `open "opencode://session/<sessionID>"`;
+  use the platform's URL opener elsewhere). Always do this for sessions you create so the
+  tab is open, not only listed in recent sessions. This is the desktop session-tab deep
+  link, not a browser tab. If the desktop app or deep link cannot open a tab, report the
+  failure with the session ID and keep the session.
 - Immediately before creating sessions, recheck `/api/session/active` and recent sessions
   so a parallel scan has not already started the same prompt; skip anything now in
   progress. Never prompt, edit, or archive an existing session.
 - In the reply, record each created session under its prompt section with its title,
-  session ID, directory, and model. Leave the prompt visible for the operator.
+  session ID, directory, and model, and confirm its tab was opened or report why not.
+  Leave the prompt visible for the operator.
 - A created session is in progress on the next scan; do not recreate its prompt unless the
   operator asks or its earlier prompt is now wrong.
 
