@@ -214,13 +214,16 @@ and keep audit/snapshot material out of git and CI artifacts.
 
 ## Local operator and agent flow
 
+Assume the operator's interactive shell already has `direnv allow` active for the repo and
+exports the OpenBao address from shell configuration (`OPENBAO_ADDR`, with `BAO_ADDR` set for
+the `bao` CLI). Interactive commands stay plain; set those variables explicitly only for
+non-interactive shells, fresh machines, or remote machines that lack the shell environment.
+
 An operator with a short-lived `bao login` can run the same wrapper locally without exporting
 long-lived keys to the shell. The wrapper requires `--manifest` plus `--provider`; for an ad-hoc
 one-provider check, invoke the loader directly with `--path`/`--map` instead:
 
 ```bash
-export OPENBAO_ADDR=https://openbao.podcastdj.com
-export BAO_ADDR="$OPENBAO_ADDR"
 bao login -no-print -method=userpass username=operator
 node scripts/testing/openbao-provider-wrapper.mjs \
   --manifest path/to/device-cloud-manifest.json \
@@ -228,7 +231,6 @@ node scripts/testing/openbao-provider-wrapper.mjs \
   -- <command> [args...]
 # Ad-hoc one-provider local check (wrapper rejects --path/--map):
 node scripts/testing/openbao-secrets.mjs \
-  --addr https://openbao.podcastdj.com \
   --path secret/ci/podverse/providers/expo \
   --map token=EXPO_TOKEN \
   -- <command> [args...]
