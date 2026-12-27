@@ -28,6 +28,37 @@ Author a shared rule, skill, or prompt here. Repo-only guidance stays in that re
   repository's protected branches match `docs/BRANCH-PROTECTION.md`.
   `scripts/check-submodule.sh` fails when a consumer's `org-shared` checkout disagrees with
   the commit that repo records.
+- `scripts/github-app-command.py` runs one command with a per-operator workstation-agent
+  GitHub App token. `scripts/alpha-deploy-github.py` remains the dedicated helper for
+  `abcpodversemetaboostalphadeploy` and defaults to `secret/infra/github/alpha-deploy`.
+
+## Workstation-agent GitHub App helper
+
+Each operator has a `podverse-agent-<github-handle>` GitHub App for ordinary coding-agent
+work: clone/read, feature-branch commits and pushes, and pull request or issue commands. Its
+permissions are Contents, Pull requests, and Issues read/write plus Metadata read. It has no
+Administration or Ruleset bypass and is not installed with Workflows write. Workflow file
+edits stay an operator handoff.
+
+Store the App's `app_id` and `github_app_pem` in OpenBao at
+`secret/infra/github/agents/<handle>`. Set the OpenBao path in the local shell (for example
+in the operator's shell startup or direnv config):
+
+```bash
+export AGENT_GITHUB_APP_PATH=secret/infra/github/agents/<handle>
+```
+
+Run commands through the helper:
+
+```bash
+python3 llm/scripts/github-app-command.py --repo <owner>/<repo> -- <command> [args...]
+```
+
+The helper reads credentials from `--openbao-path` or `AGENT_GITHUB_APP_PATH`, discovers the
+App installation for `--repo`, mints a short-lived installation token, and injects it through
+`GH_TOKEN` and git's `http.extraHeader` environment (never argv). It supports `gh`, `git`,
+and ordinary commands. It does not print tokens. It needs a logged-in operator OpenBao
+session (`bao login -no-print -method=userpass username=operator`).
 
 ## First checkout of Podverse or MetaBoost
 
@@ -88,5 +119,6 @@ bash llm/test/remove-worktree.sh
 bash llm/test/remove-remote-branch.sh
 python3 llm/hooks/test_shell_approval.py
 python3 llm/scripts/test_alpha_deploy_github.py
+python3 llm/scripts/test_github_app_command.py
 bash llm/hooks/test-pre-push.sh
 ```
