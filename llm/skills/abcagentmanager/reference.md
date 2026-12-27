@@ -20,12 +20,12 @@ pull requests between scans. Take a fresh snapshot on every invocation and reche
 sessions and pull requests immediately before replying.
 
 Do not edit files, create worktrees, fetch branches, commit, push, comment, open or close
-pull requests, approve, merge, or send prompts to other sessions. The only work happens
-after the operator pastes one of your prompts into a new session. The one exception is
-metadata-only on open draft PRs: when re-checking a blocked draft PR, you may add, update,
-or remove the `blocked` label and its top `> **Blocked:** ...` description line when the
-blocker changed or cleared. Do not edit any other label, PR body content, or repository
-state.
+pull requests, approve, merge, or send follow-up messages to existing sessions. Creating
+new sessions for clear prompts is allowed and expected as described in § Auto-creating
+sessions. The one other exception is metadata-only on open draft PRs: when re-checking a
+blocked draft PR, you may add, update, or remove the `blocked` label and its top
+`> **Blocked:** ...` description line when the blocker changed or cleared. Do not edit any
+other label, PR body content, or repository state.
 
 This skill requires OpenCode's shared service. Check before scanning:
 
@@ -36,6 +36,51 @@ opencode api get /api/info >/dev/null
 
 If either check fails, stop and say `abcagentmanager` needs an OpenCode session where
 `opencode api` can reach the shared service.
+
+## Auto-creating sessions
+
+Your prompts are meant to start new OpenCode sessions. Create a session for each prompt in
+the reply when it is clear that the prompt is the next action the operator wants run; do
+not stop at copy-paste text. Ask the operator first when it is not clear whether that
+prompt should run.
+
+Auto-create a session when the prompt is unambiguous and non-destructive:
+
+- a ready plan or unblocked slice from an open draft PR;
+- actionable non-plan work on an open draft PR;
+- a team non-draft PR fix, conflict resolution, or review/merge handoff;
+- an official Renovate PR that is not deferred or blocked on another open PR;
+- a stale `org-shared` submodule sync;
+- a missing or stale handoff update; or
+- an `abconeatatime` decision or operator-walkthrough prompt for the next step recorded in
+  an open draft PR or plan handoff.
+
+Ask before creating a session (show the prompt and say what needs confirming) when:
+
+- the prompt is a draft close-out, consolidation, or other irreversible disposition;
+- the item is an external PR (never create before the operator explicitly says yes);
+- the prompt is creative discovery or open questions that need operator input first;
+- the disposition, in-progress match, blocker state, or plan readiness is uncertain, or
+  competing options would change the prompt; or
+- session creation or the required model is unavailable.
+
+Creation rules:
+
+- Always use DeepSeek V4.1 Flash 1214 Fast: model `opencode-go/deepseek-v4.1-flash-fast`
+  (provider id `opencode-go`, model id `deepseek-v4.1-flash-fast`). Never silently fall
+  back to another model or provider; if it is unavailable, report that and ask.
+- Give each session a short descriptive title with the repository and PR, plan, or task,
+  the exact prompt text, and the local checkout directory for the target repository (the
+  repository's primary checkout; the new session creates its own sibling worktree per
+  repo rules). Do not use this session's directory when the target is another repository.
+- Use the OpenCode shared service session API or tool to create the session.
+- Immediately before creating sessions, recheck `/api/session/active` and recent sessions
+  so a parallel scan has not already started the same prompt; skip anything now in
+  progress. Never prompt, edit, or archive an existing session.
+- In the reply, record each created session under its prompt section with its title,
+  session ID, directory, and model. Leave the prompt visible for the operator.
+- A created session is in progress on the next scan; do not recreate its prompt unless the
+  operator asks or its earlier prompt is now wrong.
 
 ## Repository scope
 
@@ -627,9 +672,15 @@ Review external pull request https://github.com/OWNER/REPO/pull/N in OWNER/REPO 
   the bold header `**Creative unblocking — open questions to move draft work forward:**`,
   followed by the candidate directions, the open questions with options and your
   recommendation, and the discovery prompt in a `text` fence.
+- Create sessions for clear prompts per § Auto-creating sessions before replying. Mark each
+  created prompt section with its session ID, directory, and model. For a prompt you did
+  not create because it needs confirmation, say what needs confirming and ask the
+  operator.
 - When available prompts exist, put a horizontal rule (`---`) after the lead line, then
-  the bold instruction header `**Run each prompt below in its own new agent session now:**`.
-  The prompts are the main output.
+  the bold header `**Sessions created — prompts below are already running:**` when you
+  created sessions per § Auto-creating sessions, or
+  `**Run each prompt below in its own new agent session now:**` when you did not. The
+  prompts are the main output.
 - After available prompts, put a horizontal rule and the bold header
   `**Needs your decision — start these abconeatatime prompts:**` when decisions exist.
   Format each decision section like a prompt section and identify the decision topic.
@@ -670,7 +721,8 @@ Review external pull request https://github.com/OWNER/REPO/pull/N in OWNER/REPO 
 
 After the first scan, treat `more`, `next`, `again`, `anything else`, and similar
 short requests as another scan. Run a fresh scan, drop items now covered by active
-sessions, skip items whose prompt was already offered in this chat, and show the next
+sessions, skip items whose prompt was already offered or created in this chat, auto-create
+sessions for the next clear prompts per § Auto-creating sessions, and show the next
 batch. If no new ready prompt is available while an open draft PR or plan remains, never
 say there is no work or that everything is waiting: show the remaining decision,
 operator-action, handoff-update, close-out, or waiting blocker's own next step, or use
