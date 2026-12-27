@@ -73,3 +73,8 @@ ship (for example, MetaBoost skips mobile jobs until it adds a mobile app).
     `id-token: write`, Tailscale WIF, or provider secrets (split web-only vs
     cloud-credentialed jobs; run OpenBao wrappers from trusted default-branch
     code).
+- **Passive PR-bot enrollment:** When adding a new nextgen repository, register it
+  in `org-shared/docs/BRANCH-PROTECTION.md`, install the passive maintenance bot
+  GitHub App(s), and add the repository to the passive-bot site inventory (routed
+  to **MetaBoost bots** for MetaBoost repos or **Podverse bots** for Podverse and
+  all other org-wide repos). See the `org-pr-bots` skill.

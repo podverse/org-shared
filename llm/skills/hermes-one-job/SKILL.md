@@ -14,6 +14,33 @@ The room is a Matrix room in Element. The space names the app. The room title is
 the job. A profile name stays prefixed with the app, because a profile is not
 inside a space.
 
+## Space routing for org-wide bots
+
+There is no separate Org bots space:
+
+- MetaBoost jobs (including MetaBoost repos such as `podverse/metaboost`,
+  `podverse/metaboost-registry`, `v4v-io/metaboost-registry`, and `v4v-io/metaboost.cc`)
+  run under `metaboost-*` profiles and report to the **MetaBoost bots** space.
+- Podverse and all other org-wide jobs (including `podverse/podverse`,
+  `podverse/org-shared`, `podverse/bots`, `podverse/partytime`,
+  `podverse/renovate-config`, `podverse/k.podcastdj.com`, `podverse/pv-nixos-flake`,
+  and `v4v-io/v4v.io`) run under `podverse-*` profiles and report to the
+  **Podverse bots** space.
+
+Each distinct bot role gets its own room in the applicable space and its own
+Hermes profile. Do not merge two roles into one room or profile.
+
+## Read-only bots vs PR-authoring bots
+
+- **Read-only triage and observer bots** never edit files, run git writes, push
+  branches, or open pull requests. Their repo checkouts on the runner machine
+  stay read-only.
+- **Scoped PR-authoring maintenance bots** (see `org-pr-bots`) run against an
+  isolated scratch clone/worktree per run, never touch the read-only checkouts
+  used by triage bots, never push to protected branches, never merge, and open
+  only ready-for-review pull requests after deterministic checks pass (or a
+  GitHub issue when operator input is needed).
+
 When the reply tells the operator to add a job, give the room title and the
 profile name.
 
