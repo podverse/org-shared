@@ -18,13 +18,13 @@ inside a space.
 
 There is no separate Org bots space:
 
-- MetaBoost jobs (including MetaBoost repos such as `podverse/metaboost`,
-  `podverse/metaboost-registry`, `v4v-io/metaboost-registry`, and `v4v-io/metaboost.cc`)
-  run under `metaboost-*` profiles and report to the **MetaBoost bots** space.
+- MetaBoost jobs (including MetaBoost repos such as `podverse/metaboost` and
+  `podverse/metaboost-registry`) run under `metaboost-*` profiles and report to
+  the **MetaBoost bots** space.
 - Podverse and all other org-wide jobs (including `podverse/podverse`,
   `podverse/org-shared`, `podverse/bots`, `podverse/partytime`,
-  `podverse/renovate-config`, `podverse/k.podcastdj.com`, `podverse/pv-nixos-flake`,
-  and `v4v-io/v4v.io`) run under `podverse-*` profiles and report to the
+  `podverse/renovate-config`, `podverse/k.podcastdj.com`, and
+  `podverse/pv-nixos-flake`) run under `podverse-*` profiles and report to the
   **Podverse bots** space.
 
 Each distinct bot role gets its own room in the applicable space and its own
