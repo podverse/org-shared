@@ -29,10 +29,16 @@ workflow. Human `admins`/`reviewers` team bypass stays for manual UI/CLI break-g
 
 **Operator decisions**
 
-- Confirm whether the workstation-agent App needs `Workflows: write` for editing CI workflow
-  files, or whether agents should leave workflow edits to the operator.
-- Confirm whether the alpha-deploy exception includes the org-shared `main` and partytime
-  `main` package-publish merges, or only alpha deployment branches.
+- **Workflows write:** do not grant `Workflows: write` to the workstation-agent App initially.
+  Workflow-file edits require an explicit operator approval/handoff: the agent prepares the
+  change and stops; the operator applies/pushes it with human credentials. A separate
+  workflow-edit credential is out of scope unless workflow edits become routine.
+- **Alpha deploy scope:** the `podverse-alpha-deploy` App is only for alpha deployment branches
+  in `podverse/podverse`, `podverse/metaboost`, `mitchdowney/k.podcastdj.com`, and
+  `v4v-io/metaboost.cc`. Do not install it on or give it bypass for `podverse/org-shared` or
+  `podverse/partytime`. If org-shared or partytime work is needed for an alpha deploy, the
+  agent stops, notifies the operator, and the operator runs the appropriate package-release
+  process.
 
 **Operator actions**
 
@@ -43,4 +49,5 @@ workflow. Human `admins`/`reviewers` team bypass stays for manual UI/CLI break-g
 
 **Open questions and blockers**
 
-- The two operator decisions above. No technical blocker for plan 01 helper implementation.
+- None. Plans 01-03 can proceed; plan 03 includes stopping alpha deploy for org-shared/partytime
+  package work rather than merging those repos automatically.

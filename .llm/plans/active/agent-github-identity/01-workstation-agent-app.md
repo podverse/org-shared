@@ -11,7 +11,8 @@ break-glass.
 
 - One App per operator: `podverse-agent-<github-handle>`.
 - Permissions: Contents read/write, Pull requests read/write, Issues read/write, Metadata read.
-  Add Workflows read/write only if the operator confirms agents must edit CI workflows.
+  Do **not** grant Workflows write; agents prepare workflow-file edits as a patch and stop for
+  explicit operator approval/handoff, and the operator applies them with human credentials.
 - No Administration, no Ruleset bypass, no organization permissions.
 - Install only on repositories that operator's agents use; do not install on private Free repos
   unless they have server-side protection or are explicitly process-only non-PR targets.
@@ -47,6 +48,9 @@ break-glass.
   bypass actor.
 - Tests and `./llm/scripts/check-submodule.sh` pass.
 
-## Open question
+## Workflow-edit handling
 
-- Workflows write permission: include only if agents are expected to edit workflow files.
+Because GitHub App permissions are not file-conditional, do not add Workflows write to get
+approval per file. An agent that needs a `.github/workflows/**` change writes the proposed patch
+and stops; the operator reviews and applies it with human credentials. The shell approval hook
+cannot inspect a diff's file list, so a standing Workflows-write token would defeat this gate.

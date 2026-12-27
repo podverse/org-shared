@@ -18,18 +18,21 @@ keeping human `admins`/`reviewers` bypass and keeping PR-bot/workstation-agent A
 3. Install the App only on:
    - `podverse/podverse`
    - `podverse/metaboost`
-   - `podverse/org-shared`
-   - `podverse/partytime`
    - `mitchdowney/k.podcastdj.com`
    - `v4v-io/metaboost.cc`
+   Do not install it on `podverse/org-shared` or `podverse/partytime`.
 4. Store credentials in OpenBao `secret/infra/github/alpha-deploy` with keys `app_id` and
    `github_app_pem` via hidden/file input; never commit or print the key.
-5. Add the App integration as a Ruleset bypass actor on the active rulesets for the four
-   `podverse` repositories above (`podverse/podverse`, `podverse/metaboost`,
-   `podverse/org-shared`, `podverse/partytime`). Keep the human `admins`/`reviewers` team
-   bypass actors. Do not add the PR-bot App or workstation-agent Apps as bypass actors.
+5. Add the App integration as a Ruleset bypass actor on the active rulesets for
+   `podverse/podverse` and `podverse/metaboost` only. Keep the human `admins`/`reviewers` team
+   bypass actors. Do not add the PR-bot App or workstation-agent Apps as bypass actors, and do
+   not add org-shared/partytime.
 6. Confirm the private GitOps repos have no Ruleset (GitHub Free) and rely on the App's limited
    Contents/Pull requests write permission for their branches.
+7. Update `abcpodversemetaboostalphadeploy` guidance and the alpha hook allowlist so
+   `podverse/org-shared` and `podverse/partytime` are not merged or pushed by the alpha deploy
+   agent. When an alpha deploy needs org-shared or partytime work, stop and notify the operator,
+   who runs the appropriate package-release process before alpha deploy resumes.
 
 ## Verification
 
@@ -40,9 +43,5 @@ keeping human `admins`/`reviewers` bypass and keeping PR-bot/workstation-agent A
 - Confirm human team bypass still works for manual UI merge and alpha deploy does not use human
   `gh` credentials or `--admin`.
 - Run `python3 llm/scripts/test_alpha_deploy_github.py` and the alpha deploy hook tests.
-
-## Open question
-
-- Decide whether the alpha deploy exception includes org-shared `main` and partytime `main`
-  package-publish merges. If not, remove those repos from the App installation/bypass set and
-  adjust the alpha deploy skill and hook allowlist.
+- Confirm alpha deploy stops and notifies the operator for org-shared/partytime package work
+  while product-only alpha deploy units still proceed.
