@@ -85,9 +85,8 @@ branch and no other:
 - Edits that make the pull request safe to merge
 - `git add` and `git commit` of those fixes
 - `git push origin <branch>` with the real branch name, no force
-- `gh pr merge --merge` of that pull request
-- `gh pr merge --merge --admin` of that pull request when GitHub refuses the merge
-  because a required check or review is missing
+- `gh pr merge --merge` of that pull request only when required reviews and checks are
+  satisfied and GitHub accepts the merge without bypassing branch protection
 
 The head branch is not `develop`, `staging`, `main`, or the repository's default branch.
 
@@ -96,6 +95,8 @@ Still forbidden:
 - A commit or push onto `develop`, `staging`, `main`, or the repository's default branch
 - A push of any other branch
 - Force push, tags, releases, and publish scripts
+- `gh pr merge --admin` or any other branch-protection bypass; if a required check or
+  review blocks the merge, stop and tell the operator
 - Squash merge, rebase merge, and `gh pr merge --squash` or `--rebase`
 - Commenting `/test`, waiting for GitHub checks, or treating a missing check as a
   reason to stop
@@ -211,22 +212,17 @@ When the worktree is clean, skip the commit and the push.
 
 ## Merge
 
-Merge with a merge commit:
+Merge with a merge commit only when the pull request's required reviews and checks are
+satisfied without bypass:
 
 ```bash
 gh pr merge --merge <url>
 ```
 
-When GitHub refuses that merge because a required check or review is missing, and the
-local checks passed:
-
-```bash
-gh pr merge --merge --admin <url>
-```
-
-Do not pass `--admin` to merge a pull request whose local checks failed. Do not squash
-or rebase. After the merge, confirm `gh pr view <url> --json state,mergedAt,url` shows
-`MERGED`.
+When GitHub refuses that merge because a required check or review is missing, stop and
+report what is missing. Never use `--admin` or another branch-protection bypass. Do not
+squash or rebase. After the merge, confirm
+`gh pr view <url> --json state,mergedAt,url` shows `MERGED`.
 
 ## Reply
 

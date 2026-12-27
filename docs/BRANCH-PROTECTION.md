@@ -27,12 +27,32 @@ harness itself only pushes `bot/<role>/<slug>` branches and never calls merge, b
 Contents and Pull requests write, so server-side rulesets are the required backstop against
 protected-branch pushes or self-merge.
 
-Never enroll a private GitHub Free repository: it cannot have repository rulesets or classic
-branch protection, so the App token could push to its trunk or merge an unreviewed PR. Keep
-`podverse/k.podcastdj.com` and `podverse/pv-nixos-flake` out of the PR-bot App installation and
-site inventory until the organization plan changes or either repository becomes public. If a
-App installation already grants those repositories access, remove them from the installation
-and site inventory.
+Private repositories need the same protection, not an exception. GitHub Free cannot apply
+repository rulesets or classic branch protection to private repositories, so upgrade the
+organization plan (or make the repository public when appropriate) and add the same rulesets
+before granting PR-bot write access. Do not run PR-bot writes against a repository until its
+rulesets pass verification; if protection cannot be added now, remove the PR-bot App access
+until it is. This applies to `podverse/k.podcastdj.com` and `podverse/pv-nixos-flake`, which
+stay protected by process only until the plan or visibility changes.
+
+## Agent merge exception
+
+Passive PR bots and automation Apps never merge and must never be Ruleset bypass actors. Local
+coding agents do not receive a general merge override: do not use `gh pr merge --admin` or push
+directly to a protected branch.
+
+The sole explicit operator-invoked exception is `abcpodversemetaboostalphadeploy` for the alpha
+deployment flow (and the partytime stable package publish that skill owns). It may merge with
+`gh pr merge --merge` only after its required checks pass, never with `--admin`, and must stop
+when a required review or check blocks it. `abcdeployrun` still waits for the operator to merge.
+Other agent commands must treat branch protection as a stop, not something to override.
+
+The `admins` and `reviewers` teams are human break-glass bypass actors. Local agents using the
+operator's GitHub credentials inherit that identity, so this exception is enforced by explicit
+invocation, skill rules, and shell approval rather than by distinguishing the alpha workflow
+server-side. Do not add automation Apps as bypass actors; if stricter server-side separation is
+needed, use a dedicated deploy identity and remove human team bypass from agent-usable
+credentials.
 
 ## Protected repos
 
@@ -73,8 +93,9 @@ Archived legacy repositories are out of scope.
 These repos are private in a GitHub Free organization. GitHub refuses both repository
 rulesets and classic branch protection on them with HTTP 403 (`Upgrade to GitHub Pro or make
 this repository public to enable this feature.`). Until the organization plan changes or a
-repo becomes public, only the local pre-push hook and agent guidance apply. Do not install
-the passive PR-bot App on these repositories while rulesets are unavailable.
+repo becomes public, only the local pre-push hook and agent guidance apply. Add the same
+rulesets once the plan supports private-repo protection; keep the passive PR-bot App off or
+its PR output fail-closed until then.
 
 | Repository                  | Intended protected branch |
 | --------------------------- | ------------------------- |
