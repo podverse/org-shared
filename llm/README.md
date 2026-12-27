@@ -27,7 +27,18 @@ Author a shared rule, skill, or prompt here. Repo-only guidance stays in that re
   `scripts/remove-remote-branch.sh` deletes safe remote branches after it checks that the
   repository's protected branches match `docs/BRANCH-PROTECTION.md`.
   `scripts/check-submodule.sh` fails when a consumer's `org-shared` checkout disagrees with
-  the commit that repo records.
+  the commit that repo records. `scripts/github-app-command.py` runs `gh`, `git`, and other
+  commands with a per-operator workstation-agent GitHub App token read from OpenBao. Set
+  the local shell variable `AGENT_GITHUB_APP_PATH` to the operator's path,
+  `secret/infra/github/agents/<handle>`, which holds `app_id` and `github_app_pem`. The
+  helper defaults to that environment variable, accepts `--openbao-path`, discovers the
+  installation for `--repo`, mints a short-lived installation token, and injects it only
+  through `GH_TOKEN`/`GITHUB_TOKEN` and git `http.extraHeader` environment settings. For
+  example: `python3 llm/scripts/github-app-command.py --repo owner/repo -- gh pr create`.
+  The App has Contents, Pull requests, and Issues read/write plus Metadata read; do not
+  grant Workflows write, Administration, or Ruleset bypass. Workflow edits are prepared as
+  a patch for the operator to apply with human credentials. The separate
+  `scripts/alpha-deploy-github.py` stays on `secret/infra/github/alpha-deploy`.
 
 ## First checkout of Podverse or MetaBoost
 
@@ -88,5 +99,6 @@ bash llm/test/remove-worktree.sh
 bash llm/test/remove-remote-branch.sh
 python3 llm/hooks/test_shell_approval.py
 python3 llm/scripts/test_alpha_deploy_github.py
+python3 llm/scripts/test_github_app_command.py
 bash llm/hooks/test-pre-push.sh
 ```
