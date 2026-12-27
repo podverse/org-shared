@@ -64,6 +64,8 @@ class GithubAppCommandTest(unittest.TestCase):
         invalid_payloads = [
             "not-json",
             {},
+            {"data": []},
+            {"data": {"data": []}},
             {"data": {"data": {}}},
             {"data": {"data": {"app_id": "x"}}},
             {"data": {"data": {"app_id": "123"}}},
@@ -83,6 +85,11 @@ class GithubAppCommandTest(unittest.TestCase):
     def test_load_app_credentials_reports_unavailable_openbao(self):
         completed = helper.subprocess.CompletedProcess([], 1, "", "permission denied")
         with mock.patch.object(helper.subprocess, "run", return_value=completed):
+            with self.assertRaisesRegex(helper.HelperError, "OpenBao credential"):
+                helper.load_app_credentials("secret/infra/github/agents/test")
+        with mock.patch.object(
+            helper.subprocess, "run", side_effect=FileNotFoundError("bao")
+        ):
             with self.assertRaisesRegex(helper.HelperError, "OpenBao credential"):
                 helper.load_app_credentials("secret/infra/github/agents/test")
 
@@ -188,6 +195,10 @@ class GithubAppCommandTest(unittest.TestCase):
             self.assertNotIn(TOKEN, key)
             self.assertNotIn(TOKEN, value)
             self.assertNotIn(OLD_TOKEN, value)
+        for bad_token in ("ghp_" + "a" * 30, "ghs_", TOKEN + "\n", "", None):
+            with self.subTest(token=bad_token):
+                with self.assertRaises(helper.HelperError):
+                    helper.command_env(bad_token, base_env={})
 
     def test_main_runs_non_bypass_commands_with_token_in_env_only(self):
         commands = [

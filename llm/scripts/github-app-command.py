@@ -7,6 +7,10 @@ be overridden with --openbao-path. The helper discovers the App installation
 for --repo, mints a short-lived installation token, and injects it through the
 environment (GH_TOKEN and git's http.extraHeader), never argv.
 
+The workstation-agent App has Contents, Pull requests, and Issues read/write
+plus Metadata read. It must not have Workflows write, Administration, or
+Ruleset bypass.
+
 Requires a logged-in operator OpenBao session:
   bao login -no-print -method=userpass username=operator
 """
@@ -232,6 +236,7 @@ def command_env(token, base_env=None):
     if (
         not isinstance(token, str)
         or not token.startswith("ghs_")
+        or len(token) < 12
         or any(ch.isspace() for ch in token)
     ):
         raise HelperError("invalid installation token")

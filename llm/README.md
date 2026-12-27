@@ -35,9 +35,10 @@ Author a shared rule, skill, or prompt here. Repo-only guidance stays in that re
 ## Workstation-agent GitHub App helper
 
 Each operator has a `podverse-agent-<github-handle>` GitHub App for ordinary coding-agent
-work: clone/read, feature-branch commits and pushes, and pull request or issue commands. It
-has no Administration or Ruleset bypass and is not installed with Workflows write. Workflow
-file edits stay an operator handoff.
+work: clone/read, feature-branch commits and pushes, and pull request or issue commands. Its
+permissions are Contents, Pull requests, and Issues read/write plus Metadata read. It has no
+Administration or Ruleset bypass and is not installed with Workflows write. Workflow file
+edits stay an operator handoff.
 
 Store the App's `app_id` and `github_app_pem` in OpenBao at
 `secret/infra/github/agents/<handle>`. Set the OpenBao path in the local shell (for example
