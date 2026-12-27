@@ -1,0 +1,40 @@
+---
+name: org-worktree-isolation
+description: Use when adding or modifying local Docker infra, local .env generation, test databases, Valkey/MQ/Meilisearch config, or Playwright/Vitest ports in Podverse, MetaBoost, or any future org monorepo. Enforces shared per-repo backing infra with slot-based worktree isolation.
+---
+
+# Org-Wide Parallel Worktree Isolation
+
+All org monorepos (`podverse`, `metaboost`, and future next-gen repos) isolate parallel git
+worktrees using **shared per-repo backing infrastructure** + **managed slot allocation** from
+`org-shared/worktree-env/`.
+
+Full architecture and port maps: [docs/WORKTREE-ISOLATION.md](../../docs/WORKTREE-ISOLATION.md).
+
+## Non-Negotiable Rules
+
+1. **One shared backing-infra stack per monorepo — never duplicate dev and test containers.**
+   - Dev and test databases live in the same repo-local Postgres container.
+   - Dev and test Valkey state live in the same repo-local Valkey container (`--databases 32`),
+     isolated by `KEYVALDB_DB` (`slot * 2` for dev, `slot * 2 + 1` for test).
+   - Separate monorepos never share a Postgres or Valkey container.
+   - Mailpit ports are unique per monorepo (`podverse`: `1025`/`8025`, `metaboost`: `1026`/`8026`).
+2. **Never hardcode localhost ports, DB names, or Valkey DB indices in apps, tests, or E2E specs.**
+   - Slot `0` (primary checkout) keeps legacy default ports and DB names.
+   - Linked worktrees (`slot 1..WORKTREE_MAX_SLOTS`) derive all host ports, DB names (`_s<N>`),
+     Valkey DB indices, and queue/index prefixes from `worktree-slot env`.
+   - New Playwright specs and helpers must read base URLs (`baseURL`, `E2E_WEB_API_URL`,
+     `E2E_WEB_URL`, `TEST_ASSETS_URL`, `MAILPIT_HTTP_URL`, etc.) rather than literal `localhost:4030`
+     or `localhost:4012`.
+3. **Respect workstation resource caps.**
+   - Slot acquisition enforces `WORKTREE_MAX_SLOTS` (default `4` per repo, configurable in
+     `~/.config/podverse-org/workstation.env`).
+   - Playwright E2E make targets run through `worktree-slot exec-e2e` to enforce
+     `WORKTREE_MAX_CONCURRENT_E2E` (default `2` machine-wide).
+4. **Clean up slots when removing worktrees.**
+   - Always remove worktrees with `../org-shared/llm/scripts/remove-worktree.sh`. It invokes
+     `scripts/local-env/cleanup-slot.sh` (dropping slot DBs and flushing slot Valkey DBs) and
+     releases the slot automatically.
+5. **Preserve `KEYVALDB_DB` isolation on flush.**
+   - Test and E2E setup scripts must call `FLUSHDB` on their selected `KEYVALDB_DB` — never
+     `FLUSHALL`, which would wipe other parallel worktrees.

@@ -278,6 +278,23 @@ remove_one() {
     printf 'Continuing with --force for %s.\n' "$wt" >&2
   fi
 
+  # Best-effort per-worktree slot cleanup (drop slot DBs, flush Valkey DB, release slot)
+  local script_dir slot_cli cleanup_hook
+  script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
+  slot_cli="$script_dir/../../worktree-env/bin/worktree-slot.mjs"
+  cleanup_hook=""
+  if [[ -x "$wt/scripts/local-env/cleanup-slot.sh" ]]; then
+    cleanup_hook="$wt/scripts/local-env/cleanup-slot.sh"
+  elif [[ -x "$main/scripts/local-env/cleanup-slot.sh" ]]; then
+    cleanup_hook="$main/scripts/local-env/cleanup-slot.sh"
+  fi
+  if [[ -n "$cleanup_hook" ]]; then
+    "$cleanup_hook" "$wt" || printf 'Warning: slot cleanup hook failed for %s (continuing removal)\n' "$wt" >&2
+  fi
+  if [[ -f "$slot_cli" ]] && command -v node >/dev/null 2>&1; then
+    node "$slot_cli" release --path "$wt" >/dev/null 2>&1 || true
+  fi
+
   local -a remove_args
   remove_args=(--force)
   if [[ "$WT_LOCKED" -eq 1 ]]; then

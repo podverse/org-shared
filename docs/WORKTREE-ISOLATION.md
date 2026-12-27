@@ -1,0 +1,128 @@
+# Org-Wide Parallel Worktree Isolation
+
+This document defines the Podverse organization standard for running parallel git worktrees
+(humans or AI coding agents) side-by-side on a single workstation without port, database, cache,
+queue, or container collisions — while keeping workstation RAM and CPU usage bounded.
+
+## Architecture: Shared Per-Repo Backing Infra + Managed Slot Isolation
+
+Instead of spinning up duplicate Postgres, Valkey, MQ, or Meilisearch containers for every
+worktree (or separate containers for dev vs. test), every monorepo runs **one shared backing
+infrastructure stack** and isolates each worktree **logically** via a managed **slot (`0..N`)**:
+
+1. **One shared backing-infra stack per monorepo (dev + test merged):**
+   - **Podverse** (`podverse`):
+     - `podverse_local_db` (`postgres:19.0`, `:5432`) — hosts both dev and test DBs for all slots
+     - `podverse_local_keyvaldb` (`valkey`, `:6379`, `--databases 32`) — logical DB index per slot
+     - `podverse_local_mq` (`activemq-artemis`, `:5684`) — queue prefix per slot
+     - `podverse_local_directory_filter` (`meilisearch`, `:7700`) — index prefix per slot
+     - `podverse_e2e_mailpit` (`mailpit`, `:1025` SMTP / `:8025` HTTP)
+   - **MetaBoost** (`metaboost`):
+     - `metaboost_local_postgres` (`postgres:19.0`, `:5532`) — hosts both dev and test DBs for all slots
+     - `metaboost_local_valkey` (`valkey`, `:6479`, `--databases 32`) — logical DB index per slot
+     - `metaboost_e2e_mailpit` (`mailpit`, `:1026` SMTP / `:8026` HTTP — separated from Podverse)
+   - **Separate monorepos never share databases or Valkey containers.**
+   - **Host app processes** (`npm run dev:*`, Vitest, Playwright) run on the host against the shared
+     backing containers on deterministic slot-specific ports.
+
+2. **Managed slot pool (`0..WORKTREE_MAX_SLOTS`):**
+   - **Slot `0` (primary checkout):** Always preserves legacy default ports and DB names
+     (`podverse_app`, `podverse_app_test`, `3000`/`3002`, `4030`/`4032`, etc.).
+   - **Slots `1..WORKTREE_MAX_SLOTS` (linked worktrees):** Automatically assigned a sticky slot
+     stored in `~/.config/podverse-org/slots/<repo>.json` using atomic directory locking.
+   - Stale slots (whose worktree directory was deleted outside `remove-worktree.sh`) are reclaimed
+     automatically on the next `acquire` or `status`.
+   - `org-shared/llm/scripts/remove-worktree.sh` automatically runs the repo's
+     `scripts/local-env/cleanup-slot.sh` (dropping that slot's Postgres DBs and flushing its Valkey
+     DBs) and releases the slot in the registry.
+
+3. **Deterministic logical isolation per slot:**
+
+| Resource | Slot `0` (Primary) | Slot `N` (`1..MAX_SLOTS`) |
+|---|---|---|
+| Postgres dev DBs | `<repo>_app`, `<repo>_management` | `<repo>_app_s<N>`, `<repo>_management_s<N>` |
+| Postgres test DBs | `<repo>_app_test`, `<repo>_management_test` | `<repo>_app_test_s<N>`, `<repo>_management_test_s<N>` |
+| Valkey logical DB | dev=`0`, test=`1` | dev=`2*N`, test=`2*N + 1` |
+| MQ queue prefix (Podverse) | *(none)* | `s<N>-` |
+| Meilisearch index prefix (Podverse) | *(none)* | `s<N>_` |
+| Podverse port block | Legacy defaults (`3000..3102`, `4030..4230`, `2111`) | `13000 + N*100` (`13100..13199`, `13200..13299`, ...) |
+| MetaBoost port block | Legacy defaults (`4000..4102`, `4010..4120`) | `14000 + N*100` (`14100..14199`, `14200..14299`, ...) |
+| Future next-gen repos | Repo defaults | Reserve `15000+` (`15000`, `16000`, ...) in `worktree-env/src/config.mjs` |
+
+4. **Slot port offsets (`base = slotBasePort + N * 100`):**
+   - `+00`: API dev
+   - `+01`: Web sidecar dev
+   - `+02`: Web dev
+   - `+10`: Management API dev
+   - `+11`: Management web sidecar dev
+   - `+12`: Management web dev
+   - `+20`: MCP HTTP dev (Podverse)
+   - `+30`: Web E2E API
+   - `+31`: Web E2E sidecar
+   - `+32`: Web E2E Next.js
+   - `+33`: Web E2E registry (MetaBoost)
+   - `+40`: Management E2E API
+   - `+41`: Management E2E sidecar
+   - `+42`: Management E2E Next.js
+   - `+43`: Management E2E registry (MetaBoost)
+   - `+50`: Mobile E2E API (Podverse)
+   - `+60`: Test assets server (Podverse)
+   - `+70`: Vitest API integration port
+   - `+71`: Vitest management-API integration port
+
+## Workstation Resource Limits
+
+Defaults are tuned for a **32 GB RAM / 10-core Apple Silicon** workstation:
+
+- `WORKTREE_MAX_SLOTS=4` — maximum provisioned linked worktree slots per repo
+- `WORKTREE_MAX_CONCURRENT_E2E=2` — maximum concurrent Playwright E2E runs machine-wide
+
+Override per workstation by creating `~/.config/podverse-org/workstation.env`:
+
+```bash
+# Example for a 16 GB laptop:
+WORKTREE_MAX_SLOTS=2
+WORKTREE_MAX_CONCURRENT_E2E=1
+
+# Example for a 64 GB workstation:
+WORKTREE_MAX_SLOTS=6
+WORKTREE_MAX_CONCURRENT_E2E=3
+```
+
+You can also override for a single shell invocation via environment variables (`WORKTREE_MAX_SLOTS`,
+`WORKTREE_MAX_CONCURRENT_E2E`, `WORKTREE_STATE_DIR`).
+
+## Day-to-Day Commands
+
+```bash
+# Inspect active worktree slots across all repos
+node ../org-shared/worktree-env/bin/worktree-slot.mjs status
+
+# Print the derived env vars for the current worktree
+node ../org-shared/worktree-env/bin/worktree-slot.mjs env --format shell
+
+# Reclaim stale slots whose directories were manually deleted
+node ../org-shared/worktree-env/bin/worktree-slot.mjs prune
+
+# Standard worktree setup (acquires slot and writes slot-isolated .env files)
+make local_env_worktree_setup
+
+# Standard worktree removal (drops slot DBs, flushes Valkey DBs, releases slot)
+../org-shared/llm/scripts/remove-worktree.sh --delete-branch ../podverse_feature_example
+```
+
+## Onboarding Future Next-Gen Repos
+
+Any new monorepo in the Podverse org that runs local services or E2E tests must adopt this pattern
+from day one:
+
+1. Reserve a non-overlapping backing-infra port range (Postgres, Valkey, Mailpit) and a `1000`-port
+   slot base (`15000`, `16000`, ...) in `org-shared/worktree-env/src/config.mjs`.
+2. Merge dev and test backing containers into one shared repo-local stack (`--databases 32` on
+   Valkey).
+3. Source `worktree-slot env` inside `scripts/local-env/setup.sh`, `Makefile` test/E2E targets,
+   Vitest setup, and Playwright configs — never hardcode `localhost:<port>` or fixed test DB names
+   in tests or scripts.
+4. Provide `scripts/local-env/cleanup-slot.sh` so `remove-worktree.sh` automatically drops slot DBs
+   and flushes slot Valkey DBs on removal.
+5. Wrap Playwright E2E make targets with `worktree-slot exec-e2e`.
