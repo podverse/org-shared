@@ -7,11 +7,11 @@ or {"permission":"allow"}. A command that does not match is allowed. A payload
 that is not JSON is allowed, so a harness change does not stop every command.
 
 When the current conversation invoked abcpodversemetaboostalphadeploy, Cursor
-allows that skill's alpha writes: a product develop fast-forward, the staging
-sync script, and a pull request merge without --admin. When the current
-conversation invoked abcfixandmerge, Cursor allows that skill's pull request
-merge, including --admin. Every other ask stays. A missing transcript keeps
-the ask. OpenCode cannot see the skill.
+allows that skill's alpha writes through the dedicated alpha-deploy App helper:
+a product develop fast-forward, the staging sync script, and a pull request
+merge without --admin. When the current conversation invoked abcfixandmerge,
+Cursor allows that skill's pull request merge without --admin. Every other ask
+stays. A missing transcript keeps the ask. OpenCode cannot see the skill.
 
 OpenCode cannot run this script. opencode_config() is the same policy as
 permission patterns. Patterns cannot see the current git branch.
@@ -547,6 +547,8 @@ def classify_segment(segment, branch, primary=False):
     argv = strip_wrappers(tokenize(segment))
     if not argv:
         return None
+    if alpha_helper_parts(argv):
+        return "This runs a command with the alpha-deploy GitHub App helper."
     if sync_script(argv):
         return "This runs a publish sync script."
     base = os.path.basename(argv[0])
@@ -1087,9 +1089,9 @@ def develop_push_allowed(argv, branch):
     return saw_develop
 
 
-def merge_allowed(argv, allow_admin=False):
+def merge_allowed(argv):
     tokens = argv[1:]
-    if "--admin" in tokens and not allow_admin:
+    if "--admin" in tokens:
         return False
     for index in range(len(tokens) - 1):
         if tokens[index] == "pr" and tokens[index + 1] == "merge":
@@ -1097,9 +1099,67 @@ def merge_allowed(argv, allow_admin=False):
     return False
 
 
+def alpha_helper_parts(argv):
+    if not argv or os.path.basename(argv[0]) not in ("python", "python3"):
+        return None
+    script_index = None
+    for index, token in enumerate(argv[1:], start=1):
+        if os.path.basename(token) == "alpha-deploy-github.py":
+            script_index = index
+            break
+    if script_index is None:
+        return None
+    rest = argv[script_index + 1 :]
+    opts = []
+    command = []
+    if "--" in rest:
+        separator = rest.index("--")
+        opts = rest[:separator]
+        command = rest[separator + 1 :]
+    else:
+        index = 0
+        while index < len(rest):
+            token = rest[index]
+            if token in ("--repo", "--openbao-path", "--api-url") and index + 1 < len(rest):
+                opts.extend([token, rest[index + 1]])
+                index += 2
+                continue
+            if token.startswith(("--repo=", "--openbao-path=", "--api-url=")):
+                opts.append(token)
+                index += 1
+                continue
+            command = rest[index:]
+            break
+    repo = None
+    index = 0
+    while index < len(opts):
+        token = opts[index]
+        if token == "--repo" and index + 1 < len(opts):
+            repo = opts[index + 1]
+            index += 2
+            continue
+        if token.startswith("--repo="):
+            repo = token.split("=", 1)[1]
+        index += 1
+    if not repo or "/" not in repo or not command:
+        return None
+    return repo.split("/", 1)[1], command
+
+
 def alpha_segment_allowed(segment, branch, cwd):
     argv = strip_wrappers(tokenize(segment))
     if not argv:
+        return False
+    helper = alpha_helper_parts(argv)
+    if helper:
+        repo, inner_argv = helper
+        if staging_sync_invocation(inner_argv):
+            return repo in ALPHA_DEPLOY_PRODUCT_REPOS
+        base = os.path.basename(inner_argv[0])
+        if base == "git" and develop_push_allowed(inner_argv, branch):
+            return repo in ALPHA_DEPLOY_PRODUCT_REPOS
+        if base in ("gh", "gh.exe") and merge_allowed(inner_argv):
+            return repo in ALPHA_DEPLOY_MERGE_REPOS
         return False
     repo = command_repo(argv, cwd)
     if staging_sync_invocation(argv):
@@ -1217,7 +1277,7 @@ def fix_and_merge_covers(command, cwd):
         if not argv:
             return False
         base = os.path.basename(argv[0])
-        if base not in ("gh", "gh.exe") or not merge_allowed(argv, allow_admin=True):
+        if base not in ("gh", "gh.exe") or not merge_allowed(argv):
             return False
         repo = command_repo(argv, cwd)
         if repo not in FIX_AND_MERGE_REPOS:

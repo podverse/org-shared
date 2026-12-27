@@ -87,5 +87,6 @@ bash llm/test/check-submodule.sh
 bash llm/test/remove-worktree.sh
 bash llm/test/remove-remote-branch.sh
 python3 llm/hooks/test_shell_approval.py
+python3 llm/scripts/test_alpha_deploy_github.py
 bash llm/hooks/test-pre-push.sh
 ```
