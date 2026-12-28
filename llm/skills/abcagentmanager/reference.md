@@ -106,7 +106,6 @@ podverse/bots                     main
 podverse/podverse-ansible         main
 v4v-io/metaboost-registry         main
 v4v-io/metaboost.cc               main
-mitchdowney/k.podcastdj.com       main
 podverse/k.podcastdj.com          main
 ```
 
@@ -248,7 +247,6 @@ repos=(
   podverse/podverse-ansible
   v4v-io/metaboost-registry
   v4v-io/metaboost.cc
-  mitchdowney/k.podcastdj.com
   podverse/k.podcastdj.com
 )
 for repo in "${repos[@]}"; do
@@ -333,7 +331,7 @@ gh api "repos/$repo/contents/$path?ref=$head" --jq '.content' | base64 -d
   merged or another session is implementing it. Check:
   - recently merged pull requests in every repository the plan touches (the default scope
     plus any other repo named in the plan or its files, such as `pv-nixos-flake`,
-    `metaboost`, `mitchdowney/bots`, `mitchdowney/k.podcastdj.com`, or `podverse/bots`),
+    `metaboost`, `mitchdowney/bots`, `podverse/k.podcastdj.com`, or `podverse/bots`),
     searching for the plan slug, title, linked issue, and branch, and listing PRs merged
     in the last 48 hours;
   - the target trunk's `.llm/plans/completed/` and active plan tree when available;

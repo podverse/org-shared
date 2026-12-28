@@ -45,7 +45,7 @@ such as `sync-develop-to-staging.sh`. Use it for every alpha deploy write/merge;
 read-only commands and local checks need no helper.
 
 The `podverse-alpha-deploy` App is installed only on `podverse/podverse`,
-`podverse/metaboost`, `mitchdowney/k.podcastdj.com`, and `v4v-io/metaboost.cc`. It is not
+`podverse/metaboost`, `podverse/k.podcastdj.com`, and `v4v-io/metaboost.cc`. It is not
 installed on `podverse/org-shared` or `podverse/partytime`; do not attempt an alpha helper
 command for those repos. Do not substitute the generic workstation-agent helper
 (`llm/scripts/github-app-command.py`) or operator GitHub credentials for an alpha deploy
@@ -79,7 +79,7 @@ as a paste. A stop names the blocker and the one human step.
 When invoked through the dedicated App helper, Cursor's shell hook allows this command's
 product `develop` push, `sync-develop-to-staging.sh`, and pull request merge without
 `--admin` only in the installed alpha-deploy repos (`podverse/podverse`,
-`podverse/metaboost`, `mitchdowney/k.podcastdj.com`, `v4v-io/metaboost.cc`). Using operator
+`podverse/metaboost`, `podverse/k.podcastdj.com`, `v4v-io/metaboost.cc`). Using operator
 GitHub credentials is forbidden. The allow does not include an org-shared or partytime merge
 or push; those stop for operator package release. It still asks for every other risky
 command, including a `main` push, force-push, and `sync-staging-to-main.sh`. A missing

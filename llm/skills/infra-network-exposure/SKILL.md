@@ -6,7 +6,7 @@ description: Use when deciding public versus Tailscale-only exposure for Podvers
 # Infrastructure network exposure and Tailscale boundaries
 
 These decisions are already settled. Read the canonical homelab matrix at
-[`k.podcastdj.com/docs/k8s/NETWORK-EXPOSURE.md`](https://github.com/mitchdowney/k.podcastdj.com/blob/main/docs/k8s/NETWORK-EXPOSURE.md)
+[`k.podcastdj.com/docs/k8s/NETWORK-EXPOSURE.md`](https://github.com/podverse/k.podcastdj.com/blob/main/docs/k8s/NETWORK-EXPOSURE.md)
 before asking the operator again.
 
 ## Rules
