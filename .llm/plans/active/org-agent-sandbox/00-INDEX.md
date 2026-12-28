@@ -68,9 +68,27 @@ plan set completes.
    After that flow passes the Plan 06 feature-parity matrix in both repos, retire the Mac-host
    npm/lockfile workaround docs, rules, skills, and host install guidance while keeping the
    Linux-canonical lockfile rule for CI, keeping `update-lockfile-linux.sh` only where
-   release/bump scripts need it internally, and preserving the narrow macOS-native mobile
-   exception (Xcode/iOS Simulator/Android/Maestro/BrowserStack and standalone mobile dependencies
-   on the macOS host as required).
+   release/bump scripts need it internally, and preserving the three-lane mobile testing model
+   (see decision 8) with standalone mobile dependencies on the macOS host as required.
+8. **Three-lane mobile development & testing (BrowserStack is CI/opt-in only, never the default):**
+   BrowserStack is **not** the workstation or repo default for mobile dev. BrowserStack Open Source
+   provides **5 parallel sessions**; Podverse Nightly E2E (`nightly-e2e.yml`) uses **4** (2 iOS + 2
+   Android shards), leaving **1** reserved for explicit `--local-opt-in` runs. BrowserStack also
+   does not cover Apple Watch, CarPlay, Android Auto, or fast native inner-loop debugging. Keep
+   three non-overlapping lanes:
+   - **Lane A — Linux `org-sandbox` containers (all agents and non-native dev):** including editing
+     `apps/mobile`, lint, type-check, Jest unit/repository tests, and Maestro YAML—zero simulator/
+     BrowserStack contention. Agents never consume a host simulator or a BrowserStack session for
+     this work.
+   - **Lane B — macOS host simulators/emulators/devices (default for interactive mobile dev):**
+     running/debugging the mobile app interactively, Apple Watch, CarPlay, Android Auto, and all
+     native work (plus fast native inner-loop debugging). Host mobile concurrency is **1**, enforced
+     by the Plan 06 single-flight host mobile lock around Podverse local mobile dev/Maestro scripts
+     (reusing `org-shared/worktree-env`'s atomic directory-lock pattern with stale-PID reclamation).
+   - **Lane C — BrowserStack (CI + explicit `--local-opt-in` real-device checks):**
+     `nightly-e2e.yml` uses 4 sessions (2 iOS + 2 Android shards) and `on-demand-e2e.yml` stays on
+     BrowserStack CI; the remaining 1 session is reserved for explicit `--local-opt-in`
+     real-device runs.
 
 ## Relationship to Existing Work
 
@@ -81,12 +99,15 @@ plan set completes.
   `llm/skills/agent-github-identity/SKILL.md` (`#179`). Plan 03 updates that skill to make the
   Docker container sandbox the primary standard while keeping the per-operator GitHub App and
   OpenBao verification steps intact.
-- **Exception:** macOS-native Xcode / iOS Simulator / Android / local Maestro / BrowserStack runs
-  cannot execute inside a Linux container; containerized agents and humans still edit
-  `apps/mobile` and run lint/type-check/Jest inside containers, while native mobile runs and
-  standalone mobile dependencies stay on the macOS host or BrowserStack cloud as required. Plan 06
-  retires the Mac-host root npm/lockfile workaround once containerized normal human dev flow is
-  verified.
+- **Exception (three-lane mobile model):** macOS-native Xcode / iOS Simulator / Android emulator
+  or device / local Maestro runs cannot execute inside a Linux container. Containerized agents and
+  humans still edit `apps/mobile` and run lint/type-check/Jest/Maestro YAML edits inside containers
+  (lane A, zero simulator/BrowserStack contention); interactive mobile runs/debugging and
+  Watch/CarPlay/Android Auto/native work default to the macOS host (lane B, host concurrency = 1
+  via the Plan 06 single-flight host mobile lock); BrowserStack is CI (`nightly-e2e.yml`,
+  `on-demand-e2e.yml`) plus explicit `--local-opt-in` only (lane C, 1 remaining Open Source session
+  after the 4 nightly shards). Plan 06 retires the Mac-host root npm/lockfile workaround once
+  containerized normal human dev flow is verified.
 
 ## Phase Order
 
@@ -97,7 +118,7 @@ plan set completes.
 | 03 | `03-consumer-adoption-and-policy.md` | `podverse` + `metaboost` adoption, update `agent-github-identity/SKILL.md`, org-wide enforcement policy, GitHub noreply email guidance, final local harness inventory/admin-credential lockdown and live verification gate (Mitch's workstation) | Plan 02 merged + operator OpenBao `dev-sandbox` policy created + `podverse-agent-mitch` App rollout complete for final gate |
 | 04 | `04-local-first-cloud-burst.md` | Local-first capacity routing, provider-agnostic cloud adapter, Coder OSS + AWS EC2 Spot reference template, Tailscale + OpenBao wiring, idle auto-stop & budget guardrails | Plan 03 merged |
 | 05 | `05-macbook-air-bot-isolation.md` | Containerize `podverse/bots` Hermes/PR-bot/triage runners on MacBook Air with per-bot containers, egress proxy, and per-bot OpenBao policies | Plan 01 & Plan 02 merged |
-| 06 | `06-containerized-human-dev-flow-and-host-npm-retirement.md` | Containerized normal human dev flow in `org-sandbox` for `podverse` + `metaboost` (dev/watch stacks, host-browser slot ports, `org-dev-env`, tests, container-owned Linux `node_modules`), then retire Mac-host npm/lockfile workaround docs/scripts/skills once the parity matrix passes | Plan 02 & Plan 03 merged; cleanup phase gated on Plan 06 feature-parity matrix pass |
+| 06 | `06-containerized-human-dev-flow-and-host-npm-retirement.md` | Containerized normal human dev flow in `org-sandbox` for `podverse` + `metaboost` (dev/watch stacks, host-browser slot ports, `org-dev-env`, tests, container-owned Linux `node_modules`), $0 single-flight host mobile lock (concurrency = 1) around Podverse local mobile dev/Maestro scripts, then retire Mac-host npm/lockfile workaround docs/scripts/skills once the parity matrix passes | Plan 02 & Plan 03 merged; cleanup phase gated on Plan 06 feature-parity matrix pass |
 
 ## Final Exit Gate
 
@@ -112,7 +133,12 @@ Before the plan set is complete and moved to `.llm/plans/completed/`:
   and unit/integration tests, Linux-native container-owned `node_modules` with no host root
   `node_modules`/Mac npm installs), and the Mac-host npm/lockfile workaround cleanup gate is
   complete while retaining the Linux-canonical CI lockfile rule, release/bump-internal
-  `update-lockfile-linux.sh`, and the macOS-native mobile host exception.
+  `update-lockfile-linux.sh`, and the three-lane mobile model (BrowserStack CI/`--local-opt-in`
+  only, macOS host default for interactive/native mobile work, host mobile concurrency = 1 via the
+  single-flight lock).
+- Plan 06's single-flight host mobile lock is verified: two local Podverse worktrees cannot
+  concurrently run local mobile dev/Maestro against the host simulator/emulator/Metro port; the
+  second run fails fast naming the owning worktree, and stale locks from dead PIDs are reclaimed.
 - Plan 03's final local coding-harness lockdown is implemented on Mitch's workstation and live
   verification evidence is recorded:
   - Every local coding harness is inventoried and forced through `org-sandbox`; direct host

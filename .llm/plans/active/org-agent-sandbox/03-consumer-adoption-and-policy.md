@@ -7,7 +7,8 @@
 
 Adopt the containerized agent sandbox across `podverse` and `metaboost`, update org-wide skills and
 documentation to supersede the separate macOS OS-user setup from `#179`, establish the org-wide
-enforcement policy (including the narrow macOS-native mobile simulator exception), and close the
+enforcement policy (including the three-lane mobile testing model in `00-INDEX.md` decision 8:
+BrowserStack is CI/`--local-opt-in` only, never the workstation or repo default), and close the
 final local coding-harness admin-credential path on Mitch's workstation so every local agent
 harness is forced through `org-sandbox` with the short-lived non-bypass Podverse Agent Mitch
 (`podverse-agent-mitch`) identity.
@@ -29,9 +30,21 @@ harness is forced through `org-sandbox` with the short-lived non-bypass Podverse
    - Add `docs/AGENT-SANDBOX.md` and `llm/skills/org-agent-sandbox/SKILL.md`:
      - Org-wide standard: all interactive coding agents run inside `org-sandbox` containers by
        default across nextgen repos.
-     - Explicit exception table: macOS-native Xcode / iOS Simulator / local Maestro E2E runs stay on
-       the macOS host (or BrowserStack cloud); editing `apps/mobile` and running lint/type-check/Jest
-       still happens inside the container.
+     - Explicit **three-lane mobile testing policy** (mirroring `00-INDEX.md` decision 8):
+       - **Lane A — Linux `org-sandbox` containers (all agents and non-native dev):** editing
+         `apps/mobile`, lint, type-check, Jest unit/repository tests, and Maestro YAML edits—zero
+         simulator/BrowserStack contention.
+       - **Lane B — macOS host simulators/emulators/devices (default for interactive mobile dev):**
+         running/debugging the mobile app interactively, Apple Watch, CarPlay, Android Auto, and
+         all native work, plus fast native inner-loop debugging. Host mobile concurrency is 1,
+         enforced by the Plan 06 single-flight host mobile lock around Podverse local mobile
+         dev/Maestro scripts.
+       - **Lane C — BrowserStack (CI + explicit `--local-opt-in` real-device checks only):**
+         BrowserStack is **not** the workstation or repo default for mobile dev. BrowserStack Open
+         Source has 5 parallel sessions; Podverse Nightly E2E (`nightly-e2e.yml`) uses 4 (2 iOS + 2
+         Android shards), leaving 1 reserved for explicit `--local-opt-in` runs; `on-demand-e2e.yml`
+         stays on BrowserStack CI. BrowserStack does not cover Apple Watch, CarPlay, Android Auto,
+         or fast native inner-loop debugging.
      - Git email privacy recommendation: advise contributors to enable GitHub's **"Keep my email
        addresses private"** (`<id>+<username>@users.noreply.github.com`) in host `git config`.
      - Third-party RSS feed fixture workflow and `--allow-domain` approval rule.

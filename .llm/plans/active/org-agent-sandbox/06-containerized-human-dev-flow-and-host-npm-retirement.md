@@ -6,9 +6,17 @@ Make the **normal human app development flow**—not only agent coding—run ins
 containers for `podverse` and `metaboost` with feature parity: containerized dev servers/watch
 stacks, host-browser access to slot-isolated ports, local `org-dev-env` seed/serve, headless
 Playwright and unit/integration tests, and Linux-native `node_modules` owned inside containers
-(no host root `node_modules` and no Mac npm installs). The narrow macOS-native mobile exception
-(Xcode/iOS Simulator/Android/Maestro/BrowserStack and standalone mobile dependencies on the macOS
-host as required) stays intact.
+(no host root `node_modules` and no Mac npm installs). The settled three-lane mobile testing model
+from `00-INDEX.md` decision 8 stays intact: (a) Linux `org-sandbox` containers for all agents and
+non-native dev—including editing `apps/mobile`, lint, type-check, Jest unit/repository tests, and
+Maestro YAML (zero simulator/BrowserStack contention); (b) macOS host simulators/emulators/devices
+as the default for interactive mobile run/debug and Apple Watch/CarPlay/Android Auto/native work,
+with a single-flight host mobile lock (concurrency = 1); and (c) BrowserStack for CI
+(`nightly-e2e.yml`, `on-demand-e2e.yml`) and explicit `--local-opt-in` real-device checks only—
+**not** the workstation or repo default. BrowserStack Open Source has 5 parallel sessions; Podverse
+Nightly E2E uses 4 (2 iOS + 2 Android shards), leaving 1 reserved for explicit `--local-opt-in`
+runs, and BrowserStack does not cover Apple Watch, CarPlay, Android Auto, or fast native inner-loop
+debugging.
 
 Then, **only after the containerized normal dev flow passes the acceptance matrix in both repos**,
 execute the final cleanup gate that retires the Mac-host npm/lockfile workaround docs, rules,
@@ -139,11 +147,27 @@ and the mobile-native host exception.
      tests, and headless Playwright E2E (`make e2e_*`/`npm run test:e2e:web`, scoped/custom-theme
      configs) inside `org-sandbox` containers using image-installed Chromium/runtime deps and
      container-owned test artifacts/ports; no host Playwright browser dependency for normal runs.
-   - Keep mobile lint/type-check/Jest runnable in-container; preserve macOS-host/BrowserStack
-     native mobile runs (`Xcode`, iOS Simulator, Android emulator/device, Maestro, BrowserStack)
-     as the explicit exception.
+   - Keep mobile lint/type-check/Jest and Maestro YAML edits runnable in-container (lane A, zero
+     simulator/BrowserStack contention); keep macOS host simulators/emulators/devices as the
+     default for interactive mobile run/debug and Watch/CarPlay/Android Auto/native work (lane B);
+     keep BrowserStack for CI (`nightly-e2e.yml`, `on-demand-e2e.yml`) and explicit
+     `--local-opt-in` real-device checks only (lane C, not the default).
 
-5. **Feature-parity/acceptance matrix (must pass in both repos before Phase 2):**
+5. **Single-flight host mobile lock (concurrency = 1, $0) around Podverse local mobile dev/Maestro scripts:**
+   - Wrap the Podverse scripts that drive host mobile development/Maestro (starting the iOS
+     Simulator/Android emulator, Metro, and local Maestro runs) in a single global host mobile
+     lock so two local worktrees cannot accidentally collide on the host simulator/emulator/Metro
+     port.
+   - Reuse `org-shared/worktree-env`'s atomic directory-lock pattern (`fs.mkdirSync` lock directory
+     + `owner.json` with PID + `createdAt`, stale-PID reclamation via `process.kill(pid, 0)`) with
+     no new dependency or paid service; $0 cost and zero BrowserStack sessions consumed.
+   - Fail fast instead of queueing when another live worktree owns the lock, with an error naming
+     the owning worktree path/branch (and PID/command), so the second run is blocked immediately;
+     reclaim stale locks from dead PIDs and always release on normal exit/signals.
+   - Keep container mobile work (edit/lint/type-check/Jest/unit/repository tests/Maestro YAML) and
+     BrowserStack CI completely outside this lock; it guards only lane B host interactive runs.
+
+6. **Feature-parity/acceptance matrix (must pass in both repos before Phase 2):**
 
 | Area | Required behavior | Podverse acceptance evidence | MetaBoost acceptance evidence |
 | --- | --- | --- | --- |
@@ -154,7 +178,8 @@ and the mobile-native host exception.
 | Slot isolation | Two linked worktrees of same repo (and Podverse + MetaBoost together) have distinct slot ports; only loopback published | Concurrent `dev:all:watch` in two slots + both repos; browser checks distinct ports; DB/Valkey/MQ/Meili prefixes isolated | Concurrent `dev:all:watch` in two slots + Podverse; distinct ports, Storybook slot-isolated, DB/Valkey isolated |
 | `org-dev-env` flow | `check`/`install`/`up`/`seed`/`serve`/`status`/`down`/`wipe` run containerized; one shared corpus seeds both repos; feed/directory at `localhost:4300` works from containers and host browser | `make install`, `make up`, `make seed`, `make serve` produce linked feeds, parsed catalog, users/recommendations; host browser fetches feed/media/stand-in API | `make install`, `make up`, `make seed`, `make serve` produce buckets/seed data from same manifest; host browser fetches feed/media/stand-in API |
 | Tests in container | Lint, type-check, build, unit/Vitest, API integration, headless Playwright run in container; no host browser needed | `lint`, `type-check`, `test:unit`, `test:e2e:api`, Playwright web/management/custom-theme suites pass headless | `lint`, `type-check`, `test:unit`, `test:e2e:api`, Playwright web/management suites pass headless |
-| Mobile exception | Container handles mobile lint/type-check/Jest; macOS-host/BrowserStack native mobile flow remains available for Xcode/iOS Simulator/Android/Maestro/BrowserStack and standalone mobile deps | Container mobile lint/type-check/Jest pass; documented macOS native dev/e2e command still works on host with standalone mobile deps only | N/A (document exception in repo docs if mobile exists) |
+| Mobile three-lane model | Container handles mobile editing/lint/type-check/Jest/Maestro YAML with zero simulator/BrowserStack contention; macOS host simulators/emulators/devices are the default for interactive/native mobile work (Watch/CarPlay/Android Auto/fast inner loop); BrowserStack is CI + explicit `--local-opt-in` only (4 of 5 Open Source sessions used by Nightly E2E, 1 reserved), not the default; standalone mobile deps stay on macOS host | Container mobile lint/type-check/Jest pass; documented macOS native dev/e2e command works on host with standalone mobile deps only; BrowserStack CI wiring stays on `nightly-e2e.yml`/`on-demand-e2e.yml` without becoming a repo default | N/A (document three-lane mobile policy in repo docs if mobile exists) |
+| Host mobile lock | Single-flight host mobile lock (concurrency = 1, $0) around Podverse local mobile dev/Maestro scripts; second worktree fails fast naming the owning worktree; stale-PID lock reclaimed; container/BrowserStack lanes unaffected | Two concurrent local worktrees start mobile dev/Maestro: first acquires, second fails fast naming owner worktree/branch; SIGKILL holder then next run reclaims stale lock; container mobile work runs concurrently with no lock contention | N/A (Podverse mobile only; reuse worktree-env lock pattern if mobile is added) |
 
 ## Deliverables — Phase 2: Final Cleanup / Exit Gate (Blocked Until Phase 1 Matrix Passes)
 
@@ -217,9 +242,13 @@ Only after the matrix passes in both repos and live evidence is recorded in the 
    - `scripts/development/update-lockfile-linux.sh` remains only where release/bump scripts need
      it internally (e.g. `scripts/publish/bump-version.sh`); no developer-facing docs/skills
      require it.
-   - macOS-native exception: Xcode, iOS Simulator, Android emulator/device, Maestro, BrowserStack,
-     and standalone mobile dependencies on the macOS host remain supported and documented as
-     required; no root/workspace/server `node_modules` on macOS host.
+   - Three-lane mobile model: Linux `org-sandbox` containers for all agents/non-native mobile dev;
+     macOS host simulators/emulators/devices as the default for interactive/native mobile work
+     (Xcode, iOS Simulator, Android emulator/device, Maestro, Watch/CarPlay/Android Auto) with the
+     single-flight host mobile lock (concurrency = 1); BrowserStack for CI (`nightly-e2e.yml`,
+     `on-demand-e2e.yml`) and explicit `--local-opt-in` only (not the workstation or repo default);
+     standalone mobile dependencies on the macOS host remain supported; no root/workspace/server
+     `node_modules` on macOS host.
 
 5. **Cleanup verification gate:**
    - Grep/check across `podverse`, `metaboost`, and `org-shared` (excluding history/completed
@@ -242,6 +271,7 @@ Only after the matrix passes in both repos and live evidence is recorded in the 
 - Open separate PRs per repo (and cleanup follow-ups if kept separate), each linked to its GitHub
   issue.
 - Phase 1: record feature-parity matrix pass/fail evidence for both `podverse` and `metaboost`
-  (including two concurrent worktree slots plus cross-repo `org-dev-env`) in the issues/PRs.
+  (including two concurrent worktree slots plus cross-repo `org-dev-env`, and the single-flight
+  host mobile lock fail-fast/stale-PID-reclaim check) in the issues/PRs.
 - Phase 2: run cleanup grep checks and fresh-worktree smoke test; only then mark Plan 06 and the
   plan set's final exit gate satisfied.

@@ -37,8 +37,11 @@ fresh sibling worktree, runs checks, and opens its own PR. Keep the plan-only dr
 > GitHub issues as needed and work in fresh sibling worktrees:
 > 1. In `podverse/org-shared` (`docs/org-sandbox-policy` from `origin/main`): update
 >    `llm/skills/agent-github-identity/SKILL.md` to supersede the separate macOS OS-user setup with
->    `org-sandbox`, add `docs/AGENT-SANDBOX.md` and `llm/skills/org-agent-sandbox/SKILL.md`, and
->    update `docs/WORKTREE-ISOLATION.md`.
+>    `org-sandbox`, add `docs/AGENT-SANDBOX.md` and `llm/skills/org-agent-sandbox/SKILL.md`
+>    (including the three-lane mobile testing policy: Linux `org-sandbox` for agents/non-native
+>    mobile dev, macOS host simulators/emulators/devices as the interactive/native default,
+>    BrowserStack for CI + explicit `--local-opt-in` only—not the workstation/repo default),
+>    and update `docs/WORKTREE-ISOLATION.md`.
 > 2. In `podverse/podverse` and `podverse/metaboost` (`chore/adopt-org-agent-sandbox` from
 >    `origin/develop`): wire `.devcontainer/devcontainer.json` and sandbox config/Make targets, and
 >    verify lint/type-check/unit tests inside `org-sandbox`.
@@ -90,10 +93,16 @@ fresh sibling worktree, runs checks, and opens its own PR. Keep the plan-only dr
 > access with working URLs/redirects/cookies/runtime-config sidecars/test-assets/MCP, containerized
 > Podverse `dev:all:watch` + worker parser consumers + sidecars + MCP and MetaBoost `dev:all`/
 > `dev:all:watch` + Storybook with hot reload, containerized `org-dev-env` seed/serve, headless
-> Playwright/unit/integration tests, and container-owned Linux `node_modules` with no host root
-> `node_modules` or Mac npm installs (preserving macOS-native Xcode/iOS Simulator/Android/Maestro/
-> BrowserStack and standalone mobile dependencies on macOS host as required). Prove the full
-> feature-parity/acceptance matrix in both repos and record evidence. **Phase 2 (only after the
+> Playwright/unit/integration tests, container-owned Linux `node_modules` with no host root
+> `node_modules` or Mac npm installs, and the $0 single-flight host mobile lock (concurrency = 1,
+> reusing `org-shared/worktree-env`'s atomic directory-lock pattern with stale-PID reclamation)
+> around Podverse local mobile dev/Maestro scripts so a second local worktree fails fast naming the
+> owning worktree instead of colliding on the host simulator/emulator/Metro port (preserving the
+> three-lane mobile model: Linux `org-sandbox` for agents/non-native mobile dev, macOS host
+> simulators/emulators/devices as interactive/native default, BrowserStack for CI + explicit
+> `--local-opt-in` only—not the workstation/repo default—with 4 of 5 Open Source sessions used by
+> Nightly E2E and 1 reserved; standalone mobile dependencies on macOS host as required). Prove the
+> full feature-parity/acceptance matrix in both repos and record evidence. **Phase 2 (only after the
 > matrix passes):** retire the Mac-host npm/lockfile workaround in Podverse/MetaBoost/org-shared
 > (`LOCKFILE-LINUX.md` Mac troubleshooting/dependency steps, `native-deps-platform-mismatch`,
 > `reinstall-node-modules-after-linux-npm`, host `deps-init`/`start_feature_worktree` npm install
