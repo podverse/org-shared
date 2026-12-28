@@ -16,30 +16,34 @@ plan set completes.
   allowlist proxy, RSS fixture docs, and smoke tests landed in `podverse/org-shared#184` (closing
   `#182`); paths are `sandbox/image/`, `sandbox/egress-proxy/`, `sandbox/README.md`, and
   `sandbox/tests/smoke-test.sh`.
-- **Plan 02 implemented in draft:** `podverse/org-shared#190` (issue `#189`, branch
-  `feat/org-sandbox-launcher`, confined to `sandbox/`) implements the `org-sandbox` host launcher,
-  `.env` materialization, `dev-sandbox` OpenBao policy + `--with-dev-secrets` injection, and
-  `podverse-agent-<handle>` token injection. Unit tests, non-live Docker integration, and live
-  OpenBao GitHub App token verification pass; live verification is still in progress.
+- **Plan 02 merged:** `podverse/org-shared#190` (issue `#189`, branch `feat/org-sandbox-launcher`,
+  confined to `sandbox/`) implements and live-verifies the `org-sandbox` host launcher, `.env`
+  materialization, `dev-sandbox` OpenBao policy + `--with-dev-secrets` injection, and
+  `podverse-agent-<handle>` token injection. Operator setup is complete: scoped `dev-sandbox`
+  userpass user with `dev-sandbox` policy (no default policy, TTL 3600/max 7200), temporary
+  break-glass root token revoked, `operator` login restored, and safe
+  `secret/dev/sandbox/podverse` keys populated. Unit tests, non-live Docker integration,
+  `ORG_SANDBOX_LIVE_VERIFY=1` token injection, live `--with-dev-secrets`, and the Linux-prepared
+  `npm run lint` smoke passed. (`podverse` `origin/develop` has unrelated pre-existing lint drift
+  and the mobile npm cache exceeds the sandbox's 512MB `/home/agent/.npm` tmpfs; the smoke used
+  pre-drift commit `1eedbedf0` and a temporary workspace cache.)
+- **Operator guidance follow-up merged:** `podverse/org-shared#198` (closing `#197`) requires
+  operator credential prompts to name the exact OpenBao user and policy.
 - **Plan set drafted:** Plans 01–06, `COPY-PASTA.md`, and locked decisions 1–8 are on
   `llm/org-agent-sandbox` in draft PR `podverse/org-shared#180` (plan-only; keep draft, never
   merge).
 
 ### Next agent work
 
-- None on Plan 02 until the operator actions below are cleared. Then finish live verification in
-  `#190`: verify `--with-dev-secrets` against a populated `secret/dev/sandbox/<repo>` key and run
-  the `org-sandbox up` + `exec -- npm run lint` smoke on a Linux-prepared worktree; fix any
-  live-only issues and rerun `ORG_SANDBOX_LIVE_VERIFY=1 ./sandbox/tests/integration-test.sh`
-  before merging `#190`.
-- After Plan 02 merges and operator OpenBao setup is complete, run **Prompt 03** from
-  `COPY-PASTA.md` (consumer adoption and org policy in `org-shared`, `podverse`, and `metaboost`,
-  including the final local harness lockdown gate once `podverse-agent-mitch` rollout is done).
-- After Plan 03 merges, run **Prompt 04** from `COPY-PASTA.md`. **Prompt 05** waits only on Plan 02
-  merging (Plan 01 is already merged). **Prompt 06** waits on Plans 02 and 03 merging; its cleanup
-  phase additionally waits on the Phase 1 feature-parity matrix passing in both repos.
+- Run **Prompt 03** from `COPY-PASTA.md` now that Plan 02 has merged and operator OpenBao
+  `dev-sandbox` setup is complete (consumer adoption and org policy in `org-shared`, `podverse`,
+  and `metaboost`, including the final local harness lockdown gate once `podverse-agent-mitch`
+  rollout is done).
+- After Plan 03 merges, run **Prompt 04** from `COPY-PASTA.md`. **Prompt 05** is unblocked now that
+  Plans 01 and 02 are merged. **Prompt 06** waits on Plan 03 merging (Plan 02 already merged); its
+  cleanup phase additionally waits on the Phase 1 feature-parity matrix passing in both repos.
 - Draft `podverse/org-shared#194` (refs `#193`) already drafts org-shared host-npm doc retirement
-  and is blocked on Plan 03 and `#190`; leave it untouched from this plan-only PR.
+  and is blocked only on Plan 03; leave it untouched from this plan-only PR.
 
 ### Operator decisions
 
@@ -49,15 +53,7 @@ plan set completes.
 
 ### Operator actions
 
-- **Plan 02 (`#190`) live verification:** the `dev-sandbox.hcl` policy is installed; create the
-  scoped `dev-sandbox` user/role and assign that policy. Complete the `podverse-agent-<handle>`
-  App/OpenBao setup from `#176`/`#177` if not already done, set
-  `AGENT_GITHUB_APP_PATH=secret/infra/github/agents/YOUR_HANDLE`, and log in with
-  `bao login -no-print -method=userpass username=operator` (plain `bao login -no-print` defaults
-  to token auth). Populate safe dev-tier keys under `secret/dev/sandbox/<repo>` (for example
-  `PODCAST_INDEX_AUTH_KEY` / `PODCAST_INDEX_SECRET_KEY` under `secret/dev/sandbox/podverse`) to
-  verify `--with-dev-secrets`, then run the `npm run lint` smoke against Linux-native
-  `node_modules` (or `npm ci` inside the container) and rerun the live integration test.
+- None remaining for Plan 02.
 - **Plan 03 final gate (when due):** complete the `podverse-agent-mitch` GitHub App rollout before
   the local coding-harness admin-credential lockdown verification on Mitch's workstation.
 - **Plan 04 live cloud rollout (when due):** deploy the Coder OSS control plane, configure the AWS
@@ -68,16 +64,12 @@ plan set completes.
 
 ### Open questions and blockers
 
-- Plan 02 (`#190`) live verification is blocked on the operator dev-sandbox user/role +
-  `secret/dev/sandbox/<repo>` key and on Linux-native worktree dependencies (a macOS-installed
-  `node_modules` lacks `@esbuild/linux-arm64` and `@typescript/typescript-linux-arm64`); live
-  GitHub App token verification has passed.
-- Plan 03 cannot start until `#190` merges and the operator OpenBao `dev-sandbox` setup is
-  complete; its final lockdown gate also requires the `podverse-agent-mitch` App rollout.
-- Plan 04 waits on Plan 03 merging (plus its live cloud rollout prerequisites). Plan 05 waits on
-  Plan 02 merging (Plan 01 already merged). Plan 06 waits on Plans 02 and 03 merging, and its
-  Phase 2 host-npm cleanup is gated on Plan 06's Phase 1 feature-parity matrix passing in both
-  `podverse` and `metaboost`.
+- Plan 02 has no remaining blockers. Plan 03 is unblocked; its final lockdown gate requires the
+  `podverse-agent-mitch` App rollout.
+- Plan 04 waits on Plan 03 merging (plus its live cloud rollout prerequisites). Plan 05 is
+  unblocked after Plans 01 and 02 merged. Plan 06 waits on Plan 03 merging (Plan 02 already
+  merged), and its Phase 2 host-npm cleanup is gated on Plan 06's Phase 1 feature-parity matrix
+  passing in both `podverse` and `metaboost`.
 - Keep plan-only PR `#180` draft until all plans are implemented, merged, and live-verified; never
   merge it.
 
