@@ -286,6 +286,11 @@ def _partytime_blockers(runner, product: Product) -> Tuple[List[str], List[str]]
         blockers.append("Cannot read partytime worktree status.")
     elif status.stdout.strip():
         blockers.append("Partytime worktree is dirty: %s" % status.stdout.strip().replace("\n", ", "))
+    fetch = runner.run(
+        ["git", "-C", str(partytime), "fetch", "origin", "--tags"], check=False
+    )
+    if not fetch.ok:
+        warnings.append("Could not fetch partytime tags from origin; using local refs.")
     diverged = runner.run(
         ["git", "-C", str(partytime), "rev-list", "--left-right", "--count", "HEAD...origin/develop"],
         check=False,
@@ -312,9 +317,14 @@ def _partytime_blockers(runner, product: Product) -> Tuple[List[str], List[str]]
         if any(version != latest and _range_accepts(declared or "", latest) for version in locks.values()):
             blockers.append(
                 "Podverse needs a podverse-partytime lock bump (%s -> %s; declared %s). "
-                "Operator runs standalone-package-release for partytime and bumps the Podverse locks; "
-                "this command does not update consumer lockfiles."
-                % (", ".join(sorted(set(locks.values()))), latest, declared or "unpinned")
+                "Published npm latest is %s; operator updates the Podverse lockfiles "
+                "(this command does not edit consumer lockfiles)."
+                % (
+                    ", ".join(sorted(set(locks.values()))),
+                    latest,
+                    declared or "unpinned",
+                    latest,
+                )
             )
         elif any(version != latest for version in locks.values()):
             warnings.append(
@@ -328,7 +338,21 @@ def _partytime_blockers(runner, product: Product) -> Tuple[List[str], List[str]]
     ).stdout.splitlines()
     stable = None
     for tag in tags:
-        if re.match(r"^v\d+\.\d+\.\d+$", tag):
+        if not re.match(r"^v\d+\.\d+\.\d+$", tag):
+            continue
+        on_main = runner.run(
+            [
+                "git",
+                "-C",
+                str(partytime),
+                "merge-base",
+                "--is-ancestor",
+                tag,
+                "origin/main",
+            ],
+            check=False,
+        )
+        if on_main.ok:
             stable = tag
             break
     if stable:
@@ -340,9 +364,9 @@ def _partytime_blockers(runner, product: Product) -> Tuple[List[str], List[str]]
         ]
         if unpublished:
             blockers.append(
-                "Partytime origin/develop has unpublished stable changes since %s; "
-                "operator must run standalone-package-release before Podverse alpha deploy resumes."
-                % stable
+                "Partytime origin/develop has unreleased stable changes since %s: %s. "
+                "Operator must run standalone-package-release before Podverse alpha deploy resumes."
+                % (stable, ", ".join(unpublished))
             )
     return blockers, warnings
 

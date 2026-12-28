@@ -210,6 +210,96 @@ class PreflightTest(unittest.TestCase):
         self.assertIn("BLOCKER: needs lock bump", text)
 
 
+class PartytimeGateTest(unittest.TestCase):
+    def _blockers(
+        self,
+        *,
+        diff_paths=(),
+        lock_version="5.2.3",
+        latest="5.2.3",
+        on_main=("v5.2.3",),
+        tags=("v5.2.3", "v5.2.2"),
+    ):
+        class Runner:
+            base_env = {"PATH": "/usr/bin:/bin"}
+
+            def run(self, argv, **kwargs):
+                command = [str(part) for part in argv]
+                joined = " ".join(command)
+                if command[0] == "npm":
+                    return Result(0, latest + "\n", "")
+                if "status --porcelain" in joined:
+                    return Result(0, "", "")
+                if "fetch origin" in joined:
+                    return Result(0, "", "")
+                if "rev-list --left-right" in joined:
+                    return Result(0, "0\t0\n", "")
+                if "tag --list --sort=-version:refname" in joined:
+                    return Result(0, "\n".join(tags) + "\n", "")
+                if "merge-base --is-ancestor" in joined:
+                    tag = command[command.index("--is-ancestor") + 1]
+                    return Result(0 if tag in on_main else 1, "", "")
+                if " show origin/develop:" in joined:
+                    path = command[-1].split("origin/develop:", 1)[1]
+                    if path in ("package.json", "apps/mobile/package.json"):
+                        return Result(
+                            0,
+                            json.dumps({"dependencies": {"podverse-partytime": "^5.2.0"}}),
+                            "",
+                        )
+                    return Result(
+                        0,
+                        json.dumps(
+                            {
+                                "packages": {
+                                    "node_modules/podverse-partytime": {
+                                        "version": lock_version
+                                    }
+                                }
+                            }
+                        ),
+                        "",
+                    )
+                if "diff --name-only" in joined:
+                    return Result(
+                        0,
+                        "\n".join(diff_paths) + ("\n" if diff_paths else ""),
+                        "",
+                    )
+                return Result(0, "", "")
+
+        with mock.patch.object(Path, "is_dir", return_value=True):
+            return preflight._partytime_blockers(Runner(), PRODUCTS["podverse"])
+
+    def test_docs_only_develop_changes_do_not_block(self):
+        blockers, warnings = self._blockers(diff_paths=("AGENTS.md", "flake.nix"))
+        self.assertEqual(blockers, [])
+        self.assertEqual(warnings, [])
+
+    def test_release_path_change_on_develop_blocks(self):
+        blockers, warnings = self._blockers(diff_paths=("src/feed.ts", "AGENTS.md"))
+        self.assertEqual(len(blockers), 1)
+        self.assertIn("unreleased stable changes since v5.2.3", blockers[0])
+        self.assertIn("src/feed.ts", blockers[0])
+        self.assertNotIn("AGENTS.md", blockers[0])
+
+    def test_stable_tag_must_be_on_origin_main(self):
+        blockers, warnings = self._blockers(
+            diff_paths=("src/feed.ts",),
+            tags=("v5.2.4", "v5.2.3"),
+            on_main=("v5.2.3",),
+        )
+        self.assertEqual(len(blockers), 1)
+        self.assertIn("since v5.2.3", blockers[0])
+        self.assertNotIn("v5.2.4", blockers[0])
+
+    def test_stale_lock_message_says_package_already_published(self):
+        blockers, warnings = self._blockers(lock_version="5.2.2", latest="5.2.3")
+        self.assertEqual(len(blockers), 1)
+        self.assertIn("lock bump (5.2.2 -> 5.2.3", blockers[0])
+        self.assertIn("Published npm latest is 5.2.3", blockers[0])
+
+
 class EnvOverlayEditTest(unittest.TestCase):
     def test_apply_overlay_edits_replaces_existing_key(self):
         with tempfile.TemporaryDirectory() as tmp:
