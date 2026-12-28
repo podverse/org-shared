@@ -68,9 +68,16 @@ Run the launcher from the `org-shared` checkout (Node 26 via the repo flake):
 ./sandbox/bin/org-sandbox up --repo podverse --worktree ../podverse_feat_example
 ./sandbox/bin/org-sandbox exec --worktree ../podverse_feat_example -- npm run lint
 ./sandbox/bin/org-sandbox refresh-env --worktree ../podverse_feat_example
+./sandbox/bin/org-sandbox refresh-token --worktree ../podverse_feat_example
 ./sandbox/bin/org-sandbox down --worktree ../podverse_feat_example
 ./sandbox/bin/org-sandbox status
 ```
+
+`refresh-token` mints a fresh 1-hour GitHub App token using the current host OpenBao session and
+writes it into `/run/secrets/gh-token` inside the running container without restarting it.
+OpenCode session data (`/home/agent/.local/share/opencode`) is backed by a per-repo Docker named
+volume (`org-sandbox-opencode-data-<repo>`) so sessions survive `org-sandbox down`/`up` and image
+rebuilds.
 
 `up` also accepts repeatable `--allow-domain <host>` (validated by the Plan 01 domain validator and
 applied only to that session's ephemeral proxy container) and `--with-dev-secrets` (host-side
