@@ -21,6 +21,18 @@ reminder. See the canonical homelab record and script:
 - Update metadata when rotating; delete the KV path and metadata after revocation. A metadata-only
   policy may read/list `secret/metadata/*` for reports without any `secret/data/*` access.
 
+## Source of truth and consumer copies
+
+- Keep every long-lived credential in OpenBao with ownership and expiry metadata even when another
+  consumer reads it from a different store (for example a Kubernetes Secret, a SOPS-encrypted
+  manifest, a CI secret, or a GitOps controller repository credential). Treat OpenBao as the
+  source of truth and derive or sync the consumer copy from it, so rotation updates both and
+  expiry reports stay complete.
+- Prefer narrowly scoped, read-only credentials over broad classic tokens. For a GitOps controller
+  clone, use a repository-scoped fine-grained token with read-only contents (or a read-only deploy
+  key/App), set a short expiry at creation, and record the provider-reported expiry in OpenBao.
+  Never put the credential value in metadata, docs, reminders, logs, issues, or chat.
+
 ## Notifications and inventories
 
 - Hermes General rooms run the credential-rotation no-agent jobs at 10:00 Central. The inventory
