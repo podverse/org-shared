@@ -53,6 +53,7 @@ class Deployer:
         self.workflow_timeout = workflow_timeout
         self.pr_timeout = pr_timeout
         self.temp_worktrees: List[Tuple[Path, Path]] = []
+        self.temp_branches: List[Tuple[Path, str]] = []
 
     def run(self, argv, cwd=None, env=None, check=True, timeout=None, label=None):
         if label:
@@ -99,7 +100,16 @@ class Deployer:
                 )
             except Exception:
                 pass
+        for repo, branch in list(self.temp_branches):
+            try:
+                self.runner.run(
+                    ["git", "-C", str(repo), "branch", "-D", branch],
+                    check=False,
+                )
+            except Exception:
+                pass
         self.temp_worktrees = []
+        self.temp_branches = []
 
     def add_worktree(self, repo: Path, path: Path, ref: str, branch: Optional[str] = None):
         self.git(repo, "fetch", "origin", "--tags")
@@ -112,6 +122,8 @@ class Deployer:
             args.extend(["--detach", str(path), ref])
         self.git(repo, *args, label="Create sibling worktree")
         self.temp_worktrees.append((repo, path))
+        if branch:
+            self.temp_branches.append((repo, branch))
         self.git(path, "submodule", "update", "--init", "--recursive")
         return path
 
@@ -578,10 +590,11 @@ class Deployer:
         path = REPOS_ROOT / (
             "%s_alpha_pin_%s_%s" % (product.gitops_dir, product.name, stamp)
         )
+        branch = "%s-%s-%s" % (product.pin_branch, new_tag, stamp)
         if self.dry_run:
             self.log.append(
                 "Would open and merge GitOps pin PR (dry run)",
-                {"product": product.name, "tag": new_tag, "branch": product.pin_branch},
+                {"product": product.name, "tag": new_tag, "branch": branch},
             )
             return "", ""
         if self.git(
@@ -589,14 +602,14 @@ class Deployer:
             "show-ref",
             "--verify",
             "--quiet",
-            "refs/heads/%s" % product.pin_branch,
+            "refs/heads/%s" % branch,
             check=False,
         ).returncode == 0:
             raise ShipStop(
                 "Local branch %s already exists; clean it up or choose a resumed run."
-                % product.pin_branch
+                % branch
             )
-        self.add_worktree(product.gitops_path, path, "origin/main", branch=product.pin_branch)
+        self.add_worktree(product.gitops_path, path, "origin/main", branch=branch)
         touched = self._replace_pin(path, product, old_pin, new_tag)
         self.log.append(
             "Updated pin sites",
@@ -653,7 +666,7 @@ class Deployer:
             "push",
             "-u",
             "origin",
-            product.pin_branch,
+            branch,
             env=self.app.env(product.gitops_repo),
             label="Push GitOps pin branch",
         )
@@ -664,7 +677,7 @@ class Deployer:
             "--base",
             "main",
             "--head",
-            product.pin_branch,
+            branch,
             "--title",
             "Pin %s-alpha to %s." % (product.name, new_tag),
             "--body",
