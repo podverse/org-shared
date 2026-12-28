@@ -75,6 +75,10 @@ Run the launcher from the `org-shared` checkout (Node 26 via the repo flake):
 
 `refresh-token` mints a fresh 1-hour GitHub App token using the current host OpenBao session and
 writes it into `/run/secrets/gh-token` inside the running container without restarting it.
+The detached host refresher drops inherited `BAO_TOKEN`/`VAULT_TOKEN`/`OPENBAO_TOKEN` env so each
+refresh reads the host's current OpenBao token store; after a new `bao login`, the retry loop
+recovers automatically or `refresh-token` forces it immediately. It runs only on the host and
+takes no agent turn time.
 OpenCode session data (`/home/agent/.local/share/opencode`) is backed by a per-repo Docker named
 volume (`org-sandbox-opencode-data-<repo>`) so sessions survive `org-sandbox down`/`up` and image
 rebuilds.

@@ -68,8 +68,11 @@ container; the container never receives the OpenBao token or the App private key
    ```
 
    Inside the container, `gh` and git wrappers read the injected `ghs_` token from
-   `/run/secrets/gh-token`. The host refresh hook replaces the token after 50 minutes. Never pass
-   tokens on a command line or print them.
+   `/run/secrets/gh-token`. The host refresh hook replaces the token after 50 minutes. If the host
+   OpenBao login is renewed or was unavailable, run `bao login -no-print -method=userpass
+   username=operator` and then `./sandbox/bin/org-sandbox refresh-token --worktree <path>` to
+   inject a fresh token without restarting the container; the background retry loop also picks up
+   the current host token store automatically. Never pass tokens on a command line or print them.
 
 5. Keep the host `gh` login, Keychain, `~/.ssh`, `~/.gitconfig`, OpenBao token, and
    `~/.config/*` out of the container. The launcher never mounts them; `~` and `~/.config/*`

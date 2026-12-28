@@ -8,7 +8,11 @@ import {
   validateAgentAppPath,
   validateDevSecretPath,
 } from '../src/secrets.mjs'
-import { computeRefreshDelayMs, mintGithubToken } from '../src/github-token.mjs'
+import {
+  computeRefreshDelayMs,
+  mintGithubToken,
+  withoutOpenBaoTokenEnv,
+} from '../src/github-token.mjs'
 import { getSandboxProfile } from '../src/profiles.mjs'
 
 test('dev secret paths stay inside secret/dev/sandbox/', () => {
@@ -187,6 +191,43 @@ test('mintGithubToken reuses the Python helper and validates a ghs_ token', () =
     mintedAtMs: 1000,
   })
   assert.equal(computeRefreshDelayMs({ mintedAtMs: 1000, nowMs: 1000 }), 50 * 60 * 1000)
+})
+
+test('mintGithubToken falls back to the host token store when ambient OpenBao env is stale', () => {
+  const calls = []
+  const token = 'ghs_' + 'a'.repeat(24)
+  const env = {
+    PATH: '/usr/bin',
+    HOME: '/tmp/home',
+    BAO_ADDR: 'https://openbao.example.test',
+    BAO_TOKEN: 'stale-token',
+    VAULT_TOKEN: 'stale-vault-token',
+  }
+  const minted = mintGithubToken({
+    repo: 'podverse/podverse',
+    openbaoPath: 'secret/infra/github/agents/alice',
+    env,
+    spawnSyncImpl: (bin, args, options) => {
+      calls.push(options.env)
+      if (calls.length === 1) {
+        return { status: 2, stdout: '', stderr: 'OpenBao credential is unavailable; run bao login first' }
+      }
+      return { status: 0, stdout: JSON.stringify({ token, expires_at: 2000000000 }) }
+    },
+    now: () => 1000,
+  })
+  assert.equal(calls.length, 2)
+  assert.equal(calls[0].BAO_TOKEN, 'stale-token')
+  assert.equal(calls[1].BAO_TOKEN, undefined)
+  assert.equal(calls[1].VAULT_TOKEN, undefined)
+  assert.equal(calls[1].OPENBAO_TOKEN, undefined)
+  assert.equal(calls[1].BAO_ADDR, 'https://openbao.example.test')
+  assert.equal(minted.token, token)
+  assert.deepEqual(withoutOpenBaoTokenEnv(env), {
+    PATH: '/usr/bin',
+    HOME: '/tmp/home',
+    BAO_ADDR: 'https://openbao.example.test',
+  })
 })
 
 test('mintGithubToken accepts modern hyphen/dot-bearing ghs_ tokens', () => {
