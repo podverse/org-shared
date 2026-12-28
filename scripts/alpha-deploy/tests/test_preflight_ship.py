@@ -1,0 +1,270 @@
+#!/usr/bin/env python3
+"""Tests for preflight orchestration, env overlay edits, and ship helpers."""
+
+from __future__ import annotations
+
+import json
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+from unittest import mock
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+import env_analysis  # noqa: E402
+import preflight  # noqa: E402
+import ship  # noqa: E402
+from command import Result  # noqa: E402
+from config import PRODUCTS  # noqa: E402
+
+
+class FakeRunner:
+    def __init__(self):
+        self.base_env = {"PATH": "/usr/bin:/bin"}
+
+    def run(self, argv, cwd=None, env=None, check=True, input_text=None, timeout=None, shell=False):
+        command = [str(part) for part in argv]
+        joined = " ".join(command)
+        if command[0] == "bao":
+            return Result(0, json.dumps({"data": {"ttl": 3600}}), "")
+        if command[0] == "kubectl":
+            if "current-context" in command:
+                return Result(0, "al\n", "")
+            if "clusters[0]" in joined:
+                return Result(0, "https://api.example", "")
+            if "get namespace" in joined:
+                return Result(0, "namespace/ok", "")
+            return Result(0, "", "")
+        if command[0] == "npm" and "view" in command:
+            pkg = command[2]
+            versions = {
+                "podverse-partytime": "5.2.3",
+                "@podverse/org-tokens": "0.1.2",
+                "@podverse/org-react-web": "0.1.2",
+                "@podverse/org-react-native": "0.1.4",
+            }
+            return Result(0, versions.get(pkg, "1.0.0") + "\n", "")
+        if command[0] == "git":
+            return self.git(command, joined)
+        return Result(0, "", "")
+
+    def git(self, command, joined):
+        repo = command[2] if len(command) > 2 else ""
+        if "remote get-url origin" in joined:
+            if "k.podcastdj" in repo:
+                return Result(0, "git@github.com:podverse/k.podcastdj.com.git\n", "")
+            if "metaboost.cc" in repo:
+                return Result(0, "git@github.com:v4v-io/metaboost.cc.git\n", "")
+            if "podverse" in repo:
+                return Result(0, "git@github.com:podverse/podverse.git\n", "")
+            return Result(0, "git@github.com:podverse/metaboost.git\n", "")
+        if "status --porcelain" in joined:
+            return Result(0, "", "")
+        if "rev-parse --verify refs/heads/develop" in joined:
+            return Result(0, "abc123\n", "")
+        if "rev-parse refs/heads/develop" in joined or "rev-parse origin/develop" in joined:
+            return Result(0, "abc123\n", "")
+        if "merge-base --is-ancestor" in joined:
+            return Result(0, "", "")
+        if "fetch origin" in joined:
+            return Result(0, "", "")
+        if "grep" in joined and "ref=" in joined:
+            if "k.podcastdj" in repo or "k.podcastdj" in joined:
+                return Result(0, "x: ?ref=5.6.0-staging.40\n", "")
+            return Result(0, "x: ?ref=0.1.16-staging.8\n", "")
+        if "rev-parse --verify" in joined and "^{commit}" in joined:
+            return Result(0, "deadbeef\n", "")
+        if "show origin/develop:package.json" in joined:
+            if "podverse" in repo and "metaboost" not in repo:
+                return Result(0, json.dumps({"version": "5.6.0"}), "")
+            return Result(0, json.dumps({"version": "0.1.16"}), "")
+        if "show origin/develop:release-notes" in joined:
+            return Result(0, "# notes\n", "")
+        if "ls-tree -r --name-only origin/develop -- release-notes/scratchpad" in joined:
+            return Result(0, "", "")
+        if "diff --name-only" in joined:
+            if "podverse" in repo and "metaboost" not in repo:
+                return Result(0, "apps/api/src/index.ts\n", "")
+            return Result(0, "apps/api/src/index.ts\n", "")
+        if "diff --name-only" in joined and "-- apps/podverse-alpha" in joined:
+            return Result(0, "apps/api/src/index.ts\n", "")
+        if "ls-tree -r --name-only origin/develop -- infra/k8s/base/ops/source/database/linear-migrations" in joined:
+            return Result(0, "", "")
+        if "rev-parse HEAD:org-shared" in joined:
+            return Result(0, "aaa\n", "")
+        if "show origin/develop:package-lock.json" in joined:
+            if "podverse" in repo and "metaboost" not in repo:
+                return Result(
+                    0,
+                    json.dumps({"packages": {"node_modules/podverse-partytime": {"version": "5.2.2"}}}),
+                    "",
+                )
+            return Result(
+                0,
+                json.dumps({"packages": {"node_modules/@podverse/org-react-web": {"version": "0.1.2"}}}),
+                "",
+            )
+        if "show origin/develop:apps/mobile/package.json" in joined:
+            return Result(0, json.dumps({"dependencies": {"podverse-partytime": "^5.2.0"}}), "")
+        if "tag --list --sort=-version:refname" in joined:
+            return Result(0, "v5.2.3\nv5.2.2\n", "")
+        if "tag --list metaboost-signing" in joined:
+            return Result(0, "metaboost-signing-v0.2.2\n", "")
+        if "log --oneline" in joined and "origin/main" in joined:
+            return Result(0, "", "")
+        if "ls-tree -r --name-only origin/main -- apps" in joined:
+            return Result(0, "", "")
+        if "grep -l ENC" in joined:
+            return Result(0, "", "")
+        return Result(0, "", "")
+
+
+class FakeApp:
+    def token(self, repo):
+        return "ghs_" + "a" * 30
+
+
+class PreflightTest(unittest.TestCase):
+    def test_preflight_reports_package_blocker_and_clear_other(self):
+        runner = FakeRunner()
+        with mock.patch.object(preflight, "REPOS_ROOT", Path("/tmp/nonexistent-repos")):
+            # repo.is_dir checks would fail; patch Product repo_path/gitops_path lookups
+            pass
+        # Use patched helper functions to test orchestration without a real checkout.
+        product_patch = lambda product: True
+        with mock.patch.object(Path, "is_dir", return_value=True), mock.patch.object(
+            preflight, "_worktree_state", return_value=[]
+        ), mock.patch.object(
+            preflight, "_check_pin", side_effect=lambda r, p: (
+                "5.6.0-staging.40" if p.name == "podverse" else "0.1.16-staging.8",
+                [],
+            )
+        ), mock.patch.object(
+            preflight, "_diff_paths", return_value=["apps/api/src/index.ts"]
+        ), mock.patch.object(
+            preflight, "_release_info", return_value={"notes_needed": False}
+        ), mock.patch.object(
+            preflight,
+            "analyze_env",
+            return_value={"status": "none", "clauses": [], "blockers": [], "mechanical_edits": []},
+        ), mock.patch.object(
+            preflight,
+            "_metaboost_signing_warnings",
+            return_value=[],
+        ), mock.patch.object(
+            preflight,
+            "_org_shared_blockers",
+            return_value=([], []),
+        ), mock.patch.object(
+            preflight,
+            "_migration_state",
+            return_value={"status": "none", "app": [], "management": [], "blockers": []},
+        ), mock.patch.object(
+            preflight,
+            "Product",
+            PRODUCTS["podverse"].__class__,
+        ):
+            # Patch external partytime check by making Podverse repo path point at a fake
+            # structure? Easier: patch _partytime_blockers per product.
+            import preflight as pf
+
+            original = pf._partytime_blockers
+
+            def fake_partytime(runner, product):
+                if product.name == "podverse":
+                    return (["Podverse needs a podverse-partytime lock bump"], [])
+                return ([], [])
+
+            with mock.patch.object(pf, "_partytime_blockers", side_effect=fake_partytime):
+                report = pf.run_preflight(
+                    [PRODUCTS["podverse"], PRODUCTS["metaboost"]],
+                    runner=runner,
+                    app_client=FakeApp(),
+                    check_external=True,
+                )
+        self.assertEqual(report["products"]["podverse"]["status"], "blocked")
+        self.assertIn(
+            "partytime lock bump",
+            " ".join(report["products"]["podverse"]["blockers"]),
+        )
+        self.assertEqual(report["products"]["metaboost"]["status"], "clear")
+
+    def test_format_preflight_mentions_blockers(self):
+        report = {
+            "products": {
+                "podverse": {
+                    "display": "Podverse",
+                    "status": "blocked",
+                    "blockers": ["needs lock bump"],
+                    "pin": {"tag": "5.6.0-staging.40"},
+                    "changes": {"server_count": 1, "mobile_count": 0},
+                    "env": {"status": "none"},
+                    "migrations": {"status": "none", "app": [], "management": []},
+                }
+            }
+        }
+        text = preflight.format_preflight(report)
+        self.assertIn("Podverse: blocked", text)
+        self.assertIn("BLOCKER: needs lock bump", text)
+
+
+class EnvOverlayEditTest(unittest.TestCase):
+    def test_apply_overlay_edits_replaces_existing_key(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            path = root / "api.env"
+            path.write_text("A=1\nB=2\n")
+            touched = env_analysis.apply_overlay_edits(
+                root,
+                [{"path": "api.env", "key": "B", "value": "3", "reason": "x"}],
+            )
+            self.assertEqual(touched, ["api.env"])
+            self.assertEqual(path.read_text(), "A=1\nB=3\n")
+
+
+class ShipHelpersTest(unittest.TestCase):
+    def test_pr_number_from_url(self):
+        self.assertEqual(
+            ship.Deployer._pr_number_from_url(
+                "https://github.com/podverse/podverse/pull/123"
+            ),
+            "123",
+        )
+        with self.assertRaises(ship.ShipStop):
+            ship.Deployer._pr_number_from_url("https://example.com/no-pr")
+
+    def test_replace_pin_updates_all_files(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            subprocess.run(["git", "init", "-q"], cwd=root, check=True)
+            subprocess.run(["git", "config", "user.email", "t@example.com"], cwd=root, check=True)
+            subprocess.run(["git", "config", "user.name", "T"], cwd=root, check=True)
+            app = root / "apps" / "podverse-alpha"
+            app.mkdir(parents=True)
+            (app / "a.yaml").write_text("ref=old-tag\nother=OLD\n")
+            (app / "b.env").write_text("API_RELEASE=old-tag\n")
+            subprocess.run(["git", "add", "."], cwd=root, check=True)
+            subprocess.run(["git", "commit", "-qm", "init"], cwd=root, check=True)
+
+            from command import Runner
+
+            deployer = ship.Deployer(Runner(), None, None)
+            touched = deployer._replace_pin(
+                root, PRODUCTS["podverse"], "old-tag", "new-tag"
+            )
+            self.assertEqual(sorted(touched), ["apps/podverse-alpha/a.yaml", "apps/podverse-alpha/b.env"])
+            self.assertEqual((app / "a.yaml").read_text(), "ref=new-tag\nother=OLD\n")
+            self.assertEqual((app / "b.env").read_text(), "API_RELEASE=new-tag\n")
+
+    def test_version_at(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "package.json").write_text(json.dumps({"version": "5.6.0"}))
+            deployer = ship.Deployer(None, None, None)
+            self.assertEqual(deployer._version_at(PRODUCTS["podverse"], root), "5.6.0")
+
+
+if __name__ == "__main__":
+    unittest.main()

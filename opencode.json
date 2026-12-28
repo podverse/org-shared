@@ -1263,7 +1263,7 @@
     },
     {
       "action": "shell",
-      "resource": "*alpha-deploy-github.py*",
+      "resource": "*alpha-deploy/cli.py ship*",
       "effect": "ask"
     },
     {
@@ -1474,6 +1474,21 @@
     {
       "action": "shell",
       "resource": "gh api *",
+      "effect": "allow"
+    },
+    {
+      "action": "shell",
+      "resource": "*alpha-deploy/cli.py preflight*",
+      "effect": "allow"
+    },
+    {
+      "action": "shell",
+      "resource": "*alpha-deploy/cli.py prepare-notes*",
+      "effect": "allow"
+    },
+    {
+      "action": "shell",
+      "resource": "*alpha-deploy/cli.py ship --dry-run*",
       "effect": "allow"
     },
     {

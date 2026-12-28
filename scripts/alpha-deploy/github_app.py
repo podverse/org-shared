@@ -1,56 +1,58 @@
-#!/usr/bin/env python3
-"""Run one alpha-deploy command with a least-privilege GitHub App token.
+"""Mint short-lived podverse-alpha-deploy GitHub App tokens from OpenBao.
 
-The App credentials stay in OpenBao at secret/infra/github/alpha-deploy by
-default. The helper discovers the App installation for --repo, mints a
-short-lived installation token, and injects it through the environment (never
-argv) before replacing itself with the requested command.
-
-Requires a logged-in operator OpenBao session:
-  bao login -no-print -method=userpass username=operator
+The token is injected only through environment variables. Git is configured to
+speak HTTPS with that token even when a checkout remote uses SSH, so a deploy
+never falls back to the operator's personal git credentials.
 """
 
 from __future__ import annotations
 
-import argparse
 import base64
-import hashlib
 import json
 import os
-import re
 import shutil
 import subprocess
-import sys
 import tempfile
 import time
 import urllib.error
 import urllib.request
 from pathlib import Path
+from typing import Callable, Dict, Mapping, Optional, Sequence, Tuple
 
-DEFAULT_OPENBAO_PATH = "secret/infra/github/alpha-deploy"
+from config import OPENBAO_PATH
+
 DEFAULT_API_URL = "https://api.github.com"
-REPO_RE = re.compile(r"^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$")
 
 
 class HelperError(RuntimeError):
     pass
 
 
-def _b64url(data):
-    return base64.urlsafe_b64encode(data).rstrip(b"=")
+def _b64url(data: bytes) -> str:
+    return base64.urlsafe_b64encode(data).rstrip(b"=").decode("ascii")
 
 
-def load_app_credentials(path=DEFAULT_OPENBAO_PATH, runner=None):
+def load_app_credentials(
+    path: str = OPENBAO_PATH,
+    runner: Optional[Callable[[str], str]] = None,
+    env: Optional[Mapping[str, str]] = None,
+) -> Tuple[str, str]:
     if not isinstance(path, str) or not path.startswith("secret/"):
         raise HelperError("invalid OpenBao path")
     if runner is None:
-        out = subprocess.run(
-            ["bao", "kv", "get", "-format=json", path],
-            capture_output=True,
-            text=True,
-            timeout=30,
-            check=False,
-        )
+        try:
+            out = subprocess.run(
+                ["bao", "kv", "get", "-format=json", path],
+                capture_output=True,
+                text=True,
+                timeout=30,
+                check=False,
+                env=dict(env) if env is not None else None,
+            )
+        except FileNotFoundError:
+            raise HelperError(
+                "bao is not on PATH; run bao login -no-print and enter the Nix shell"
+            ) from None
         if out.returncode != 0:
             raise HelperError(
                 "OpenBao credential is unavailable; run bao login -no-print first"
@@ -72,7 +74,7 @@ def load_app_credentials(path=DEFAULT_OPENBAO_PATH, runner=None):
     return app_id, private_key
 
 
-def _openssl_sign(private_key_pem, signing_input):
+def _openssl_sign(private_key_pem: str, signing_input: bytes) -> bytes:
     if shutil.which("openssl") is None:
         raise HelperError("openssl is required to sign the GitHub App assertion")
     handle = tempfile.NamedTemporaryFile(
@@ -102,25 +104,38 @@ def _openssl_sign(private_key_pem, signing_input):
     return done.stdout
 
 
-def create_app_jwt(app_id, private_key_pem, now=None, signer=None):
+def create_app_jwt(
+    app_id: str,
+    private_key_pem: str,
+    now: Optional[int] = None,
+    signer: Optional[Callable[[str, bytes], bytes]] = None,
+) -> str:
     if not isinstance(app_id, str) or not app_id.isdigit():
         raise HelperError("invalid GitHub App id")
     if not isinstance(private_key_pem, str) or "PRIVATE KEY" not in private_key_pem:
         raise HelperError("invalid GitHub App private key")
     now = int(time.time() if now is None else now)
-    header = _b64url(json.dumps({"alg": "RS256", "typ": "JWT"}, separators=(",", ":")).encode())
+    header = _b64url(
+        json.dumps({"alg": "RS256", "typ": "JWT"}, separators=(",", ":")).encode()
+    )
     payload = _b64url(
         json.dumps(
             {"iat": now - 60, "exp": now + 540, "iss": app_id},
             separators=(",", ":"),
         ).encode()
     )
-    signing_input = header + b"." + payload
+    signing_input = (header + "." + payload).encode("ascii")
     signature = (signer or _openssl_sign)(private_key_pem, signing_input)
-    return (signing_input + b"." + _b64url(signature)).decode("ascii")
+    return signing_input.decode("ascii") + "." + _b64url(signature)
 
 
-def github_request(method, path, token, body=None, api_url=DEFAULT_API_URL):
+def github_request(
+    method: str,
+    path: str,
+    token: str,
+    body=None,
+    api_url: str = DEFAULT_API_URL,
+) -> Dict:
     url = path if path.startswith("http") else api_url.rstrip("/") + path
     data = None
     if body is not None:
@@ -128,7 +143,7 @@ def github_request(method, path, token, body=None, api_url=DEFAULT_API_URL):
     headers = {
         "Accept": "application/vnd.github+json",
         "X-GitHub-Api-Version": "2022-11-28",
-        "User-Agent": "alpha-deploy-github-helper",
+        "User-Agent": "alpha-deploy-cli",
         "Authorization": "Bearer " + token,
     }
     if data is not None:
@@ -149,8 +164,13 @@ def github_request(method, path, token, body=None, api_url=DEFAULT_API_URL):
         raise HelperError("GitHub API returned invalid JSON") from None
 
 
-def find_installation_id(repo, jwt, api_url=DEFAULT_API_URL, request=None):
-    if not isinstance(repo, str) or not REPO_RE.match(repo):
+def find_installation_id(
+    repo: str,
+    jwt: str,
+    api_url: str = DEFAULT_API_URL,
+    request: Optional[Callable[..., Dict]] = None,
+) -> str:
+    if not isinstance(repo, str) or repo.count("/") != 1:
         raise HelperError("invalid repository name")
     call = request or github_request
     result = call(
@@ -168,8 +188,11 @@ def find_installation_id(repo, jwt, api_url=DEFAULT_API_URL, request=None):
 
 
 def mint_installation_token(
-    jwt, installation_id, api_url=DEFAULT_API_URL, request=None
-):
+    jwt: str,
+    installation_id: str,
+    api_url: str = DEFAULT_API_URL,
+    request: Optional[Callable[..., Dict]] = None,
+) -> str:
     if not isinstance(installation_id, str) or not installation_id.isdigit():
         raise HelperError("invalid GitHub App installation id")
     call = request or github_request
@@ -187,19 +210,21 @@ def mint_installation_token(
 
 
 def token_for_repo(
-    repo, credentials, api_url=DEFAULT_API_URL, request=None, signer=None
-):
+    repo: str,
+    credentials: Tuple[str, str],
+    api_url: str = DEFAULT_API_URL,
+    request: Optional[Callable[..., Dict]] = None,
+    signer: Optional[Callable[[str, bytes], bytes]] = None,
+) -> str:
     app_id, private_key = credentials
     jwt = create_app_jwt(app_id, private_key, signer=signer)
-    installation_id = find_installation_id(
-        repo, jwt, api_url=api_url, request=request
-    )
-    return mint_installation_token(
-        jwt, installation_id, api_url=api_url, request=request
-    )
+    installation_id = find_installation_id(repo, jwt, api_url=api_url, request=request)
+    return mint_installation_token(jwt, installation_id, api_url=api_url, request=request)
 
 
-def command_env(token, base_env=None):
+def command_env(
+    token: str, base_env: Optional[Mapping[str, str]] = None
+) -> Dict[str, str]:
     if not isinstance(token, str) or not token.startswith("ghs_"):
         raise HelperError("invalid installation token")
     env = dict(os.environ if base_env is None else base_env)
@@ -207,50 +232,54 @@ def command_env(token, base_env=None):
     env["GITHUB_TOKEN"] = token
     env["GH_PROMPT_DISABLED"] = "1"
     env["GIT_TERMINAL_PROMPT"] = "0"
-    env["GIT_CONFIG_COUNT"] = "1"
-    env["GIT_CONFIG_KEY_0"] = "http.extraHeader"
     credentials = base64.b64encode(
         ("x-access-token:" + token).encode("ascii")
     ).decode("ascii")
-    env["GIT_CONFIG_VALUE_0"] = "Authorization: Basic " + credentials
+    entries = [
+        ("http.extraHeader", "Authorization: Basic " + credentials),
+        ("url.https://github.com/.insteadOf", "git@github.com:"),
+        ("url.https://github.com/.insteadOf", "ssh://git@github.com/"),
+    ]
+    env["GIT_CONFIG_COUNT"] = str(len(entries))
+    for index, (key, value) in enumerate(entries):
+        env["GIT_CONFIG_KEY_%d" % index] = key
+        env["GIT_CONFIG_VALUE_%d" % index] = value
     return env
 
 
-def parse_args(argv=None):
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--repo", required=True, help="owner/repository for the installation")
-    parser.add_argument(
-        "--openbao-path",
-        default=os.environ.get("ALPHA_DEPLOY_OPENBAO_PATH", DEFAULT_OPENBAO_PATH),
-    )
-    parser.add_argument(
-        "--api-url", default=os.environ.get("GITHUB_API_URL", DEFAULT_API_URL)
-    )
-    parser.add_argument("command", nargs=argparse.REMAINDER)
-    args = parser.parse_args(argv)
-    command = list(args.command)
-    if command and command[0] == "--":
-        command = command[1:]
-    if not args.repo or not REPO_RE.match(args.repo):
-        parser.error("--repo must be owner/name")
-    if not command:
-        parser.error("a command is required after --")
-    args.command = command
-    return args
+class AppClient:
+    """Mint and cache tokens for the repositories this run needs."""
 
+    def __init__(
+        self,
+        base_env: Optional[Mapping[str, str]] = None,
+        openbao_path: str = OPENBAO_PATH,
+        api_url: str = DEFAULT_API_URL,
+        credentials_loader: Optional[Callable[[], Tuple[str, str]]] = None,
+    ):
+        self.base_env = dict(base_env if base_env is not None else os.environ)
+        self.openbao_path = openbao_path
+        self.api_url = api_url
+        self._credentials_loader = credentials_loader
+        self._credentials: Optional[Tuple[str, str]] = None
+        self._tokens: Dict[str, str] = {}
 
-def main(argv=None):
-    args = parse_args(argv)
-    try:
-        credentials = load_app_credentials(args.openbao_path)
-        token = token_for_repo(args.repo, credentials, api_url=args.api_url)
-        env = command_env(token)
-        os.execvpe(args.command[0], args.command, env)
-    except HelperError as exc:
-        print("alpha-deploy-github: " + str(exc), file=sys.stderr)
-        return 2
-    return 0
+    def credentials(self) -> Tuple[str, str]:
+        if self._credentials is None:
+            if self._credentials_loader is None:
+                self._credentials = load_app_credentials(
+                    self.openbao_path, env=self.base_env
+                )
+            else:
+                self._credentials = self._credentials_loader()
+        return self._credentials
 
+    def token(self, repo: str) -> str:
+        if repo not in self._tokens:
+            self._tokens[repo] = token_for_repo(
+                repo, self.credentials(), api_url=self.api_url
+            )
+        return self._tokens[repo]
 
-if __name__ == "__main__":
-    sys.exit(main())
+    def env(self, repo: str) -> Dict[str, str]:
+        return command_env(self.token(repo), self.base_env)

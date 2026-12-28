@@ -23,8 +23,8 @@ These commands need an explicit word. Invoke an ABC skill only by its exact ID:
 `/abcplan`); bare prose such as `archive` must not load one. Do not guess. Ask and stop when
 it is missing.
 
-- `abcdeploysteps` and `abcdeployrun`: the repo word `podverse` or `metaboost`, then the
-  environment `alpha`, `beta`, or `production`.
+- `abcdeploysteps`: the repo word `podverse` or `metaboost`, then the environment `alpha`,
+  `beta`, or `production`.
 - `abcreleasenotes`: the repo word `podverse` or `metaboost`.
 - `abcparityreview`: the repo word. Today that word is `podverse`.
 - `abcworktreesclean`: the GitHub organization or username.

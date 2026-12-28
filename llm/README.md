@@ -29,8 +29,11 @@ Author a shared rule, skill, or prompt here. Repo-only guidance stays in that re
   `scripts/check-submodule.sh` fails when a consumer's `org-shared` checkout disagrees with
   the commit that repo records.
 - `scripts/github-app-command.py` runs one command with a per-operator workstation-agent
-  GitHub App token. `scripts/alpha-deploy-github.py` remains the dedicated helper for
-  `abcpodversemetaboostalphadeploy` and defaults to `secret/infra/github/alpha-deploy`.
+  GitHub App token. `scripts/alpha-deploy/` is the deterministic Podverse+MetaBoost alpha
+  deploy CLI used by `abcpodversemetaboostalphadeploy`. It mints the dedicated
+  `podverse-alpha-deploy` App token in process from `secret/infra/github/alpha-deploy`;
+  there is no generic alpha wrapper. `preflight` is read-only, `prepare-notes` creates a
+  local sibling worktree, and `ship` is the single approval boundary that runs the deploy.
 
 ## Workstation-agent GitHub App helper
 
@@ -118,7 +121,7 @@ bash llm/test/check-submodule.sh
 bash llm/test/remove-worktree.sh
 bash llm/test/remove-remote-branch.sh
 python3 llm/hooks/test_shell_approval.py
-python3 llm/scripts/test_alpha_deploy_github.py
+python3 -m unittest discover -s scripts/alpha-deploy/tests -p 'test_*.py'
 python3 llm/scripts/test_github_app_command.py
 bash llm/hooks/test-pre-push.sh
 ```

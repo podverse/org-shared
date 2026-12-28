@@ -1,0 +1,33 @@
+# alpha-deploy CLI
+
+Deterministic preflight and deploy pipeline for Podverse and MetaBoost alpha.
+
+Run from a consumer repo root with `org-shared/scripts/alpha-deploy/cli.py`, or from this
+repo with `scripts/alpha-deploy/cli.py`.
+
+```bash
+python3 scripts/alpha-deploy/cli.py preflight --json
+python3 scripts/alpha-deploy/cli.py prepare-notes --product metaboost
+python3 scripts/alpha-deploy/cli.py ship --product metaboost --notes-worktree metaboost=/path
+```
+
+- `preflight` is read-only. It checks OpenBao, kubectl context and namespaces, repo origins and
+  cleanliness, fast-forward ancestry, pinned tags, owned packages, env diffs, cluster
+  migration history, scratchpad notes, and GitHub App authentication. It writes the run log
+  under `/tmp/abcpodversemetaboostalphadeploy/`.
+- `prepare-notes` creates a sibling worktree from `origin/develop` for release-note work.
+- `ship` reruns preflight, then for each clear product: validates/pushes release notes, runs
+  `npm run lint:build:fix`, the audit gate (with at most one lockfile-only fix), the develop
+  push, `sync-develop-to-staging.sh`, waits for `Publish (staging)`, resolves the staging tag,
+  rechecks env, creates/merges the GitOps pin PR, runs Argo CD waits, bootstrap verification,
+  pending migrations once each, public-app waits, smoke checks, CronJob checks, and logs each
+  phase. It mints the `podverse-alpha-deploy` App token in process and rewrites SSH GitHub
+  remotes to HTTPS so pushes never use operator credentials.
+
+Alpha only: never production, package publishes, database wipes, or mobile builds.
+
+Tests:
+
+```bash
+python3 -m unittest discover -s scripts/alpha-deploy/tests -p 'test_*.py'
+```
