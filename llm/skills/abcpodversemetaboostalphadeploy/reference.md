@@ -48,10 +48,11 @@ Then rerun preflight. Do not use operator GitHub credentials.
 
 1. Run `preflight --json`. It checks OpenBao TTL, kubectl context/namespaces, repo origins,
    clean worktrees/submodules, fast-forward ancestry, pinned tags, owned packages, env diffs,
-   cluster migration history, scratchpad, and GitHub App installation.
+   cluster pod failures, cluster migration history, scratchpad, and GitHub App installation.
 2. Read each product's status: `clear`, `skipped`, or `blocked`.
    - Relay every blocker. `blocked` conditions include package handoffs, dirty worktrees,
-     missing env keys, stale sensitive env keys, unconfirmed migrations, wrong context.
+     missing env keys, stale sensitive env keys, unconfirmed migrations, wrong context, and
+     pods stuck waiting (`ErrImagePull`, `ImagePullBackOff`, `CrashLoopBackOff`, and similar).
    - `skipped` means no server changes since the pinned tag; say the cluster is already on
      that tag.
    - If no product is `clear`, stop. No notes, no ship.
@@ -71,6 +72,14 @@ Then rerun preflight. Do not use operator GitHub credentials.
    `Publish (staging)` wait, tag resolution, env recheck, GitOps pin branch/PR/merge,
    Argo CD waits, bootstrap check, pending migrations (each manual job once), public waits,
    CronJob check, smoke curls, and log writes. Do not duplicate any of those commands by hand.
+   - While `ship` runs, its phase headings stream to stderr and the full log updates at the
+     path printed on start. If it appears idle, read that log to name the current phase; do
+     not assume it is doing work silently.
+   - Argo CD waits poll application status and fail fast on a pod stuck in a container waiting
+     reason such as `ErrImagePull` or `ImagePullBackOff`. Relay the pod/image/error message.
+     A GHCR `401`/`403` means the namespace `imagePullSecret` is invalid or missing registry
+     permission; secret rotation is an operator-only step. Do not edit, decrypt, or recreate
+     secrets yourself.
 5. If `ship` stops, read the JSON error and the log named in it. Report the failing phase,
    log path, and the single human next step. Do not retry destructive steps or rerun a failed
    migration job. A type/lint failure beyond autofix or a second failure is a stop.

@@ -104,7 +104,8 @@ def main(argv=None):
         return 0
 
     if args.command == "ship":
-        log = RunLog(Path(args.log) if args.log else None)
+        log = RunLog(Path(args.log) if args.log else None, echo=True)
+        print("alpha-deploy ship log: %s" % log.path, file=sys.stderr, flush=True)
         products = parse_products(args.product)
         notes = parse_notes_worktrees(args.notes_worktree)
         result = run_ship(

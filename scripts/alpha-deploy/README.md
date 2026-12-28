@@ -23,6 +23,13 @@ python3 scripts/alpha-deploy/cli.py ship --product metaboost --notes-worktree me
   pending migrations once each, public-app waits, smoke checks, CronJob checks, and logs each
   phase. It mints the `podverse-alpha-deploy` App token in process and rewrites SSH GitHub
   remotes to HTTPS so pushes never use operator credentials.
+- `ship` streams phase headings to stderr and prints the live log path on start. Argo CD waits
+  poll status and fail fast when a pod is stuck in a container waiting state such as
+  `ErrImagePull`, `ImagePullBackOff`, `InvalidImageName`, `CrashLoopBackOff`, or
+  `CreateContainerConfigError`, instead of waiting for the full timeout. Preflight reports the
+  same pod waiting failures as blockers so a broken rollout is not misreported as skipped.
+- A GHCR `401`/`403` in an image pull error means the namespace `imagePullSecret` is invalid or
+  lacks `read:packages`; rotating that secret is an operator-only step.
 
 Alpha only: never production, package publishes, database wipes, or mobile builds.
 

@@ -14,6 +14,7 @@ from checks import (  # noqa: E402
     classify_change_set,
     compute_pending_migrations,
     extract_apply_lines,
+    format_pod_waiting_failure,
     is_placeholder_tag,
     parse_env_file,
     parse_git_diff_env_keys,
@@ -21,6 +22,7 @@ from checks import (  # noqa: E402
     parse_required_keys,
     parse_smoke_status,
     parse_validation_diff_keys,
+    pod_waiting_failure,
 )
 
 
@@ -101,6 +103,41 @@ class ChecksTest(unittest.TestCase):
         self.assertTrue(parse_smoke_status(["200", "200"]))
         self.assertFalse(parse_smoke_status(["200", "ERR"]))
         self.assertFalse(parse_smoke_status(["200", "404"]))
+
+    def test_pod_waiting_failure(self):
+        running = {
+            "metadata": {"name": "api-old"},
+            "status": {
+                "containerStatuses": [
+                    {"name": "api", "image": "x", "state": {"running": {"startedAt": "now"}}}
+                ]
+            },
+        }
+        self.assertIsNone(pod_waiting_failure(running))
+        failed = {
+            "metadata": {"name": "api-new"},
+            "status": {
+                "containerStatuses": [
+                    {
+                        "name": "api",
+                        "image": "ghcr.io/podverse/metaboost/api:0.1.16-staging.9",
+                        "state": {
+                            "waiting": {
+                                "reason": "ImagePullBackOff",
+                                "message": "403 Forbidden",
+                            }
+                        },
+                    }
+                ]
+            },
+        }
+        failure = pod_waiting_failure(failed)
+        self.assertEqual(failure["pod"], "api-new")
+        self.assertEqual(failure["reason"], "ImagePullBackOff")
+        text = format_pod_waiting_failure("metaboost-alpha", failure)
+        self.assertIn("api-new", text)
+        self.assertIn("imagePullSecret", text)
+        self.assertIn("403 Forbidden", text)
 
 
 if __name__ == "__main__":

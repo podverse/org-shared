@@ -12,9 +12,11 @@ from typing import Dict, List, Optional, Set, Tuple
 from checks import (
     classify_change_set,
     compute_pending_migrations,
+    format_pod_waiting_failure,
     is_nonshipping_path,
     is_placeholder_tag,
     parse_refs_from_git_grep,
+    pod_waiting_failure,
 )
 from command import CommandError, Runner
 from config import (
@@ -604,6 +606,31 @@ def _kubectl_context(runner) -> Dict[str, object]:
     }
 
 
+def _pod_waiting_blockers(runner, product: Product) -> List[str]:
+    result = runner.run(
+        ["kubectl", "-n", product.namespace, "get", "pods", "-o", "json"],
+        check=False,
+    )
+    if not result.ok:
+        return []
+    try:
+        items = json.loads(result.stdout).get("items", [])
+    except ValueError:
+        return []
+    blockers: List[str] = []
+    seen = set()
+    for pod in items:
+        failure = pod_waiting_failure(pod)
+        if not failure:
+            continue
+        key = (failure.get("pod"), failure.get("reason"))
+        if key in seen:
+            continue
+        seen.add(key)
+        blockers.append(format_pod_waiting_failure(product.namespace, failure))
+    return blockers
+
+
 def run_preflight(
     products,
     runner: Optional[Runner] = None,
@@ -806,6 +833,8 @@ def run_preflight(
                         "kubectl context %s cannot see namespace %s."
                         % (kubectl.get("context"), product.namespace)
                     )
+                if ns_ok:
+                    blockers.extend(_pod_waiting_blockers(runner, product))
             migrations = _migration_state(runner, product, bool(kubectl["ok"]), ns_ok)
             entry["migrations"] = migrations
             blockers.extend(migrations.get("blockers", []))

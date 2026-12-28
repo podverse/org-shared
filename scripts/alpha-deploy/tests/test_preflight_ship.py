@@ -265,6 +265,91 @@ class ShipHelpersTest(unittest.TestCase):
             deployer = ship.Deployer(None, None, None)
             self.assertEqual(deployer._version_at(PRODUCTS["podverse"], root), "5.6.0")
 
+    def test_pod_waiting_blocker_detects_image_pull_failure(self):
+        class PodRunner(FakeRunner):
+            def run(self, argv, cwd=None, env=None, check=True, input_text=None, timeout=None, shell=False):
+                if "get pods" in " ".join(str(part) for part in argv):
+                    return Result(
+                        0,
+                        json.dumps(
+                            {
+                                "items": [
+                                    {
+                                        "metadata": {"name": "api-new"},
+                                        "status": {
+                                            "containerStatuses": [
+                                                {
+                                                    "name": "api",
+                                                    "image": "ghcr.io/example/api:tag",
+                                                    "state": {
+                                                        "waiting": {
+                                                            "reason": "ImagePullBackOff",
+                                                            "message": "403 Forbidden",
+                                                        }
+                                                    },
+                                                }
+                                            ]
+                                        },
+                                    }
+                                ]
+                            }
+                        ),
+                        "",
+                    )
+                return super().run(
+                    argv, cwd=cwd, env=env, check=check, input_text=input_text, timeout=timeout, shell=shell
+                )
+
+        deployer = ship.Deployer(PodRunner(), None, None)
+        blocker = deployer._pod_waiting_blocker(PRODUCTS["metaboost"])
+        self.assertIn("api-new", blocker)
+        self.assertIn("ImagePullBackOff", blocker)
+        self.assertIn("imagePullSecret", blocker)
+
+    def test_wait_argocd_fails_fast_on_pod_waiting_failure(self):
+        class PodRunner(FakeRunner):
+            def run(self, argv, cwd=None, env=None, check=True, input_text=None, timeout=None, shell=False):
+                joined = " ".join(str(part) for part in argv)
+                if "get pods" in joined:
+                    return Result(
+                        0,
+                        json.dumps(
+                            {
+                                "items": [
+                                    {
+                                        "metadata": {"name": "api-new"},
+                                        "status": {
+                                            "containerStatuses": [
+                                                {
+                                                    "name": "api",
+                                                    "image": "ghcr.io/example/api:tag",
+                                                    "state": {
+                                                        "waiting": {
+                                                            "reason": "ImagePullBackOff",
+                                                            "message": "403 Forbidden",
+                                                        }
+                                                    },
+                                                }
+                                            ]
+                                        },
+                                    }
+                                ]
+                            }
+                        ),
+                        "",
+                    )
+                return super().run(
+                    argv, cwd=cwd, env=env, check=check, input_text=input_text, timeout=timeout, shell=shell
+                )
+
+        deployer = ship.Deployer(PodRunner(), None, mock.Mock(), poll_interval=0.01)
+        with self.assertRaises(ship.ShipStop) as raised:
+            deployer._wait_argocd(
+                PRODUCTS["metaboost"], ["metaboost-alpha-api"], ".status.health.status", "Healthy"
+            )
+        self.assertIn("ImagePullBackOff", str(raised.exception))
+        self.assertIn("403 Forbidden", str(raised.exception))
+
     def test_pin_gitops_uses_unique_branch(self):
         log = mock.Mock()
         deployer = ship.Deployer(Runner(), None, log, dry_run=True)
