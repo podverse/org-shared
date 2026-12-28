@@ -10,6 +10,28 @@ containerized human dev flow plan (Plan 06).
 Implementation and flags live in [sandbox/README.md](../sandbox/README.md); consumer adoption and
 slot isolation are in [WORKTREE-ISOLATION.md](WORKTREE-ISOLATION.md).
 
+## OpenCode CLI standard
+
+The canonical coding-agent harness is the OpenCode CLI inside `org-sandbox`. Use the CLI for all
+agent sessions and automation. Host-native OpenCode desktop or GUI apps are not a supported agent
+runtime because they bypass the container, token wrappers, and host-credential lockdown. Optional
+browser or app UI is allowed only as a thin client attached to the containerized CLI server
+(`opencode serve` plus `opencode pair`); never install host admin credentials or a host-native
+agent app for that UI.
+
+Sessions are server-side CLI sessions, not desktop tabs. Discover and resume them from the target
+checkout:
+
+```bash
+opencode session list
+opencode --session <session-id>
+opencode mini --session <session-id>
+opencode run --session <session-id> -p "<prompt>"
+```
+
+`abcagentmanager` and other dispatchers report session IDs, directories, and resume commands
+instead of attempting desktop-tab deep links (`opencode://session/...`).
+
 ## Core rules
 
 1. **Containers for all agent work.** Start from an `org-shared` checkout:

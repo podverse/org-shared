@@ -36,6 +36,15 @@ Every sandbox container runs with these defaults (enforced by the host launcher 
   Optional Cursor CLI installation is available via `--build-arg INSTALL_CURSOR_CLI=true` and
   `--build-arg CURSOR_CLI_INSTALL_CMD="..."`.
 
+## OpenCode CLI Standard
+
+OpenCode v2 (`@opencode/cli`) is the canonical agent harness and runs as `opencode` inside the
+container. Host-native OpenCode GUI apps are not a supported agent path; any optional UI must
+connect to the containerized CLI server via `opencode serve` and `opencode pair` without host
+admin credentials. Sessions are server-side CLI sessions, not desktop tabs: list them with
+`opencode session list` and resume or attach with `opencode --session <id>`,
+`opencode mini --session <id>`, or `opencode run --session <id>`.
+
 ## Building Locally
 
 Build both images from the `org-shared` repository root:

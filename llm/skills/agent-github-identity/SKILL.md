@@ -15,8 +15,10 @@ the host launcher, and keep human bypass for manual operator work.
 
 `org-sandbox` containers supersede the separate macOS OS-user setup from `#179`. The container
 has a distinct Linux `agent` user, a temporary home, and no host filesystem or Keychain access,
-so it is the org standard for local agent isolation. See
-[docs/AGENT-SANDBOX.md](../../docs/AGENT-SANDBOX.md) and the
+so it is the org standard for local agent isolation. The supported harness is the OpenCode CLI
+inside the container; host-native OpenCode GUI apps are not part of the standard, and any optional
+UI must attach to the containerized CLI server (`opencode serve` / `opencode pair`) without host
+credentials. See [docs/AGENT-SANDBOX.md](../../docs/AGENT-SANDBOX.md) and the
 [org-agent-sandbox skill](../org-agent-sandbox/SKILL.md).
 
 The workstation-agent App and helper are documented in `llm/README.md`
