@@ -20,7 +20,8 @@ and PR/issue operations are allowed; protected branch pushes, merges, --admin,
 force pushes, deletes, and destructive commands ask.
 
 OpenCode cannot run this script. opencode_config() is the same policy as
-permission patterns. Patterns cannot see the current git branch.
+permission patterns. OpenCode's websearch and webfetch tools also ask by default.
+Patterns cannot see the current git branch.
 """
 
 from __future__ import annotations
@@ -275,6 +276,13 @@ ASK_PATTERNS = (
     *ALPHA_CLI_ASK_PATTERNS,
 )
 
+# OpenCode web tools ask by default. The sandbox egress proxy still enforces
+# its domain allowlist after approval.
+WEB_TOOL_ASK_RULES = (
+    {"action": "websearch", "resource": "*", "effect": "ask"},
+    {"action": "webfetch", "resource": "*", "effect": "ask"},
+)
+
 READONLY_ALLOW_PATTERNS = (
     "git log *",
     "git show *",
@@ -404,6 +412,7 @@ def opencode_config():
         for pattern in PUSH_ALLOW_PATTERNS
     ]
     rules.extend({"action": "shell", "resource": pattern, "effect": "ask"} for pattern in ASK_PATTERNS)
+    rules.extend(WEB_TOOL_ASK_RULES)
     rules.extend(
         {"action": "shell", "resource": pattern, "effect": "allow"} for pattern in ALLOW_PATTERNS
     )
