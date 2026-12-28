@@ -108,8 +108,6 @@ podverse/pv-nixos-flake           main
 podverse/podverse-feed-examples   main
 podverse/bots                     main
 podverse/podverse-ansible         main
-v4v-io/metaboost-registry         main
-v4v-io/metaboost.cc               main
 podverse/k.podcastdj.com          main
 ```
 
@@ -249,8 +247,6 @@ repos=(
   podverse/podverse-feed-examples
   podverse/bots
   podverse/podverse-ansible
-  v4v-io/metaboost-registry
-  v4v-io/metaboost.cc
   podverse/k.podcastdj.com
 )
 for repo in "${repos[@]}"; do

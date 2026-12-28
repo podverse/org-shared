@@ -45,8 +45,6 @@ Split-era v5, replaced by the monorepo:
 MetaBoost:
 
 - `podverse/metaboost`
-- `v4v-io/metaboost-registry`
-- `v4v-io/metaboost.cc`
 
 Skip a repository whose issues are disabled. Skip archived repositories.
 

@@ -34,8 +34,6 @@ Live next-generation Podverse repositories, MetaBoost, and org-shared:
 - `podverse/pv-nixos-flake`
 - `podverse/podverse-feed-examples`
 - `podverse/metaboost`
-- `v4v-io/metaboost-registry`
-- `v4v-io/metaboost.cc`
 
 Skip a repository that is archived or missing from the local workspace. Skip split-era v5
 repositories that the monorepo replaced.

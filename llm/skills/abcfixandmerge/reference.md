@@ -45,8 +45,6 @@ MetaBoost repositories:
 - `podverse/pv-nixos-flake`
 - `podverse/podverse-feed-examples`
 - `podverse/metaboost`
-- `v4v-io/metaboost-registry`
-- `v4v-io/metaboost.cc`
 
 Stop when `owner/name` is not in that list. Do not open v4 / OGen / Legacy repositories.
 That includes `podverse-api`, `podverse-web`, `podverse-rn`, `podverse-fdroid`,

@@ -245,12 +245,6 @@ test('CLI parser handles up, exec, refresh-env, and down command forms', () => {
   )
 })
 
-test('v4v-io repositories map to the v4v-io GitHub organization', () => {
-  assert.equal(getSandboxProfile('metaboost.cc').githubRepo, 'v4v-io/metaboost.cc')
-  assert.equal(getSandboxProfile('metaboost-registry').githubRepo, 'v4v-io/metaboost-registry')
-  assert.equal(getSandboxProfile('org-shared').githubRepo, 'podverse/org-shared')
-})
-
 test('session ids are deterministic and container/proxy names are scoped', () => {
   const id = makeSessionId({ repo: 'podverse', slot: 2, worktreePath: '/tmp/a' })
   assert.match(id, /^podverse-s2-[a-f0-9]{10}$/)
