@@ -32,6 +32,9 @@ reminder. See the canonical homelab record and script:
   clone, use a repository-scoped fine-grained token with read-only contents (or a read-only deploy
   key/App), set a short expiry at creation, and record the provider-reported expiry in OpenBao.
   Never put the credential value in metadata, docs, reminders, logs, issues, or chat.
+- Tokens without a provider expiry still need an explicit rotation policy and date. Periodically
+  review no-expiration and unused credentials and revoke or replace them; do not leave broad
+  no-expiry tokens in place.
 
 ## Notifications and inventories
 
