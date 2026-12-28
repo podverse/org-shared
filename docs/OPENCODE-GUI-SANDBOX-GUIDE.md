@@ -1,0 +1,139 @@
+# OpenCode GUI + Containerized Sandbox Guide
+
+This guide walks from a clean workstation (without OpenCode installed) to a running OpenCode GUI connected to containerized `org-sandbox` agents, overseen by `abcagentmanager`, with two parallel worktree sessions.
+
+## Architecture at a glance
+
+- **Coding agents run inside `org-sandbox` containers:** each worktree gets its own hardened Linux OCI container (non-root `agent`, read-only rootfs, per-session egress proxy, 1-hour GitHub App token, no `~/.ssh` / `~/.config` / Docker socket).
+- **OpenCode GUI connects as a thin client:** each sandbox runs `opencode serve` bound strictly to `127.0.0.1:<port>` on the host. You connect the OpenCode GUI via `opencode pair --url http://127.0.0.1:<port>` — no host credentials are ever needed in the GUI.
+- **`abcagentmanager` acts as a read-only overseer:** a loopback-only host broker (`org-sandbox broker`) lets `abcagentmanager` list running sandboxes (`GET /sandboxes`) and request new isolated worktree sandboxes (`POST /sandboxes/spawn`) without giving any container Docker or host access.
+
+---
+
+## Step 1: Install OpenCode and prerequisites
+
+1. **Docker** (Docker Desktop or OrbStack) and **OpenBao CLI** (`bao`) must be installed on your host.
+2. **OpenCode CLI (via the repo Nix flake):** from the `org-shared` root, load the flake environment and verify `opencode` and `node`:
+
+```bash
+eval "$(direnv export zsh)"
+opencode --version
+node --version
+```
+
+3. **OpenCode GUI (thin client):** install the OpenCode desktop/web client from [opencode.ai](https://opencode.ai). Do not sign in with host admin credentials or point it at host repositories directly; you will pair it with containerized `opencode serve` URLs on `127.0.0.1`.
+
+---
+
+## Step 2: Build the sandbox images and authenticate OpenBao
+
+From your `org-shared` checkout:
+
+```bash
+./sandbox/image/build.sh
+./sandbox/egress-proxy/egress-proxy.sh build
+```
+
+Log in to OpenBao and export your per-operator GitHub App path:
+
+```bash
+bao login -method=oidc
+set -gx AGENT_GITHUB_APP_PATH secret/infra/github/agents/<your-handle>
+```
+
+---
+
+## Step 3: Start the host-side sandbox broker
+
+In a dedicated host terminal tab, start the loopback-only broker from `org-shared`:
+
+```bash
+./sandbox/bin/org-sandbox broker --port 48210
+```
+
+This listens strictly on `http://127.0.0.1:48210` and writes a random 32-byte bearer token to `~/.config/podverse-org/sandbox/broker.token` (`0600`). Keep this tab running while you work.
+
+---
+
+## Step 4: Start the `abcagentmanager` overseer and connect OpenCode GUI
+
+Start a sandbox for `org-shared` wired to the broker (`--broker-port 48210`) and exposing a loopback GUI port (`--serve-port 4096`):
+
+```bash
+./sandbox/bin/org-sandbox up \
+  --repo org-shared \
+  --worktree /path/to/org-shared \
+  --serve-port 4096 \
+  --broker-port 48210
+```
+
+Start `opencode serve` inside that sandbox and print the one-time pairing link:
+
+```bash
+./sandbox/bin/org-sandbox serve --worktree /path/to/org-shared --port 4096
+```
+
+Open the printed pairing link in the **OpenCode GUI** (or browser). You now have your overseer session running inside a container and visible in the GUI.
+
+In that GUI session, invoke `@abcagentmanager` to scan active PRs, plans, and running sandboxes.
+
+---
+
+## Step 5: Run two parallel hypothetical sessions
+
+Below is a full walkthrough with two isolated worktrees running side by side:
+
+- **Session A:** `podverse` on branch `feat/podcast-search-filter` (GUI port `4097`)
+- **Session B:** `metaboost` on branch `fix/invoice-tax-rounding` (GUI port `4098`)
+
+### Option A: Spawn via `abcagentmanager` (overseer)
+
+Ask `abcagentmanager` to spin up both tasks. Using `ORG_SANDBOX_BROKER_URL` and `/run/secrets/broker-token`, it calls `POST /sandboxes/spawn` on the host broker, which creates each sibling worktree, boots its `org-sandbox` container, starts `opencode serve`, and returns each `serveUrl`.
+
+### Option B: Spawn directly from your host terminal
+
+You can also invoke the exact same command directly on the host:
+
+```bash
+./sandbox/bin/org-sandbox spawn \
+  --repo podverse \
+  --branch feat/podcast-search-filter \
+  --serve-port 4097 \
+  --prompt "Add category filter to podcast search results and cover with unit tests."
+
+./sandbox/bin/org-sandbox spawn \
+  --repo metaboost \
+  --branch fix/invoice-tax-rounding \
+  --serve-port 4098 \
+  --prompt "Fix half-up rounding on multi-line invoice tax totals and add regression tests."
+```
+
+Each `spawn` command:
+
+1. Fetches `origin` and creates the sibling worktree (`../podverse_feat_podcast-search-filter` and `../metaboost_fix_invoice-tax-rounding`).
+2. Starts a dedicated `org-sandbox` container + egress proxy for each worktree.
+3. Starts `opencode serve` on `127.0.0.1:4097` and `127.0.0.1:4098` and prints each pairing link.
+4. Starts the initial OpenCode session with your prompt.
+
+### Connect both sessions in the OpenCode GUI
+
+1. Open the pairing link for `http://127.0.0.1:4097` in the OpenCode GUI to watch and steer **Session A (`podverse`)**.
+2. Open the pairing link for `http://127.0.0.1:4098` in the OpenCode GUI to watch and steer **Session B (`metaboost`)**.
+3. Keep your **overseer (`http://127.0.0.1:4096`)** tab open to ask `abcagentmanager` what is running, what is blocked, and what should start next.
+
+Check all running sandboxes at any time from the host:
+
+```bash
+./sandbox/bin/org-sandbox status
+```
+
+---
+
+## Step 6: Archive and tear down when a session finishes
+
+1. In the finished session's OpenCode GUI tab, run `@abcarchive`. Once the PR is pushed and ready, `@abcarchive` archives the session and closes its tab.
+2. From the host, stop the container and remove the worktree:
+
+```bash
+./sandbox/bin/org-sandbox down --worktree ../podverse_feat_podcast-search-filter
+```

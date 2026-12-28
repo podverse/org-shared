@@ -1,0 +1,183 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {
+  createBrokerServer,
+  generateBrokerToken,
+  validateSpawnRequest,
+} from '../src/broker.mjs'
+import { buildContainerRunPlan, validateServePort } from '../src/container-plan.mjs'
+import { getSandboxProfile } from '../src/profiles.mjs'
+import { parseCliArgs } from '../bin/org-sandbox.mjs'
+
+test('validateServePort accepts valid unprivileged ports and rejects invalid values', () => {
+  assert.equal(validateServePort(null), null)
+  assert.equal(validateServePort(undefined), null)
+  assert.equal(validateServePort(4096), 4096)
+  assert.equal(validateServePort('48210'), 48210)
+  assert.throws(() => validateServePort(80), /1024 and 65535/)
+  assert.throws(() => validateServePort(70000), /1024 and 65535/)
+  assert.throws(() => validateServePort('abc'), /1024 and 65535/)
+})
+
+test('buildContainerRunPlan publishes servePort strictly on 127.0.0.1 and configures brokerPort', () => {
+  const plan = buildContainerRunPlan({
+    containerName: 'org-sandbox-podverse-s1-abc',
+    image: 'org-sandbox:local',
+    worktreePath: '/tmp/podverse_feat_gui',
+    gitInfo: { isPrimary: true, worktreePath: '/tmp/podverse_feat_gui' },
+    profile: getSandboxProfile('podverse'),
+    slot: 1,
+    slotEnv: {},
+    gitIdentity: { name: 'Agent Test', email: 'agent@example.com' },
+    containerUid: 1000,
+    containerGid: 1000,
+    proxyName: 'org-sandbox-egress-podverse-s1-abc',
+    servePort: 4096,
+    brokerPort: 48210,
+  })
+
+  const portFlagIndex = plan.args.indexOf('-p')
+  assert.notEqual(portFlagIndex, -1)
+  assert.equal(plan.args[portFlagIndex + 1], '127.0.0.1:4096:4096')
+  assert.equal(plan.env.ORG_SANDBOX_SERVE_PORT, '4096')
+  assert.equal(plan.env.ORG_SANDBOX_BROKER_URL, 'http://host.docker.internal:48210')
+  assert.ok(plan.env.NO_PROXY.includes('host.docker.internal'))
+  const addHostIndex = plan.args.indexOf('--add-host')
+  assert.notEqual(addHostIndex, -1)
+  assert.equal(plan.args[addHostIndex + 1], 'host.docker.internal:host-gateway')
+})
+
+test('parseCliArgs parses up --serve-port/--broker-port, serve, spawn, and broker', () => {
+  const upOpts = parseCliArgs([
+    'up',
+    '--repo',
+    'podverse',
+    '--worktree',
+    '../podverse_feat_gui',
+    '--serve-port',
+    '4096',
+    '--broker-port',
+    '48210',
+  ])
+  assert.equal(upOpts.servePort, 4096)
+  assert.equal(upOpts.brokerPort, 48210)
+
+  const serveOpts = parseCliArgs(['serve', '--worktree', '../podverse_feat_gui', '--port', '4096'])
+  assert.equal(serveOpts.command, 'serve')
+  assert.equal(serveOpts.port, 4096)
+
+  const spawnOpts = parseCliArgs([
+    'spawn',
+    '--repo',
+    'podverse',
+    '--branch',
+    'feat/search-filter',
+    '--serve-port',
+    '4097',
+    '--prompt',
+    'Implement search filter',
+  ])
+  assert.equal(spawnOpts.command, 'spawn')
+  assert.equal(spawnOpts.repo, 'podverse')
+  assert.equal(spawnOpts.branch, 'feat/search-filter')
+  assert.equal(spawnOpts.servePort, 4097)
+  assert.equal(spawnOpts.prompt, 'Implement search filter')
+
+  const brokerOpts = parseCliArgs(['broker', '--port', '48211'])
+  assert.equal(brokerOpts.command, 'broker')
+  assert.equal(brokerOpts.port, 48211)
+})
+
+test('validateSpawnRequest accepts valid payloads and rejects protected branches or bad inputs', () => {
+  const ok = validateSpawnRequest({
+    repo: 'podverse',
+    branch: 'feat/podcast-search-filter',
+    servePort: 4097,
+    prompt: 'Add search filter',
+  })
+  assert.equal(ok.repo, 'podverse')
+  assert.equal(ok.branch, 'feat/podcast-search-filter')
+  assert.equal(ok.servePort, 4097)
+
+  assert.throws(
+    () => validateSpawnRequest({ repo: 'podverse', branch: 'develop' }),
+    /safe non-protected branch/
+  )
+  assert.throws(
+    () => validateSpawnRequest({ repo: 'podverse', branch: 'main' }),
+    /safe non-protected branch/
+  )
+  assert.throws(
+    () => validateSpawnRequest({ repo: 'podverse', branch: '../escape' }),
+    /safe non-protected branch/
+  )
+  assert.throws(
+    () => validateSpawnRequest({ repo: '../escape', branch: 'feat/test' }),
+    /Invalid --repo value/i
+  )
+})
+
+test('createBrokerServer enforces bearer auth and routes health, sandboxes, and spawn', async () => {
+  const token = generateBrokerToken()
+  const spawned = []
+  const server = createBrokerServer({
+    token,
+    listSandboxes: () => [
+      { id: 'podverse-s1-abc', repo: 'podverse', status: 'running', serveUrl: 'http://127.0.0.1:4097' },
+    ],
+    spawnSandbox: (req) => {
+      spawned.push(req)
+      return { sessionId: 'podverse-s2-def', ...req }
+    },
+  })
+
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve))
+  const { port } = server.address()
+  const baseUrl = `http://127.0.0.1:${port}`
+
+  try {
+    const health = await fetch(`${baseUrl}/health`)
+    assert.equal(health.status, 200)
+    assert.deepEqual(await health.json(), { ok: true })
+
+    const unauth = await fetch(`${baseUrl}/sandboxes`)
+    assert.equal(unauth.status, 401)
+
+    const list = await fetch(`${baseUrl}/sandboxes`, {
+      headers: { authorization: `Bearer ${token}` },
+    })
+    assert.equal(list.status, 200)
+    const listBody = await list.json()
+    assert.equal(listBody.sandboxes.length, 1)
+    assert.equal(listBody.sandboxes[0].id, 'podverse-s1-abc')
+
+    const badSpawn = await fetch(`${baseUrl}/sandboxes/spawn`, {
+      method: 'POST',
+      headers: {
+        authorization: `Bearer ${token}`,
+        'content-type': 'application/json',
+      },
+      body: JSON.stringify({ repo: 'podverse', branch: 'develop' }),
+    })
+    assert.equal(badSpawn.status, 400)
+
+    const goodSpawn = await fetch(`${baseUrl}/sandboxes/spawn`, {
+      method: 'POST',
+      headers: {
+        authorization: `Bearer ${token}`,
+        'content-type': 'application/json',
+      },
+      body: JSON.stringify({
+        repo: 'podverse',
+        branch: 'feat/podcast-search-filter',
+        servePort: 4097,
+      }),
+    })
+    assert.equal(goodSpawn.status, 201)
+    const spawnBody = await goodSpawn.json()
+    assert.equal(spawnBody.sessionId, 'podverse-s2-def')
+    assert.equal(spawned.length, 1)
+  } finally {
+    await new Promise((resolve) => server.close(resolve))
+  }
+})

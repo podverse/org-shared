@@ -74,17 +74,16 @@ Creation rules:
   the exact prompt text, and the local checkout directory for the target repository (the
   repository's primary checkout; the new session creates its own sibling worktree per
   repo rules). Do not use this session's directory when the target is another repository.
-- The canonical harness is the OpenCode CLI inside `org-sandbox`. Do not run host-native
-  OpenCode GUI apps or deep links for agent work. An optional UI may connect only through
-  the containerized CLI server (`opencode serve` / `opencode pair`), never a host GUI with
-  host credentials.
-- Use the OpenCode shared service session API or tool to create the session.
-- Immediately after creating each session, verify it is visible in CLI session management
-  (`opencode session list --format json` from the target checkout) and report the session
-  ID, directory, and exact resume command (`opencode --session <sessionID>` or
-  `opencode mini --session <sessionID>`). Do not try `open`, `xdg-open`, or an
-  `opencode://session/...` deep link; if no desktop app is installed, the session is still
-  complete and available through the CLI.
+- Coding agents run inside `org-sandbox` containers with OpenCode GUI connected as a thin client
+  via `opencode serve` and `opencode pair` on `127.0.0.1:<port>`.
+- When `ORG_SANDBOX_BROKER_URL` and `/run/secrets/broker-token` are present in the overseer
+  sandbox, query `GET $ORG_SANDBOX_BROKER_URL/sandboxes` (with `Authorization: Bearer <token>`)
+  to see all running worktree sandboxes and their `serveUrl` values, and use
+  `POST $ORG_SANDBOX_BROKER_URL/sandboxes/spawn` (`{ repo, branch, servePort, prompt }`) to
+  spin up new isolated worktree sandboxes directly.
+- Otherwise, use the OpenCode shared service session API or tool to create the session, verify it
+  with `opencode session list --format json`, and report the session ID, directory, and GUI
+  pairing / resume command.
 - Immediately before creating sessions, recheck `/api/session/active` and recent sessions
   so a parallel scan has not already started the same prompt; skip anything now in
   progress. Never prompt, edit, or archive an existing session.
