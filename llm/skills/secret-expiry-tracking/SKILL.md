@@ -44,13 +44,13 @@ reminder. See the canonical homelab record and script:
   printing values, then always recommend deleting the local copy.
 - Recommend removing the local workstation secret/private-key file — `.p8`, JSON service-account key,
   PEM/private key, token file, or keystore — and removing secret values from local override copies such as
-  `~/.config/<repo>/local-env-overrides/*.env` or a repo file. Name exact path placeholders only (never
-  values), such as `~/.config/<repo>/local-env-overrides/<file>.env`, `<repo>/<local-key-file>.p8`, or
-  OpenBao path `secret/<scope>/<name>`.
+  `~/.config/<repo>/local-env-overrides/<file>.env` or a repo file. Name exact path placeholders only
+  (never values), such as `~/.config/<repo>/local-env-overrides/<file>.env`, `<repo>/<local-key-file>.p8`,
+  or OpenBao path `secret/<scope>/<name>`.
 - When replacing an existing provider key, rotate or revoke the old provider key as part of the change;
   deleting the local file alone does not invalidate it. Update OpenBao metadata and expiry/rotation dates.
-- Never ask the operator to paste a secret value into chat or shell argv/history. Use hidden input, the
-  repo secret script, or `read -r -s`; refer only to OpenBao paths and logical key names.
+- Never paste or ask the operator to paste a secret value into chat or shell argv/history. Use hidden
+  input, the repo secret script, or `read -r -s`; refer only to OpenBao paths and logical key names.
 - If the operator chooses to keep a local copy, record it as an explicit cleanup follow-up (for example in
   the PR handoff, issue, or plan) with the exact path placeholder, owner, and expiry reminder; the local
   copy is not the source of truth.
