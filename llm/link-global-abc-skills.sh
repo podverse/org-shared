@@ -11,6 +11,7 @@ STORE="$(cd -P "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 DEST="${HOME:?HOME is not set}/.agents/skills"
 conflict=0
 count=0
+linked=""
 
 mkdir -p "${DEST}"
 
@@ -27,7 +28,27 @@ for skill_dir in "${STORE}"/skills/abc*/; do
     continue
   fi
   ln -sfn "${target}" "${link}"
+  linked="${linked}|${name}|"
   count=$((count + 1))
+done
+
+for entry in "${DEST}"/abc*; do
+  [[ -L "${entry}" ]] || continue
+  name="$(basename "${entry}")"
+  case "${linked}" in
+    *"|${name}|"*) continue ;;
+  esac
+  target="$(readlink "${entry}")"
+  target_dir="$(cd -P "$(dirname "${target}")" 2>/dev/null && pwd || true)"
+  if [[ -n "${target_dir}" ]]; then
+    target="${target_dir}/$(basename "${target}")"
+  fi
+  case "${target}" in
+    "${STORE}"/skills/*)
+      rm -- "${entry}"
+      printf '%s\n' "remove: ${entry}"
+      ;;
+  esac
 done
 
 printf '%s\n' "Linked ${count} org-shared ABC skills into ${DEST}"

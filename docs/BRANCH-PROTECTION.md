@@ -49,12 +49,15 @@ deletes, and destructive commands still ask. The generic helper does not inherit
 deploy exception.
 
 The sole explicit operator-invoked exception is `abcpodversemetaboostalphadeploy` for the alpha
-deployment flow. It uses the dedicated `podverse-alpha-deploy` GitHub App helper
-(`llm/scripts/alpha-deploy-github.py`) for every write and merge, never the operator's `gh` or
-git credentials. It may push product `develop`, run the staging sync, and merge with
-`gh pr merge --merge` only after required checks pass, never with `--admin`, and must stop when
-a required review or check blocks it. `abcdeployrun` still waits for the operator to merge.
-Other agent commands must treat branch protection as a stop, not something to override.
+deployment flow. It runs `scripts/alpha-deploy/cli.py ship` (after a read-only `preflight` and
+local `prepare-notes` worktree). The CLI mints the dedicated `podverse-alpha-deploy` GitHub App
+token in process from OpenBao `secret/infra/github/alpha-deploy` for every write and merge,
+never the operator's `gh` or git credentials, and rewrites SSH GitHub remotes to HTTPS for its
+git pushes. It may push product `develop`, run the staging sync, and merge the GitOps pin pull
+request with `--merge` only after required checks pass, never with `--admin`, and must stop when
+a required review or check blocks it. `ship` is the only approval prompt; preflight and
+prepare-notes are allowlisted. Other agent commands must treat branch protection as a stop,
+not something to override.
 
 The `podverse-alpha-deploy` App is installed only on `podverse/podverse`,
 `podverse/metaboost`, `podverse/k.podcastdj.com`, and `v4v-io/metaboost.cc`. It is a Ruleset

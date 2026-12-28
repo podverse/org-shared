@@ -6,14 +6,13 @@ Cursor runs this on beforeShellExecution. Stdin is a JSON object with
 or {"permission":"allow"}. A command that does not match is allowed. A payload
 that is not JSON is allowed, so a harness change does not stop every command.
 
-When the current conversation invoked abcpodversemetaboostalphadeploy, Cursor
-allows that skill's alpha writes through the dedicated alpha-deploy App helper:
-a product develop fast-forward, the staging sync script, and a pull request
-merge without --admin in the installed product and GitOps repos only. It does
-not allow org-shared or partytime merges or pushes; those stop for operator
-package-release handoff. When the current conversation invoked abcfixandmerge,
-Cursor allows that skill's pull request merge without --admin. Every other ask
-stays. A missing transcript keeps the ask. OpenCode cannot see the skill.
+The alpha deploy CLI (`scripts/alpha-deploy/cli.py`) is the one approval
+boundary: read-only `preflight` and local `prepare-notes` are allowed; `ship`
+asks once and then runs its deterministic writes internally with the
+podverse-alpha-deploy App token, never the operator's GitHub credentials.
+When the current conversation invoked abcfixandmerge, Cursor allows that
+skill's pull request merge without --admin. Every other ask stays. A missing
+transcript keeps the ask. OpenCode cannot see the skill.
 
 The generic workstation-agent helper (github-app-command.py) is unwrapped and
 its inner command is classified with the normal rules: ordinary branch pushes
@@ -38,19 +37,9 @@ VERSION_REF = re.compile(r"^v?\d+\.\d+\.\d+")
 SYNC_SCRIPT = re.compile(r"^sync-.+-to-.+\.sh$")
 USER_QUERY = re.compile(r"<user_query>\s*(.*?)\s*</user_query>", re.DOTALL)
 
-ALPHA_DEPLOY_SKILL = "abcpodversemetaboostalphadeploy"
 FIX_AND_MERGE_SKILL = "abcfixandmerge"
-ALPHA_DEPLOY_CONTINUATIONS = frozenset({"next"})
-ALPHA_DEPLOY_PRODUCT_REPOS = frozenset({"podverse", "metaboost"})
-ALPHA_DEPLOY_MERGE_REPOS = frozenset(
-    {
-        "podverse",
-        "metaboost",
-        "k.podcastdj.com",
-        "metaboost.cc",
-    }
-)
-ALPHA_DEPLOY_HELPER_SCRIPT = "alpha-deploy-github.py"
+SKILL_CONTINUATIONS = frozenset({"next"})
+ALPHA_DEPLOY_CLI_SUFFIX = "alpha-deploy/cli.py"
 AGENT_HELPER_SCRIPT = "github-app-command.py"
 FIX_AND_MERGE_REPOS = frozenset(
     {
@@ -274,11 +263,16 @@ BASE_ASK_PATTERNS = (
 AGENT_HELPER_ASK_PATTERNS = tuple(
     "*%s* %s" % (AGENT_HELPER_SCRIPT, pattern) for pattern in BASE_ASK_PATTERNS
 )
-ALPHA_HELPER_ASK_PATTERNS = ("*%s*" % ALPHA_DEPLOY_HELPER_SCRIPT,)
+ALPHA_CLI_ASK_PATTERNS = ("*%s ship*" % ALPHA_DEPLOY_CLI_SUFFIX,)
+ALPHA_CLI_ALLOW_PATTERNS = (
+    "*%s preflight*" % ALPHA_DEPLOY_CLI_SUFFIX,
+    "*%s prepare-notes*" % ALPHA_DEPLOY_CLI_SUFFIX,
+    "*%s ship --dry-run*" % ALPHA_DEPLOY_CLI_SUFFIX,
+)
 ASK_PATTERNS = (
     *BASE_ASK_PATTERNS,
     *AGENT_HELPER_ASK_PATTERNS,
-    *ALPHA_HELPER_ASK_PATTERNS,
+    *ALPHA_CLI_ASK_PATTERNS,
 )
 
 READONLY_ALLOW_PATTERNS = (
@@ -328,6 +322,7 @@ ALLOW_PATTERNS = (
     "gh pr comment *",
     "gh pr edit *",
     *READONLY_ALLOW_PATTERNS,
+    *ALPHA_CLI_ALLOW_PATTERNS,
     "git push *--dry-run*",
     "npm publish --dry-run *",
     "npm *--dry-run* publish *",
@@ -573,8 +568,9 @@ def classify_segment(segment, branch, primary=False):
 def classify_argv(argv, branch, primary=False):
     if not argv:
         return None
-    if alpha_helper_parts(argv):
-        return "This runs a command with the alpha-deploy GitHub App helper."
+    alpha_reason = alpha_cli_ask_reason(argv)
+    if alpha_reason is not None:
+        return alpha_reason
     helper = agent_helper_parts(argv)
     if helper:
         _repo, inner_argv = helper
@@ -589,6 +585,27 @@ def classify_argv(argv, branch, primary=False):
     if base in PUBLISHERS:
         return classify_publish(argv)
     return None
+
+
+def alpha_cli_args(argv):
+    for index, token in enumerate(argv):
+        normalized = token.replace("\\", "/")
+        if not normalized.endswith(ALPHA_DEPLOY_CLI_SUFFIX):
+            continue
+        return [token for token in argv[index + 1 :] if not token.startswith("-")]
+    return None
+
+
+def alpha_cli_ask_reason(argv):
+    args = alpha_cli_args(argv)
+    if args is None:
+        return None
+    subcommand = args[0] if args else ""
+    if subcommand in ("preflight", "prepare-notes"):
+        return None
+    if subcommand == "ship" and "--dry-run" in argv:
+        return None
+    return "This runs the alpha deploy CLI (%s)." % (subcommand or "no subcommand")
 
 
 def sync_script(argv):
@@ -1180,57 +1197,13 @@ def helper_parts(argv, script_name):
     return repo.split("/", 1)[1], command
 
 
-def alpha_helper_parts(argv):
-    return helper_parts(argv, ALPHA_DEPLOY_HELPER_SCRIPT)
-
-
 def agent_helper_parts(argv):
     return helper_parts(argv, AGENT_HELPER_SCRIPT)
 
 
 def helper_inner_argv(argv):
-    for parts in (alpha_helper_parts(argv), agent_helper_parts(argv)):
-        if parts:
-            return parts[1]
-    return None
-
-
-def alpha_segment_allowed(segment, branch, cwd):
-    argv = strip_wrappers(tokenize(segment))
-    if not argv:
-        return False
-    helper = alpha_helper_parts(argv)
-    if helper:
-        repo, inner_argv = helper
-        if staging_sync_invocation(inner_argv):
-            return repo in ALPHA_DEPLOY_PRODUCT_REPOS
-        base = os.path.basename(inner_argv[0])
-        if base == "git" and develop_push_allowed(inner_argv, branch):
-            return repo in ALPHA_DEPLOY_PRODUCT_REPOS
-        if base in ("gh", "gh.exe") and merge_allowed(inner_argv):
-            return repo in ALPHA_DEPLOY_MERGE_REPOS
-        return False
-    repo = command_repo(argv, cwd)
-    if staging_sync_invocation(argv):
-        return repo in ALPHA_DEPLOY_PRODUCT_REPOS
-    base = os.path.basename(argv[0])
-    if base == "git" and develop_push_allowed(argv, branch):
-        return repo in ALPHA_DEPLOY_PRODUCT_REPOS
-    if base in ("gh", "gh.exe") and merge_allowed(argv):
-        return repo in ALPHA_DEPLOY_MERGE_REPOS
-    return False
-
-
-def alpha_deploy_covers(command, branch, cwd):
-    asked = False
-    for segment in split_segments(command):
-        reason = classify_segment(segment, branch)
-        if reason is None:
-            continue
-        asked = True
-        if not alpha_segment_allowed(segment, branch, cwd):
-            return False
-    return asked
+    parts = agent_helper_parts(argv)
+    return parts[1] if parts else None
 
 
 def message_text(entry):
@@ -1269,10 +1242,6 @@ def invokes_skill(query, skill):
     )
 
 
-def invokes_alpha_deploy(query):
-    return invokes_skill(query, ALPHA_DEPLOY_SKILL)
-
-
 def conversation_queries(path):
     if not path:
         return None
@@ -1301,14 +1270,10 @@ def conversation_invokes_skill(path, skill):
     if queries is None:
         return False
     for query in reversed(queries):
-        if query.strip() in ALPHA_DEPLOY_CONTINUATIONS:
+        if query.strip() in SKILL_CONTINUATIONS:
             continue
         return invokes_skill(query, skill)
     return False
-
-
-def conversation_allows_alpha_deploy(path):
-    return conversation_invokes_skill(path, ALPHA_DEPLOY_SKILL)
 
 
 def conversation_allows_fix_and_merge(path):
@@ -1379,13 +1344,6 @@ def main():
         branch = read_branch(cwd)
     permission, reason = decide(command, branch, cwd)
     transcript_path = transcript_path_from(payload)
-    if (
-        permission == "ask"
-        and reason != PRIMARY_CHECKOUT_REASON
-        and conversation_allows_alpha_deploy(transcript_path)
-        and alpha_deploy_covers(command, branch, cwd)
-    ):
-        permission, reason = "allow", None
     if (
         permission == "ask"
         and reason != PRIMARY_CHECKOUT_REASON

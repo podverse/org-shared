@@ -347,212 +347,50 @@ class CommandTableTest(unittest.TestCase):
                 self.assertEqual(path.read_text(), rendered, str(path))
 
 
-class AlphaDeployAllowTest(unittest.TestCase):
+class AlphaDeployCliTest(unittest.TestCase):
     def setUp(self):
         self.script = Path(__file__).resolve().parent / "shell_approval.py"
         self.tmpdir = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmpdir.cleanup)
         self.root = Path(self.tmpdir.name)
         self.podverse = make_origin_repo(self.root / "podverse", "podverse", "develop")
-        self.metaboost = make_origin_repo(self.root / "metaboost", "metaboost", "develop")
-        self.org_shared = make_origin_repo(self.root / "org-shared", "org-shared", "main")
-        self.partytime = make_origin_repo(self.root / "partytime", "partytime", "develop")
-        self.gitops = make_origin_repo(self.root / "k.podcastdj.com", "k.podcastdj.com", "main")
-        self.metaboost_cc = make_origin_repo(
-            self.root / "metaboost.cc", "metaboost.cc", "main"
-        )
-        self.transcript = self.root / "transcript.jsonl"
+        self.cli = "python3 ../org-shared/scripts/alpha-deploy/cli.py"
 
-    def test_skill_allows_product_develop_push_and_staging_sync(self):
-        write_transcript(self.transcript, ["/abcpodversemetaboostalphadeploy"])
-        worktree = make_linked_worktree(str(self.podverse), "feature/x")
-        allowed_push = run_hook(
-            self.script,
-            {
-                "command": "git push --no-verify origin develop",
-                "cwd": worktree,
-                "transcript_path": str(self.transcript),
-            },
-        )
-        self.assertEqual(allowed_push["permission"], "allow")
-        primary_ask = run_hook(
-            self.script,
-            {
-                "command": "git push --no-verify origin develop",
-                "cwd": str(self.podverse),
-                "transcript_path": str(self.transcript),
-            },
-        )
-        self.assertEqual(primary_ask["permission"], "ask")
-        self.assertEqual(
-            primary_ask["user_message"], shell_approval.PRIMARY_CHECKOUT_REASON
-        )
-        allowed_sync = run_hook(
-            self.script,
-            {
-                "command": "./scripts/publish/sync-develop-to-staging.sh",
-                "cwd": str(self.podverse),
-                "transcript_path": str(self.transcript),
-            },
-        )
-        self.assertEqual(allowed_sync["permission"], "allow")
-
-    def test_skill_allows_merge_in_deploy_repos(self):
-        write_transcript(self.transcript, ["abcpodversemetaboostalphadeploy"])
-        for repo in (self.podverse, self.metaboost, self.gitops, self.metaboost_cc):
+    def test_preflight_and_prepare_notes_are_allowed(self):
+        for command in (
+            self.cli + " preflight --json",
+            self.cli + " prepare-notes --product metaboost",
+            self.cli + " ship --dry-run",
+        ):
             allowed = run_hook(
                 self.script,
-                {
-                    "command": "gh pr merge --merge 12",
-                    "cwd": str(repo),
-                    "transcript_path": str(self.transcript),
-                },
+                {"command": command, "cwd": str(self.podverse)},
             )
-            self.assertEqual(allowed["permission"], "allow", str(repo))
-        for repo in (self.org_shared, self.partytime):
-            asked = run_hook(
-                self.script,
-                {
-                    "command": "gh pr merge --merge 12",
-                    "cwd": str(repo),
-                    "transcript_path": str(self.transcript),
-                },
+            self.assertEqual(allowed["permission"], "allow", command)
+            self.assertEqual(
+                shell_approval.opencode_effect(command), "allow", command
             )
-            self.assertEqual(asked["permission"], "ask", str(repo))
 
-    def test_skill_asks_for_org_shared_and_partytime_helper_merges(self):
-        write_transcript(self.transcript, ["abcpodversemetaboostalphadeploy"])
-        for repo, name in ((self.org_shared, "org-shared"), (self.partytime, "partytime")):
-            command = (
-                "python3 ../org-shared/llm/scripts/alpha-deploy-github.py "
-                "--repo podverse/%s -- gh pr merge --merge 12" % name
-            )
-            asked = run_hook(
-                self.script,
-                {
-                    "command": command,
-                    "cwd": str(repo),
-                    "transcript_path": str(self.transcript),
-                },
-            )
-            self.assertEqual(asked["permission"], "ask", name)
-            pushed = run_hook(
-                self.script,
-                {
-                    "command": "python3 ../org-shared/llm/scripts/alpha-deploy-github.py "
-                    "--repo podverse/%s -- git push origin develop" % name,
-                    "cwd": str(repo),
-                    "transcript_path": str(self.transcript),
-                },
-            )
-            self.assertEqual(pushed["permission"], "ask", name)
-
-    def test_skill_allows_alpha_helper_commands(self):
-        write_transcript(self.transcript, ["abcpodversemetaboostalphadeploy"])
-        allowed = run_hook(
+    def test_ship_asks_once(self):
+        command = self.cli + " ship --product metaboost"
+        asked = run_hook(
             self.script,
-            {
-                "command": "python3 ../org-shared/llm/scripts/alpha-deploy-github.py --repo podverse/podverse -- gh pr merge --merge 12",
-                "cwd": str(self.podverse),
-                "transcript_path": str(self.transcript),
-            },
+            {"command": command, "cwd": str(self.podverse)},
         )
-        self.assertEqual(allowed["permission"], "allow")
-        admin = run_hook(
-            self.script,
-            {
-                "command": "python3 ../org-shared/llm/scripts/alpha-deploy-github.py --repo podverse/podverse -- gh pr merge --admin 12",
-                "cwd": str(self.podverse),
-                "transcript_path": str(self.transcript),
-            },
-        )
-        self.assertEqual(admin["permission"], "ask")
+        self.assertEqual(asked["permission"], "ask")
+        self.assertEqual(shell_approval.opencode_effect(command), "ask")
 
-    def test_skill_keeps_asking_for_production_and_force(self):
-        write_transcript(self.transcript, ["/abcpodversemetaboostalphadeploy"])
-        still_ask = [
+    def test_other_commands_still_ask(self):
+        for command in (
             "git push origin main",
-            "git push origin staging",
             "git push --force origin develop",
+            "gh pr merge --admin 12",
             "bash ./scripts/publish/sync-staging-to-main.sh",
             "npm publish",
-            "gh pr merge --admin 12",
-            "git worktree remove ../foo",
-            "git push --no-verify origin fix/x",
-        ]
-        for command in still_ask:
-            asked = run_hook(
-                self.script,
-                {
-                    "command": command,
-                    "cwd": str(self.podverse),
-                    "transcript_path": str(self.transcript),
-                },
+        ):
+            self.assertEqual(
+                shell_approval.opencode_effect(command), "ask", command
             )
-            self.assertEqual(asked["permission"], "ask", command)
-
-    def test_later_unrelated_message_ends_the_exception(self):
-        write_transcript(
-            self.transcript,
-            ["/abcpodversemetaboostalphadeploy", "make the hook changes"],
-        )
-        asked = run_hook(
-            self.script,
-            {
-                "command": "git push origin develop",
-                "cwd": str(self.podverse),
-                "transcript_path": str(self.transcript),
-            },
-        )
-        self.assertEqual(asked["permission"], "ask")
-
-    def test_next_keeps_the_exception(self):
-        write_transcript(self.transcript, ["/abcpodversemetaboostalphadeploy", "next"])
-        worktree = make_linked_worktree(str(self.podverse), "feature/y")
-        allowed = run_hook(
-            self.script,
-            {
-                "command": "git push origin develop",
-                "cwd": worktree,
-                "transcript_path": str(self.transcript),
-            },
-        )
-        self.assertEqual(allowed["permission"], "allow")
-
-    def test_question_about_the_skill_still_asks(self):
-        write_transcript(
-            self.transcript,
-            ["Can abcpodversemetaboostalphadeploy skip the hook?"],
-        )
-        asked = run_hook(
-            self.script,
-            {
-                "command": "git push origin develop",
-                "cwd": str(self.podverse),
-                "transcript_path": str(self.transcript),
-            },
-        )
-        self.assertEqual(asked["permission"], "ask")
-
-    def test_missing_transcript_still_asks(self):
-        asked = run_hook(
-            self.script,
-            {"command": "git push origin develop", "cwd": str(self.podverse)},
-        )
-        self.assertEqual(asked["permission"], "ask")
-
-    def test_org_shared_and_partytime_develop_push_still_asks(self):
-        write_transcript(self.transcript, ["/abcpodversemetaboostalphadeploy"])
-        for repo in (self.org_shared, self.partytime):
-            asked = run_hook(
-                self.script,
-                {
-                    "command": "git push origin develop",
-                    "cwd": str(repo),
-                    "transcript_path": str(self.transcript),
-                },
-            )
-            self.assertEqual(asked["permission"], "ask", str(repo))
 
 
 class GenericAgentHelperTest(unittest.TestCase):

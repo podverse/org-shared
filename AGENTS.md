@@ -35,9 +35,9 @@ Protected: `develop`, `staging`, `main`, `master`, and each repo's default branc
 One Cursor window: do not open another or run abcplan unless the message says abcplan. A
 worktree is required for writes and needs no explicit command. `abcwtpr` runs only when named.
 
-Missing words stop and ask: `abcdeploysteps`/`abcdeployrun` need `podverse` or `metaboost`,
-then `alpha`, `beta`, or `production`; `abcreleasenotes` needs the repo word; `abcparityreview`
-needs `podverse` today; `abcworktreesclean` needs the GitHub org or username;
+Missing words stop and ask: `abcdeploysteps` needs `podverse` or `metaboost`, then `alpha`,
+`beta`, or `production`; `abcreleasenotes` needs the repo word; `abcparityreview` needs
+`podverse` today; `abcworktreesclean` needs the GitHub org or username;
 `abcplan`/`abctestall` need the checkout with the work (ask if several fit).
 
 Operator commands are a fish-safe `bash` fence: no heredoc, `VAR=value` prefix, `[[ ]]`, or

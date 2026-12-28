@@ -34,6 +34,12 @@ want="$(cd -P "${store}/skills/abcarchive" && pwd)"
 [[ "$(readlink "${link}")" == "${want}" ]] || fail 'abcarchive symlink target mismatch'
 [[ ! -e "${fake_home}/.agents/skills/other" ]] || fail 'non-abc skill was linked'
 
+stale="${fake_home}/.agents/skills/abcdeployrun"
+ln -s "${store}/skills/abcdeployrun" "${stale}"
+HOME="${fake_home}" "${store}/link-global-abc-skills.sh" >/dev/null
+[[ ! -L "${stale}" ]] || fail 'stale org-shared skill link was not removed'
+[[ -L "${link}" ]] || fail 'valid link was removed with stale links'
+
 rm "${link}"
 mkdir "${link}"
 set +e
