@@ -8,6 +8,79 @@ zero-cost development, and seamless bursting to ephemeral cloud compute.
 This directory stays at `.llm/plans/active/org-agent-sandbox/` in `podverse/org-shared` until the
 plan set completes.
 
+## Handoff
+
+### Done
+
+- **Plan 01 merged:** Hardened OCI sandbox image, `.devcontainer/devcontainer.json`, egress
+  allowlist proxy, RSS fixture docs, and smoke tests landed in `podverse/org-shared#184` (closing
+  `#182`); paths are `sandbox/image/`, `sandbox/egress-proxy/`, `sandbox/README.md`, and
+  `sandbox/tests/smoke-test.sh`.
+- **Plan 02 implemented in draft:** `podverse/org-shared#190` (issue `#189`, branch
+  `feat/org-sandbox-launcher`, confined to `sandbox/`) implements the `org-sandbox` host launcher,
+  `.env` materialization, `dev-sandbox` OpenBao policy + `--with-dev-secrets` injection, and
+  `podverse-agent-<handle>` token injection. Unit tests, non-live Docker integration, and live
+  OpenBao GitHub App token verification pass; live verification is still in progress.
+- **Plan set drafted:** Plans 01–06, `COPY-PASTA.md`, and locked decisions 1–8 are on
+  `llm/org-agent-sandbox` in draft PR `podverse/org-shared#180` (plan-only; keep draft, never
+  merge).
+
+### Next agent work
+
+- None on Plan 02 until the operator actions below are cleared. Then finish live verification in
+  `#190`: verify `--with-dev-secrets` against a populated `secret/dev/sandbox/<repo>` key and run
+  the `org-sandbox up` + `exec -- npm run lint` smoke on a Linux-prepared worktree; fix any
+  live-only issues and rerun `ORG_SANDBOX_LIVE_VERIFY=1 ./sandbox/tests/integration-test.sh`
+  before merging `#190`.
+- After Plan 02 merges and operator OpenBao setup is complete, run **Prompt 03** from
+  `COPY-PASTA.md` (consumer adoption and org policy in `org-shared`, `podverse`, and `metaboost`,
+  including the final local harness lockdown gate once `podverse-agent-mitch` rollout is done).
+- After Plan 03 merges, run **Prompt 04** from `COPY-PASTA.md`. **Prompt 05** waits only on Plan 02
+  merging (Plan 01 is already merged). **Prompt 06** waits on Plans 02 and 03 merging; its cleanup
+  phase additionally waits on the Phase 1 feature-parity matrix passing in both repos.
+- Draft `podverse/org-shared#194` (refs `#193`) already drafts org-shared host-npm doc retirement
+  and is blocked on Plan 03 and `#190`; leave it untouched from this plan-only PR.
+
+### Operator decisions
+
+- None open for Plans 01–03. Plan 02 settled per-session proxy containers as ephemeral/removed by
+  `down`, and maps the MQ example to the real in-network port (`podverse_local_mq:5672`, host
+  `5684`).
+
+### Operator actions
+
+- **Plan 02 (`#190`) live verification:** the `dev-sandbox.hcl` policy is installed; create the
+  scoped `dev-sandbox` user/role and assign that policy. Complete the `podverse-agent-<handle>`
+  App/OpenBao setup from `#176`/`#177` if not already done, set
+  `AGENT_GITHUB_APP_PATH=secret/infra/github/agents/YOUR_HANDLE`, and log in with
+  `bao login -no-print -method=userpass username=operator` (plain `bao login -no-print` defaults
+  to token auth). Populate safe dev-tier keys under `secret/dev/sandbox/<repo>` (for example
+  `PODCAST_INDEX_AUTH_KEY` / `PODCAST_INDEX_SECRET_KEY` under `secret/dev/sandbox/podverse`) to
+  verify `--with-dev-secrets`, then run the `npm run lint` smoke against Linux-native
+  `node_modules` (or `npm ci` inside the container) and rerun the live integration test.
+- **Plan 03 final gate (when due):** complete the `podverse-agent-mitch` GitHub App rollout before
+  the local coding-harness admin-credential lockdown verification on Mitch's workstation.
+- **Plan 04 live cloud rollout (when due):** deploy the Coder OSS control plane, configure the AWS
+  Spot IAM role and AWS Budgets alerts, and add Tailscale `tag:agent-sandbox` ACLs restricted to
+  OpenBao `dev-sandbox`.
+- **Plan 05 (when due):** run the MacBook Air operator verification for container isolation,
+  blocked-egress, and dry-run triage/passive PR-bot runs.
+
+### Open questions and blockers
+
+- Plan 02 (`#190`) live verification is blocked on the operator dev-sandbox user/role +
+  `secret/dev/sandbox/<repo>` key and on Linux-native worktree dependencies (a macOS-installed
+  `node_modules` lacks `@esbuild/linux-arm64` and `@typescript/typescript-linux-arm64`); live
+  GitHub App token verification has passed.
+- Plan 03 cannot start until `#190` merges and the operator OpenBao `dev-sandbox` setup is
+  complete; its final lockdown gate also requires the `podverse-agent-mitch` App rollout.
+- Plan 04 waits on Plan 03 merging (plus its live cloud rollout prerequisites). Plan 05 waits on
+  Plan 02 merging (Plan 01 already merged). Plan 06 waits on Plans 02 and 03 merging, and its
+  Phase 2 host-npm cleanup is gated on Plan 06's Phase 1 feature-parity matrix passing in both
+  `podverse` and `metaboost`.
+- Keep plan-only PR `#180` draft until all plans are implemented, merged, and live-verified; never
+  merge it.
+
 ## Locked Architecture Decisions
 
 1. **Runtime model:** **CLI-in-container** is the primary workflow (OpenCode CLI primary; the same
