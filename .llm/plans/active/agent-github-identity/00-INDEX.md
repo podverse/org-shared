@@ -20,12 +20,15 @@ workflow. Human `admins`/`reviewers` team bypass stays for manual UI/CLI break-g
 - Documented the identity split and no-bypass requirement.
 - Added the alpha-deploy App helper in PR #174 and OpenBao docs in k.podcastdj.com PR #70.
 - Removed `--admin` allowance from `abcfixandmerge` guidance and shell approval.
+- Implemented plan 01 in PRs #177/#176: `llm/scripts/github-app-command.py`, its tests, and docs.
+- Implemented plan 02 in PR #179: `llm/skills/agent-github-identity/SKILL.md`.
+- Implemented plan 03 code/docs in PR #178: alpha scope handoff, generic-helper hook support,
+  branch-protection docs, and `opencode.json` helper patterns.
 
 **Next agent work**
 
-- Execute plan 01 after the operator confirms the per-operator App naming/permissions.
-- Execute plan 02 documentation and verification steps.
-- Execute plan 03 after the operator creates the alpha-deploy App and stores its OpenBao key.
+- None for plans 01-03 in org-shared. Remaining work is operator setup and verification below.
+- Keep this plan-only draft PR unmerged; the operator may close it after rollout verification.
 
 **Operator decisions**
 
@@ -43,11 +46,21 @@ workflow. Human `admins`/`reviewers` team bypass stays for manual UI/CLI break-g
 **Operator actions**
 
 - Create `podverse-alpha-deploy` and per-operator `podverse-agent-<handle>` Apps in the
-  `podverse` organization as described in the plans.
-- Provide each App's ID/private key through OpenBao hidden/file input.
+  `podverse` organization as described in plans 01 and 03.
+- Store each App's ID/private key through OpenBao hidden/file input
+  (`secret/infra/github/alpha-deploy` and `secret/infra/github/agents/<handle>`) and set
+  `AGENT_GITHUB_APP_PATH` for agent profiles.
+- Configure the separate agent OS user/sandbox and agent OpenBao login per
+  `llm/skills/agent-github-identity/SKILL.md`.
+- Install `podverse-alpha-deploy` only on `podverse/podverse`, `podverse/metaboost`,
+  `mitchdowney/k.podcastdj.com`, and `v4v-io/metaboost.cc`; add its Ruleset bypass only on
+  `podverse/podverse` and `podverse/metaboost`.
 - Keep human `admins`/`reviewers` bypass; remove PR-bot and workstation-agent Apps from bypass.
+- Update consumer `org-shared` submodule pointers after PR #178 and run the plan 03 verification
+  steps.
 
 **Open questions and blockers**
 
-- None. Plans 01-03 can proceed; plan 03 includes stopping alpha deploy for org-shared/partytime
-  package work rather than merging those repos automatically.
+- None. Plan implementation is merged; operator setup and live verification remain per plans
+  01-03. Plan 03 includes stopping alpha deploy for org-shared/partytime package work rather
+  than merging those repos automatically.

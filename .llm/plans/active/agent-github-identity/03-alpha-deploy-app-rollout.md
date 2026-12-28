@@ -10,8 +10,8 @@ instead of merging, pushing, or publishing those repos.
 
 ## Implementation status
 
-The agent implements the code/docs portion. The agent does not create GitHub Apps or write
-OpenBao secrets; the operator setup and live verification remain below.
+The code/docs portion is implemented and merged in PR #178. The agent does not create GitHub
+Apps or write OpenBao secrets; the operator setup and live verification remain below.
 
 - `llm/hooks/shell_approval.py` and `llm/hooks/test_shell_approval.py`:
   - alpha merges are allowed only for the installed product/GitOps repos
@@ -50,9 +50,8 @@ OpenBao secrets; the operator setup and live verification remain below.
    not add org-shared/partytime.
 6. Confirm the private GitOps repos have no Ruleset (GitHub Free) and rely on the App's limited
    Contents/Pull requests write permission for their branches.
-7. After this change merges, confirm the operator/product checkouts have the updated `org-shared`
-   checkout (submodule pointer or `git submodule update --init --recursive` as needed) so the
-   updated hook, skill reference, and docs are active.
+7. Update the consumer `org-shared` checkouts/submodule pointers to the merged `main` commit so
+   the merged hook, skill reference, and docs are active.
 
 ## Operator rollout and verification
 
@@ -64,6 +63,7 @@ alpha deploy.
 1. Local checks:
    - `python3 llm/hooks/test_shell_approval.py`
    - `python3 llm/scripts/test_alpha_deploy_github.py`
+   - `python3 llm/scripts/test_github_app_command.py`
    - `./llm/scripts/check-submodule.sh` (from a consumer repo that records org-shared; a no-op
      from the org-shared root)
 2. Installation discovery and minting for each installed repo, read-only:
