@@ -53,11 +53,15 @@ test('plan mounts only the worktree and narrowly scoped linked-worktree git meta
   for (let i = 0; i < plan.args.length; i += 1) {
     if (plan.args[i] === '--mount') mountArgs.push(plan.args[i + 1])
   }
-  assert.equal(mountArgs.length, 3)
-  assert.equal(mountArgs[0], `type=bind,source=${WORKTREE},target=/workspace`)
-  assert.equal(mountArgs[1], `type=bind,source=${GIT_COMMON_DIR},target=/run/git/common`)
+  assert.equal(mountArgs.length, 4)
   assert.equal(
-    mountArgs[2],
+    mountArgs[0],
+    'type=volume,source=org-sandbox-opencode-data-podverse,target=/home/agent/.local/share/opencode'
+  )
+  assert.equal(mountArgs[1], `type=bind,source=${WORKTREE},target=/workspace`)
+  assert.equal(mountArgs[2], `type=bind,source=${GIT_COMMON_DIR},target=/run/git/common`)
+  assert.equal(
+    mountArgs[3],
     `type=bind,source=${GIT_DIR},target=/run/git/common/worktrees/podverse_feat_demo`
   )
   for (const mountArg of mountArgs) {
@@ -228,6 +232,11 @@ test('CLI parser handles up, exec, refresh-env, and down command forms', () => {
     }
   )
   assert.equal(parseCliArgs(['refresh-env', '--worktree', '/tmp/wt']).command, 'refresh-env')
+  assert.equal(parseCliArgs(['refresh-token', '--worktree', '/tmp/wt']).command, 'refresh-token')
+  assert.equal(
+    parseCliArgs(['refresh-token', '--worktree', '/tmp/wt', '--repo', 'org-shared']).repo,
+    'org-shared'
+  )
   assert.equal(parseCliArgs(['down', '--worktree', '/tmp/wt']).command, 'down')
   assert.throws(() => parseCliArgs(['up', '--repo', 'podverse']), /--worktree/)
   assert.throws(

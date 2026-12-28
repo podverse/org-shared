@@ -106,6 +106,9 @@ Commands:
   refresh-env --worktree <path> [--repo <name>]
       Re-materialize host override .env files into the worktree.
 
+  refresh-token --worktree <path> [--repo <name>]
+      Mint and inject a fresh 1-hour GitHub App token into a running container.
+
   down --worktree <path>
       Stop/remove the sandbox container and its per-session egress proxy.
 
@@ -196,13 +199,13 @@ export function parseCliArgs(argv) {
     return opts
   }
 
-  if (command === 'refresh-env' || command === 'down') {
+  if (command === 'refresh-env' || command === 'refresh-token' || command === 'down') {
     for (let i = 0; i < rest.length; i += 1) {
       const arg = rest[i]
       if (arg === '--worktree') {
         opts.worktree = takeValue(rest, i, arg)
         i += 1
-      } else if (arg === '--repo' && command === 'refresh-env') {
+      } else if (arg === '--repo' && (command === 'refresh-env' || command === 'refresh-token')) {
         opts.repo = takeValue(rest, i, arg)
         i += 1
       } else if (arg === '-h' || arg === '--help') {
@@ -649,6 +652,42 @@ async function cmdRefreshEnv(opts) {
   )
 }
 
+async function cmdRefreshToken(opts) {
+  const gitInfo = inspectWorktree(opts.worktree)
+  const state = findSessionByWorktree(gitInfo.worktreePath, process.env)
+  if (!state) {
+    throw new Error(
+      `No org-sandbox session found for ${gitInfo.worktreePath}; run org-sandbox up first`
+    )
+  }
+  if (!dockerContainerRunning(state.containerName)) {
+    throw new Error(
+      `Sandbox container ${state.containerName} is not running; run org-sandbox up first`
+    )
+  }
+  const repo = opts.repo || state.repo || gitInfo.repoName
+  const profile = getSandboxProfile(repo)
+  const rawGithubAppPath = String(process.env.AGENT_GITHUB_APP_PATH || '').trim()
+  const githubAppPath = validateAgentAppPath(rawGithubAppPath)
+  const minted = mintGithubToken({
+    repo: profile.githubRepo,
+    openbaoPath: githubAppPath,
+  })
+  dockerWriteFile(state.containerName, '/run/secrets/gh-token', minted.token, '0600')
+  saveSessionState(
+    {
+      ...state,
+      githubTokenInjected: true,
+      githubTokenExpiresAt: new Date(minted.expiresAtMs).toISOString(),
+      githubTokenRefreshedAt: new Date(minted.mintedAtMs).toISOString(),
+    },
+    process.env
+  )
+  process.stdout.write(
+    `Refreshed GitHub App token in ${state.containerName} (expires ${new Date(minted.expiresAtMs).toISOString()})\n`
+  )
+}
+
 async function cmdDown(opts) {
   let worktreePath = path.resolve(opts.worktree)
   try {
@@ -724,6 +763,10 @@ export async function runCli(argv) {
     }
     if (opts.command === 'refresh-env') {
       await cmdRefreshEnv(opts)
+      return 0
+    }
+    if (opts.command === 'refresh-token') {
+      await cmdRefreshToken(opts)
       return 0
     }
     if (opts.command === 'down') {
