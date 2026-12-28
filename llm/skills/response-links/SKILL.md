@@ -17,4 +17,8 @@ Use the repository the reference belongs to, not the current checkout by default
 `#<number>`, pull requests `PR #<number>`, and commits with the short hash. Docs or other pages
 with a URL follow the same named-link form instead of a bare URL when the label reads better.
 
+When instructing the operator to visit a web page or UI (such as GitHub organization settings,
+GitHub Apps installations, workflow runs, or vendor dashboards), include a direct clickable
+Markdown link to the exact page whenever the URL is known, instead of only naming the menu path.
+
 Keep the link outside code formatting so the client renders it as a link, not as raw syntax.
