@@ -29,7 +29,7 @@ function targets(enabled) {
       dir: homeOverridesDir('PODVERSE_HOME_OVERRIDES_DIR', 'podverse'),
       header: [
         '# Written by org-dev-env (`make link` / `make unlink`). Edit there, not here.',
-        '# Applied by `make local_env_setup` to the host API and workers env files.',
+        '# Applied by `make local_env_setup` to the API and workers env files.',
       ],
       values: { ORG_DEV_ENV_DIRECTORY_URL: enabled ? `${baseUrl}${DIRECTORY_PREFIX}` : '' },
     },
@@ -38,7 +38,7 @@ function targets(enabled) {
       dir: homeOverridesDir('METABOOST_HOME_OVERRIDES_DIR', 'metaboost'),
       header: [
         '# Written by org-dev-env (`make link` / `make unlink`). Edit there, not here.',
-        '# Applied by `make local_env_setup` to apps/api/.env (host dev only).',
+        '# Applied by `make local_env_setup` to apps/api/.env (local dev only).',
       ],
       values: { API_RSS_ALLOW_LOOPBACK: enabled ? 'true' : '' },
     },

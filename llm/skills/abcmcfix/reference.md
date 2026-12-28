@@ -109,8 +109,10 @@ git worktree add --track -b <head> ../<checkout>_<slug> origin/<head>
 5. When the checkout has `.gitmodules`, run `git submodule update --init --recursive`
    from the worktree root. When that checkout uses `org-shared`, `org-shared/llm/MARKER`
    must be readable before edits.
-6. Do not run `deps:init` or the test suite. Load the Nix env only when a lockfile
-   has to be regenerated.
+6. Do not run `deps:init` or the test suite. When a lockfile has to be regenerated, use
+   the repository's Linux-canonical path (in the worktree's Linux `org-sandbox` container,
+   or the repo's Linux lockfile script or release path outside it); do not run a macOS
+   host lockfile step.
 7. When this chat's workspace is still the primary checkout, edit with absolute paths
    under the worktree.
 
@@ -135,9 +137,11 @@ Resolve without asking when both sides can stay, or the conflict is mechanical:
 imports, formatting, or two additions that do not change the same behavior.
 
 A generated lockfile is regenerated before the merge commit. Do not hand-merge its
-hunks. Resolve `package.json` first when that file conflicts too. When
-`./scripts/development/update-lockfile-linux.sh` exists, use it. Otherwise regenerate
-the lockfile the way that repo already does.
+hunks. Resolve `package.json` first when that file conflicts too. Regenerate it with the
+repository's Linux-canonical path. In a Linux dev container, run the normal workspace
+install there; outside a container, when `./scripts/development/update-lockfile-linux.sh`
+exists, use it, otherwise use the repository's release-script or CI-canonical method.
+Do not commit a lockfile generated only on macOS.
 
 When a `release-notes/scratchpad/<branch>.md` conflicts because `develop` deleted it
 (after **abcreleasenotes**) and the branch still has text, keep the branch file when that

@@ -36,9 +36,12 @@ Do not skip ahead.
    confirm value.
 4. `make up`. This links the dev-env overrides, prepares env, starts infra, and inits
    databases in both repos.
-5. `make install` only when Podverse `apps/workers/dist/index.js` is missing, or MetaBoost
-   `tools/generate-data/dist/cli.js` is missing. That target installs and builds. Leave
-   `node_modules` in place when those two files exist.
+5. When Podverse `apps/workers/dist/index.js` is missing, or MetaBoost
+   `tools/generate-data/dist/cli.js` is missing, install and build that repo inside its
+   Linux `org-sandbox` container (for example
+   `../sandbox/bin/org-sandbox exec --worktree <path> -- npm run deps:init`, then the
+   repo's build commands). Never run the legacy host `make install` target or host product
+   `npm`. Leave the worktree dependencies in place when those two files exist.
 6. `make seed`. That regenerates the corpus, seeds MetaBoost from the manifest, and runs
    the Podverse parse and local user-content seed. The seed starts the server on port 4300
    when nothing healthy is already there, and stops a server it started when the seed
@@ -46,12 +49,15 @@ Do not skip ahead.
    stay at the Makefile defaults unless the same message names other values. Do not run
    `make seed-metaboost-bulk` unless that message asks for the extra faker rows.
 
-Do not start `npm run dev:all:watch`, `npm run mobile:dev`, or `npm run mobile:ios`.
+Do not start `npm run dev:all:watch`, `npm run mobile:dev`, or `npm run mobile:ios`, either
+on the host or inside a worktree container.
 
 ## What this command allows
 
-- `make check`, `make wipe CONFIRM=1`, `make up`, `make install` (only in the case above),
-  and `make seed` in the standalone `dev-env/`
+- `make check`, `make wipe CONFIRM=1`, `make up`, and `make seed` in the standalone
+  `dev-env/`
+- Container-side install and build commands in a product worktree's Linux `org-sandbox`
+  container only when the dist artifact in step 5 is missing
 - Stopping the process that is listening on port 4300 so the wipe can replace the corpus
 
 `make seed` may start the server for the seed. It stops that process before the command
@@ -72,32 +78,36 @@ before the dev servers:
 make serve
 ```
 
-Then these, one tab each. Leave-running commands stay out of the iOS block.
+Then start the dev processes inside each product worktree's Linux `org-sandbox` container,
+one tab each. Leave-running commands stay out of the iOS block. Run these from the product
+worktree (the standalone org-shared checkout is beside it at `../org-shared`):
 
 **Podverse Dev** (leave running):
 
 ```bash
-npm run dev:all:watch
+../org-shared/sandbox/bin/org-sandbox exec --worktree . -- npm run dev:all:watch
 ```
 
 **Metaboost Dev** (leave running):
 
 ```bash
-npm run dev:all:watch
+../org-shared/sandbox/bin/org-sandbox exec --worktree . -- npm run dev:all:watch
 ```
 
-**Podverse Mobile Metro** (leave running; local API on port 3000):
+**Podverse Mobile Metro** (leave running in the Podverse container; local API on published
+slot port 3000):
 
 ```bash
-npm run mobile:dev
+../org-shared/sandbox/bin/org-sandbox exec --worktree . -- npm run mobile:dev
 ```
 
-**Podverse Mobile iOS** (builds and installs, then exits). Metro stays in the tab above.
-The device name stays quoted:
+**Podverse Mobile iOS** (macOS-native simulator build, so it stays on the macOS host outside
+`org-sandbox`; builds and installs, then exits). Metro stays in the tab above. The device name
+stays quoted:
 
 ```bash
 npm run mobile:ios -- --device "iPhone 17 Pro"
 ```
 
-Use `npm run dev:all:watch` for MetaBoost. `npm run dev:all` is the narrower server and is
-not this command's handoff.
+Use `npm run dev:all:watch` for MetaBoost inside its container. `npm run dev:all` is the
+narrower server and is not this command's handoff.

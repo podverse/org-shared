@@ -36,7 +36,6 @@ help:
 	@echo ''
 	@echo 'Zero to running:'
 	@echo '  make check        Sibling checkouts, direnv, Docker, and Node are present'
-	@echo '  make install      Install and build both repos (slow; first run only)'
 	@echo '  make up           link + env setup + infra + DB init in both repos'
 	@echo '  make serve        Feed server + stand-in directory on :$(DEV_ENV_PORT) (leave running)'
 	@echo '  make seed         corpus + MetaBoost buckets + Podverse parse + Podverse user content'
@@ -53,6 +52,7 @@ help:
 	@echo '  make wipe CONFIRM=1  Remove both repos'"'"' Docker volumes (local data deleted)'
 	@echo '  make test         Unit tests for this directory'
 	@echo ''
+	@echo 'Product deps, builds, and app/dev processes run in each worktree'"'"'s org-sandbox container.'
 	@echo 'Current: SIZE=$(SIZE) SEED=$(SEED) PODVERSE_DIR=$(PODVERSE_DIR) METABOOST_DIR=$(METABOOST_DIR)'
 
 .PHONY: check
@@ -89,7 +89,7 @@ unlink:
 env:
 	cd $(PODVERSE_PATH) && $(IN_PODVERSE) $(SUBMAKE) local_env_link local_env_setup
 	cd $(METABOOST_PATH) && $(IN_METABOOST) $(SUBMAKE) local_env_link local_env_setup
-	@echo 'Restart Podverse dev:all:watch and MetaBoost dev:all so they read the new env.'
+	@echo 'Refresh each worktree'"'"'s org-sandbox env, then restart Podverse dev:all:watch and MetaBoost dev:all inside the container.'
 
 .PHONY: up
 up: check link
@@ -99,8 +99,8 @@ up: check link
 	@echo 'Infra is up. Run: make seed'
 	@echo 'Then leave these running, one terminal each. make serve is what the apps and playback fetch:'
 	@echo '  org-dev-env:  make serve'
-	@echo '  podverse:    npm run dev:all:watch'
-	@echo '  metaboost:   npm run dev:all'
+	@echo '  podverse:    ../sandbox/bin/org-sandbox exec --worktree <podverse-worktree> -- npm run dev:all:watch'
+	@echo '  metaboost:   ../sandbox/bin/org-sandbox exec --worktree <metaboost-worktree> -- npm run dev:all'
 
 .PHONY: corpus
 corpus:

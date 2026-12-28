@@ -22,8 +22,12 @@ infrastructure stack** and isolates each worktree **logically** via a managed **
      - `metaboost_local_valkey` (`valkey`, `:6479`, `--databases 32`) — logical DB index per slot
      - `metaboost_e2e_mailpit` (`mailpit`, `:1026` SMTP / `:8026` HTTP — separated from Podverse)
    - **Separate monorepos never share databases or Valkey containers.**
-   - **Host app processes** (`npm run dev:*`, Vitest, Playwright) run on the host against the shared
-     backing containers on deterministic slot-specific ports.
+   - **Containerized app/dev processes** (`npm run dev:*`, Vitest, Playwright) run inside the
+     worktree's `org-sandbox` container against the shared backing containers over Docker DNS,
+     using deterministic slot-specific DB names, logical indices, prefixes, and port offsets. The
+     container publishes the slot's app/dev ports on the host at the deterministic slot ports
+     above; backing services stay on the repo-local Docker network and are reached by container
+     DNS names (for example `podverse_local_db:5432`, `metaboost_local_postgres:5432`).
 
 2. **Managed slot pool (`0..WORKTREE_MAX_SLOTS`):**
    - **Slot `0` (primary checkout):** Always preserves legacy default ports and DB names
@@ -49,7 +53,8 @@ infrastructure stack** and isolates each worktree **logically** via a managed **
 | MetaBoost port block | Legacy defaults (`4000..4102`, `4010..4120`) | `14000 + N*100` (`14100..14199`, `14200..14299`, ...) |
 | Future next-gen repos | Repo defaults | Reserve `15000+` (`15000`, `16000`, ...) in `worktree-env/src/config.mjs` |
 
-4. **Slot port offsets (`base = slotBasePort + N * 100`):**
+4. **Slot port offsets (`base = slotBasePort + N * 100`, published on the host from the
+   worktree's `org-sandbox` container):**
    - `+00`: API dev
    - `+01`: Web sidecar dev
    - `+02`: Web dev

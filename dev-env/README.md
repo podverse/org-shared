@@ -37,9 +37,12 @@ standalone org-shared checkout. `PODVERSE_DIR` and `METABOOST_DIR` default to `.
 and `../../metaboost` from here. Other locations work with `PODVERSE_DIR=...` and
 `METABOOST_DIR=...` on any make command.
 
-Requirements: Nix with direnv (`direnv allow` in org-shared, podverse, and metaboost) and
-Docker. This directory uses the org-shared flake. Podverse runs on Node 24 and MetaBoost on
-Node 26; the Makefile runs each repo's commands through that repo's own direnv environment.
+Requirements: Nix with direnv for the standalone org-shared checkout (`direnv allow` in
+org-shared), Docker, and the `org-sandbox` image and launcher from
+[`../sandbox/README.md`](../sandbox/README.md) for each product worktree. This directory uses
+the org-shared flake. Podverse runs on Node 24 and MetaBoost on Node 26 inside each worktree's
+Linux `org-sandbox` container, not on the macOS host. Do not run host product `npm` commands
+or the legacy host `make install` target for Podverse or MetaBoost.
 
 ## Zero to running
 
@@ -47,7 +50,6 @@ From `org-shared/dev-env`, one time:
 
 ```bash
 make check
-make install
 make up
 ```
 
@@ -69,20 +71,34 @@ the same kind, so Browse People and the recommendation sections have rows. Podca
 across shows. Artists on the Week range use the simulated stats that seed writes. People on Recent
 come from those credits and do not need stats. It is safe to re-run.
 
-Then leave three processes running, one terminal each. `make serve` is what the apps and
-playback fetch. Start it before the dev servers:
+Then start each product worktree's Linux `org-sandbox` container and leave three processes
+running, one terminal each. `make serve` is what the apps and playback fetch. Start it before
+the dev servers:
 
 ```bash
 make serve
 ```
 
+Start or refresh each worktree's container so it materializes the host overrides and joins its
+shared backing network, then run the dev server inside the container. From the standalone
+org-shared checkout, with the product worktree paths:
+
 ```bash
-cd ../../podverse && npm run dev:all:watch
+../sandbox/bin/org-sandbox up --repo podverse --worktree <podverse-worktree>
+../sandbox/bin/org-sandbox exec --worktree <podverse-worktree> -- npm run dev:all:watch
 ```
 
 ```bash
-cd ../../metaboost && npm run dev:all
+../sandbox/bin/org-sandbox up --repo metaboost --worktree <metaboost-worktree>
+../sandbox/bin/org-sandbox exec --worktree <metaboost-worktree> -- npm run dev:all
 ```
+
+The org-dev-env server stays reachable from the containers on port 4300. `localhost:4300`
+inside a container is the container itself, so the materialized override must use a
+container-reachable address for `ORG_DEV_ENV_DIRECTORY_URL`.
+
+Addresses below are the slot `0` defaults published on the host. Linked worktrees publish
+their slot's port block instead; see [WORKTREE-ISOLATION](../docs/WORKTREE-ISOLATION.md).
 
 Addresses:
 
@@ -99,7 +115,6 @@ Addresses:
 | Target                     | What it does                                                         |
 | -------------------------- | -------------------------------------------------------------------- |
 | `make check`               | Sibling checkouts, direnv, Docker, and each repo's Node are present  |
-| `make install`             | Installs and builds both repos (slow; first run)                     |
 | `make up`                  | `link`, then env setup, Docker infra, and DB init in both repos      |
 | `make serve`               | Feed server and stand-in directory on port 4300 (leave running)      |
 | `make seed`                | Corpus, then MetaBoost and Podverse seeds; starts port 4300 if down  |
@@ -123,14 +138,16 @@ Run `make seed` again afterwards.
 
 org-dev-env writes only `dev-env.env` in each home overrides directory
 (`~/.config/podverse/local-env-overrides/` and `~/.config/metaboost/local-env-overrides/`). Your
-other override files and any real keys in them are left alone.
+other override files and any real keys in them are left alone. `org-sandbox up` and
+`org-sandbox refresh-env` materialize the non-secret override into the worktree as a real
+(non-symlink) env file, so do not mount `~/.config` into the container.
 
-- **Podverse** (`ORG_DEV_ENV_DIRECTORY_URL`): the host API and workers use the stand-in directory
-  for corpus feed ids and catalog jobs. Search uses the public Podcast Index
+- **Podverse** (`ORG_DEV_ENV_DIRECTORY_URL`): the API and workers use the stand-in directory for
+  corpus feed ids and catalog jobs. Search uses the public Podcast Index
   (`PODCAST_INDEX_PUBLIC_BASE_URL`). Empty Podcast Index keys get placeholders the stand-in
   ignores. Search needs real keys. Outbound fetches may reach loopback (`OUTBOUND_ALLOW_LOOPBACK`),
   and `http://localhost` MetaBoost tags are kept (`PARSER_ALLOW_INSECURE_HTTP_METABOOST`).
-- **MetaBoost** (`API_RSS_ALLOW_LOOPBACK`): the host API may fetch RSS from loopback so corpus feeds
+- **MetaBoost** (`API_RSS_ALLOW_LOOPBACK`): the API may fetch RSS from loopback so corpus feeds
   verify and sync.
 
 These flags are for local development only. Each app ignores them when `NODE_ENV` is `production`,
@@ -153,9 +170,16 @@ Directory ids start at 2,000,000,001, below the range Podverse reserves for its 
   checkout that still rejects it, run `make serve SIZE=small`.
 - **`make seed` says the server is not running.** Start `make serve` in its own terminal first.
 - **Podverse parses nothing.** Run `make status` and confirm the Podverse `dev-env.env` has
-  `ORG_DEV_ENV_DIRECTORY_URL`. Then `make env` and restart `npm run dev:all:watch`.
+  `ORG_DEV_ENV_DIRECTORY_URL`. Then `make env`, refresh the worktree container with
+  `../sandbox/bin/org-sandbox refresh-env --worktree <podverse-worktree>`, and restart
+  `npm run dev:all:watch` inside the container.
 - **A MetaBoost boost says the feed could not be fetched.** The MetaBoost `dev-env.env` needs
-  `API_RSS_ALLOW_LOOPBACK="true"`; run `make env` and restart `npm run dev:all`.
+  `API_RSS_ALLOW_LOOPBACK="true"`; run `make env`, refresh the worktree container with
+  `../sandbox/bin/org-sandbox refresh-env --worktree <metaboost-worktree>`, and restart
+  `npm run dev:all` inside the container.
+- **A container cannot reach org-dev-env on port 4300.** Inside a container, `localhost:4300`
+  is the container itself. Confirm the materialized override uses a container-reachable host
+  and that the container joined the shared backing network.
 - **Port 4300 is taken.** `DEV_ENV_PORT=4310 make serve`, then the same variable on `make link`
   and `make env` so both repos point at it.
 - **Starting over.** `make wipe CONFIRM=1`, then `make up` and `make seed`.

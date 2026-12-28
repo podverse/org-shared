@@ -94,19 +94,20 @@ are silent. Then:
    and the audit result that repository already uses.
 2. On a scratch copy of the manifests, remove that one override and its companion pin
    when the companion has no other consumer.
-3. Refresh the lockfile the way that repository already does. When
-   `./scripts/development/update-lockfile-linux.sh` exists, use it. For Podverse mobile,
-   refresh `apps/mobile/package-lock.json` with `npm run mobile:install` from the
-   Podverse root.
+3. Refresh the lockfile with the repository's Linux-canonical path. Inside the worktree's
+   Linux `org-sandbox` container, the workspace install itself is Linux, so refresh with
+   the repository's normal install command (for example `npm install --include=optional`)
+   and keep no separate Mac host lockfile step. Outside a Linux container, when
+   `./scripts/development/update-lockfile-linux.sh` exists, use it; never commit a lockfile
+   generated only on macOS. Release scripts that refresh lockfiles (for example
+   `scripts/publish/bump-version.sh`) still use that Linux-canonical path. For Podverse
+   mobile, refresh `apps/mobile/package-lock.json` with `npm run mobile:install` from the
+   Podverse root inside the Linux container.
 4. Install, then check the same `npm ls` paths, the audit, and that modules still load.
 
-Load Node from the Nix flake before those commands. From the repo root, once per shell:
-
-```bash
-eval "$(direnv export zsh)" && node --version
-```
-
-When `node` is still missing, prefix with `./scripts/nix/with-env`.
+Run those install, lockfile, audit, and load-check commands inside the target worktree's
+Linux `org-sandbox` container (`org-sandbox exec --worktree <worktree> -- ...`). Do not load
+a macOS host Nix shell or reinstall host `node_modules` for this sweep.
 
 ## Safe to remove
 
@@ -142,10 +143,10 @@ why.
 
 ## Change
 
-In a repository that has a safe removal, edit the manifests, refresh the lockfile, and
-update the docs that record why the pin existed. Drop a removed pin from that doc and keep
-its past decision in `docs/NPM-OVERRIDE-HISTORY.md` in `org-shared`. Leave unrelated dirty
-files where they are.
+In a repository that has a safe removal, edit the manifests, refresh the Linux-canonical
+lockfile in the worktree's container, and update the docs that record why the pin existed.
+Drop a removed pin from that doc and keep its past decision in
+`docs/NPM-OVERRIDE-HISTORY.md` in `org-shared`. Leave unrelated dirty files where they are.
 
 When a manual check named in the history has not run, keep the override until it passes.
 
