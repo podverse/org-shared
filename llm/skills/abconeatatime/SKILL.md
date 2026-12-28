@@ -52,7 +52,10 @@ For each item:
 
 1. Say in a sentence or two what is undecided and what each answer changes. For an
    operator step, say the exact step, the command or vendor-UI path, and how the result is
-   verified. When the step includes commands whose output only partly comes back to you,
+   verified. When a step prompts for a credential or OpenBao login, name the exact OpenBao
+   user and policy (for example `operator` or `dev-sandbox`) and distinguish it from other
+   logged-in users; never say only "enter the password". When the step includes commands whose
+   output only partly comes back to you,
    split them into separate labelled blocks per **fish-operator-commands**: one labelled
    "Run these and copy the output back" for sanitized, bounded output you need, and a separate
    one labelled "Run these and do not copy the output back" for secret-bearing, sensitive, or

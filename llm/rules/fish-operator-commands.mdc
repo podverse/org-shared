@@ -11,11 +11,12 @@ a heredoc in a block the operator is told to paste.
 
 ## Shell assumptions
 
-Assume the operator's interactive shell already has `direnv allow` active for the repo and exports
-the OpenBao address from shell configuration (`OPENBAO_ADDR`, with `BAO_ADDR`/`VAULT_ADDR`
-recognized by the CLI and loaders). Do not prefix interactive operator commands with `direnv exec
-<repo>` or repeat `export OPENBAO_ADDR=...` / `export BAO_ADDR=...`; give plain commands such as
-`bao login -no-print -method=userpass username=operator`.
+Assume the operator's shell already has `direnv allow` active and exports the OpenBao address
+(`OPENBAO_ADDR`; `BAO_ADDR`/`VAULT_ADDR` work too). Do not prefix interactive commands with
+`direnv exec <repo>` or repeat `export OPENBAO_ADDR=...` / `export BAO_ADDR=...`; use plain
+commands such as `bao login -no-print -method=userpass username=operator`. Before a credential
+prompt, name the exact OpenBao user and policy and distinguish it from other users; never say
+only "enter the password".
 
 Use `direnv exec <repo>` or explicit environment assignments only for non-interactive shells,
 fresh machines, or commands that must target a different repo. On a remote machine that has not
