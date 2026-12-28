@@ -31,7 +31,8 @@ Every sandbox container runs with these defaults (enforced by the host launcher 
 - **No sensitive host mounts:** Never mount `/var/run/docker.sock`, `~`, `~/.ssh`, `~/.aws`,
   `~/.kube`, or `~/.config/*`.
 - **Toolchain parity:** Node 26, `git`, `gh`, Python 3, `ripgrep`, `jq`, `make`, `openssl`,
-  `sqlite3`, `postgresql-client`, Playwright Chromium runtime dependencies, and `opencode` CLI.
+  `sqlite3`, `postgresql-client`, Playwright Chromium runtime dependencies, and OpenCode v2
+  (`@opencode/cli`) as `opencode`.
   Optional Cursor CLI installation is available via `--build-arg INSTALL_CURSOR_CLI=true` and
   `--build-arg CURSOR_CLI_INSTALL_CMD="..."`.
 
