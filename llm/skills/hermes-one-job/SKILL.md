@@ -14,6 +14,13 @@ The room is a Matrix room in Element. The space names the app. The room title is
 the job. A profile name stays prefixed with the app, because a profile is not
 inside a space.
 
+## Bot host and operator boundary
+
+Hermes runs on the dedicated bot host (Air), not on the operator workstation. Coding agents
+never SSH to the bot host or hold its credentials. Operators interact with jobs through their
+Matrix/Element rooms; agents propose reviewed changes through repo PRs and hand maintenance
+commands to the operator. Repeatable maintenance uses narrow reviewed scripts, not ad hoc SSH.
+
 ## Space routing for org-wide bots
 
 There is no separate Org bots space:

@@ -91,7 +91,9 @@ remove it with `gh auth logout --hostname github.com`, delete copied config/toke
 revoke any copied token.
 
 Agents use only the per-operator App identity for GitHub. Do not work around the sandbox with the
-operator's `gh` CLI, git credentials, or Keychain.
+operator's `gh` CLI, git credentials, or Keychain. Never import bot-host SSH keys (for example
+Air) into an agent context; bot-host maintenance is human-only and agents hand commands to the
+operator instead.
 
 ## Verification inside org-sandbox
 
