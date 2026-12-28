@@ -42,10 +42,42 @@ with—without sacrificing application performance or changing functionality.
   are never posted to a public PR or public issue. They stay in
   `private-findings.md` on the runner machine and alert the bot's Element room
   (or the app's General room for security notices per `podverse/bots` `docs/notices.md`).
-- **Throttling:** At most **3 open PRs per bot per repository**. When a repo is
-  at cap for a bot, that bot skips opening new PRs for that repo until earlier
-  PRs are merged or closed (deduped issues and private security escalations may
-  still be filed).
+- **Throttling:** By default at most **3 open bot PRs per repository across all
+  roles** and **3 open PRs per bot role per repository**. See below for labels,
+  counting, overrides, and quiet skips.
+
+## Throttling, labels, and quiet skips
+
+- **Labels:** Every bot PR carries `pr-bot` and `pr-bot:<role>` (for example
+  `pr-bot:code-cleaner`). Label names are public and contain no machine, token,
+  or secret data.
+- **Counting:** Count an open bot PR repository-wide when it has the `pr-bot`
+  label or a head branch matching a validated `bot/<role>/<slug>` branch, and
+  per role when it has the `pr-bot:<role>` label or a head branch starting with
+  `bot/<role>/`. A PR matching both label and branch counts once. Unrelated PRs
+  are ignored even if the shared App authored them, and pre-label bot PRs still
+  count through the branch-prefix fallback.
+- **Caps and per-repo overrides:** The defaults are **3 open bot PRs per
+  repository across all roles** and **3 per role per repository**. A site
+  inventory repository entry can override each cap with `max_open_prs`
+  (repository-wide) and `max_open_prs_per_role`. Both must be integers from `1`
+  to `20`; booleans, non-integers, and out-of-range values are refused when the
+  site file is validated.
+- **Quiet cap skip:** After minting the installation token and before cloning or
+  calling the model, the runner checks both caps. At either cap, the run exits 0
+  with `SKIP_CAP`, records a safe `{at, repo, role, reason}` object in the state
+  file's `last_skip` field without touching `last_failure`, advances repository
+  rotation so other repositories are still scanned, and produces no failure
+  record or room error. The publish layer rechecks both caps with the site
+  overrides before push/create or label mutation; a cap race maps to the same
+  quiet skip. A capped run does no clone, model call, issue, or PR for that
+  repository.
+- **Existing-branch skip:** After a model `pr` decision is validated and before
+  applying the patch or running verification, the runner confirms the remote
+  `bot/<role>/<slug>` branch does not already exist. If it exists, the run exits
+  0 with `SKIP_BRANCH_EXISTS`, records `last_skip`, and advances rotation without
+  applying the patch, running checks, pushing, or mutating labels. The publish
+  layer keeps the branch-exists check as defense in depth.
 
 ## Safety and least-privilege boundaries
 
@@ -90,10 +122,15 @@ Whenever a new nextgen repository is added to the `podverse` organization:
    repo public when appropriate) and add the same rulesets before granting
    write access.
 3. Install the Podverse PR-bot GitHub App only after the server-side protection
-   is verified and only on the intended repository.
+   is verified and only on the intended repository. The shared App needs
+   **Issues: write** to create and apply labels. Each enrolled repository needs
+   the labels `pr-bot` and `pr-bot:<role>` for every enabled role; the publish
+   layer creates missing labels on demand, or the operator can create them
+   during onboarding.
 4. Add the repository entry (default branch, check commands, excluded paths,
-   `public` flag, and space routing: MetaBoost vs Podverse) to the operator's
-   passive-bot site inventory on the runner machine and update the example
-   inventory in `podverse/bots`.
+   `public` flag, space routing: MetaBoost vs Podverse, and optional
+   `max_open_prs` / `max_open_prs_per_role` cap overrides when different from
+   the defaults of `3`) to the operator's passive-bot site inventory on the
+   runner machine and update the example inventory in `podverse/bots`.
 5. Do not enroll repositories outside the `podverse` organization or archived or
    legacy v4 repositories.
