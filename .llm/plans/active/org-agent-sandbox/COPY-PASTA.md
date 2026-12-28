@@ -41,6 +41,16 @@ in a fresh sibling worktree, runs checks, and opens its own PR. Keep the plan-on
 > 2. In `podverse/podverse` and `podverse/metaboost` (`chore/adopt-org-agent-sandbox` from
 >    `origin/develop`): wire `.devcontainer/devcontainer.json` and sandbox config/Make targets, and
 >    verify lint/type-check/unit tests inside `org-sandbox`.
+> 3. Final local harness lockdown gate (after container adoption and the Podverse Agent Mitch
+>    `podverse-agent-mitch` GitHub App rollout are complete): on Mitch's workstation, inventory every
+>    local coding harness (OpenCode, Cursor, and any other CLI/IDE agent harness) with its
+>    config/credential paths; force all harnesses through `org-sandbox` using only the short-lived
+>    non-bypass `podverse-agent-mitch` token; disable/remove host paths that give agents personal
+>    `gh`/SSH/git/OpenBao admin credentials while retaining human-only break-glass unreachable by
+>    agents; and record live verification that each harness cannot access admin credentials,
+>    perform admin-only actions, bypass Rulesets, or use the old direct launch/auth path, while
+>    normal feature-branch commit/push/PR work succeeds via Agent Mitch. Do not mark the plan set
+>    complete until this live gate passes.
 > Commit, push, and open each repo's PR.
 
 ---

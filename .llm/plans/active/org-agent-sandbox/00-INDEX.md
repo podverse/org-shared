@@ -48,6 +48,15 @@ plan set completes.
      and hard monthly budget alerts (<$100/mo target).
    - **MacBook Air bots (Phase 3):** Full gold-standard containerization of `podverse/bots` runners
      reusing the same hardened OCI image, egress allowlist proxy, and per-bot OpenBao policies.
+6. **Final local coding-harness admin-credential lockdown & verification gate:** Once the container
+   transition and the Podverse Agent Mitch (`podverse-agent-<handle>` / `podverse-agent-mitch`)
+   GitHub App rollout are complete, every coding harness installed locally on Mitch's computer
+   (OpenCode, Cursor, and any other local CLI/IDE agent harness) is forced to run through
+   `org-sandbox` and cannot authenticate or execute as Mitch's full human/admin account or use his
+   full admin privileges. Personal `gh`/SSH/git/OpenBao admin credential paths are disabled or
+   removed from harness reach while human-only break-glass remains available outside agent access.
+   This is a live-verified final gate, not documentation alone; its completion criteria are defined
+   in Plan 03 and must pass before the plan set is declared complete.
 
 ## Relationship to Existing Work
 
@@ -68,9 +77,28 @@ plan set completes.
 | ---- | ---- | ----- | ---------- |
 | 01 | `01-sandbox-image-and-egress-proxy.md` | Hardened org OCI sandbox image, optional `.devcontainer/`, local egress allowlist proxy, `--allow-domain` | None |
 | 02 | `02-host-launcher-env-and-openbao.md` | Host launcher (`org-sandbox`), slot + materialized `.env`, tiered OpenBao `dev-sandbox` policy + RAM injection, `podverse-agent-<handle>` token injection, Docker network wiring | Plan 01 merged |
-| 03 | `03-consumer-adoption-and-policy.md` | `podverse` + `metaboost` adoption, update `agent-github-identity/SKILL.md`, org-wide enforcement policy, GitHub noreply email guidance | Plan 02 merged + operator OpenBao `dev-sandbox` policy created |
+| 03 | `03-consumer-adoption-and-policy.md` | `podverse` + `metaboost` adoption, update `agent-github-identity/SKILL.md`, org-wide enforcement policy, GitHub noreply email guidance, final local harness inventory/admin-credential lockdown and live verification gate (Mitch's workstation) | Plan 02 merged + operator OpenBao `dev-sandbox` policy created + `podverse-agent-mitch` App rollout complete for final gate |
 | 04 | `04-local-first-cloud-burst.md` | Local-first capacity routing, provider-agnostic cloud adapter, Coder OSS + AWS EC2 Spot reference template, Tailscale + OpenBao wiring, idle auto-stop & budget guardrails | Plan 03 merged |
 | 05 | `05-macbook-air-bot-isolation.md` | Containerize `podverse/bots` Hermes/PR-bot/triage runners on MacBook Air with per-bot containers, egress proxy, and per-bot OpenBao policies | Plan 01 & Plan 02 merged |
+
+## Final Exit Gate
+
+Before the plan set is complete and moved to `.llm/plans/completed/`:
+
+- Plans 01–05 are implemented, merged, and verified per their own verification sections.
+- The container transition and consumer adoption in `podverse`/`metaboost` are complete, and the
+  Podverse Agent Mitch (`podverse-agent-mitch`) GitHub App rollout is complete.
+- Plan 03's final local coding-harness lockdown is implemented on Mitch's workstation and live
+  verification evidence is recorded:
+  - Every local coding harness is inventoried and forced through `org-sandbox`; direct host
+    launch/auth outside `org-sandbox` is closed.
+  - No harness can read or use Mitch's personal `gh`/SSH/git/OpenBao admin credentials or
+    administer GitHub as his human/admin account.
+  - Human-only break-glass remains available to Mitch and unreachable from harnesses/containers.
+  - Harnesses authenticate only with short-lived non-bypass `podverse-agent-mitch` tokens; admin-only
+    actions and Ruleset bypass attempts fail; normal feature-branch commit/push/PR work succeeds.
+- Any plan not yet passing its live verification stays active; do not declare the plan set complete
+  on documentation alone.
 
 ## Branch & Worktree Rules
 

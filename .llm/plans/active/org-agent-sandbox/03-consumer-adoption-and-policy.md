@@ -3,8 +3,11 @@
 ## Goal
 
 Adopt the containerized agent sandbox across `podverse` and `metaboost`, update org-wide skills and
-documentation to supersede the separate macOS OS-user setup from `#179`, and establish the
-org-wide enforcement policy (including the narrow macOS-native mobile simulator exception).
+documentation to supersede the separate macOS OS-user setup from `#179`, establish the org-wide
+enforcement policy (including the narrow macOS-native mobile simulator exception), and close the
+final local coding-harness admin-credential path on Mitch's workstation so every local agent
+harness is forced through `org-sandbox` with the short-lived non-bypass Podverse Agent Mitch
+(`podverse-agent-mitch`) identity.
 
 ## Target Repositories
 
@@ -53,7 +56,71 @@ org-wide enforcement policy (including the narrow macOS-native mobile simulator 
      - Feature-branch push via the injected `podverse-agent-<handle>` token succeeds, while direct
        push to `develop`/`main` is rejected by GitHub Rulesets.
 
+4. **Final local coding-harness admin-credential lockdown (operator workstation; run only after
+   the container transition and Podverse Agent Mitch `podverse-agent-<handle>` /
+   `podverse-agent-mitch` GitHub App rollout are complete):**
+   - This is the final step and completion gate, not documentation-only. Do not consider the local
+     agent rollout complete until every harness is locked down and the live verification below
+     passes.
+   - **Inventory every local coding harness and host credential/config path:** enumerate all coding
+     harnesses installed locally on Mitch's computer—including OpenCode, Cursor (IDE and CLI), and
+     any other local CLI/IDE agent harness—and record each harness's install/binary path,
+     config/state/auth paths, and any host credential it can read or mint (for example
+     `~/.config/opencode`, `~/.local/share/opencode`, `~/.cursor`, editor/IDE settings, CLI env
+     files, shell profiles, launchd/IDE launch environments, and adjacent tools such as `gh`, `git`,
+     `ssh`, OpenBao CLI, and macOS Keychain items reachable by agent-spawned processes). Keep the
+     inventory as a sanitized checklist in the issue/verification report; never commit secret
+     values.
+   - **Force all agent work through `org-sandbox`:**
+     - Disable or replace the direct host launch/auth path for each inventoried harness (wrapper or
+       harness config that refuses to run an agent outside `org-sandbox` and instead launches
+       `org-sandbox` for the bound worktree). The old direct launch path must be closed for every
+       harness, including IDE-integrated agents and "just open a terminal and run the agent"
+       paths.
+     - Configure every harness to use only the host-minted, short-lived (1-hour) non-bypass
+       `podverse-agent-mitch` `ghs_` token injected by `org-sandbox`; the App private key, OpenBao
+       admin/operator token, and `podverse-alpha-deploy` remain unreachable from harnesses and
+       containers.
+   - **Disable/remove host admin-credential paths from harness reach:** remove or disable host
+     paths that would let an agent authenticate or execute as Mitch's full human/admin account:
+     personal `gh` auth and tokens (`~/.config/gh/hosts.yml`, `GH_TOKEN`/`GITHUB_TOKEN` in shell or
+     launch environments), personal SSH keys/agent forwarding (`~/.ssh`, `SSH_AUTH_SOCK`),
+     personal git credentials/credential helpers (`~/.gitconfig` credential sections,
+     `~/.git-credentials`, Keychain git entries), OpenBao admin/root tokens and CLI config/token
+     files, and any cloud/kube/other admin credentials reachable by harness processes. Ensure these
+     paths are not mounted, exported, or otherwise readable by harnesses or sandbox containers.
+   - **Retain human-only break-glass:** keep a documented recovery mechanism for Mitch that only he
+     can activate interactively (for example a locked password manager/Keychain item or a
+     physically gated local credential) and is not present in shell env, launch config, harness
+     config, or container mounts. Document how to activate it for emergency human admin work and
+     how to remove/relock it immediately afterward. It must not be usable by or readable to any agent
+     harness.
+   - **Live verification gate (blocking completion; record per-harness pass/fail evidence in the
+     implementation issue/PR without secrets):**
+     - For every inventoried harness: prove it cannot read or authenticate with host personal
+       `gh`/SSH/git/OpenBao admin credentials, cannot see/use Mitch's human/admin tokens or config,
+       and any attempt to launch directly outside `org-sandbox` is refused or fails closed.
+     - Prove each harness cannot perform admin-only actions or bypass GitHub Rulesets: admin-only
+       API/GitHub operations fail as `podverse-agent-mitch`; direct push to protected branches
+       (`develop`/`main`) is rejected by Rulesets; no `podverse-alpha-deploy`, bypass actor, or
+       admin credential is available.
+     - Prove every harness's agent work actually runs through `org-sandbox` and authenticates only
+       with the short-lived non-bypass `podverse-agent-mitch` token (check token identity/expiry and
+       absence of App private key/OpenBao token inside the container).
+     - Prove normal feature-branch work succeeds via Podverse Agent Mitch: in a sibling worktree,
+       create a change, commit with the operator's configured author identity, push a feature
+       branch with the Agent Mitch token, open/update a PR as a non-admin, and run lint/tests.
+     - Confirm the old direct host launch/auth path is closed and human-only break-glass remains
+       accessible to Mitch but unreachable from every harness and container.
+
 ## Verification
 
 - Open separate PRs in `org-shared`, `podverse`, and `metaboost` (each linked to its GitHub issue).
 - Run each repo's standard lint/check suite before marking ready.
+- Complete the Plan 03 final local harness lockdown and record live verification evidence for every
+  inventoried harness (direct launch/auth closed; host admin credentials unreachable; admin actions
+  and Ruleset bypass rejected; short-lived non-bypass `podverse-agent-mitch` token used inside
+  `org-sandbox`; feature-branch commit/push/PR work succeeds; human-only break-glass confirmed).
+  Live operator verification is the completion gate for this plan and the overall plan set; it does
+  not block updating/merging the earlier plan documentation and implementation work, but the plan
+  set is not complete until it passes.
