@@ -285,7 +285,7 @@ if (!s || s.githubTokenInjected !== true) process.exit(1);
   ' || fail "container gh auth is not using only the injected podverse-agent App token"
   pass "gh auth uses the injected 1-hour podverse-agent installation token"
 else
-  echo "SKIP: live OpenBao/GitHub App token check (operator gate). Run with ORG_SANDBOX_LIVE_VERIFY=1 after installing dev-sandbox.hcl and completing podverse-agent setup."
+  echo "SKIP: live OpenBao/GitHub App token check (operator gate). After bao login -no-print -method=userpass username=operator, installing dev-sandbox.hcl, and completing podverse-agent setup, run with ORG_SANDBOX_LIVE_VERIFY=1."
 fi
 
 echo "=== 7. Down removes container and per-session proxy ==="

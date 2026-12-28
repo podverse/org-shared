@@ -122,8 +122,16 @@ container, and host `~/.config/gh` is never mounted. `podverse-alpha-deploy` is 
 by the launcher and token wrapper and stays host/CI-only.
 
 If `AGENT_GITHUB_APP_PATH` is unset, `up` starts the container without GitHub token injection and
-prints a warning, so local/offline work remains usable. Set it and run `bao login -no-print` for
-token injection.
+prints a warning, so local/offline work remains usable. Set it and log in with the operator's
+userpass account (hidden password prompt; the CLI stores the short-lived token):
+
+```bash
+bao login -no-print -method=userpass username=operator
+```
+
+Plain `bao login -no-print` defaults to token auth and asks for an existing token, which is not
+the operator's userpass password. Use that only for a bootstrap/root token or when you already
+have an OpenBao token to use; do not paste the password at a token prompt.
 
 ## Network Isolation & Egress Allowlist Proxy
 
@@ -206,7 +214,7 @@ Run the Docker integration test (uses isolated temporary state/worktree director
 The live GitHub App token check is gated on operator OpenBao setup. After installing the
 `dev-sandbox` policy, creating the scoped dev-sandbox user/role, completing the
 `podverse-agent-<handle>` App setup from #176/#177, and logging in with
-`bao login -no-print`, run:
+`bao login -no-print -method=userpass username=operator`, run:
 
 ```bash
 ORG_SANDBOX_LIVE_VERIFY=1 ./sandbox/tests/integration-test.sh

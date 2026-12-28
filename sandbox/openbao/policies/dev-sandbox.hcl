@@ -1,6 +1,7 @@
 # Read-only dev-tier policy for org-sandbox host launchers.
 #
-# Install in OpenBao:
+# Install in OpenBao after interactive operator userpass login:
+#   bao login -no-print -method=userpass username=operator
 #   bao policy write dev-sandbox sandbox/openbao/policies/dev-sandbox.hcl
 #
 # Grant this policy only to the scoped dev-sandbox operator/role user. It permits

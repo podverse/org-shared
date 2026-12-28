@@ -84,6 +84,10 @@ def mint_token(repo, openbao_path, api_url=None, helper=None, now=None):
             if helper_error and isinstance(exc, helper_error)
             else "GitHub App token helper failed"
         )
+        message = message.replace(
+            "run bao login -no-print first",
+            "run bao login -no-print -method=userpass username=operator first",
+        )
         raise TokenHelperError(message) from None
     if (
         not isinstance(token, str)
