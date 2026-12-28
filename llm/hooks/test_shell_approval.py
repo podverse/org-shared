@@ -329,8 +329,21 @@ class CommandTableTest(unittest.TestCase):
     def test_rendered_config_matches_ask_patterns(self):
         config = shell_approval.opencode_config()
         effects = [rule["effect"] for rule in config["permissions"]]
-        self.assertEqual(effects.count("ask"), len(shell_approval.ASK_PATTERNS))
+        self.assertEqual(
+            effects.count("ask"),
+            len(shell_approval.ASK_PATTERNS) + len(shell_approval.WEB_TOOL_ASK_RULES),
+        )
         self.assertEqual(effects[-1], "allow")
+
+    def test_opencode_asks_for_web_tools(self):
+        rules = shell_approval.opencode_config()["permissions"]
+        for action in ("websearch", "webfetch"):
+            matches = [rule for rule in rules if rule["action"] == action]
+            self.assertEqual(
+                matches,
+                [{"action": action, "resource": "*", "effect": "ask"}],
+                action,
+            )
 
     def test_checked_in_opencode_json_matches_renderer(self):
         rendered = shell_approval.render_opencode_config()
