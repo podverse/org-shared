@@ -24,7 +24,9 @@ standard: [docs/AGENT-SANDBOX.md](../../docs/AGENT-SANDBOX.md). Implementation a
    the containerized CLI server (`opencode serve` + `opencode pair`), never with host credentials.
    Manage sessions with `opencode session list` and resume with `opencode --session <id>` or
    `opencode mini --session <id>`; `abcagentmanager` reports IDs and resume commands instead of
-   desktop-tab deep links.
+   desktop-tab deep links. **Herdr** is the recommended host-side terminal multiplexer for
+   managing parallel sessions, but stays optional and strictly host-only (never mount Herdr's
+   socket into `org-sandbox` or let agents drive Herdr).
 3. **No host filesystem mounts.** Only the worktree (and narrow linked-worktree git metadata) is
    mounted. Never mount `~`, `~/.config/*`, `~/.ssh`, `~/.gitconfig`, cloud admin paths, or
    `/var/run/docker.sock`. Host override files under `~/.config/<repo>/local-env-overrides/` are

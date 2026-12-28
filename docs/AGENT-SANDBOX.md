@@ -36,6 +36,18 @@ The sandbox image bundles the `org.archive-tab-close` TUI plugin. It listens for
 `session.archived` and closes the archived session's tab, so `@abcarchive` closes the tab after the
 archive API call succeeds.
 
+### Recommended host terminal multiplexer: Herdr
+
+**Herdr** (`herdrdev/herdr`, Apache-2.0) is the recommended host-side terminal multiplexer for
+managing parallel `org-sandbox` + OpenCode CLI sessions (persistent panes, detach/reattach, and
+working/blocked/idle pane status). OpenCode CLI automatically hides its own tab strip inside Herdr
+when `tabs.mode` is `"auto"`.
+
+- **Recommended, not a hard dependency:** keep `org-sandbox`, Make targets, and agent skills
+  terminal-agnostic so any terminal works.
+- **Host-only security boundary:** run Herdr strictly on the host for the human operator. Never
+  mount Herdr's socket into `org-sandbox` or let agents drive Herdr panes/commands.
+
 ## Core rules
 
 1. **Containers for all agent work.** Start from an `org-shared` checkout:
