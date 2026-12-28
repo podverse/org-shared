@@ -16,7 +16,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import env_analysis  # noqa: E402
 import preflight  # noqa: E402
 import ship  # noqa: E402
-from command import Result  # noqa: E402
+from command import Result, Runner  # noqa: E402
 from config import PRODUCTS  # noqa: E402
 
 
@@ -264,6 +264,37 @@ class ShipHelpersTest(unittest.TestCase):
             (root / "package.json").write_text(json.dumps({"version": "5.6.0"}))
             deployer = ship.Deployer(None, None, None)
             self.assertEqual(deployer._version_at(PRODUCTS["podverse"], root), "5.6.0")
+
+    def test_pin_gitops_uses_unique_branch(self):
+        log = mock.Mock()
+        deployer = ship.Deployer(Runner(), None, log, dry_run=True)
+        product = PRODUCTS["metaboost"]
+        deployer._pin_gitops(product, "0.1.16-staging.8", "0.1.16-staging.9", {})
+        payload = log.append.call_args.args[1]
+        self.assertNotEqual(payload["branch"], product.pin_branch)
+        self.assertTrue(payload["branch"].startswith(product.pin_branch + "-"))
+        self.assertIn("0.1.16-staging.9", payload["branch"])
+
+    def test_cleanup_removes_temp_branches(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            subprocess.run(["git", "init", "-q"], cwd=root, check=True)
+            subprocess.run(["git", "config", "user.email", "t@example.com"], cwd=root, check=True)
+            subprocess.run(["git", "config", "user.name", "T"], cwd=root, check=True)
+            (root / "a.txt").write_text("a\n")
+            subprocess.run(["git", "add", "."], cwd=root, check=True)
+            subprocess.run(["git", "commit", "-qm", "init"], cwd=root, check=True)
+            subprocess.run(["git", "branch", "chore/pin-test"], cwd=root, check=True)
+
+            deployer = ship.Deployer(Runner(), None, None)
+            deployer.temp_branches.append((root, "chore/pin-test"))
+            deployer.cleanup()
+            exists = subprocess.run(
+                ["git", "show-ref", "--verify", "--quiet", "refs/heads/chore/pin-test"],
+                cwd=root,
+            )
+            self.assertNotEqual(exists.returncode, 0)
+            self.assertEqual(deployer.temp_branches, [])
 
 
 if __name__ == "__main__":
