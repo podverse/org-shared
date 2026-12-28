@@ -66,7 +66,10 @@ Every `up` enforces the single-worktree boundary:
 - Only the canonical `--worktree` directory is mounted at `/workspace` (read-write).
 - Linked worktrees additionally mount only their `.git` common dir at `/run/git/common` and
   worktree gitdir at `/run/git/common/worktrees/<name>` (matching Git's relative `commondir`
-  layout), with `GIT_DIR`, `GIT_COMMON_DIR`, and `GIT_WORK_TREE` set inside the container.
+  layout), with `GIT_DIR`, `GIT_COMMON_DIR`, and `GIT_WORK_TREE` set inside the container. For
+  repositories with submodules, the same worktree and common git dir are also aliased at their
+  host sibling paths (`/<repo>/.git` and `/<worktree>`) so relative submodule `.git` files resolve
+  without exposing any other host path.
 - `~`, `~/.config/*`, `~/.ssh`, `~/.aws`, `~/.kube`, `~/.gitconfig`, and `/var/run/docker.sock` are
   never mounted.
 - Host `git config user.name` and `user.email` are passed as `GIT_AUTHOR_*` and `GIT_COMMITTER_*`
@@ -116,10 +119,11 @@ Per-operator `podverse-agent-<handle>` App credentials stay on the host and are 
 existing `secret/infra/github/agents/<handle>` path (`AGENT_GITHUB_APP_PATH`) through
 `llm/scripts/github-app-command.py` (#176/#177). The host mints a 1-hour `ghs_` installation token
 and writes only that ephemeral token into the container's RAM-only `/run/secrets/gh-token`; `gh`
-and git use wrappers/credential helpers that read the token from that file, and a host refresh
-hook replaces it after 50 minutes. The App private key and OpenBao operator token never enter the
-container, and host `~/.config/gh` is never mounted. `podverse-alpha-deploy` is explicitly rejected
-by the launcher and token wrapper and stays host/CI-only.
+and git use wrappers/credential helpers that read the token from that file, GitHub SSH remotes are
+rewritten to HTTPS inside the container, and a host refresh hook replaces the token after 50
+minutes. The App private key and OpenBao operator token never enter the container, and host
+`~/.config/gh` is never mounted. `podverse-alpha-deploy` is explicitly rejected by the launcher
+and token wrapper and stays host/CI-only.
 
 If `AGENT_GITHUB_APP_PATH` is unset, `up` starts the container without GitHub token injection and
 prints a warning, so local/offline work remains usable. Set it and log in with the operator's

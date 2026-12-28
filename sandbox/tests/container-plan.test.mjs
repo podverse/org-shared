@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict'
+import fs from 'node:fs'
+import os from 'node:os'
 import path from 'node:path'
 import test from 'node:test'
 import {
@@ -64,6 +66,42 @@ test('plan mounts only the worktree and narrowly scoped linked-worktree git meta
   }
 })
 
+test('linked worktree with submodules mirrors host relative paths for submodule git metadata', () => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'org-sandbox-submodule-'))
+  try {
+    const primary = path.join(tmp, 'podverse')
+    const commonDir = path.join(primary, '.git')
+    const worktree = path.join(tmp, 'podverse_feat_alias')
+    const gitDir = path.join(commonDir, 'worktrees', 'podverse_feat_alias')
+    fs.mkdirSync(gitDir, { recursive: true })
+    fs.mkdirSync(worktree, { recursive: true })
+    fs.writeFileSync(path.join(worktree, '.gitmodules'), '[submodule "org-shared"]\n')
+    const plan = buildContainerRunPlan(
+      baseParams({
+        worktreePath: worktree,
+        gitInfo: {
+          worktreePath: worktree,
+          primaryRoot: primary,
+          gitDir,
+          gitCommonDir: commonDir,
+          isPrimary: false,
+        },
+      })
+    )
+    const mounts = plan.mounts
+    assert.equal(mounts.length, 5)
+    assert.deepEqual(
+      mounts.slice(3).map((mount) => `${mount.source}=>${mount.target}`),
+      [`${commonDir}=>/podverse/.git`, `${worktree}=>/podverse_feat_alias`]
+    )
+    assert.equal(plan.env.GIT_CONFIG_COUNT, '8')
+    assert.equal(plan.env.GIT_CONFIG_VALUE_6, '/podverse')
+    assert.equal(plan.env.GIT_CONFIG_VALUE_7, '/podverse_feat_alias')
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true })
+  }
+})
+
 test('primary worktree mounts only that worktree', () => {
   const plan = buildContainerRunPlan(
     baseParams({
@@ -111,6 +149,8 @@ test('container hardening flags, proxy/network env, git identity, and slot env a
   assert.equal(plan.env.GIT_WORK_TREE, '/workspace')
   assert.equal(plan.env.GIT_CONFIG_VALUE_2, '/run/git/common/worktrees/podverse_feat_demo')
   assert.equal(plan.env.GIT_CONFIG_VALUE_3, '!/tmp/org-sandbox-bin/git-credential-helper')
+  assert.equal(plan.env.GIT_CONFIG_VALUE_4, 'git@github.com:')
+  assert.equal(plan.env.GIT_CONFIG_VALUE_5, 'ssh://git@github.com/')
   assert.equal(plan.env.BAO_TOKEN, undefined)
   assert.equal(plan.env.VAULT_TOKEN, undefined)
   assert.equal(plan.env.GH_TOKEN, undefined)
