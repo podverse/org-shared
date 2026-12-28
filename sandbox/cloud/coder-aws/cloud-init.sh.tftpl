@@ -1,0 +1,39 @@
+#!/bin/bash
+set -euo pipefail
+
+export DEBIAN_FRONTEND=noninteractive
+
+apt-get update
+apt-get install -y --no-install-recommends \
+  ca-certificates \
+  curl \
+  docker.io \
+  docker-compose-v2 \
+  git \
+  jq
+
+systemctl enable --now docker
+
+# Join the tailnet with a single-use ephemeral auth key carrying tag:agent-sandbox.
+if ! command -v tailscale >/dev/null 2>&1; then
+  curl -fsSL https://tailscale.com/install.sh | sh
+fi
+umask 077
+printf '%s' '${tailscale_auth_key}' > /run/tailscale-auth-key
+tailscale up \
+  --auth-key="$(cat /run/tailscale-auth-key)" \
+  --hostname="org-sandbox-${workspace_name}" \
+  --accept-dns=true
+rm -f /run/tailscale-auth-key
+
+install -d -m 0755 /etc/org-sandbox
+install -d -m 0755 /workspace
+chown ${sandbox_uid}:${sandbox_gid} /workspace
+
+echo '${compose_b64}' | base64 -d > /etc/org-sandbox/docker-compose.yml
+chmod 0644 /etc/org-sandbox/docker-compose.yml
+docker compose -f /etc/org-sandbox/docker-compose.yml pull
+docker compose -f /etc/org-sandbox/docker-compose.yml up -d
+
+# Start the Coder agent so `coder ssh`/`coder stop`/`coder delete` manage this ephemeral VM.
+${coder_agent_init}

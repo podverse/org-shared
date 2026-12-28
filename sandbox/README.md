@@ -12,7 +12,10 @@ unrestricted outbound internet access.
 | `sandbox/image/` | Hardened non-root OCI image (`Dockerfile`, `VERSION`, `entrypoint.sh`, `build.sh`) |
 | `sandbox/egress-proxy/` | Lightweight Alpine/Squid allowlist-only forward proxy (`Dockerfile`, `allowlist.base.txt`, `validate-domain.sh`, `egress-proxy.sh`) |
 | `sandbox/bin/org-sandbox` | Host launcher CLI entrypoint (`sandbox/bin/org-sandbox.mjs`) |
-| `sandbox/src/` | Host launcher modules for profiles, env materialization, secrets/tokens, container planning, Docker, and state |
+| `sandbox/src/` | Host launcher modules for profiles, env materialization, secrets/tokens, container planning, Docker, state, local-first capacity routing, and idle guardrails |
+| `sandbox/adapters/` | Provider-agnostic adapter contract and `local-docker` / `coder` implementations (`provision`, `exec`, `status`, `stop`, `destroy`) |
+| `sandbox/cloud/coder-aws/` | Coder OSS + AWS EC2 Spot OpenTofu/Terraform reference template, ephemeral Compose backing stack, Tailscale/OpenBao wiring, and budget bootstrap |
+| `sandbox/cloud/generate-local-env.mjs` | Cloud boot script that generates local-dev `.env` files from repo templates |
 | `sandbox/openbao/policies/dev-sandbox.hcl` | Read-only OpenBao policy template for safe dev-tier sandbox secrets |
 | `.devcontainer/devcontainer.json` | Optional Dev Container template sharing the same OCI image |
 | `sandbox/tests/smoke-test.sh` | Automated Docker smoke test covering Plan 01 security and proxy invariants |
@@ -57,10 +60,11 @@ Run the launcher from the `org-shared` checkout (Node 26 via the repo flake):
 ./sandbox/bin/org-sandbox status
 ```
 
-`up` also accepts repeatable `--allow-domain <host>` (validated by the Plan 01 domain validator and
-applied only to that session's ephemeral proxy container) and `--with-dev-secrets` (host-side
-OpenBao dev-tier secret injection). `status` reports each session's container status, repo, slot,
-mode (`local`/`cloud`), and worktree.
+`up` also accepts `--target auto|local|cloud` (default `auto` = local-first), repeatable
+`--allow-domain <host>` (validated by the Plan 01 domain validator and applied only to that
+session's ephemeral proxy container), and `--with-dev-secrets` (host-side OpenBao dev-tier secret
+injection). `status` reports each session's container/cloud workspace status, repo, slot, mode
+(`local`/`cloud`), adapter, and worktree.
 
 Every `up` enforces the single-worktree boundary:
 
@@ -75,6 +79,56 @@ Every `up` enforces the single-worktree boundary:
   never mounted.
 - Host `git config user.name` and `user.email` are passed as `GIT_AUTHOR_*` and `GIT_COMMITTER_*`
   environment variables without mounting host git config.
+
+## Local-First Routing, Cloud Burst & Adapters
+
+`org-sandbox` always prefers the local `$0/mo` Docker lane when capacity is available and bursts
+only when local capacity is exhausted (or when explicitly requested). Configuration lives in
+`~/.config/podverse-org/workstation.env` (with process env overrides):
+
+| Setting | Default | Purpose |
+| ------- | ------- | ------- |
+| `SANDBOX_CLOUD_BURST` | `0` (off) | Set to `1` to allow `--target auto` to route to cloud when local capacity is full |
+| `SANDBOX_MIN_FREE_RAM_GB` | `4` | Auto-mode RAM headroom threshold; set `0` to disable the RAM check |
+| `SANDBOX_MAX_CLOUD_WORKSPACES` | `3` | Hard cap on concurrent cloud workspaces |
+| `SANDBOX_CLOUD_ADAPTER` | `coder` | Cloud adapter name from `sandbox/adapters/` |
+| `SANDBOX_IDLE_TIMEOUT_MINUTES` | `20` | Cloud idle auto-stop threshold |
+| `SANDBOX_IDLE_TEARDOWN_DAYS` | `7` | Cloud idle/instance destroy threshold |
+| `SANDBOX_CODER_TEMPLATE` | `agent-sandbox-aws-spot` | Coder template name |
+
+Routing behavior:
+
+- `--target auto` (default): uses `local-docker` when this worktree already owns a local slot, or
+  when the repo has a free worktree slot and free RAM meets `SANDBOX_MIN_FREE_RAM_GB`. If local
+  capacity is unavailable and `SANDBOX_CLOUD_BURST=1`, it routes to the configured cloud adapter
+  (subject to `SANDBOX_MAX_CLOUD_WORKSPACES`). If cloud burst is disabled, it exits with an error
+  and never silently spends cloud money.
+- `--target local`: forces local execution (slot acquisition still enforces `WORKTREE_MAX_SLOTS`).
+- `--target cloud`: explicitly opts into cloud execution even when local capacity exists.
+
+The adapter contract lives in `sandbox/adapters/contract.mjs`: `provision`, `exec`, `status`,
+`stop`, `destroy` (plus optional `writeFile` for RAM-only secret injection). `local-docker`
+implements the Plan 02 local flow; `coder` targets self-hosted Coder OSS Community Edition
+(`$0` seat fees) with `coder create/show/ssh/stop/delete`. To add another provider (Hetzner Cloud,
+Fly.io Machines, GitHub Codespaces), implement the contract and register it in
+`sandbox/adapters/index.mjs`; see `sandbox/cloud/coder-aws/README.md`.
+
+Cloud provider setup, the AWS EC2 Spot Terraform/OpenTofu template, Tailscale ephemeral
+`tag:agent-sandbox` key + OpenBao-only ACL, budget alerts ($25/$50/$100 for a $100 budget), and
+the live operator smoke test are documented in
+[`sandbox/cloud/coder-aws/README.md`](cloud/coder-aws/README.md).
+
+Cloud guardrails are mandatory in the launcher:
+
+- A detached idle watchdog stops cloud workspaces after 20 minutes of inactivity (active
+  `org-sandbox exec` processes are protected while alive) and reaps idle sessions on the next CLI
+  command.
+- Workspaces are destroyed after 7 days idle or when the branch PR is reported merged; `down`
+  destroys immediately.
+- Cloud workspaces clone the pushed branch from GitHub into the ephemeral `/workspace`; commit and
+  push before bursting. Local-dev `.env` files are regenerated from repo templates on boot;
+  `~/.config/*` is never copied. The same 1-hour `podverse-agent-<handle>` App token is injected
+  into RAM-only `/run/secrets/gh-token`.
 
 ## Materialized `.env` Files & Slot Wiring
 
@@ -204,10 +258,18 @@ Rules enforced by `sandbox/egress-proxy/validate-domain.sh` and the proxy entryp
 
 ## Tests
 
-Run the Plan 02 unit tests:
+Run the unit tests (including capacity routing, adapter contract, Coder adapter command
+generation, and idle guardrails):
 
 ```bash
 ./sandbox/tests/run-unit-tests.sh
+```
+
+Validate the Coder OSS + AWS Spot template (needs `tofu` or `terraform` and network access to the
+provider registry):
+
+```bash
+./sandbox/cloud/coder-aws/validate.sh
 ```
 
 Run the Docker integration test (uses isolated temporary state/worktree directories):

@@ -212,6 +212,7 @@ test('CLI parser handles up, exec, refresh-env, and down command forms', () => {
       allowDomains: ['feeds.example.org', 'api.example.org'],
       withDevSecrets: true,
       json: false,
+      target: 'auto',
       repo: 'podverse',
       worktree: '/tmp/wt',
     }
@@ -223,6 +224,7 @@ test('CLI parser handles up, exec, refresh-env, and down command forms', () => {
       allowDomains: [],
       withDevSecrets: false,
       json: false,
+      target: 'auto',
       worktree: '/tmp/wt',
       commandArgs: ['npm', 'test', '--watch=false'],
     }

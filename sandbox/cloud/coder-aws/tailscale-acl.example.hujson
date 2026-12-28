@@ -1,0 +1,19 @@
+{
+  // Example tailnet policy fragment for Plan 04 cloud sandboxes.
+  // Replace `tag:openbao` and the OpenBao node with your control-plane node.
+  // The cloud workspace can reach ONLY OpenBao on 8200; every other tailnet
+  // destination is denied. Apply dev-sandbox.hcl in OpenBao to the identity
+  // or wrapped token used by the workspace.
+  "tagOwners": {
+    "tag:agent-sandbox": ["autogroup:admin"],
+    "tag:openbao": ["autogroup:admin"]
+  },
+  "acls": [
+    {
+      "action": "accept",
+      "src": ["tag:agent-sandbox"],
+      "dst": ["tag:openbao:8200"]
+    }
+  ],
+  "ssh": []
+}

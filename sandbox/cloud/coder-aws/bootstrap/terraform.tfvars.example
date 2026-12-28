@@ -1,0 +1,4 @@
+aws_region          = "us-east-1"
+monthly_budget_usd  = 100
+budget_alert_email  = "operator@example.com"
+create_spot_service_linked_role = false

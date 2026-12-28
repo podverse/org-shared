@@ -1,0 +1,11 @@
+# Copy to terraform.tfvars and fill in operator values. Never commit real secrets.
+aws_region                       = "us-east-1"
+instance_type                    = "c7g.xlarge"
+sandbox_image                    = "ghcr.io/podverse/org-sandbox:latest"
+egress_proxy_image               = "ghcr.io/podverse/org-sandbox-egress-proxy:latest"
+coder_url                        = "https://coder.example.ts.net"
+# Prefer CODER_SESSION_TOKEN in the environment instead of coder_session_token.
+tailscale_tailnet                = "example.ts.net"
+# Prefer TAILSCALE_OAUTH_CLIENT_SECRET in the environment instead of setting this.
+tailscale_oauth_client_id        = "replace-me"
+openbao_host                     = "openbao.example.ts.net"

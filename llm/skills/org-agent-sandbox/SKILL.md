@@ -38,7 +38,14 @@ standard: [docs/AGENT-SANDBOX.md](../../docs/AGENT-SANDBOX.md). Implementation a
 5. **Egress allowlist by default.** Outbound traffic goes through the per-session proxy. Never
    expand the allowlist with wildcards. Use the RSS fixture workflow for third-party feeds, or an
    explicit operator-approved `--allow-domain <host>` session flag with no persistence.
-6. **Final local harness lockdown.** Follow the inventory, force-through-sandbox,
+6. **Local-first, explicit cloud burst.** `--target auto` (default) uses local slots/RAM first;
+   cloud burst only with `SANDBOX_CLOUD_BURST=1` in `workstation.env` or explicit `--target cloud`.
+   Cloud workspaces use the same OCI image, Tailscale `tag:agent-sandbox` restricted to OpenBao
+   `dev-sandbox`, RAM-only 1-hour App token injection, 20-minute idle auto-stop, 7-day/merged-PR
+   teardown, and AWS Budgets alerts. Follow `sandbox/cloud/coder-aws/README.md` for the operator
+   rollout; live cloud rollout is an operator step, not an agent step.
+
+7. **Final local harness lockdown.** Follow the inventory, force-through-sandbox,
    host-credential removal, human-only break-glass, and live-verification gate in
    [docs/AGENT-SANDBOX.md](../../docs/AGENT-SANDBOX.md#local-coding-harness-lockdown). Do not
    report a harness or the plan set complete on documentation alone.
@@ -98,6 +105,7 @@ never persisted. See `sandbox/README.md` for the full workflow.
 ## Verification
 
 - Unit checks: `./sandbox/tests/run-unit-tests.sh`.
+- Cloud template validation: `./sandbox/cloud/coder-aws/validate.sh`.
 - Smoke: `./sandbox/tests/smoke-test.sh`.
 - Integration: `./sandbox/tests/integration-test.sh` (live token check:
   `ORG_SANDBOX_LIVE_VERIFY=1 ./sandbox/tests/integration-test.sh`).

@@ -50,6 +50,17 @@ slot isolation are in [WORKTREE-ISOLATION.md](WORKTREE-ISOLATION.md).
    containers; use the container-side slot DNS names in
    [WORKTREE-ISOLATION.md](WORKTREE-ISOLATION.md#containerized-worktrees-org-sandbox).
 
+6. **Local-first, burst to cloud only when allowed.** `org-sandbox up` defaults to
+   `--target auto`: it runs locally ($0/mo) whenever a worktree slot and RAM headroom
+   (`SANDBOX_MIN_FREE_RAM_GB`) are available. Cloud burst requires `SANDBOX_CLOUD_BURST=1` in
+   `~/.config/podverse-org/workstation.env` or explicit `--target cloud`, is capped by
+   `SANDBOX_MAX_CLOUD_WORKSPACES`, and auto-stops after 20 minutes idle (destroying after 7 days
+   idle or merged PR). The provider-agnostic adapter contract (`sandbox/adapters/`) ships
+   `local-docker` and the Coder OSS + AWS EC2 Spot reference (`sandbox/cloud/coder-aws/` with
+   Tailscale `tag:agent-sandbox` → OpenBao `dev-sandbox` wiring and AWS Budgets guardrails). Cloud
+   workspaces clone the pushed branch from GitHub and regenerate local-dev `.env` files from repo
+   templates; they never copy `~/.config/*` or receive the App private key/OpenBao admin token.
+
 ## Consumer adoption (`podverse`, `metaboost`)
 
 Each consumer repo carries:
