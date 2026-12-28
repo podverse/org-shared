@@ -1,0 +1,136 @@
+#!/usr/bin/env python3
+"""Tests for the org-sandbox host GitHub App token wrapper."""
+
+from __future__ import annotations
+
+import contextlib
+import importlib.util
+import io
+import json
+import unittest
+from pathlib import Path
+from unittest import mock
+
+WRAPPER_PATH = Path(__file__).resolve().parent.parent / "bin" / "github-app-token.py"
+SPEC = importlib.util.spec_from_file_location("github_app_token", WRAPPER_PATH)
+wrapper = importlib.util.module_from_spec(SPEC)
+SPEC.loader.exec_module(wrapper)
+
+TOKEN = "ghs_" + "a" * 30
+KEY = "-----BEGIN RSA PRIVATE KEY-----\nfake\n-----END RSA PRIVATE KEY-----"
+
+
+class FakeHelper:
+    class HelperError(RuntimeError):
+        pass
+
+    DEFAULT_API_URL = "https://api.github.com"
+
+    def __init__(self):
+        self.credential_paths = []
+        self.repos = []
+        self.api_urls = []
+
+    def load_app_credentials(self, path=None):
+        self.credential_paths.append(path)
+        return ("123", KEY)
+
+    def token_for_repo(self, repo, credentials, api_url=None):
+        self.repos.append(repo)
+        self.api_urls.append(api_url)
+        return TOKEN
+
+
+class GithubAppTokenTest(unittest.TestCase):
+    def test_validate_openbao_path_accepts_agent_and_rejects_alpha_deploy(self):
+        self.assertEqual(
+            wrapper.validate_openbao_path("secret/infra/github/agents/alice"),
+            "secret/infra/github/agents/alice",
+        )
+        for path in (
+            "",
+            "secret/infra/github/agents/",
+            "secret/infra/github/agents/../prod",
+            "secret/infra/github/agents/bad/handle",
+            "secret/infra/github/alpha-deploy",
+            "secret/infra/github/agents/alpha-deploy",
+            "secret/dev/sandbox/podverse",
+        ):
+            with self.subTest(path=path):
+                with self.assertRaises(wrapper.TokenHelperError):
+                    wrapper.validate_openbao_path(path)
+
+    def test_mint_token_reuses_helper_and_returns_expiring_ghs_token(self):
+        helper = FakeHelper()
+        result = wrapper.mint_token(
+            "podverse/podverse",
+            "secret/infra/github/agents/alice",
+            helper=helper,
+            now=1000,
+        )
+        self.assertEqual(result, {"token": TOKEN, "expires_at": 4600})
+        self.assertEqual(helper.credential_paths, ["secret/infra/github/agents/alice"])
+        self.assertEqual(helper.repos, ["podverse/podverse"])
+        self.assertEqual(helper.api_urls, ["https://api.github.com"])
+        self.assertNotIn(KEY, json.dumps(result))
+
+    def test_mint_token_validates_repo_and_rejects_non_ghs_token(self):
+        helper = FakeHelper()
+        with self.assertRaises(wrapper.TokenHelperError):
+            wrapper.mint_token("bad-repo", "secret/infra/github/agents/alice", helper=helper)
+        helper.token_for_repo = lambda *args, **kwargs: "ghp_" + "a" * 30
+        with self.assertRaises(wrapper.TokenHelperError):
+            wrapper.mint_token(
+                "podverse/podverse",
+                "secret/infra/github/agents/alice",
+                helper=helper,
+            )
+
+    def test_main_prints_json_without_private_key_and_reports_errors(self):
+        stdout = io.StringIO()
+        with mock.patch.object(
+            wrapper,
+            "mint_token",
+            return_value={"token": TOKEN, "expires_at": 4600},
+        ):
+            with contextlib.redirect_stdout(stdout):
+                code = wrapper.main(
+                    [
+                        "--repo",
+                        "podverse/podverse",
+                        "--openbao-path",
+                        "secret/infra/github/agents/alice",
+                    ]
+                )
+        self.assertEqual(code, 0)
+        self.assertEqual(json.loads(stdout.getvalue()), {"token": TOKEN, "expires_at": 4600})
+        self.assertNotIn(KEY, stdout.getvalue())
+
+        stderr = io.StringIO()
+        with mock.patch.object(
+            wrapper,
+            "mint_token",
+            side_effect=wrapper.TokenHelperError("OpenBao credential is unavailable"),
+        ):
+            with contextlib.redirect_stderr(stderr):
+                code = wrapper.main(
+                    [
+                        "--repo",
+                        "podverse/podverse",
+                        "--openbao-path",
+                        "secret/infra/github/agents/alice",
+                    ]
+                )
+        self.assertEqual(code, 2)
+        self.assertIn("OpenBao credential", stderr.getvalue())
+        self.assertNotIn(TOKEN, stderr.getvalue())
+        self.assertNotIn(KEY, stderr.getvalue())
+
+    def test_parse_args_requires_agent_path(self):
+        with mock.patch.dict("os.environ", {}, clear=True):
+            with self.assertRaises(wrapper.TokenHelperError):
+                wrapper.parse_args(["--repo", "podverse/podverse"])
+
+
+if __name__ == "__main__":
+    unittest.main()

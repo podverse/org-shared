@@ -1,0 +1,273 @@
+import crypto from 'node:crypto'
+import os from 'node:os'
+import path from 'node:path'
+import {
+  DEFAULT_SANDBOX_IMAGE,
+  EGRESS_PROXY_PORT,
+  INTERNAL_SANDBOX_NETWORK,
+} from './profiles.mjs'
+import { assertSafeDevSecretKeys } from './secrets.mjs'
+
+const DEFAULT_PATH =
+  '/tmp/org-sandbox-bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin'
+
+export function getSandboxImageName(env = process.env) {
+  const value = String(env.ORG_SANDBOX_IMAGE || '').trim()
+  return value || DEFAULT_SANDBOX_IMAGE
+}
+
+export function makeSessionId({ repo, slot, worktreePath }) {
+  const hash = crypto
+    .createHash('sha256')
+    .update(path.resolve(worktreePath))
+    .digest('hex')
+    .slice(0, 10)
+  const safeRepo = String(repo).replace(/[^a-z0-9-]/gi, '-').toLowerCase()
+  return `${safeRepo}-s${slot}-${hash}`
+}
+
+export function containerNameForSession(sessionId) {
+  return `org-sandbox-${sessionId}`
+}
+
+export function proxyNameForSession(sessionId) {
+  return `org-sandbox-egress-${sessionId}`
+}
+
+export function assertSafeMountSource(
+  source,
+  { homeDir = os.homedir() } = {}
+) {
+  const resolved = path.resolve(source)
+  const home = path.resolve(homeDir)
+  if (resolved === path.parse(resolved).root) {
+    throw new Error('Refusing to mount filesystem root into the sandbox')
+  }
+  if (resolved === home) {
+    throw new Error('Refusing to mount the host home directory into the sandbox')
+  }
+  const sensitiveHomePaths = ['.config', '.ssh', '.aws', '.kube', '.gnupg', '.docker']
+  for (const name of sensitiveHomePaths) {
+    const sensitive = path.join(home, name)
+    if (resolved === sensitive || resolved.startsWith(`${sensitive}${path.sep}`)) {
+      throw new Error(`Refusing to mount sensitive host path: ~/${name}`)
+    }
+  }
+  if (
+    resolved === '/var/run/docker.sock' ||
+    resolved.endsWith('/docker.sock') ||
+    resolved === path.join(home, '.gitconfig')
+  ) {
+    throw new Error(`Refusing to mount sensitive host path: ${source}`)
+  }
+  return resolved
+}
+
+export function buildBindMounts({
+  worktreePath,
+  gitInfo,
+  homeDir = os.homedir(),
+}) {
+  const canonicalWorktree = path.resolve(worktreePath)
+  const mounts = [
+    {
+      type: 'bind',
+      source: canonicalWorktree,
+      target: '/workspace',
+      readonly: false,
+    },
+  ]
+  if (gitInfo && !gitInfo.isPrimary) {
+    const gitDir = path.resolve(gitInfo.gitDir)
+    const gitCommonDir = path.resolve(gitInfo.gitCommonDir)
+    if (gitDir.includes(`${path.sep}.config${path.sep}`) || gitCommonDir.includes(`${path.sep}.config${path.sep}`)) {
+      throw new Error('Refusing to mount git metadata from a .config path')
+    }
+    const worktreeGitDirName = path.basename(gitDir)
+    mounts.push(
+      {
+        type: 'bind',
+        source: gitCommonDir,
+        target: '/run/git/common',
+        readonly: false,
+      },
+      {
+        type: 'bind',
+        source: gitDir,
+        target: `/run/git/common/worktrees/${worktreeGitDirName}`,
+        readonly: false,
+      }
+    )
+  }
+  for (const mount of mounts) {
+    assertSafeMountSource(mount.source, { homeDir })
+  }
+  return mounts
+}
+
+function linkedWorktreeGitDirContainerPath(gitInfo) {
+  if (!gitInfo || gitInfo.isPrimary) return '/run/git/common'
+  return `/run/git/common/worktrees/${path.basename(path.resolve(gitInfo.gitDir))}`
+}
+
+function renderMountArg(mount) {
+  const parts = [
+    `type=${mount.type}`,
+    `source=${mount.source}`,
+    `target=${mount.target}`,
+  ]
+  if (mount.readonly) parts.push('readonly')
+  return parts.join(',')
+}
+
+function validateEnvValue(key, value) {
+  if (typeof value !== 'string') {
+    throw new Error(`Environment value for ${key} must be a string`)
+  }
+  if (value.includes('\0') || value.includes('\n') || value.includes('\r')) {
+    throw new Error(`Environment value for ${key} must be a single line`)
+  }
+}
+
+export function buildContainerRunPlan({
+  containerName,
+  image,
+  worktreePath,
+  gitInfo,
+  profile,
+  slot,
+  slotEnv,
+  gitIdentity,
+  containerUid,
+  containerGid,
+  proxyName,
+  devSecretKeys = [],
+  homeDir = os.homedir(),
+}) {
+  if (!containerName) throw new Error('containerName is required')
+  if (!proxyName) throw new Error('proxyName is required')
+  if (!gitIdentity?.name || !gitIdentity?.email) {
+    throw new Error('Host git user.name and user.email are required')
+  }
+  assertSafeDevSecretKeys(devSecretKeys)
+
+  const mounts = buildBindMounts({ worktreePath, gitInfo, homeDir })
+  const noProxy = [
+    'localhost',
+    '127.0.0.1',
+    '.local',
+    ...(profile.backingHostnames || []),
+  ].join(',')
+  const proxyUrl = `http://${proxyName}:${EGRESS_PROXY_PORT}`
+
+  const env = {
+    HOME: '/home/agent',
+    XDG_CACHE_HOME: '/home/agent/.cache',
+    XDG_CONFIG_HOME: '/home/agent/.config',
+    XDG_DATA_HOME: '/home/agent/.local/share',
+    npm_config_cache: '/home/agent/.npm',
+    PLAYWRIGHT_BROWSERS_PATH: '/home/agent/.cache/ms-playwright',
+    PATH: DEFAULT_PATH,
+    TERM: 'xterm-256color',
+    LANG: 'C.UTF-8',
+    WORKTREE_STATE_DIR: '/run/secrets/worktree-env',
+    ...(slotEnv || {}),
+    WORKTREE_REPO: profile.repo,
+    WORKTREE_SLOT: String(slot),
+    ORG_SANDBOX_REPO: profile.repo,
+    ORG_SANDBOX_WORKTREE: '/workspace',
+    HTTP_PROXY: proxyUrl,
+    HTTPS_PROXY: proxyUrl,
+    http_proxy: proxyUrl,
+    https_proxy: proxyUrl,
+    NO_PROXY: noProxy,
+    no_proxy: noProxy,
+    GIT_AUTHOR_NAME: gitIdentity.name,
+    GIT_AUTHOR_EMAIL: gitIdentity.email,
+    GIT_COMMITTER_NAME: gitIdentity.name,
+    GIT_COMMITTER_EMAIL: gitIdentity.email,
+    GIT_TERMINAL_PROMPT: '0',
+    GIT_CONFIG_NOSYSTEM: '1',
+    GIT_CONFIG_COUNT: '4',
+    GIT_CONFIG_KEY_0: 'safe.directory',
+    GIT_CONFIG_VALUE_0: '/workspace',
+    GIT_CONFIG_KEY_1: 'safe.directory',
+    GIT_CONFIG_VALUE_1: '/run/git/common',
+    GIT_CONFIG_KEY_2: 'safe.directory',
+    GIT_CONFIG_VALUE_2: linkedWorktreeGitDirContainerPath(gitInfo),
+    GIT_CONFIG_KEY_3: 'credential.helper',
+    GIT_CONFIG_VALUE_3: '!/tmp/org-sandbox-bin/git-credential-helper',
+    GH_PROMPT_DISABLED: '1',
+  }
+
+  if (gitInfo && !gitInfo.isPrimary) {
+    env.GIT_DIR = linkedWorktreeGitDirContainerPath(gitInfo)
+    env.GIT_COMMON_DIR = '/run/git/common'
+    env.GIT_WORK_TREE = '/workspace'
+  }
+
+  for (const key of devSecretKeys) {
+    if (Object.prototype.hasOwnProperty.call(env, key)) {
+      throw new Error(`Refusing to override sandbox environment key: ${key}`)
+    }
+  }
+  for (const [key, value] of Object.entries(env)) {
+    validateEnvValue(key, value)
+  }
+
+  const uid = Number.isInteger(containerUid) && containerUid > 0 ? containerUid : 1000
+  const gid = Number.isInteger(containerGid) && containerGid > 0 ? containerGid : 1000
+
+  const args = [
+    'run',
+    '-d',
+    '--name',
+    containerName,
+    '--cap-drop=ALL',
+    '--security-opt=no-new-privileges:true',
+    '--read-only',
+    '--network',
+    INTERNAL_SANDBOX_NETWORK,
+    '--workdir',
+    '/workspace',
+    '--tmpfs',
+    '/tmp:rw,nosuid,nodev,size=512m',
+    '--tmpfs',
+    `/run/secrets:rw,noexec,nosuid,nodev,size=16m,uid=${uid},gid=${gid},mode=0700`,
+    '--tmpfs',
+    `/home/agent/.cache:rw,nosuid,nodev,size=512m,uid=${uid},gid=${gid}`,
+    '--tmpfs',
+    `/home/agent/.config:rw,nosuid,nodev,size=64m,uid=${uid},gid=${gid}`,
+    '--tmpfs',
+    `/home/agent/.local:rw,nosuid,nodev,size=256m,uid=${uid},gid=${gid}`,
+    '--tmpfs',
+    `/home/agent/.npm:rw,nosuid,nodev,size=512m,uid=${uid},gid=${gid}`,
+    '--label',
+    'org.podverse.sandbox=1',
+    '--label',
+    `org.podverse.sandbox.repo=${profile.repo}`,
+    '--label',
+    `org.podverse.sandbox.slot=${slot}`,
+    '--label',
+    'org.podverse.sandbox.mode=local',
+  ]
+
+  for (const mount of mounts) {
+    args.push('--mount', renderMountArg(mount))
+  }
+  for (const key of Object.keys(env).sort()) {
+    args.push('-e', `${key}=${env[key]}`)
+  }
+  for (const key of [...devSecretKeys].sort()) {
+    args.push('-e', key)
+  }
+  args.push(image, 'sleep', 'infinity')
+
+  return {
+    containerName,
+    args,
+    env,
+    mounts,
+    secretEnvKeys: [...devSecretKeys].sort(),
+  }
+}

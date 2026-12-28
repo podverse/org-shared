@@ -1,0 +1,229 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import {
+  SecretsError,
+  assertSafeDevSecretKeys,
+  loadDevSecrets,
+  parseKvPayload,
+  validateAgentAppPath,
+  validateDevSecretPath,
+} from '../src/secrets.mjs'
+import { computeRefreshDelayMs, mintGithubToken } from '../src/github-token.mjs'
+import { getSandboxProfile } from '../src/profiles.mjs'
+
+test('dev secret paths stay inside secret/dev/sandbox/', () => {
+  assert.equal(
+    validateDevSecretPath('secret/dev/sandbox/podverse'),
+    'secret/dev/sandbox/podverse'
+  )
+  assert.equal(
+    validateDevSecretPath('secret/dev/sandbox/team/podcast-index'),
+    'secret/dev/sandbox/team/podcast-index'
+  )
+  for (const bad of [
+    '',
+    'secret/infra/github/agents/alice',
+    'secret/dev/sandbox/../prod/key',
+    'secret/dev/sandbox//key',
+    'secret/dev/sandbox/',
+    'secret/dev/sandbox',
+  ]) {
+    assert.throws(() => validateDevSecretPath(bad), SecretsError, bad)
+  }
+})
+
+test('agent App paths reject alpha-deploy and arbitrary OpenBao paths', () => {
+  assert.equal(
+    validateAgentAppPath('secret/infra/github/agents/mitch'),
+    'secret/infra/github/agents/mitch'
+  )
+  for (const bad of [
+    '',
+    'secret/infra/github/alpha-deploy',
+    'secret/infra/github/agents/alpha-deploy',
+    'secret/infra/github/agents/alpha_deploy',
+    'secret/infra/github/agents/../prod',
+    'secret/dev/sandbox/podverse',
+  ]) {
+    assert.throws(() => validateAgentAppPath(bad), SecretsError, bad)
+  }
+})
+
+test('parseKvPayload reads scalar env-shaped keys without leaking values in errors', () => {
+  const raw = JSON.stringify({
+    data: {
+      data: {
+        PODCAST_INDEX_AUTH_KEY: 'fake-auth',
+        PODCAST_INDEX_SECRET_KEY: 'fake-secret',
+        RETRIES: 3,
+      },
+    },
+  })
+  assert.deepEqual(parseKvPayload(raw, 'secret/dev/sandbox/podverse'), {
+    PODCAST_INDEX_AUTH_KEY: 'fake-auth',
+    PODCAST_INDEX_SECRET_KEY: 'fake-secret',
+    RETRIES: '3',
+  })
+  for (const invalid of [
+    'not-json',
+    {},
+    { data: [] },
+    { data: { data: [] } },
+    { data: { data: { 'bad-key': 'x' } } },
+    { data: { data: { NESTED: { x: 'secret-value' } } } },
+  ]) {
+    assert.throws(() => {
+      try {
+        parseKvPayload(
+          typeof invalid === 'string' ? invalid : JSON.stringify(invalid),
+          'secret/dev/sandbox/podverse'
+        )
+      } catch (error) {
+        assert.doesNotMatch(error.message, /secret-value/)
+        throw error
+      }
+    }, SecretsError)
+  }
+})
+
+test('loadDevSecrets reads only profile dev paths and rejects conflicting keys', () => {
+  const profile = getSandboxProfile('podverse')
+  const seen = []
+  const secrets = loadDevSecrets({
+    repo: 'podverse',
+    profile,
+    runner: (secretPath) => {
+      seen.push(secretPath)
+      return JSON.stringify({
+        data: {
+          data: {
+            PODCAST_INDEX_AUTH_KEY: 'fake-auth',
+            PODCAST_INDEX_SECRET_KEY: 'fake-secret',
+          },
+        },
+      })
+    },
+  })
+  assert.deepEqual(seen, ['secret/dev/sandbox/podverse'])
+  assert.deepEqual(secrets, {
+    PODCAST_INDEX_AUTH_KEY: 'fake-auth',
+    PODCAST_INDEX_SECRET_KEY: 'fake-secret',
+  })
+
+  assert.throws(
+    () =>
+      loadDevSecrets({
+        repo: 'podverse',
+        paths: ['secret/dev/sandbox/podverse', 'secret/dev/sandbox/other'],
+        runner: (secretPath) =>
+          JSON.stringify({
+            data: {
+              data: {
+                PODCAST_INDEX_AUTH_KEY: secretPath.endsWith('/other') ? 'two' : 'one',
+              },
+            },
+          }),
+      }),
+    /Conflicting dev secret key/
+  )
+  assert.throws(
+    () =>
+      loadDevSecrets({
+        repo: 'podverse',
+        paths: ['secret/infra/github/alpha-deploy'],
+        runner: () => '{"data":{"data":{}}}',
+      }),
+    /secret\/dev\/sandbox/
+  )
+  assert.throws(
+    () => assertSafeDevSecretKeys(['GH_TOKEN']),
+    /protected environment key/
+  )
+})
+
+test('parseKvPayload tolerates extra top-level OpenBao metadata', () => {
+  const parsed = parseKvPayload(
+    JSON.stringify({
+      request_id: 'x',
+      lease_id: '',
+      data: {
+        data: { PODCAST_INDEX_AUTH_KEY: 'fake' },
+        metadata: { version: 2 },
+      },
+    }),
+    'secret/dev/sandbox/podverse'
+  )
+  assert.deepEqual(parsed, { PODCAST_INDEX_AUTH_KEY: 'fake' })
+})
+
+test('mintGithubToken reuses the Python helper and validates a ghs_ token', () => {
+  const calls = []
+  const token = 'ghs_' + 'a'.repeat(24)
+  const minted = mintGithubToken({
+    repo: 'podverse/podverse',
+    openbaoPath: 'secret/infra/github/agents/alice',
+    env: { PATH: '/usr/bin', HOME: '/tmp/home' },
+    spawnSyncImpl: (bin, args, options) => {
+      calls.push({ bin, args, options })
+      return {
+        status: 0,
+        stdout: JSON.stringify({ token, expires_at: 2000000000 }),
+      }
+    },
+    now: () => 1000,
+  })
+  assert.equal(calls.length, 1)
+  assert.equal(calls[0].bin, 'python3')
+  assert.match(calls[0].args[0], /github-app-token\.py$/)
+  assert.ok(calls[0].args.includes('--repo'))
+  assert.ok(calls[0].args.includes('podverse/podverse'))
+  assert.ok(calls[0].args.includes('--openbao-path'))
+  assert.ok(calls[0].args.includes('secret/infra/github/agents/alice'))
+  assert.ok(calls[0].args.includes('--api-url') === false)
+  assert.equal(calls[0].options.env.HOME, '/tmp/home')
+  assert.deepEqual(minted, {
+    token,
+    expiresAtMs: 2000000000 * 1000,
+    mintedAtMs: 1000,
+  })
+  assert.equal(computeRefreshDelayMs({ mintedAtMs: 1000, nowMs: 1000 }), 50 * 60 * 1000)
+})
+
+test('mintGithubToken rejects alpha-deploy before spawning and rejects non-ghs tokens', () => {
+  let spawned = false
+  assert.throws(
+    () =>
+      mintGithubToken({
+        repo: 'podverse/podverse',
+        openbaoPath: 'secret/infra/github/alpha-deploy',
+        spawnSyncImpl: () => {
+          spawned = true
+          return { status: 0, stdout: '{}' }
+        },
+      }),
+    /alpha-deploy/
+  )
+  assert.equal(spawned, false)
+
+  assert.throws(
+    () =>
+      mintGithubToken({
+        repo: 'podverse/podverse',
+        openbaoPath: 'secret/infra/github/agents/alice',
+        spawnSyncImpl: () => ({
+          status: 0,
+          stdout: JSON.stringify({ token: 'ghp_' + 'a'.repeat(24), expires_at: 2000000000 }),
+        }),
+      }),
+    /ghs_/
+  )
+  assert.throws(
+    () =>
+      mintGithubToken({
+        repo: 'bad-repo',
+        openbaoPath: 'secret/infra/github/agents/alice',
+        spawnSyncImpl: () => ({ status: 0, stdout: '{}' }),
+      }),
+    /owner\/name/
+  )
+})

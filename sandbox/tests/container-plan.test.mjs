@@ -1,0 +1,205 @@
+import assert from 'node:assert/strict'
+import path from 'node:path'
+import test from 'node:test'
+import {
+  assertSafeMountSource,
+  buildContainerRunPlan,
+  containerNameForSession,
+  makeSessionId,
+  proxyNameForSession,
+} from '../src/container-plan.mjs'
+import { getSandboxProfile } from '../src/profiles.mjs'
+import { parseCliArgs } from '../bin/org-sandbox.mjs'
+
+const HOME = '/Users/testuser'
+const WORKTREE = path.join(HOME, 'repos/podverse_feat_demo')
+const GIT_DIR = path.join(HOME, 'repos/podverse/.git/worktrees/podverse_feat_demo')
+const GIT_COMMON_DIR = path.join(HOME, 'repos/podverse/.git')
+
+function baseParams(overrides = {}) {
+  return {
+    containerName: 'org-sandbox-podverse-s1-abc123',
+    image: 'org-sandbox:local',
+    worktreePath: WORKTREE,
+    gitInfo: {
+      worktreePath: WORKTREE,
+      gitDir: GIT_DIR,
+      gitCommonDir: GIT_COMMON_DIR,
+      isPrimary: false,
+    },
+    profile: getSandboxProfile('podverse'),
+    slot: 1,
+    slotEnv: {
+      WORKTREE_REPO: 'podverse',
+      WORKTREE_SLOT: '1',
+      DB_APP_NAME: 'podverse_app_s1',
+      KEYVALDB_DB: '2',
+    },
+    gitIdentity: { name: 'Operator Name', email: 'operator@example.com' },
+    containerUid: 501,
+    containerGid: 1000,
+    proxyName: 'org-sandbox-egress-podverse-s1-abc123',
+    devSecretKeys: ['PODCAST_INDEX_AUTH_KEY'],
+    homeDir: HOME,
+    ...overrides,
+  }
+}
+
+test('plan mounts only the worktree and narrowly scoped linked-worktree git metadata', () => {
+  const plan = buildContainerRunPlan(baseParams())
+  const mountArgs = []
+  for (let i = 0; i < plan.args.length; i += 1) {
+    if (plan.args[i] === '--mount') mountArgs.push(plan.args[i + 1])
+  }
+  assert.equal(mountArgs.length, 3)
+  assert.equal(mountArgs[0], `type=bind,source=${WORKTREE},target=/workspace`)
+  assert.equal(mountArgs[1], `type=bind,source=${GIT_COMMON_DIR},target=/run/git/common`)
+  assert.equal(
+    mountArgs[2],
+    `type=bind,source=${GIT_DIR},target=/run/git/common/worktrees/podverse_feat_demo`
+  )
+  for (const mountArg of mountArgs) {
+    assert.doesNotMatch(mountArg, /\.config|\/\.ssh|\/\.aws|\/var\/run\/docker\.sock|\.gitconfig/)
+    assert.doesNotMatch(mountArg, new RegExp(`source=${HOME}(,|$)`))
+  }
+})
+
+test('primary worktree mounts only that worktree', () => {
+  const plan = buildContainerRunPlan(
+    baseParams({
+      gitInfo: {
+        worktreePath: WORKTREE,
+        gitDir: path.join(WORKTREE, '.git'),
+        gitCommonDir: path.join(WORKTREE, '.git'),
+        isPrimary: true,
+      },
+      slot: 0,
+      slotEnv: { WORKTREE_REPO: 'podverse', WORKTREE_SLOT: '0' },
+    })
+  )
+  const mounts = plan.mounts
+  assert.equal(mounts.length, 1)
+  assert.equal(mounts[0].source, WORKTREE)
+  assert.equal(plan.env.GIT_DIR, undefined)
+})
+
+test('container hardening flags, proxy/network env, git identity, and slot env are set', () => {
+  const plan = buildContainerRunPlan(baseParams())
+  for (const expected of [
+    '--cap-drop=ALL',
+    '--security-opt=no-new-privileges:true',
+    '--read-only',
+    'podverse_sandbox_internal',
+    'org-sandbox:local',
+  ]) {
+    assert.ok(plan.args.includes(expected) || plan.args.some((a) => a.includes(expected)), expected)
+  }
+  assert.equal(plan.env.GIT_AUTHOR_NAME, 'Operator Name')
+  assert.equal(plan.env.GIT_AUTHOR_EMAIL, 'operator@example.com')
+  assert.equal(plan.env.GIT_COMMITTER_NAME, 'Operator Name')
+  assert.equal(plan.env.GIT_COMMITTER_EMAIL, 'operator@example.com')
+  assert.equal(plan.env.HTTP_PROXY, 'http://org-sandbox-egress-podverse-s1-abc123:3128')
+  assert.equal(plan.env.HTTPS_PROXY, plan.env.HTTP_PROXY)
+  assert.match(plan.env.NO_PROXY, /podverse_local_db/)
+  assert.match(plan.env.NO_PROXY, /podverse_local_directory_filter/)
+  assert.equal(plan.env.WORKTREE_SLOT, '1')
+  assert.equal(plan.env.WORKTREE_DB_SUFFIX, undefined)
+  assert.equal(plan.env.DB_APP_NAME, 'podverse_app_s1')
+  assert.equal(plan.env.WORKTREE_STATE_DIR, '/run/secrets/worktree-env')
+  assert.equal(plan.env.GIT_DIR, '/run/git/common/worktrees/podverse_feat_demo')
+  assert.equal(plan.env.GIT_COMMON_DIR, '/run/git/common')
+  assert.equal(plan.env.GIT_WORK_TREE, '/workspace')
+  assert.equal(plan.env.GIT_CONFIG_VALUE_2, '/run/git/common/worktrees/podverse_feat_demo')
+  assert.equal(plan.env.GIT_CONFIG_VALUE_3, '!/tmp/org-sandbox-bin/git-credential-helper')
+  assert.equal(plan.env.BAO_TOKEN, undefined)
+  assert.equal(plan.env.VAULT_TOKEN, undefined)
+  assert.equal(plan.env.GH_TOKEN, undefined)
+})
+
+test('dev secrets are injected by env name only, never by value in argv', () => {
+  const plan = buildContainerRunPlan(
+    baseParams({ devSecretKeys: ['PODCAST_INDEX_AUTH_KEY', 'PODCAST_INDEX_SECRET_KEY'] })
+  )
+  assert.ok(plan.args.includes('PODCAST_INDEX_AUTH_KEY'))
+  assert.ok(plan.args.includes('PODCAST_INDEX_SECRET_KEY'))
+  assert.equal(plan.secretEnvKeys.join(','), 'PODCAST_INDEX_AUTH_KEY,PODCAST_INDEX_SECRET_KEY')
+  assert.equal(plan.env.PODCAST_INDEX_AUTH_KEY, undefined)
+  assert.equal(
+    plan.args.some((arg) => arg.startsWith('PODCAST_INDEX_AUTH_KEY=')),
+    false
+  )
+  assert.throws(
+    () => buildContainerRunPlan(baseParams({ devSecretKeys: ['PATH'] })),
+    /protected environment key/
+  )
+  assert.throws(
+    () => buildContainerRunPlan(baseParams({ devSecretKeys: ['GIT_AUTHOR_NAME'] })),
+    /protected environment key/
+  )
+})
+
+test('mount source safety rejects home and sensitive host locations', () => {
+  assert.doesNotThrow(() => assertSafeMountSource(WORKTREE, { homeDir: HOME }))
+  for (const bad of [
+    HOME,
+    path.join(HOME, '.config'),
+    path.join(HOME, '.config/podverse'),
+    path.join(HOME, '.ssh'),
+    path.join(HOME, '.aws'),
+    '/var/run/docker.sock',
+    '/',
+  ]) {
+    assert.throws(() => assertSafeMountSource(bad, { homeDir: HOME }), /Refusing to mount/)
+  }
+})
+
+test('CLI parser handles up, exec, refresh-env, and down command forms', () => {
+  assert.deepEqual(
+    parseCliArgs([
+      'up',
+      '--repo',
+      'podverse',
+      '--worktree',
+      '/tmp/wt',
+      '--allow-domain',
+      'feeds.example.org',
+      '--allow-domain',
+      'api.example.org',
+      '--with-dev-secrets',
+    ]),
+    {
+      command: 'up',
+      allowDomains: ['feeds.example.org', 'api.example.org'],
+      withDevSecrets: true,
+      json: false,
+      repo: 'podverse',
+      worktree: '/tmp/wt',
+    }
+  )
+  assert.deepEqual(
+    parseCliArgs(['exec', '--worktree', '/tmp/wt', '--', 'npm', 'test', '--watch=false']),
+    {
+      command: 'exec',
+      allowDomains: [],
+      withDevSecrets: false,
+      json: false,
+      worktree: '/tmp/wt',
+      commandArgs: ['npm', 'test', '--watch=false'],
+    }
+  )
+  assert.equal(parseCliArgs(['refresh-env', '--worktree', '/tmp/wt']).command, 'refresh-env')
+  assert.equal(parseCliArgs(['down', '--worktree', '/tmp/wt']).command, 'down')
+  assert.throws(() => parseCliArgs(['up', '--repo', 'podverse']), /--worktree/)
+  assert.throws(
+    () => parseCliArgs(['exec', '--worktree', '/tmp/wt']),
+    /command after --/
+  )
+})
+
+test('session ids are deterministic and container/proxy names are scoped', () => {
+  const id = makeSessionId({ repo: 'podverse', slot: 2, worktreePath: '/tmp/a' })
+  assert.match(id, /^podverse-s2-[a-f0-9]{10}$/)
+  assert.equal(id, makeSessionId({ repo: 'podverse', slot: 2, worktreePath: '/tmp/a' }))
+  assert.equal(containerNameForSession(id), `org-sandbox-${id}`)
+  assert.equal(proxyNameForSession(id), `org-sandbox-egress-${id}`)
+})

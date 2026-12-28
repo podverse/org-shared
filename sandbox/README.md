@@ -11,8 +11,13 @@ unrestricted outbound internet access.
 | ---- | ------- |
 | `sandbox/image/` | Hardened non-root OCI image (`Dockerfile`, `VERSION`, `entrypoint.sh`, `build.sh`) |
 | `sandbox/egress-proxy/` | Lightweight Alpine/Squid allowlist-only forward proxy (`Dockerfile`, `allowlist.base.txt`, `validate-domain.sh`, `egress-proxy.sh`) |
+| `sandbox/bin/org-sandbox` | Host launcher CLI entrypoint (`sandbox/bin/org-sandbox.mjs`) |
+| `sandbox/src/` | Host launcher modules for profiles, env materialization, secrets/tokens, container planning, Docker, and state |
+| `sandbox/openbao/policies/dev-sandbox.hcl` | Read-only OpenBao policy template for safe dev-tier sandbox secrets |
 | `.devcontainer/devcontainer.json` | Optional Dev Container template sharing the same OCI image |
-| `sandbox/tests/smoke-test.sh` | Automated Docker smoke test covering security invariants, proxy allow/deny, and `--allow-domain` |
+| `sandbox/tests/smoke-test.sh` | Automated Docker smoke test covering Plan 01 security and proxy invariants |
+| `sandbox/tests/*.test.mjs`, `test_*.py` | Unit tests for env materialization, container planning, secrets, and token wrapper |
+| `sandbox/tests/integration-test.sh` | Docker integration test for host isolation, backing-service reachability, and token injection |
 
 ## Hardened Container Defaults
 
@@ -38,6 +43,87 @@ Build both images from the `org-shared` repository root:
 ./sandbox/image/build.sh
 ./sandbox/egress-proxy/egress-proxy.sh build
 ```
+
+## Host Launcher (`org-sandbox`)
+
+Run the launcher from the `org-shared` checkout (Node 26 via the repo flake):
+
+```bash
+./sandbox/bin/org-sandbox up --repo podverse --worktree ../podverse_feat_example
+./sandbox/bin/org-sandbox exec --worktree ../podverse_feat_example -- npm run lint
+./sandbox/bin/org-sandbox refresh-env --worktree ../podverse_feat_example
+./sandbox/bin/org-sandbox down --worktree ../podverse_feat_example
+./sandbox/bin/org-sandbox status
+```
+
+`up` also accepts repeatable `--allow-domain <host>` (validated by the Plan 01 domain validator and
+applied only to that session's ephemeral proxy container) and `--with-dev-secrets` (host-side
+OpenBao dev-tier secret injection). `status` reports each session's container status, repo, slot,
+mode (`local`/`cloud`), and worktree.
+
+Every `up` enforces the single-worktree boundary:
+
+- Only the canonical `--worktree` directory is mounted at `/workspace` (read-write).
+- Linked worktrees additionally mount only their `.git` common dir at `/run/git/common` and
+  worktree gitdir at `/run/git/common/worktrees/<name>` (matching Git's relative `commondir`
+  layout), with `GIT_DIR`, `GIT_COMMON_DIR`, and `GIT_WORK_TREE` set inside the container.
+- `~`, `~/.config/*`, `~/.ssh`, `~/.aws`, `~/.kube`, `~/.gitconfig`, and `/var/run/docker.sock` are
+  never mounted.
+- Host `git config user.name` and `user.email` are passed as `GIT_AUTHOR_*` and `GIT_COMMITTER_*`
+  environment variables without mounting host git config.
+
+## Materialized `.env` Files & Slot Wiring
+
+The launcher acquires/reuses the worktree's managed slot through `org-shared/worktree-env` and
+writes the slot registry into RAM-only `/run/secrets/worktree-env` for container-side setup
+scripts.
+
+Before starting the container, `up` (and `refresh-env`) reads non-secret defaults from
+`~/.config/<repo>/local-env-overrides/*.env` on the host and writes real (non-symlink) files into
+the worktree's gitignored `dev/env-overrides/local/*.env`. Existing symlinks are removed and
+replaced; symlinks escaping the host overrides directory or worktree are rejected. Sensitive
+filenames (for example `v4-database-url`, alpha/beta/prod credential names, private keys) and
+private-key/token content are blocked and never copied.
+
+Container-side backing-service hosts are rewritten from localhost/loopback to the shared Docker
+service names:
+
+| Repo | Container-side Docker DNS targets |
+| ---- | ------------------------------------------------- |
+| `podverse` | `podverse_local_db:5432`, `podverse_local_keyvaldb:6379`, `podverse_local_mq:5672` (host `5684`), `podverse_local_directory_filter:7700`, `podverse_e2e_mailpit:1025`/`8025` |
+| `metaboost` | `metaboost_local_postgres:5432` (host `5532`), `metaboost_local_valkey:6379` (host `6479`), `metaboost_e2e_mailpit:1025`/`8025` |
+
+App-facing URLs such as `http://localhost:3000` are left unchanged. The container joins
+`podverse_sandbox_internal` plus the repo's shared local backing network (for example
+`podverse_local_network`), and `NO_PROXY` includes the backing service hostnames.
+
+## Tiered OpenBao Secrets & GitHub App Token Injection
+
+Ship and install the read-only dev-tier policy (operator action):
+
+```bash
+bao policy write dev-sandbox sandbox/openbao/policies/dev-sandbox.hcl
+```
+
+`dev-sandbox.hcl` grants only `read` on `secret/data/dev/sandbox/*`. Store safe dev-tier external
+keys for a repo at `secret/dev/sandbox/<repo>` with environment-shaped key names (for example
+`PODCAST_INDEX_AUTH_KEY` and `PODCAST_INDEX_SECRET_KEY` under
+`secret/dev/sandbox/podverse`). When `--with-dev-secrets` is passed, `up` reads those keys on the
+host and injects them into the container environment without writing them to disk or passing values
+in argv. Default `up` injects zero external API secrets.
+
+Per-operator `podverse-agent-<handle>` App credentials stay on the host and are read from the
+existing `secret/infra/github/agents/<handle>` path (`AGENT_GITHUB_APP_PATH`) through
+`llm/scripts/github-app-command.py` (#176/#177). The host mints a 1-hour `ghs_` installation token
+and writes only that ephemeral token into the container's RAM-only `/run/secrets/gh-token`; `gh`
+and git use wrappers/credential helpers that read the token from that file, and a host refresh
+hook replaces it after 50 minutes. The App private key and OpenBao operator token never enter the
+container, and host `~/.config/gh` is never mounted. `podverse-alpha-deploy` is explicitly rejected
+by the launcher and token wrapper and stays host/CI-only.
+
+If `AGENT_GITHUB_APP_PATH` is unset, `up` starts the container without GitHub token injection and
+prints a warning, so local/offline work remains usable. Set it and run `bao login -no-print` for
+token injection.
 
 ## Network Isolation & Egress Allowlist Proxy
 
@@ -103,10 +189,37 @@ Rules enforced by `sandbox/egress-proxy/validate-domain.sh` and the proxy entryp
 - **Isolated per session:** when passing `--allow-domain`, use a dedicated `--name` so other
   concurrent sandbox sessions do not inherit the temporary domain.
 
+## Tests
+
+Run the Plan 02 unit tests:
+
+```bash
+./sandbox/tests/run-unit-tests.sh
+```
+
+Run the Docker integration test (uses isolated temporary state/worktree directories):
+
+```bash
+./sandbox/tests/integration-test.sh
+```
+
+The live GitHub App token check is gated on operator OpenBao setup. After installing the
+`dev-sandbox` policy, creating the scoped dev-sandbox user/role, completing the
+`podverse-agent-<handle>` App setup from #176/#177, and logging in with
+`bao login -no-print`, run:
+
+```bash
+ORG_SANDBOX_LIVE_VERIFY=1 ./sandbox/tests/integration-test.sh
+```
+
+Live verification also includes confirming `org-sandbox up` plus
+`org-sandbox exec --worktree <test-worktree> -- npm run lint` works cleanly against a test
+worktree of the target repository.
+
 ## Smoke Tests
 
-Run the automated smoke test suite (builds missing images automatically, or pass `--build` to
-force a fresh rebuild):
+Run the Plan 01 automated smoke test suite (builds missing images automatically, or pass
+`--build` to force a fresh rebuild):
 
 ```bash
 ./sandbox/tests/smoke-test.sh
