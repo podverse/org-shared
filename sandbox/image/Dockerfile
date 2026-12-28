@@ -108,6 +108,8 @@ RUN if id -u node >/dev/null 2>&1; then userdel -r node; fi \
       /home/agent/.local/share/opencode \
       /home/agent/.npm \
     && chmod 0700 /run/secrets \
+    && printf '%s\n' 'export PATH="/tmp/org-sandbox-bin:$PATH"' > /home/agent/.bash_profile \
+    && cp /home/agent/.bash_profile /home/agent/.profile \
     && chown -R "${AGENT_UID}:${AGENT_GID}" /workspace /run/secrets /home/agent
 
 COPY --chmod=0755 entrypoint.sh /usr/local/bin/sandbox-entrypoint.sh
