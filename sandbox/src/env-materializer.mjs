@@ -173,7 +173,9 @@ function collectOverrideFiles(sourceDir, profile, logger) {
       continue
     }
     if (isSensitiveFilename(name)) {
-      throw new Error(`Blocked sensitive host override file: ${name}`)
+      skipped.push({ name, reason: 'sensitive-filename' })
+      logger(`Skipped sensitive host override file: ${name}`)
+      continue
     }
 
     const sourcePath = path.join(sourceDir, name)
@@ -192,7 +194,9 @@ function collectOverrideFiles(sourceDir, profile, logger) {
     }
     const content = fs.readFileSync(realSource, 'utf8')
     if (hasSensitiveContent(content)) {
-      throw new Error(`Blocked sensitive content in host override file: ${name}`)
+      skipped.push({ name, reason: 'sensitive-content' })
+      logger(`Skipped host override file with sensitive content: ${name}`)
+      continue
     }
     files.push({
       name,

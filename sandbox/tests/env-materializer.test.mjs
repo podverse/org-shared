@@ -131,7 +131,7 @@ test('materializes real files replacing symlinks and never writes through them',
   assert.equal(fs.readFileSync(outside, 'utf8'), 'SENTINEL-UNCHANGED\n')
 })
 
-test('blocks symlinks escaping host overrides, sensitive names, and private keys before writing', (t) => {
+test('blocks symlinks escaping host overrides before writing', (t) => {
   const root = tempDir(t)
   const homeDir = path.join(root, 'home')
   const worktree = path.join(root, 'worktree')
@@ -152,33 +152,38 @@ test('blocks symlinks escaping host overrides, sensitive names, and private keys
     false,
     'valid files are not partially written when another candidate is blocked'
   )
+})
 
-  fs.unlinkSync(path.join(overrides, 'leak.env'))
+test('skips sensitive filenames and private-key content while materializing safe files', (t) => {
+  const root = tempDir(t)
+  const homeDir = path.join(root, 'home')
+  const worktree = path.join(root, 'worktree')
+  const overrides = path.join(homeDir, '.config/podverse/local-env-overrides')
+  fs.mkdirSync(worktree, { recursive: true })
+  writeFile(path.join(overrides, 'ok.env'), 'DB_HOST=localhost\n')
   writeFile(path.join(overrides, 'v4-database-url.env'), 'V4=1\n')
-  assert.throws(
-    () => materializeWorktreeEnv({ worktreePath: worktree, repo: 'podverse', homeDir }),
-    /Blocked sensitive host override file/
-  )
-  fs.unlinkSync(path.join(overrides, 'v4-database-url.env'))
-
-  writeFile(
-    path.join(overrides, 'credentials.env'),
-    'KEY="-----BEGIN PRIVATE KEY-----"\n'
-  )
-  assert.throws(
-    () => materializeWorktreeEnv({ worktreePath: worktree, repo: 'podverse', homeDir }),
-    /Blocked sensitive content/
-  )
-  fs.unlinkSync(path.join(overrides, 'credentials.env'))
-
-  // Non-.env sensitive files are never copied either.
+  writeFile(path.join(overrides, 'alpha-credentials.env'), 'ALPHA=1\n')
+  writeFile(path.join(overrides, 'credentials.env'), 'KEY="-----BEGIN PRIVATE KEY-----"\n')
   writeFile(path.join(overrides, 'v4-database-url'), 'V4=1\n')
+
   const result = materializeWorktreeEnv({ worktreePath: worktree, repo: 'podverse', homeDir })
   assert.deepEqual(result.written, ['ok.env'])
-  assert.equal(
-    fs.existsSync(path.join(worktree, 'dev/env-overrides/local/v4-database-url')),
-    false
+  assert.deepEqual(
+    result.skipped.map((item) => `${item.name}:${item.reason}`).sort(),
+    [
+      'alpha-credentials.env:sensitive-filename',
+      'credentials.env:sensitive-content',
+      'v4-database-url:sensitive-filename',
+      'v4-database-url.env:sensitive-filename',
+    ].sort()
   )
+  for (const blocked of ['v4-database-url.env', 'alpha-credentials.env', 'credentials.env', 'v4-database-url']) {
+    assert.equal(
+      fs.existsSync(path.join(worktree, 'dev/env-overrides/local', blocked)),
+      false,
+      blocked
+    )
+  }
 })
 
 test('removes pre-existing escaping symlinks in the override target directory', (t) => {

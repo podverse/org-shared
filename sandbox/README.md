@@ -83,7 +83,7 @@ Before starting the container, `up` (and `refresh-env`) reads non-secret default
 the worktree's gitignored `dev/env-overrides/local/*.env`. Existing symlinks are removed and
 replaced; symlinks escaping the host overrides directory or worktree are rejected. Sensitive
 filenames (for example `v4-database-url`, alpha/beta/prod credential names, private keys) and
-private-key/token content are blocked and never copied.
+private-key/token content are skipped with a warning and never copied.
 
 Container-side backing-service hosts are rewritten from localhost/loopback to the shared Docker
 service names:
@@ -222,7 +222,10 @@ ORG_SANDBOX_LIVE_VERIFY=1 ./sandbox/tests/integration-test.sh
 
 Live verification also includes confirming `org-sandbox up` plus
 `org-sandbox exec --worktree <test-worktree> -- npm run lint` works cleanly against a test
-worktree of the target repository.
+worktree of the target repository. The sandbox is Linux, so a worktree carrying macOS-installed
+`node_modules` can hit native-platform errors (for example `@esbuild/darwin-arm64` or missing
+`@typescript/typescript-linux-arm64`); install dependencies inside the container or use a
+Linux-prepared worktree before the lint smoke.
 
 ## Smoke Tests
 

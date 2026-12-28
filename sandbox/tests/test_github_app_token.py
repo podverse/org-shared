@@ -74,6 +74,18 @@ class GithubAppTokenTest(unittest.TestCase):
         self.assertEqual(helper.api_urls, ["https://api.github.com"])
         self.assertNotIn(KEY, json.dumps(result))
 
+    def test_mint_token_accepts_modern_token_characters(self):
+        helper = FakeHelper()
+        modern = "ghs_6abc-DEF.123_xyz"
+        helper.token_for_repo = lambda *args, **kwargs: modern
+        result = wrapper.mint_token(
+            "podverse/podverse",
+            "secret/infra/github/agents/alice",
+            helper=helper,
+            now=1000,
+        )
+        self.assertEqual(result["token"], modern)
+
     def test_mint_token_validates_repo_and_rejects_non_ghs_token(self):
         helper = FakeHelper()
         with self.assertRaises(wrapper.TokenHelperError):

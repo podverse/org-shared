@@ -22,7 +22,7 @@ REPO_RE = re.compile(r"^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$")
 OPENBAO_AGENT_PATH_RE = re.compile(
     r"^secret/infra/github/agents/[A-Za-z0-9][A-Za-z0-9._-]*$"
 )
-TOKEN_RE = re.compile(r"^ghs_[A-Za-z0-9_]{8,}$")
+TOKEN_RE = re.compile(r"^ghs_\S{8,}$")
 ALPHA_DEPLOY_RE = re.compile(r"alpha[-_]?deploy", re.IGNORECASE)
 TOKEN_LIFETIME_SECONDS = 60 * 60
 

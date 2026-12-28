@@ -6,7 +6,7 @@ export const TOKEN_REFRESH_AFTER_MS = 50 * 60 * 1000
 export const TOKEN_LIFETIME_SECONDS = 60 * 60
 const DEFAULT_WRAPPER = fileURLToPath(new URL('../bin/github-app-token.py', import.meta.url))
 const REPO_RE = /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/
-const TOKEN_RE = /^ghs_[A-Za-z0-9_]{8,}$/
+const TOKEN_RE = /^ghs_\S{8,}$/
 
 export function computeRefreshDelayMs({ mintedAtMs, nowMs = Date.now(), refreshAfterMs = TOKEN_REFRESH_AFTER_MS }) {
   return Math.max(1000, mintedAtMs + refreshAfterMs - nowMs)

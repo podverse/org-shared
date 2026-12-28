@@ -189,6 +189,20 @@ test('mintGithubToken reuses the Python helper and validates a ghs_ token', () =
   assert.equal(computeRefreshDelayMs({ mintedAtMs: 1000, nowMs: 1000 }), 50 * 60 * 1000)
 })
 
+test('mintGithubToken accepts modern hyphen/dot-bearing ghs_ tokens', () => {
+  const token = 'ghs_6abcdEFG.1234-xyz_' + 'a'.repeat(20)
+  const minted = mintGithubToken({
+    repo: 'podverse/podverse',
+    openbaoPath: 'secret/infra/github/agents/alice',
+    spawnSyncImpl: () => ({
+      status: 0,
+      stdout: JSON.stringify({ token, expires_at: 2000000000 }),
+    }),
+    now: () => 1000,
+  })
+  assert.equal(minted.token, token)
+})
+
 test('mintGithubToken rejects alpha-deploy before spawning and rejects non-ghs tokens', () => {
   let spawned = false
   assert.throws(

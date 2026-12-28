@@ -271,17 +271,15 @@ if (!s || s.githubTokenInjected !== true) process.exit(1);
 ' || fail "live run did not report an injected GitHub App token"
   run_launcher_live exec --worktree "${WT}" -- sh -eu -c '
     test ! -e "$HOME/.config/gh"
-    gh auth status >/dev/null
+    status="$(gh auth status 2>&1)"
+    printf "%s\n" "$status" | grep -Eq "Logged in to github\\.com account podverse-agent-[A-Za-z0-9._-]+\\[bot\\] \\(GH_TOKEN\\)"
     token="$(gh auth token)"
     case "$token" in
       ghs_*) ;;
       *) exit 1 ;;
     esac
-    login="$(gh api user --jq .login)"
-    case "$login" in
-      podverse-agent-*\[bot\]) ;;
-      *) exit 1 ;;
-    esac
+    git_token="$(printf "protocol=https\\nhost=github.com\\n\\n" | git credential fill | sed -n "s/^password=//p")"
+    test "$git_token" = "$token"
   ' || fail "container gh auth is not using only the injected podverse-agent App token"
   pass "gh auth uses the injected 1-hour podverse-agent installation token"
 else
