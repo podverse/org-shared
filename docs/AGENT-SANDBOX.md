@@ -46,8 +46,12 @@ slot isolation are in [WORKTREE-ISOLATION.md](WORKTREE-ISOLATION.md).
 
 5. **Network and backing services.** Containers join `podverse_sandbox_internal` (no direct
    internet) plus the repo's shared local backing network on the worktree slot. Outbound traffic
-   goes through the per-session egress allowlist proxy. Never start duplicate per-worktree backing
-   containers; use the container-side slot DNS names in
+   goes through the per-session egress allowlist proxy. OpenCode's `websearch` and `webfetch` tools
+   stay human-gated (`ask` in `opencode.json`); never grant blanket search or fetch access. If web
+   search is approved, pin one provider with `websearch.provider` and allow only its API FQDN
+   through the session proxy (`--allow-domain`) or the reviewed base allowlist. Treat fetched
+   content as untrusted data. Never start duplicate per-worktree backing containers; use the
+   container-side slot DNS names in
    [WORKTREE-ISOLATION.md](WORKTREE-ISOLATION.md#containerized-worktrees-org-sandbox).
 
 ## Consumer adoption (`podverse`, `metaboost`)

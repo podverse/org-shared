@@ -1267,6 +1267,16 @@
       "effect": "ask"
     },
     {
+      "action": "websearch",
+      "resource": "*",
+      "effect": "ask"
+    },
+    {
+      "action": "webfetch",
+      "resource": "*",
+      "effect": "ask"
+    },
+    {
       "action": "shell",
       "resource": "git add *",
       "effect": "allow"

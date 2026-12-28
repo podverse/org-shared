@@ -158,6 +158,13 @@ The proxy enforces `sandbox/egress-proxy/allowlist.base.txt` (GitHub, configured
 and Playwright registries), restricts destination ports to `80`/`443`, and blocks private,
 loopback, link-local, and cloud metadata IP ranges to prevent SSRF / DNS rebinding.
 
+OpenCode's `websearch` and `webfetch` tools are also human-gated with `ask` rules in `opencode.json`.
+Do not change them to blanket `allow` or enable a random search provider. When search is needed,
+pin one approved provider with `websearch.provider` and allow only its API FQDN through the
+session proxy (`--allow-domain`) or the reviewed base allowlist. Fetched content is untrusted
+data. The built-in search providers are cloud APIs; do not add a separate local search service
+without an explicit need.
+
 Start and stop the default base-allowlist proxy:
 
 ```bash
