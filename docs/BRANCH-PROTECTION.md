@@ -75,6 +75,26 @@ merge and recovery. Do not add passive PR-bot or workstation-agent Apps as bypas
 human team bypass for manual work; agents use only the dedicated App identities and must not
 use the operator's GitHub credentials.
 
+## PR author trust gate
+
+External users can open pull requests into public repositories from forks. GitHub's PR author
+login and account ID are authoritative; commit author/email, display names, and profile text are
+user-controlled and must not be treated as identity.
+
+Protected repositories should add a required status check (for example `trusted-pr-author`) from
+a base-branch workflow that:
+
+- runs with minimal permissions and never checks out or executes untrusted PR code or exposes
+  secrets;
+- reads the PR author login/account ID, `author_association`, and organization/team membership,
+  plus an explicit allowlist of sanctioned automation App IDs or bot logins;
+- fails and labels external authors instead of relying on visual badges or commit identity.
+
+Rulesets should require that check together with review from a trusted team or CODEOWNERS.
+Keep explicit automation bypasses limited to documented deploy/service Apps; never add passive PR
+bots or coding-agent Apps as bypass actors. A private repository without ruleset support must not
+be given write-capable automation Apps; upgrade its protection first.
+
 ## Protected repos
 
 | Repository                                      | Protected branches                 |
