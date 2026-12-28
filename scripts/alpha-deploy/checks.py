@@ -219,3 +219,53 @@ def extract_apply_lines(log_text: str) -> List[str]:
 
 def parse_smoke_status(outputs: Sequence[str]) -> bool:
     return all(str(item).strip() == "200" for item in outputs)
+
+
+POD_WAITING_FAILURE_REASONS = frozenset(
+    {
+        "CrashLoopBackOff",
+        "CreateContainerConfigError",
+        "ErrImagePull",
+        "ImagePullBackOff",
+        "InvalidImageName",
+        "RunContainerError",
+    }
+)
+IMAGE_PULL_FAILURE_REASONS = frozenset(
+    {"ErrImagePull", "ImagePullBackOff", "InvalidImageName"}
+)
+
+
+def pod_waiting_failure(pod: Dict) -> Optional[Dict[str, str]]:
+    """Return the first fatal container waiting reason for a pod, if any."""
+    status = pod.get("status") or {}
+    metadata = pod.get("metadata") or {}
+    for field in ("initContainerStatuses", "containerStatuses"):
+        for entry in status.get(field) or []:
+            waiting = ((entry.get("state") or {}).get("waiting") or {})
+            reason = waiting.get("reason")
+            if reason not in POD_WAITING_FAILURE_REASONS:
+                continue
+            return {
+                "pod": str(metadata.get("name") or ""),
+                "container": str(entry.get("name") or ""),
+                "image": str(entry.get("image") or ""),
+                "reason": str(reason),
+                "message": str(waiting.get("message") or reason),
+            }
+    return None
+
+
+def format_pod_waiting_failure(namespace: str, failure: Dict[str, str]) -> str:
+    text = "Pod %s in %s cannot start (%s, container %s): %s" % (
+        failure.get("pod", "?"),
+        namespace,
+        failure.get("reason", "?"),
+        failure.get("container", "?"),
+        failure.get("message", ""),
+    )
+    if failure.get("reason") in IMAGE_PULL_FAILURE_REASONS:
+        text += (
+            " Check the namespace imagePullSecret and that the pinned image exists in the registry."
+        )
+    return text
