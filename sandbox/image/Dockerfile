@@ -72,8 +72,8 @@ RUN apt-get update \
     && apt-get install -y --no-install-recommends gh \
     && rm -rf /var/lib/apt/lists/*
 
-# Install OpenCode CLI globally (primary coding agent).
-RUN npm install -g "opencode-ai@${OPENCODE_VERSION}" \
+# Install OpenCode CLI (v2 @opencode/cli) globally (primary coding agent).
+RUN npm install -g "@opencode/cli@${OPENCODE_VERSION}" \
     && npm cache clean --force \
     && opencode --version
 
