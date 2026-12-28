@@ -1,0 +1,81 @@
+# Org-Wide Containerized Agent Sandbox & Cloud Burst
+
+This plan set defines the Podverse organization standard for running coding agents and always-on
+automation bots inside hardened, reproducible OCI containers—eliminating host filesystem exposure
+while preserving parallel worktree isolation, local-first zero-cost development, and seamless
+bursting to ephemeral cloud compute.
+
+This directory stays at `.llm/plans/active/org-agent-sandbox/` in `podverse/org-shared` until the
+plan set completes.
+
+## Locked Architecture Decisions
+
+1. **Runtime model:** **CLI-in-container** is the primary workflow (OpenCode CLI primary; the same
+   OCI image doubles as a Cursor CLI / optional `.devcontainer/devcontainer.json` fallback).
+2. **Git & GitHub identity:** Reuse the per-operator non-bypass **`podverse-agent-<handle>`**
+   GitHub App (`secret/infra/github/agents/<handle>`) and **`llm/scripts/github-app-command.py`**
+   merged in `#176`/`#177`. The host launcher mints short-lived (1-hour) `ghs_` installation tokens
+   and injects them into the container; App private keys never enter the container. Commits keep the
+   operator's configured host Git `user.name`/`user.email` (GitHub's `users.noreply.github.com`
+   address is recommended for email privacy). The rare **`podverse-alpha-deploy`** merge exception
+   (`#178`) stays strictly outside coding containers.
+3. **Secrets & `.env` boundary (Industry Gold Standard):**
+   - Keep `~/.config/<repo>/local-env-overrides/` **only** for non-secret personal dev defaults
+     (locale, theme, local dummy infra passwords). The host launcher **materializes** real
+     (non-symlink) `.env` files into the worktree before starting the container—zero `~/.config/*`
+     directories are mounted into the container.
+   - Real external/environment credentials live in **OpenBao** under **tiered least-privilege
+     policies** (`dev-sandbox`, per-bot policies, `alpha-deploy`) and are injected **in-memory**
+     (container env vars or RAM-only `tmpfs`), never written to disk in the worktree.
+4. **Network & backing services:**
+   - Containers join the existing shared local Docker backing network (`podverse` / `metaboost`) on
+     their assigned worktree slot—no duplicate DB containers and **never** mount
+     `/var/run/docker.sock`.
+   - Outbound internet goes through a **strict egress allowlist proxy** by default (LLM APIs,
+     GitHub, package/Nix/Playwright registries, approved dev APIs). Normal dev and E2E use seeded
+     data and the local test-assets server.
+   - **Third-party RSS feed debugging:** Fetch the external feed once on the host and save it as a
+     local fixture in the worktree (creating a deterministic offline regression test). For rare live
+     endpoint debugging, support an explicit operator-approved `--allow-domain <host>` per-session
+     flag (never persisted, never wildcard `*`).
+5. **Local-first, burst-to-cloud + MacBook Air bots:**
+   - **Local-first ($0/mo):** Always run locally on the workstation when a slot and RAM headroom are
+     available (`WORKTREE_MAX_SLOTS` in `~/.config/podverse-org/workstation.env`).
+   - **Cloud burst (overflow only, hobby-project budget):** When local capacity is full (or
+     `--cloud` is passed), burst to ephemeral cloud workspaces running the **exact same OCI image**
+     connected to OpenBao over Tailscale. Provider-agnostic adapter with **Coder OSS (self-hosted,
+     $0 seat fees) + AWS EC2 Spot** as the primary reference, aggressive 15–30 min idle auto-stop,
+     and hard monthly budget alerts (<$100/mo target).
+   - **MacBook Air bots (Phase 3):** Full gold-standard containerization of `podverse/bots` runners
+     reusing the same hardened OCI image, egress allowlist proxy, and per-bot OpenBao policies.
+
+## Relationship to Existing Work
+
+- **Builds on:** `org-shared` `#176`/`#177` (per-operator `podverse-agent-<handle>` App), `#178`
+  (`podverse-alpha-deploy` App), `org-shared/worktree-env` (managed slot isolation), and
+  `org-shared/docs/BRANCH-PROTECTION.md`.
+- **Supersedes:** The **"separate macOS OS user"** local isolation approach in
+  `llm/skills/agent-github-identity/SKILL.md` (`#179`). Plan 03 updates that skill to make the
+  Docker container sandbox the primary standard while keeping the per-operator GitHub App and
+  OpenBao verification steps intact.
+- **Exception:** macOS-native Xcode / iOS Simulator / local Maestro runs cannot execute inside a
+  Linux container; containerized agents still edit `apps/mobile` and run lint/type-check/Jest, while
+  native simulator runs stay on the macOS host or BrowserStack cloud.
+
+## Phase Order
+
+| Plan | File | Scope | Depends on |
+| ---- | ---- | ----- | ---------- |
+| 01 | `01-sandbox-image-and-egress-proxy.md` | Hardened org OCI sandbox image, optional `.devcontainer/`, local egress allowlist proxy, `--allow-domain` | None |
+| 02 | `02-host-launcher-env-and-openbao.md` | Host launcher (`org-sandbox`), slot + materialized `.env`, tiered OpenBao `dev-sandbox` policy + RAM injection, `podverse-agent-<handle>` token injection, Docker network wiring | Plan 01 merged |
+| 03 | `03-consumer-adoption-and-policy.md` | `podverse` + `metaboost` adoption, update `agent-github-identity/SKILL.md`, org-wide enforcement policy, GitHub noreply email guidance | Plan 02 merged + operator OpenBao `dev-sandbox` policy created |
+| 04 | `04-local-first-cloud-burst.md` | Local-first capacity routing, provider-agnostic cloud adapter, Coder OSS + AWS EC2 Spot reference template, Tailscale + OpenBao wiring, idle auto-stop & budget guardrails | Plan 03 merged |
+| 05 | `05-macbook-air-bot-isolation.md` | Containerize `podverse/bots` Hermes/PR-bot/triage runners on MacBook Air with per-bot containers, egress proxy, and per-bot OpenBao policies | Plan 01 & Plan 02 merged |
+
+## Branch & Worktree Rules
+
+- Every implementation plan runs in a sibling worktree created from `origin/main` (for `org-shared`
+  and `podverse/bots`) or `origin/develop` (for `podverse` and `metaboost`), on a `<type>/<slug>`
+  branch, with its own GitHub issue and PR.
+- Never edit, commit, or push from a primary checkout.
+- Keep this plan PR as a **draft** until all plans are complete; never merge a plan-only draft PR.

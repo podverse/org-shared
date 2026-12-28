@@ -1,0 +1,68 @@
+# COPY-PASTA Prompts: Org-Wide Containerized Agent Sandbox
+
+Run these prompts in order. Each prompt creates its own GitHub issue (for behavior changes), works
+in a fresh sibling worktree, runs checks, and opens its own PR. Keep the plan-only draft PR
+(`llm/org-agent-sandbox`) unmerged until all plans are complete.
+
+---
+
+## Prompt 01 — Sandbox Image & Egress Allowlist Proxy (`org-shared`)
+
+> Read `.llm/plans/active/org-agent-sandbox/00-INDEX.md` and `01-sandbox-image-and-egress-proxy.md`
+> in `podverse/org-shared`. Create a GitHub issue in `podverse/org-shared`, create a sibling
+> worktree from `origin/main` on branch `feat/org-sandbox-image`, and implement Plan 01 (hardened
+> OCI sandbox image, optional `.devcontainer/devcontainer.json`, local egress allowlist proxy with
+> `--allow-domain`, third-party RSS fixture docs, and smoke tests). Run the build and smoke tests,
+> commit, push, and open a PR into `main`.
+
+---
+
+## Prompt 02 — Host Launcher, Materialized `.env`, OpenBao & GitHub App Wiring (`org-shared`)
+
+> Read `.llm/plans/active/org-agent-sandbox/00-INDEX.md` and `02-host-launcher-env-and-openbao.md`
+> in `podverse/org-shared` (after Plan 01 is merged). Create a GitHub issue in `podverse/org-shared`,
+> create a sibling worktree from `origin/main` on branch `feat/org-sandbox-launcher`, and implement
+> Plan 02 (`org-sandbox` host launcher CLI, worktree slot + materialized non-secret `.env` files,
+> `dev-sandbox.hcl` OpenBao policy + RAM-only secret injection, 1-hour `podverse-agent-<handle>`
+> token injection, Docker backing network wiring, and unit/integration tests). Run all tests,
+> commit, push, and open a PR into `main`.
+
+---
+
+## Prompt 03 — Consumer Adoption & Org-Wide Policy (`org-shared`, `podverse`, `metaboost`)
+
+> Read `.llm/plans/active/org-agent-sandbox/00-INDEX.md` and `03-consumer-adoption-and-policy.md`
+> (after Plan 02 is merged and the operator has installed the OpenBao `dev-sandbox` policy). Create
+> GitHub issues as needed and work in fresh sibling worktrees:
+> 1. In `podverse/org-shared` (`docs/org-sandbox-policy` from `origin/main`): update
+>    `llm/skills/agent-github-identity/SKILL.md` to supersede the separate macOS OS-user setup with
+>    `org-sandbox`, add `docs/AGENT-SANDBOX.md` and `llm/skills/org-agent-sandbox/SKILL.md`, and
+>    update `docs/WORKTREE-ISOLATION.md`.
+> 2. In `podverse/podverse` and `podverse/metaboost` (`chore/adopt-org-agent-sandbox` from
+>    `origin/develop`): wire `.devcontainer/devcontainer.json` and sandbox config/Make targets, and
+>    verify lint/type-check/unit tests inside `org-sandbox`.
+> Commit, push, and open each repo's PR.
+
+---
+
+## Prompt 04 — Local-First Capacity Router & Cloud Burst (`org-shared`)
+
+> Read `.llm/plans/active/org-agent-sandbox/00-INDEX.md` and `04-local-first-cloud-burst.md` in
+> `podverse/org-shared` (after Plan 03 is merged). Create a GitHub issue in `podverse/org-shared`,
+> create a sibling worktree from `origin/main` on branch `feat/org-sandbox-cloud-burst`, and
+> implement Plan 04 (`--target auto|local|cloud` local-first routing, provider-agnostic adapter
+> interface, Coder OSS + AWS EC2 Spot Terraform/OpenTofu template, Tailscale + OpenBao wiring,
+> idle auto-stop, and budget guardrails). Run unit tests and template validation, commit, push, and
+> open a PR into `main`.
+
+---
+
+## Prompt 05 — MacBook Air Always-On Bot Isolation (`podverse/bots` & `org-shared`)
+
+> Read `.llm/plans/active/org-agent-sandbox/00-INDEX.md` and `05-macbook-air-bot-isolation.md`
+> (after Plans 01 and 02 are merged). Create a GitHub issue in `podverse/bots`, create a sibling
+> worktree from `origin/main` on branch `feat/containerized-bot-runners`, and implement Plan 05
+> (per-bot hardened containers extending the Plan 01 OCI image, egress allowlist proxy, strict
+> model-vs-publisher credential boundary with per-bot OpenBao policies, MacBook Air resource limits,
+> `launchd`/Compose wrapper, and migration checklist). Run all checks and open PRs in
+> `podverse/bots` (and `podverse/org-shared` if skill docs change).
