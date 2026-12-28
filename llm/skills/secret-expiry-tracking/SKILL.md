@@ -9,7 +9,7 @@ Every long-lived credential, token, or key has an owner, purpose, and next rotat
 Prefer short-lived/dynamic credentials (OpenBao OIDC/leases, provider-issued tokens) and automated
 certificate renewal (cert-manager). Static credentials need an explicit date and safety-net
 reminder. See the canonical homelab record and script:
-[`k.podcastdj.com/docs/k8s/SECRET-EXPIRY-TRACKING.md`](https://github.com/mitchdowney/k.podcastdj.com/blob/main/docs/k8s/SECRET-EXPIRY-TRACKING.md).
+[`k.podcastdj.com/docs/k8s/SECRET-EXPIRY-TRACKING.md`](https://github.com/podverse/k.podcastdj.com/blob/main/docs/k8s/SECRET-EXPIRY-TRACKING.md).
 
 ## OpenBao metadata
 
@@ -46,7 +46,7 @@ creation (for example Tailscale auth keys, Cloudflare tokens, GitHub PAT creatio
 compute policy due dates from creation date + `rotation_interval_days` for non-expiring static
 keys. Use `k.podcastdj.com/scripts/openbao/expiry-report.sh` for a metadata-only report and the
 provider matrix/probe plan in
-[`k.podcastdj.com/docs/k8s/SECRET-EXPIRY-TRACKING.md`](https://github.com/mitchdowney/k.podcastdj.com/blob/main/docs/k8s/SECRET-EXPIRY-TRACKING.md)
+[`k.podcastdj.com/docs/k8s/SECRET-EXPIRY-TRACKING.md`](https://github.com/podverse/k.podcastdj.com/blob/main/docs/k8s/SECRET-EXPIRY-TRACKING.md)
 (implementation tracked in issue #63). There is no universal cross-provider API; manual metadata
 entry is the bounded exception only when neither a provider API nor creation record exists, and
 must be marked `verification_method=manual`. Never guess an expiry date.

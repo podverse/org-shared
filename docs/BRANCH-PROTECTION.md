@@ -57,7 +57,7 @@ a required review or check blocks it. `abcdeployrun` still waits for the operato
 Other agent commands must treat branch protection as a stop, not something to override.
 
 The `podverse-alpha-deploy` App is installed only on `podverse/podverse`,
-`podverse/metaboost`, `mitchdowney/k.podcastdj.com`, and `v4v-io/metaboost.cc`. It is a Ruleset
+`podverse/metaboost`, `podverse/k.podcastdj.com`, and `v4v-io/metaboost.cc`. It is a Ruleset
 bypass actor only on `podverse/podverse` and `podverse/metaboost`; do not add it to the
 partytime or org-shared rulesets, and do not install it on `podverse/org-shared` or
 `podverse/partytime`. The private GitOps repos have no GitHub Ruleset on GitHub Free; they rely

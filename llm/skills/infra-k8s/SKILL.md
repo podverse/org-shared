@@ -35,7 +35,7 @@ Each product keeps its own k8s skill. `infra/k8s/INFRA-K8S.md` holds the shared 
 
 For public versus Tailscale-only exposure, Cloudflare Tunnel rules, LAN/firewall policy, and
 Tailscale ACL boundaries, read the `infra-network-exposure` skill and the
-[`k.podcastdj.com` network exposure record](https://github.com/mitchdowney/k.podcastdj.com/blob/main/docs/k8s/NETWORK-EXPOSURE.md)
+[`k.podcastdj.com` network exposure record](https://github.com/podverse/k.podcastdj.com/blob/main/docs/k8s/NETWORK-EXPOSURE.md)
 before adding ingress or DNS.
 
 For secret/token/certificate expiry, OpenBao KV `custom_metadata`, and unused-credential review,
