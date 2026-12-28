@@ -41,7 +41,7 @@ workflow. Human `admins`/`reviewers` team bypass stays for manual UI/CLI break-g
   change and stops; the operator applies/pushes it with human credentials. A separate
   workflow-edit credential is out of scope unless workflow edits become routine.
 - **Alpha deploy scope:** the `podverse-alpha-deploy` App is only for alpha deployment branches
-  in `podverse/podverse`, `podverse/metaboost`, `mitchdowney/k.podcastdj.com`, and
+  in `podverse/podverse`, `podverse/metaboost`, `podverse/k.podcastdj.com`, and
   `v4v-io/metaboost.cc`. Do not install it on or give it bypass for `podverse/org-shared` or
   `podverse/partytime`. If org-shared or partytime work is needed for an alpha deploy, the
   agent stops, notifies the operator, and the operator runs the appropriate package-release
@@ -55,7 +55,7 @@ workflow. Human `admins`/`reviewers` team bypass stays for manual UI/CLI break-g
   (`secret/infra/github/alpha-deploy` and `secret/infra/github/agents/<handle>`) and set
   `AGENT_GITHUB_APP_PATH` for agent profiles.
 - Install `podverse-alpha-deploy` only on `podverse/podverse`, `podverse/metaboost`,
-  `mitchdowney/k.podcastdj.com`, and `v4v-io/metaboost.cc`; add its Ruleset bypass only on
+  `podverse/k.podcastdj.com`, and `v4v-io/metaboost.cc`; add its Ruleset bypass only on
   `podverse/podverse` and `podverse/metaboost`.
 - Keep human `admins`/`reviewers` bypass; remove PR-bot and workstation-agent Apps from bypass.
 - Update consumer `org-shared` submodule pointers after PR #178 and run the plan 03 verification

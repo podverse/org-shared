@@ -15,7 +15,7 @@ Apps or write OpenBao secrets; the operator setup and live verification remain b
 
 - `llm/hooks/shell_approval.py` and `llm/hooks/test_shell_approval.py`:
   - alpha merges are allowed only for the installed product/GitOps repos
-    (`podverse/podverse`, `podverse/metaboost`, `mitchdowney/k.podcastdj.com`,
+    (`podverse/podverse`, `podverse/metaboost`, `podverse/k.podcastdj.com`,
     `v4v-io/metaboost.cc`); `podverse/org-shared` and `podverse/partytime` merges and pushes
     still ask and stop for operator package-release handoff;
   - the generic workstation-agent helper `llm/scripts/github-app-command.py` is recognized and
@@ -38,7 +38,7 @@ Apps or write OpenBao secrets; the operator setup and live verification remain b
 3. Install the App only on:
    - `podverse/podverse`
    - `podverse/metaboost`
-   - `mitchdowney/k.podcastdj.com`
+   - `podverse/k.podcastdj.com`
    - `v4v-io/metaboost.cc`
    Do not install it on `podverse/org-shared` or `podverse/partytime`.
 4. Store credentials in OpenBao `secret/infra/github/alpha-deploy` with keys `app_id` and
@@ -71,7 +71,7 @@ alpha deploy.
    ```bash
    python3 <org-shared>/llm/scripts/alpha-deploy-github.py --repo podverse/podverse -- gh api repos/podverse/podverse --jq .full_name
    python3 <org-shared>/llm/scripts/alpha-deploy-github.py --repo podverse/metaboost -- gh api repos/podverse/metaboost --jq .full_name
-   python3 <org-shared>/llm/scripts/alpha-deploy-github.py --repo mitchdowney/k.podcastdj.com -- gh api repos/mitchdowney/k.podcastdj.com --jq .full_name
+   python3 <org-shared>/llm/scripts/alpha-deploy-github.py --repo podverse/k.podcastdj.com -- gh api repos/podverse/k.podcastdj.com --jq .full_name
    python3 <org-shared>/llm/scripts/alpha-deploy-github.py --repo v4v-io/metaboost.cc -- gh api repos/v4v-io/metaboost.cc --jq .full_name
    ```
 
@@ -87,7 +87,7 @@ alpha deploy.
      bypass, while alpha deploy uses only the helper token and never `gh pr merge --admin`.
 4. Hook behavior:
    - With an `abcpodversemetaboostalphadeploy` transcript, an alpha-helper merge in
-     `podverse/podverse`, `podverse/metaboost`, `mitchdowney/k.podcastdj.com`, or
+     `podverse/podverse`, `podverse/metaboost`, `podverse/k.podcastdj.com`, or
      `v4v-io/metaboost.cc` allows; the same merge or push in `podverse/org-shared` or
      `podverse/partytime` asks.
    - A generic-helper (`llm/scripts/github-app-command.py`) ordinary branch push and
