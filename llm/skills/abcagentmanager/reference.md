@@ -74,19 +74,23 @@ Creation rules:
   the exact prompt text, and the local checkout directory for the target repository (the
   repository's primary checkout; the new session creates its own sibling worktree per
   repo rules). Do not use this session's directory when the target is another repository.
+- The canonical harness is the OpenCode CLI inside `org-sandbox`. Do not run host-native
+  OpenCode GUI apps or deep links for agent work. An optional UI may connect only through
+  the containerized CLI server (`opencode serve` / `opencode pair`), never a host GUI with
+  host credentials.
 - Use the OpenCode shared service session API or tool to create the session.
-- Immediately after creating each session, open it in a new OpenCode desktop tab with the
-  `opencode://session/<sessionID>` deep link (on macOS: `open "opencode://session/<sessionID>"`;
-  use the platform's URL opener elsewhere). Always do this for sessions you create so the
-  tab is open, not only listed in recent sessions. This is the desktop session-tab deep
-  link, not a browser tab. If the desktop app or deep link cannot open a tab, report the
-  failure with the session ID and keep the session.
+- Immediately after creating each session, verify it is visible in CLI session management
+  (`opencode session list --format json` from the target checkout) and report the session
+  ID, directory, and exact resume command (`opencode --session <sessionID>` or
+  `opencode mini --session <sessionID>`). Do not try `open`, `xdg-open`, or an
+  `opencode://session/...` deep link; if no desktop app is installed, the session is still
+  complete and available through the CLI.
 - Immediately before creating sessions, recheck `/api/session/active` and recent sessions
   so a parallel scan has not already started the same prompt; skip anything now in
   progress. Never prompt, edit, or archive an existing session.
 - In the reply, record each created session under its prompt section with its title,
-  session ID, directory, and model, and confirm its tab was opened or report why not.
-  Leave the prompt visible for the operator.
+  session ID, directory, model, and a copy-pasteable CLI resume command. Leave the prompt
+  visible for the operator.
 - A created session is in progress on the next scan; do not recreate its prompt unless the
   operator asks or its earlier prompt is now wrong.
 
@@ -679,9 +683,9 @@ Review external pull request https://github.com/OWNER/REPO/pull/N in OWNER/REPO 
   followed by the candidate directions, the open questions with options and your
   recommendation, and the discovery prompt in a `text` fence.
 - Create sessions for clear prompts per § Auto-creating sessions before replying. Mark each
-  created prompt section with its session ID, directory, and model. For a prompt you did
-  not create because it needs confirmation, say what needs confirming and ask the
-  operator.
+  created prompt section with its session ID, directory, model, and CLI resume command. For
+  a prompt you did not create because it needs confirmation, say what needs confirming and
+  ask the operator.
 - When available prompts exist, put a horizontal rule (`---`) after the lead line, then
   the bold header `**Sessions created — prompts below are already running:**` when you
   created sessions per § Auto-creating sessions, or

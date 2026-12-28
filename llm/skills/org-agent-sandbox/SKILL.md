@@ -19,28 +19,34 @@ standard: [docs/AGENT-SANDBOX.md](../../docs/AGENT-SANDBOX.md). Implementation a
    `./sandbox/bin/org-sandbox up --repo <repo> --worktree <sibling-worktree>` from an
    `org-shared` checkout, and run agent commands through
    `./sandbox/bin/org-sandbox exec --worktree <path> -- <command>`. Stop with `down` when done.
-2. **No host filesystem mounts.** Only the worktree (and narrow linked-worktree git metadata) is
+2. **OpenCode CLI is the canonical harness.** Run OpenCode CLI inside the container; do not
+   install or launch host-native agent GUI apps. Optional browser or app UI attaches only through
+   the containerized CLI server (`opencode serve` + `opencode pair`), never with host credentials.
+   Manage sessions with `opencode session list` and resume with `opencode --session <id>` or
+   `opencode mini --session <id>`; `abcagentmanager` reports IDs and resume commands instead of
+   desktop-tab deep links.
+3. **No host filesystem mounts.** Only the worktree (and narrow linked-worktree git metadata) is
    mounted. Never mount `~`, `~/.config/*`, `~/.ssh`, `~/.gitconfig`, cloud admin paths, or
    `/var/run/docker.sock`. Host override files under `~/.config/<repo>/local-env-overrides/` are
    materialized as real `.env` files into the worktree; secrets stay out.
-3. **Per-operator GitHub App only.** Host `org-sandbox` reads
+4. **Per-operator GitHub App only.** Host `org-sandbox` reads
    `secret/infra/github/agents/<handle>` from OpenBao and injects only a 1-hour `ghs_` token into
    the container's RAM-only `/run/secrets/gh-token`. Never use the operator's human `gh` login,
    SSH key, git credential helper, Keychain, or OpenBao admin/operator token for agent work.
    `podverse-alpha-deploy` and its bypass stay host/CI-only and outside coding containers.
-4. **Backing services use slot DNS names.** Containers join the repo's shared backing network
+5. **Backing services use slot DNS names.** Containers join the repo's shared backing network
    (`podverse_local_network` or `metaboost_local_network`) on the worktree's managed slot. Use
    container-side service hostnames (`podverse_local_db`, `podverse_local_keyvaldb`,
    `podverse_local_mq`, `podverse_local_directory_filter`, `podverse_e2e_mailpit`; or
    `metaboost_local_postgres`, `metaboost_local_valkey`, `metaboost_e2e_mailpit`) and the
    slot-isolated env from `org-shared/worktree-env`. Never start duplicate per-worktree backing
    containers.
-5. **Egress allowlist by default.** Outbound traffic goes through the per-session proxy. Never
+6. **Egress allowlist by default.** Outbound traffic goes through the per-session proxy. Never
    expand the allowlist with wildcards. Use the RSS fixture workflow for third-party feeds, or an
    explicit operator-approved `--allow-domain <host>` session flag with no persistence. Keep
    OpenCode `websearch` and `webfetch` human-gated (`ask`), and pin one approved search provider
    when search is needed.
-6. **Final local harness lockdown.** Follow the inventory, force-through-sandbox,
+7. **Final local harness lockdown.** Follow the inventory, force-through-sandbox,
    host-credential removal, human-only break-glass, and live-verification gate in
    [docs/AGENT-SANDBOX.md](../../docs/AGENT-SANDBOX.md#local-coding-harness-lockdown). Do not
    report a harness or the plan set complete on documentation alone.
