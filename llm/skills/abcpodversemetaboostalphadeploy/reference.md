@@ -18,6 +18,10 @@ Alpha only. Out of scope even when a pipeline fails:
 
 Mobile changes are named in the report. This command does not build or submit them.
 
+Podverse and MetaBoost GHCR images are public and pull without `imagePullSecrets`; do not create
+`github-registry-secret`. If a private GHCR package ever needs cluster pulls, follow the rare
+classic-PAT exception in [/docs/GITHUB-TOKEN-POLICY.md](/docs/GITHUB-TOKEN-POLICY.md).
+
 ## Identity and approvals
 
 The CLI mints short-lived `podverse-alpha-deploy` GitHub App tokens in process from OpenBao

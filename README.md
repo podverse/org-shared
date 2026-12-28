@@ -11,6 +11,7 @@ Licensed under the GNU Affero General Public License v3.0. See [LICENSE](LICENSE
 - Cursor rules for naming, operator commands, secrets, and the `next` shorthand
 - Both plan sets under `.llm/plans/`
 - Org label list (`labels/`, [docs/LABELS.md](docs/LABELS.md))
+- [GitHub token policy](docs/GITHUB-TOKEN-POLICY.md) (GitHub Apps/fine-grained by default; private GHCR classic-PAT exception)
 - Shared terminal tabs and the workspace file
 - [`@podverse/org-tokens`](packages/tokens/README.md) under `packages/`
 - [`@podverse/org-react-web`](packages/react-web/PACKAGES-REACT-WEB.md) under `packages/`
