@@ -1,9 +1,11 @@
 # COPY-PASTA Prompts: Org-Wide Containerized Agent Sandbox
 
 Run these prompts in dependency order; Prompts 04, 05, and 06 may proceed once their listed plan
-dependencies are merged. Each prompt creates its own GitHub issue (for behavior changes), works in a
-fresh sibling worktree, runs checks, and opens its own PR. Keep the plan-only draft PR
-(`llm/org-agent-sandbox`) unmerged until all plans are complete.
+dependencies are merged. Prompts 01–03 are complete; the next prompts are **04** (Plan 04), **05**
+(resume the paused Plan 05 branches recorded in `podverse/org-shared#211` and `podverse/bots#55`),
+and **06 Phase 1** (Plan 06; Phase 2 waits on its feature-parity matrix). Each prompt creates its own
+GitHub issue (for behavior changes), works in a fresh sibling worktree, runs checks, and opens its
+own PR. Keep the plan-only draft PR (`llm/org-agent-sandbox`) unmerged until all plans are complete.
 
 ---
 
@@ -74,12 +76,15 @@ fresh sibling worktree, runs checks, and opens its own PR. Keep the plan-only dr
 ## Prompt 05 — MacBook Air Always-On Bot Isolation (`podverse/bots` & `org-shared`)
 
 > Read `.llm/plans/active/org-agent-sandbox/00-INDEX.md` and `05-macbook-air-bot-isolation.md`
-> (after Plans 01 and 02 are merged). Create a GitHub issue in `podverse/bots`, create a sibling
-> worktree from `origin/main` on branch `feat/containerized-bot-runners`, and implement Plan 05
-> (per-bot hardened containers extending the Plan 01 OCI image, egress allowlist proxy, strict
-> model-vs-publisher credential boundary with per-bot OpenBao policies, MacBook Air resource limits,
-> `launchd`/Compose wrapper, and migration checklist). Run all checks and open PRs in
-> `podverse/bots` (and `podverse/org-shared` if skill docs change).
+> (after Plans 01 and 02 are merged). Resume the paused Plan 05 work recorded in
+> `podverse/org-shared#211` and `podverse/bots#55` instead of creating fresh branches: rebase
+> `docs/org-pr-bots-container-isolation` (`89bdcce`) on current `origin/main` in `org-shared`, push,
+> and open a draft PR; resume `feat/containerized-bot-runners` (`5eea1e8`) in `podverse/bots` using
+> the worktree `HANDOFF.md` for implementation details and MacBook Air verification steps, then run
+> all checks and open/update PRs. Scope remains Plan 05 (per-bot hardened containers extending the
+> Plan 01 OCI image, egress allowlist proxy, strict model-vs-publisher credential boundary with
+> per-bot OpenBao policies, MacBook Air resource limits, `launchd`/Compose wrapper, and migration
+> checklist), including `podverse/org-shared` if skill docs change.
 
 ---
 
