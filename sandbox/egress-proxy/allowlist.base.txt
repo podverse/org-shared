@@ -1,0 +1,41 @@
+# Base outbound domain allowlist for org-sandbox containers.
+# Lines starting with '#' and blank lines are ignored.
+# Exact hostnames only (no wildcards). For one-off live debugging, pass
+# --allow-domain <host> for a single session instead of expanding this file.
+
+# --- GitHub (git, gh CLI, releases, container registry) ---
+github.com
+api.github.com
+objects.githubusercontent.com
+raw.githubusercontent.com
+release-assets.githubusercontent.com
+codeload.github.com
+uploads.github.com
+ghcr.io
+pkg-containers.githubusercontent.com
+
+# --- LLM API endpoints (operator-configured providers; no secrets here) ---
+api.anthropic.com
+api.openai.com
+generativelanguage.googleapis.com
+api.deepseek.com
+openrouter.ai
+opencode.ai
+api.opencode.ai
+models.dev
+
+# --- Package, Nix, OS, and Playwright registries ---
+registry.npmjs.org
+cache.nixos.org
+channels.nixos.org
+pypi.org
+files.pythonhosted.org
+deb.debian.org
+security.debian.org
+cdn.playwright.dev
+playwright.azureedge.net
+playwright-akamai.azureedge.net
+playwright-verizon.azureedge.net
+
+# --- Approved dev APIs (opt-in via --allow-domain when needed) ---
+# api.podcastindex.org

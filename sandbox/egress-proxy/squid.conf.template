@@ -1,0 +1,36 @@
+# Minimal hardened forward-proxy Squid configuration for org-sandbox.
+# Runs non-root with --read-only rootfs and /tmp tmpfs; no disk caching.
+
+http_port 3128
+
+pid_filename /tmp/squid.pid
+coredump_dir /tmp
+
+# Log to stdout/stderr so container logs capture proxy allow/deny decisions.
+access_log stdio:/dev/stdout
+cache_log stdio:/dev/stderr
+cache_store_log none
+cache deny all
+
+dns_v4_first on
+via off
+forwarded_for delete
+httpd_suppress_version_string on
+
+# Allowed destination ports (HTTP and HTTPS only).
+acl SSL_ports port 443
+acl Safe_ports port 80
+acl Safe_ports port 443
+acl CONNECT method CONNECT
+
+# Block SSRF / DNS rebinding to loopback, RFC1918, link-local, and cloud metadata.
+acl to_private_nets dst 10.0.0.0/8 127.0.0.0/8 169.254.0.0/16 172.16.0.0/12 192.168.0.0/16 ::1 fc00::/7 fe80::/10
+
+# Rendered allowlist (base allowlist + validated ephemeral per-session domains).
+acl allowed_domains dstdomain "/tmp/allowlist.rendered.txt"
+
+http_access deny !Safe_ports
+http_access deny CONNECT !SSL_ports
+http_access deny to_private_nets
+http_access allow allowed_domains
+http_access deny all
