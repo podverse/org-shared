@@ -32,6 +32,10 @@ opencode run --session <session-id> -p "<prompt>"
 `abcagentmanager` and other dispatchers report session IDs, directories, and resume commands
 instead of attempting desktop-tab deep links (`opencode://session/...`).
 
+The sandbox image bundles the `org.archive-tab-close` TUI plugin. It listens for
+`session.archived` and closes the archived session's tab, so `@abcarchive` closes the tab after the
+archive API call succeeds.
+
 ## Core rules
 
 1. **Containers for all agent work.** Start from an `org-shared` checkout:

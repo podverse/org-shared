@@ -113,6 +113,7 @@ RUN if id -u node >/dev/null 2>&1; then userdel -r node; fi \
     && chown -R "${AGENT_UID}:${AGENT_GID}" /workspace /run/secrets /home/agent
 
 COPY --chmod=0755 entrypoint.sh /usr/local/bin/sandbox-entrypoint.sh
+COPY plugins /usr/local/share/org-sandbox/opencode/plugins
 
 ENV HOME=/home/agent \
     XDG_CACHE_HOME=/home/agent/.cache \

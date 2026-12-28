@@ -132,8 +132,12 @@ run_in_sandbox "${BASE_PROXY}" '
   rg --version >/dev/null
   jq --version >/dev/null
   opencode --version >/dev/null
+  [ -r /home/agent/.config/opencode/plugins/org-archive-tab-close/tui.ts ] || {
+    echo "Bundled archive tab-close plugin missing!"
+    exit 1
+  }
 '
-pass "Non-root user, CapEff=0, read-only rootfs, writable tmpfs, no host/docker-sock mounts, CI toolchain present"
+pass "Non-root user, CapEff=0, read-only rootfs, writable tmpfs, no host/docker-sock mounts, CI toolchain present, bundled plugin linked"
 
 echo "=== 5. Verify base egress proxy allowlist and --internal direct-egress block ==="
 

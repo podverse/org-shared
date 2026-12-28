@@ -45,6 +45,12 @@ admin credentials. Sessions are server-side CLI sessions, not desktop tabs: list
 `opencode session list` and resume or attach with `opencode --session <id>`,
 `opencode mini --session <id>`, or `opencode run --session <id>`.
 
+Bundled TUI plugins live in `sandbox/image/plugins/` and are copied to
+`/usr/local/share/org-sandbox/opencode/plugins` in the image. At container start, `entrypoint.sh`
+links them into the writable `~/.config/opencode/plugins` directory (the config directory is a
+tmpfs mount). `org-archive-tab-close` closes a session's TUI tab when `session.archived` fires,
+including after `@abcarchive`.
+
 ## Building Locally
 
 Build both images from the `org-shared` repository root:
