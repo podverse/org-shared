@@ -106,6 +106,28 @@ const KNOWN_PROFILES = {
     backingHostnames: [],
     devSecretPaths: ['secret/dev/sandbox/org-shared'],
   },
+  'metaboost.cc': {
+    repo: 'metaboost.cc',
+    githubRepo: 'v4v-io/metaboost.cc',
+    backingNetwork: null,
+    overrideRelativeDir: 'dev/env-overrides/local',
+    hostPortMap: {},
+    hostEnvKeys: {},
+    portEnvKeys: new Set(),
+    backingHostnames: [],
+    devSecretPaths: ['secret/dev/sandbox/metaboost.cc'],
+  },
+  'metaboost-registry': {
+    repo: 'metaboost-registry',
+    githubRepo: 'v4v-io/metaboost-registry',
+    backingNetwork: null,
+    overrideRelativeDir: 'dev/env-overrides/local',
+    hostPortMap: {},
+    hostEnvKeys: {},
+    portEnvKeys: new Set(),
+    backingHostnames: [],
+    devSecretPaths: ['secret/dev/sandbox/metaboost-registry'],
+  },
 }
 
 export function normalizeRepoName(raw) {
