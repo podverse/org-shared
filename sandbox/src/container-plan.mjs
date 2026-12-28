@@ -35,6 +35,11 @@ export function proxyNameForSession(sessionId) {
   return `org-sandbox-egress-${sessionId}`
 }
 
+export function opencodeDataVolumeName(repo) {
+  const safeRepo = String(repo).replace(/[^a-z0-9-]/gi, '-').toLowerCase()
+  return `org-sandbox-opencode-data-${safeRepo}`
+}
+
 export function assertSafeMountSource(
   source,
   { homeDir = os.homedir() } = {}
@@ -292,6 +297,8 @@ export function buildContainerRunPlan({
     `/home/agent/.config:rw,nosuid,nodev,exec,size=64m,uid=${uid},gid=${gid}`,
     '--tmpfs',
     `/home/agent/.local:rw,nosuid,nodev,exec,size=256m,uid=${uid},gid=${gid}`,
+    '--mount',
+    `type=volume,source=${opencodeDataVolumeName(profile.repo)},target=/home/agent/.local/share/opencode`,
     '--tmpfs',
     `/home/agent/.npm:rw,nosuid,nodev,exec,size=512m,uid=${uid},gid=${gid}`,
     '--label',

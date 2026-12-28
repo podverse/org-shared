@@ -52,6 +52,11 @@ standard: [docs/AGENT-SANDBOX.md](../../docs/AGENT-SANDBOX.md). Implementation a
    host-credential removal, human-only break-glass, and live-verification gate in
    [docs/AGENT-SANDBOX.md](../../docs/AGENT-SANDBOX.md#local-coding-harness-lockdown). Do not
    report a harness or the plan set complete on documentation alone.
+8. **Bot host stays human-only.** Hermes bots run on the dedicated bot host (Air), not on the
+   operator workstation. Coding agents never SSH to the bot host or hold its credentials. Interact
+   with Hermes through Matrix/Element, change bot files through reviewed PRs, and hand maintenance
+   steps to the operator as copy-pasteable commands or narrow reviewed scripts. The operator uses
+   break-glass/operator SSH for host maintenance.
 
 ## Consumer repo wiring
 
