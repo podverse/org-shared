@@ -36,6 +36,21 @@ The sandbox image bundles the `org.archive-tab-close` TUI plugin. It listens for
 `session.archived` and closes the archived session's tab, so `@abcarchive` closes the tab after the
 archive API call succeeds.
 
+## Bot-host boundary (Hermes on Air)
+
+Hermes bots run on the dedicated bot host (Air), not on the operator workstation. Coding agents
+never SSH to the bot host and never receive its SSH keys, tokens, or shell access. The
+`org-sandbox` boundary remains repo-only.
+
+- Interact with Hermes through its Matrix/Element rooms.
+- Change bot code, profiles, schedules, or docs through reviewed PRs in the owning repository;
+  the operator replaces runner files or restarts the gateway on the bot host.
+- Bot-host maintenance is human-only: the operator uses break-glass/operator SSH and, for
+  repeatable work, narrow reviewed scripts with explicit commands, expected results, and rollback.
+- Agents may hand the operator a copy-pasteable command block or runbook; they do not execute it.
+- Do not mirror Hermes or another host-native agent on the workstation. Local host-native
+  harnesses stay quarantined under the lockdown standard.
+
 ## Core rules
 
 1. **Containers for all agent work.** Start from an `org-shared` checkout:
