@@ -21,6 +21,7 @@ import {
 import {
   TOKEN_REFRESH_AFTER_MS,
   mintGithubToken,
+  withoutOpenBaoTokenEnv,
 } from '../src/github-token.mjs'
 import {
   buildContainerRunPlan,
@@ -357,7 +358,7 @@ function startTokenRefresher({ sessionId, container, repo, openbaoPath, apiUrl }
   const child = spawn(process.execPath, args, {
     detached: true,
     stdio: 'ignore',
-    env: process.env,
+    env: withoutOpenBaoTokenEnv(process.env),
   })
   child.unref()
   return child.pid
