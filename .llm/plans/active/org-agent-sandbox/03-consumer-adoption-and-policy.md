@@ -1,5 +1,8 @@
 # Plan 03: Consumer Adoption (`podverse`, `metaboost`) & Org-Wide Policy Enforcement
 
+> Normal human app development inside `org-sandbox` containers (beyond agent coding) and the final
+> retirement of the Mac-host npm/lockfile workaround are defined in Plan 06.
+
 ## Goal
 
 Adopt the containerized agent sandbox across `podverse` and `metaboost`, update org-wide skills and

@@ -1,9 +1,9 @@
 # Org-Wide Containerized Agent Sandbox & Cloud Burst
 
-This plan set defines the Podverse organization standard for running coding agents and always-on
-automation bots inside hardened, reproducible OCI containers—eliminating host filesystem exposure
-while preserving parallel worktree isolation, local-first zero-cost development, and seamless
-bursting to ephemeral cloud compute.
+This plan set defines the Podverse organization standard for running coding agents, normal human
+app development, and always-on automation bots inside hardened, reproducible OCI containers—
+eliminating host filesystem exposure while preserving parallel worktree isolation, local-first
+zero-cost development, and seamless bursting to ephemeral cloud compute.
 
 This directory stays at `.llm/plans/active/org-agent-sandbox/` in `podverse/org-shared` until the
 plan set completes.
@@ -57,6 +57,20 @@ plan set completes.
    removed from harness reach while human-only break-glass remains available outside agent access.
    This is a live-verified final gate, not documentation alone; its completion criteria are defined
    in Plan 03 and must pass before the plan set is declared complete.
+7. **Normal human app development inside Linux `org-sandbox` containers + Mac-host npm retirement:**
+   Normal human app development flow—not only agent coding—runs inside Linux `org-sandbox`
+   containers for Podverse and MetaBoost while keeping every desired feature: containerized dev
+   servers/watch stacks (`dev:all:watch`/`dev:all`, worker parser consumers, sidecars, MCP, and
+   Storybook), host-browser access to slot-isolated ports (URLs, redirects, cookies,
+   runtime-config sidecars, test-assets, MCP), containerized `org-dev-env` seed/serve,
+   containerized headless Playwright/unit/integration tests, and Linux-native `node_modules`
+   provisioned and owned inside containers with no host root `node_modules` or Mac npm installs.
+   After that flow passes the Plan 06 feature-parity matrix in both repos, retire the Mac-host
+   npm/lockfile workaround docs, rules, skills, and host install guidance while keeping the
+   Linux-canonical lockfile rule for CI, keeping `update-lockfile-linux.sh` only where
+   release/bump scripts need it internally, and preserving the narrow macOS-native mobile
+   exception (Xcode/iOS Simulator/Android/Maestro/BrowserStack and standalone mobile dependencies
+   on the macOS host as required).
 
 ## Relationship to Existing Work
 
@@ -67,9 +81,12 @@ plan set completes.
   `llm/skills/agent-github-identity/SKILL.md` (`#179`). Plan 03 updates that skill to make the
   Docker container sandbox the primary standard while keeping the per-operator GitHub App and
   OpenBao verification steps intact.
-- **Exception:** macOS-native Xcode / iOS Simulator / local Maestro runs cannot execute inside a
-  Linux container; containerized agents still edit `apps/mobile` and run lint/type-check/Jest, while
-  native simulator runs stay on the macOS host or BrowserStack cloud.
+- **Exception:** macOS-native Xcode / iOS Simulator / Android / local Maestro / BrowserStack runs
+  cannot execute inside a Linux container; containerized agents and humans still edit
+  `apps/mobile` and run lint/type-check/Jest inside containers, while native mobile runs and
+  standalone mobile dependencies stay on the macOS host or BrowserStack cloud as required. Plan 06
+  retires the Mac-host root npm/lockfile workaround once containerized normal human dev flow is
+  verified.
 
 ## Phase Order
 
@@ -80,14 +97,22 @@ plan set completes.
 | 03 | `03-consumer-adoption-and-policy.md` | `podverse` + `metaboost` adoption, update `agent-github-identity/SKILL.md`, org-wide enforcement policy, GitHub noreply email guidance, final local harness inventory/admin-credential lockdown and live verification gate (Mitch's workstation) | Plan 02 merged + operator OpenBao `dev-sandbox` policy created + `podverse-agent-mitch` App rollout complete for final gate |
 | 04 | `04-local-first-cloud-burst.md` | Local-first capacity routing, provider-agnostic cloud adapter, Coder OSS + AWS EC2 Spot reference template, Tailscale + OpenBao wiring, idle auto-stop & budget guardrails | Plan 03 merged |
 | 05 | `05-macbook-air-bot-isolation.md` | Containerize `podverse/bots` Hermes/PR-bot/triage runners on MacBook Air with per-bot containers, egress proxy, and per-bot OpenBao policies | Plan 01 & Plan 02 merged |
+| 06 | `06-containerized-human-dev-flow-and-host-npm-retirement.md` | Containerized normal human dev flow in `org-sandbox` for `podverse` + `metaboost` (dev/watch stacks, host-browser slot ports, `org-dev-env`, tests, container-owned Linux `node_modules`), then retire Mac-host npm/lockfile workaround docs/scripts/skills once the parity matrix passes | Plan 02 & Plan 03 merged; cleanup phase gated on Plan 06 feature-parity matrix pass |
 
 ## Final Exit Gate
 
 Before the plan set is complete and moved to `.llm/plans/completed/`:
 
-- Plans 01–05 are implemented, merged, and verified per their own verification sections.
+- Plans 01–06 are implemented, merged, and verified per their own verification sections.
 - The container transition and consumer adoption in `podverse`/`metaboost` are complete, and the
   Podverse Agent Mitch (`podverse-agent-mitch`) GitHub App rollout is complete.
+- Plan 06's containerized normal human dev flow passes the feature-parity/acceptance matrix in both
+  `podverse` and `metaboost` (dev servers/watch stacks, host-browser slot-isolated URLs/redirects/
+  cookies/runtime-config sidecars/test-assets/MCP, `org-dev-env` seed/serve, headless Playwright
+  and unit/integration tests, Linux-native container-owned `node_modules` with no host root
+  `node_modules`/Mac npm installs), and the Mac-host npm/lockfile workaround cleanup gate is
+  complete while retaining the Linux-canonical CI lockfile rule, release/bump-internal
+  `update-lockfile-linux.sh`, and the macOS-native mobile host exception.
 - Plan 03's final local coding-harness lockdown is implemented on Mitch's workstation and live
   verification evidence is recorded:
   - Every local coding harness is inventoried and forced through `org-sandbox`; direct host

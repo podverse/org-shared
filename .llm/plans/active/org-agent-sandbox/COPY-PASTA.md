@@ -1,7 +1,8 @@
 # COPY-PASTA Prompts: Org-Wide Containerized Agent Sandbox
 
-Run these prompts in order. Each prompt creates its own GitHub issue (for behavior changes), works
-in a fresh sibling worktree, runs checks, and opens its own PR. Keep the plan-only draft PR
+Run these prompts in dependency order; Prompts 04, 05, and 06 may proceed once their listed plan
+dependencies are merged. Each prompt creates its own GitHub issue (for behavior changes), works in a
+fresh sibling worktree, runs checks, and opens its own PR. Keep the plan-only draft PR
 (`llm/org-agent-sandbox`) unmerged until all plans are complete.
 
 ---
@@ -76,3 +77,28 @@ in a fresh sibling worktree, runs checks, and opens its own PR. Keep the plan-on
 > model-vs-publisher credential boundary with per-bot OpenBao policies, MacBook Air resource limits,
 > `launchd`/Compose wrapper, and migration checklist). Run all checks and open PRs in
 > `podverse/bots` (and `podverse/org-shared` if skill docs change).
+
+---
+
+## Prompt 06 — Containerized Human Dev Flow & Host npm Workaround Retirement (`org-shared`, `podverse`, `metaboost`)
+
+> Read `.llm/plans/active/org-agent-sandbox/00-INDEX.md` and
+> `06-containerized-human-dev-flow-and-host-npm-retirement.md` (after Plans 02 and 03 are merged).
+> Create GitHub issues as needed and work in fresh sibling worktrees. **Phase 1:** implement the
+> containerized normal human dev flow for Podverse and MetaBoost inside Linux `org-sandbox`
+> containers—`org-sandbox dev` lifecycle with slot-isolated loopback port publishing, host-browser
+> access with working URLs/redirects/cookies/runtime-config sidecars/test-assets/MCP, containerized
+> Podverse `dev:all:watch` + worker parser consumers + sidecars + MCP and MetaBoost `dev:all`/
+> `dev:all:watch` + Storybook with hot reload, containerized `org-dev-env` seed/serve, headless
+> Playwright/unit/integration tests, and container-owned Linux `node_modules` with no host root
+> `node_modules` or Mac npm installs (preserving macOS-native Xcode/iOS Simulator/Android/Maestro/
+> BrowserStack and standalone mobile dependencies on macOS host as required). Prove the full
+> feature-parity/acceptance matrix in both repos and record evidence. **Phase 2 (only after the
+> matrix passes):** retire the Mac-host npm/lockfile workaround in Podverse/MetaBoost/org-shared
+> (`LOCKFILE-LINUX.md` Mac troubleshooting/dependency steps, `native-deps-platform-mismatch`,
+> `reinstall-node-modules-after-linux-npm`, host `deps-init`/`start_feature_worktree` npm install
+> guidance, `dev-env/README.md` and `WORKTREE-ISOLATION.md` host app process docs, org-shared skills
+> referencing `update-lockfile-linux`/host npm-deps flow), keeping the Linux-canonical lockfile rule
+> for CI, keeping `update-lockfile-linux.sh` only for release/bump internal use, and keeping the
+> mobile-native host exception; run cleanup grep checks and a fresh-worktree smoke test. Commit,
+> push, and open each repo's PRs.
