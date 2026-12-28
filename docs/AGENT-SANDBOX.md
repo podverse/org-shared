@@ -1,0 +1,149 @@
+# Org coding agent sandbox standard
+
+All interactive coding agents in Podverse organization next-gen repositories run inside
+hardened `org-sandbox` OCI containers by default. The container is the local isolation boundary:
+it replaces the separate macOS OS-user setup from `#179` while keeping the per-operator
+`podverse-agent-<handle>` GitHub App identity, OpenBao secret boundary, and Ruleset controls.
+Normal human app development in containers and Mac-host npm retirement are covered by the
+containerized human dev flow plan (Plan 06).
+
+Implementation and flags live in [sandbox/README.md](../sandbox/README.md); consumer adoption and
+slot isolation are in [WORKTREE-ISOLATION.md](WORKTREE-ISOLATION.md).
+
+## Core rules
+
+1. **Containers for all agent work.** Start from an `org-shared` checkout:
+
+   ```bash
+   ./sandbox/bin/org-sandbox up --repo podverse --worktree ../podverse_feat_example
+   ./sandbox/bin/org-sandbox exec --worktree ../podverse_feat_example -- npm run lint
+   ./sandbox/bin/org-sandbox refresh-env --worktree ../podverse_feat_example
+   ./sandbox/bin/org-sandbox down --worktree ../podverse_feat_example
+   ```
+
+   Run agents, tests, and builds inside the container, not directly in the operator login session.
+
+2. **Least-privilege host boundary.** Only the canonical worktree and narrow linked-worktree git
+   metadata are mounted. `~`, `~/.config/*`, `~/.ssh`, `~/.aws`, `~/.kube`, `~/.gitconfig`,
+   `/var/run/docker.sock`, and OpenBao tokens are never mounted or forwarded. The container runs as
+   non-root `agent` with dropped capabilities, `no-new-privileges`, a read-only root filesystem,
+   and RAM-only tmpfs for `/run/secrets` and caches.
+
+3. **Per-operator GitHub App identity.** The host launcher reads the App credentials from OpenBao
+   at `secret/infra/github/agents/<handle>` (via `AGENT_GITHUB_APP_PATH`), mints a 1-hour `ghs_`
+   installation token, and writes only that token into `/run/secrets/gh-token` inside the
+   container. The App has Contents, Pull requests, and Issues read/write plus Metadata read; no
+   Administration, Workflows write, or Ruleset bypass. The App private key, OpenBao operator
+   token, and `podverse-alpha-deploy` (including its bypass) never enter coding containers. See
+   [agent-github-identity](../llm/skills/agent-github-identity/SKILL.md).
+
+4. **Secrets and `.env` boundary.** Host `~/.config/<repo>/local-env-overrides/` holds only
+   non-secret personal defaults. The launcher materializes real (non-symlink) `.env` files into
+   the worktree; sensitive filenames and private-key/token content are skipped. Real external
+   credentials live in OpenBao under the read-only `dev-sandbox` policy
+   (`secret/dev/sandbox/<repo>`) and are injected in-memory only with `--with-dev-secrets`, never
+   written to disk.
+
+5. **Network and backing services.** Containers join `podverse_sandbox_internal` (no direct
+   internet) plus the repo's shared local backing network on the worktree slot. Outbound traffic
+   goes through the per-session egress allowlist proxy. Never start duplicate per-worktree backing
+   containers; use the container-side slot DNS names in
+   [WORKTREE-ISOLATION.md](WORKTREE-ISOLATION.md#containerized-worktrees-org-sandbox).
+
+## Consumer adoption (`podverse`, `metaboost`)
+
+Each consumer repo carries:
+
+- `.devcontainer/devcontainer.json`: thin Dev Container wrapper referencing the shared
+  `org-shared` sandbox image and same hardening flags, for IDE fallback.
+- `sandbox.config.json`: repo profile metadata (Docker backing network, backing-service hostnames,
+  materialized `.env` directory, dev-secret OpenBao path).
+- Repo-root Make targets wrapping the shared launcher for the current worktree:
+
+  ```bash
+  make sandbox_up
+  make sandbox_exec CMD="npm run type-check"
+  make sandbox_refresh_env
+  make sandbox_down
+  ```
+
+`scripts/local-env/` must work in sandbox mode without requiring symlinks into
+`~/.config/<repo>/`. Verify lint, type-check, and targeted unit tests inside the container, confirm
+host config paths are unreachable, and confirm feature-branch pushes work via the injected App
+token while protected-branch pushes are rejected.
+
+## Three-lane mobile testing policy
+
+BrowserStack is CI / explicit `--local-opt-in` only, never the workstation or repo default.
+
+| Lane                                            | Where                          | What runs                                                                                                                  | Concurrency                                                                                                             |
+| ----------------------------------------------- | ------------------------------ | -------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| **A — Linux `org-sandbox`**                     | Container                      | All agent work and non-native dev: editing `apps/mobile`, lint, type-check, Jest unit/repository tests, Maestro YAML edits | Normal worktree slots; zero simulator/BrowserStack contention                                                           |
+| **B — macOS host simulators/emulators/devices** | Host                           | Interactive mobile dev/debugging, Apple Watch, CarPlay, Android Auto, all native work, fast native inner-loop debugging    | **1** host mobile slot, enforced by the single-flight host mobile lock around Podverse local mobile dev/Maestro scripts |
+| **C — BrowserStack**                            | CI + explicit `--local-opt-in` | `nightly-e2e.yml` (4 sessions: 2 iOS + 2 Android shards), `on-demand-e2e.yml`                                              | OSS plan provides 5 parallel sessions; 1 remains reserved for explicit `--local-opt-in` runs                            |
+
+BrowserStack does not cover Apple Watch, CarPlay, Android Auto, or fast native inner-loop
+debugging. Containerized agents still edit mobile code and run non-native checks in Lane A; they
+never consume host simulators or BrowserStack sessions.
+
+## GitHub commit email privacy
+
+Recommend every contributor enable GitHub **"Keep my email addresses private"** and set host git
+identity to the GitHub noreply address:
+
+```bash
+git config --global user.email "<id>+<username>@users.noreply.github.com"
+```
+
+The launcher preserves the operator's configured `user.name`/`user.email` as
+`GIT_AUTHOR_*`/`GIT_COMMITTER_*` inside the container without mounting host `.gitconfig`. Never
+override the operator's configured Git identity in commits.
+
+## Third-party RSS feed debugging
+
+Normal development and E2E use seeded data and the local test-assets server. To debug a quirky
+third-party feed:
+
+1. Fetch the feed once on the host (`curl -fsSL ... -o /tmp/raw-feed.xml`).
+2. Sanitize private tokens, auth query strings, and personal data while preserving structure.
+3. Save it as a local fixture in the worktree and add an offline regression test.
+
+For rare live endpoint debugging, the operator may approve `--allow-domain <host>` on one
+`org-sandbox up` session. The domain must be an exact FQDN (no wildcards, schemes, paths, ports,
+or IP literals), is applied only to that session's ephemeral proxy, is never persisted, and is
+never added to the base allowlist.
+
+## Local coding harness lockdown
+
+After container adoption and the `podverse-agent-mitch` App rollout are complete, the local
+workstation is not considered complete until every coding harness is locked down and live
+verification passes. This is a live gate, not documentation alone.
+
+1. **Inventory every local coding harness** (OpenCode, Cursor IDE/CLI, and any other CLI/IDE
+   agent harness): install/binary path, config/state/auth paths, and reachable host credential
+   paths (for example `~/.config/opencode`, `~/.local/share/opencode`, `~/.cursor`, editor
+   settings, CLI env files, shell profiles, launchd/IDE launch environments, plus `gh`, `git`,
+   `ssh`, OpenBao CLI, cloud/kube credentials, and macOS Keychain items). Keep the inventory as a
+   sanitized checklist in the tracking issue/report; never record secret values.
+2. **Force every harness through `org-sandbox`.** Disable or replace direct host launch/auth paths
+   with wrappers or harness config that refuse to run outside `org-sandbox` and launch it for the
+   bound worktree. Configure each harness to use only the host-minted short-lived non-bypass
+   `podverse-agent-mitch` token injected by `org-sandbox`.
+3. **Remove host admin-credential paths from harness reach.** Disable or remove personal `gh`
+   auth/tokens (`~/.config/gh`, `GH_TOKEN`/`GITHUB_TOKEN` in shell/launch environments), personal
+   SSH keys/agent forwarding (`~/.ssh`, `SSH_AUTH_SOCK`), personal git credential helpers and
+   stored credentials, OpenBao admin/root/operator tokens and CLI config, and any cloud/kube/other
+   admin credentials reachable by harness processes. None may be mounted, exported, or readable by
+   harnesses or containers.
+4. **Retain human-only break-glass.** Keep a documented recovery mechanism only Mitch can activate
+   interactively (for example a locked password manager/Keychain item or physically gated local
+   credential) that is not present in shell env, launch config, harness config, or container
+   mounts. Document activation for emergency human admin work and immediate relocking afterward.
+5. **Live verification gate (blocking completion):** for every inventoried harness, prove it cannot
+   read or authenticate with host personal `gh`/SSH/git/OpenBao admin credentials; direct launch
+   outside `org-sandbox` is refused or fails closed; admin-only GitHub operations fail as
+   `podverse-agent-mitch`; protected-branch pushes and Ruleset bypass fail; no
+   `podverse-alpha-deploy` or bypass actor is available; container work uses only the short-lived
+   App Mitch token with no App private key/OpenBao token; and normal feature-branch commit/push/PR
+   plus lint/tests succeed through `org-sandbox`. Record per-harness pass/fail evidence without
+   secrets. Do not mark the plan set complete until this passes.

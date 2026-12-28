@@ -23,7 +23,10 @@ infrastructure stack** and isolates each worktree **logically** via a managed **
      - `metaboost_e2e_mailpit` (`mailpit`, `:1026` SMTP / `:8026` HTTP — separated from Podverse)
    - **Separate monorepos never share databases or Valkey containers.**
    - **Host app processes** (`npm run dev:*`, Vitest, Playwright) run on the host against the shared
-     backing containers on deterministic slot-specific ports.
+     backing containers on deterministic slot-specific ports. Coding agents (and containerized dev
+     work) run inside `org-sandbox` containers against the same shared backing containers; see
+     [Containerized worktrees](#containerized-worktrees-org-sandbox) and
+     [AGENT-SANDBOX.md](AGENT-SANDBOX.md).
 
 2. **Managed slot pool (`0..WORKTREE_MAX_SLOTS`):**
    - **Slot `0` (primary checkout):** Always preserves legacy default ports and DB names
@@ -91,6 +94,33 @@ WORKTREE_MAX_CONCURRENT_E2E=3
 
 You can also override for a single shell invocation via environment variables (`WORKTREE_MAX_SLOTS`,
 `WORKTREE_MAX_CONCURRENT_E2E`, `WORKTREE_STATE_DIR`).
+
+## Containerized worktrees (`org-sandbox`)
+
+All interactive coding agents run inside the `org-sandbox` container by default; see
+[AGENT-SANDBOX.md](AGENT-SANDBOX.md) and `sandbox/README.md` in `org-shared`. The host launcher
+keeps the same managed slot model:
+
+- `org-sandbox up --repo <repo> --worktree <path>` acquires or reuses the worktree's sticky slot
+  via `org-shared/worktree-env`, materializes host override `.env` files as real files into the
+  worktree, writes slot state into RAM-only `/run/secrets/worktree-env`, and starts a hardened
+  container that joins `podverse_sandbox_internal` plus the repo's shared backing network.
+- Only the canonical worktree (`/workspace`) and narrow linked-worktree git metadata are mounted.
+  Host `~`, `~/.config/*`, `~/.ssh`, `~/.gitconfig`, cloud admin paths, and
+  `/var/run/docker.sock` are never mounted.
+- Slot-isolated env vars (`WORKTREE_SLOT`, DB suffixes, Valkey DB indices, queue/index prefixes,
+  and app ports) are injected into the container environment. App-facing URLs such as
+  `http://localhost:3000` stay unchanged; backing services use container-side Docker DNS names:
+
+  | Repo        | Container-side slot backing-service hostnames                                                                                                           |
+  | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+  | `podverse`  | `podverse_local_db:5432`, `podverse_local_keyvaldb:6379`, `podverse_local_mq:5672` (host `5684`), `podverse_local_directory_filter:7700`, `podverse_e2e_mailpit` |
+  | `metaboost` | `metaboost_local_postgres:5432` (host `5532`), `metaboost_local_valkey:6379` (host `6479`), `metaboost_e2e_mailpit`                                    |
+
+- Separate repos never share backing services or Valkey containers. Slot `0` keeps legacy
+  defaults; linked worktrees use the slot-specific names, ports, and Vault/Valkey DB indices.
+- Consumer repos provide `make sandbox_up`, `make sandbox_exec CMD="..."`,
+  `make sandbox_refresh_env`, and `make sandbox_down` wrappers around the shared launcher.
 
 ## Day-to-Day Commands
 

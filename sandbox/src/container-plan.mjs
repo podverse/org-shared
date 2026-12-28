@@ -1,4 +1,5 @@
 import crypto from 'node:crypto'
+import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import {
@@ -63,6 +64,24 @@ export function assertSafeMountSource(
   return resolved
 }
 
+function submoduleAliasPaths({ canonicalWorktree, gitInfo }) {
+  if (!gitInfo || gitInfo.isPrimary) return null
+  if (!fs.existsSync(path.join(canonicalWorktree, '.gitmodules'))) return null
+  const gitCommonDir = path.resolve(gitInfo.gitCommonDir)
+  const primaryName = path.basename(path.dirname(gitCommonDir))
+  const worktreeName = path.basename(canonicalWorktree)
+  for (const name of [primaryName, worktreeName]) {
+    if (!name || name === '.' || name === '..' || name.includes('/')) {
+      throw new Error('Invalid repository or worktree name for submodule git mounts')
+    }
+  }
+  return {
+    gitCommonDir,
+    primaryName,
+    worktreeName,
+  }
+}
+
 export function buildBindMounts({
   worktreePath,
   gitInfo,
@@ -98,6 +117,25 @@ export function buildBindMounts({
         readonly: false,
       }
     )
+    const aliases = submoduleAliasPaths({ canonicalWorktree, gitInfo })
+    if (aliases) {
+      // Submodule .git files use paths relative to the host sibling layout; mirror only
+      // those exact alias paths so submodule metadata resolves inside the container.
+      mounts.push(
+        {
+          type: 'bind',
+          source: aliases.gitCommonDir,
+          target: `/${aliases.primaryName}/.git`,
+          readonly: false,
+        },
+        {
+          type: 'bind',
+          source: canonicalWorktree,
+          target: `/${aliases.worktreeName}`,
+          readonly: false,
+        }
+      )
+    }
   }
   for (const mount of mounts) {
     assertSafeMountSource(mount.source, { homeDir })
@@ -159,6 +197,28 @@ export function buildContainerRunPlan({
     ...(profile.backingHostnames || []),
   ].join(',')
   const proxyUrl = `http://${proxyName}:${EGRESS_PROXY_PORT}`
+  const aliases = submoduleAliasPaths({ canonicalWorktree: path.resolve(worktreePath), gitInfo })
+  const gitConfigEntries = [
+    ['safe.directory', '/workspace'],
+    ['safe.directory', '/run/git/common'],
+    ['safe.directory', linkedWorktreeGitDirContainerPath(gitInfo)],
+    ['credential.helper', '!/tmp/org-sandbox-bin/git-credential-helper'],
+    ['url.https://github.com/.insteadOf', 'git@github.com:'],
+    ['url.https://github.com/.insteadOf', 'ssh://git@github.com/'],
+  ]
+  if (aliases) {
+    gitConfigEntries.push(
+      ['safe.directory', `/${aliases.primaryName}`],
+      ['safe.directory', `/${aliases.worktreeName}`]
+    )
+  }
+  const gitConfigEnv = {
+    GIT_CONFIG_COUNT: String(gitConfigEntries.length),
+  }
+  for (const [index, [key, value]] of gitConfigEntries.entries()) {
+    gitConfigEnv[`GIT_CONFIG_KEY_${index}`] = key
+    gitConfigEnv[`GIT_CONFIG_VALUE_${index}`] = value
+  }
 
   const env = {
     HOME: '/home/agent',
@@ -188,15 +248,7 @@ export function buildContainerRunPlan({
     GIT_COMMITTER_EMAIL: gitIdentity.email,
     GIT_TERMINAL_PROMPT: '0',
     GIT_CONFIG_NOSYSTEM: '1',
-    GIT_CONFIG_COUNT: '4',
-    GIT_CONFIG_KEY_0: 'safe.directory',
-    GIT_CONFIG_VALUE_0: '/workspace',
-    GIT_CONFIG_KEY_1: 'safe.directory',
-    GIT_CONFIG_VALUE_1: '/run/git/common',
-    GIT_CONFIG_KEY_2: 'safe.directory',
-    GIT_CONFIG_VALUE_2: linkedWorktreeGitDirContainerPath(gitInfo),
-    GIT_CONFIG_KEY_3: 'credential.helper',
-    GIT_CONFIG_VALUE_3: '!/tmp/org-sandbox-bin/git-credential-helper',
+    ...gitConfigEnv,
     GH_PROMPT_DISABLED: '1',
   }
 
