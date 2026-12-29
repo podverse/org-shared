@@ -92,6 +92,7 @@ Run the launcher from the `org-shared` checkout (Node 26 via the repo flake):
 ./sandbox/bin/org-sandbox exec --worktree ../podverse_feat_example -- npm run lint
 ./sandbox/bin/org-sandbox refresh-env --worktree ../podverse_feat_example
 ./sandbox/bin/org-sandbox refresh-token --worktree ../podverse_feat_example
+./sandbox/bin/org-sandbox export-opencode-auth --worktree /path/to/org-shared
 ./sandbox/bin/org-sandbox down --worktree ../podverse_feat_example
 ./sandbox/bin/org-sandbox status
 ```
@@ -99,6 +100,10 @@ Run the launcher from the `org-shared` checkout (Node 26 via the repo flake):
 `spawn` syncs submodules after creating the sibling worktree so consumer `org-shared` checkouts
 match the branch's recorded commit. `broker` reuses a valid existing token file across restarts so
 a running overseer sandbox stays connected.
+`export-opencode-auth` exports `opencode auth export opencode` from a running authenticated
+sandbox to `~/.config/podverse-org/sandbox/opencode-auth.json` (`0600`). `up` and `serve` import
+that host file into the sandbox's `org-sandbox-opencode-data-<repo>` volume and remove the
+temporary copy from `/run/secrets`, so every repo sandbox gets the OpenCode Go provider credential.
 `refresh-token` mints a fresh 1-hour GitHub App token using the current host OpenBao session and
 writes it into `/run/secrets/gh-token` inside the running container without restarting it.
 The detached host refresher drops inherited `BAO_TOKEN`/`VAULT_TOKEN`/`OPENBAO_TOKEN` env so each
