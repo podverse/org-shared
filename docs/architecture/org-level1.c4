@@ -1,0 +1,99 @@
+model {
+  operators = actor "Operators / Contributors" {
+    #next-gen
+    summary "People who develop, run worktrees, review pull requests, and operate the next-gen org stack."
+  }
+
+  localDevSandbox = system "Local Dev & Agent Sandbox" {
+    #next-gen
+    summary "Host-side helpers and hardened org-sandbox containers for local development and coding agents."
+  }
+
+  github = system "GitHub (next-gen repos & Actions)" {
+    #next-gen
+    technology "GitHub"
+    summary "Source control, pull requests, rulesets, and Actions for next-gen Podverse organization repositories."
+  }
+
+  openbao = system "OpenBao (secrets & identity)" {
+    #next-gen
+    technology "OpenBao"
+    summary "Short-lived workload identity and KV secrets for CI, local dev, and host GitHub App helpers."
+  }
+
+  k3sGitops = system "K3s Cluster & GitOps (k.podcastdj.com / Argo CD)" {
+    #next-gen
+    technology "K3s · Argo CD"
+    summary "GitOps-managed Kubernetes cluster and deployed platform services."
+  }
+
+  maintenanceBots = system "Passive Maintenance Bots (podverse/bots / Hermes)" {
+    #next-gen
+    technology "podverse/bots · Hermes · Matrix/Element"
+    summary "Hermes jobs on the dedicated bot host that watch GitHub and post concise operator digests."
+  }
+
+  externalProviders = external "External Providers" {
+    #next-gen
+    summary "Upstream package registries, model APIs, device-cloud services, and messaging endpoints."
+  }
+  operators -> localDevSandbox "runs worktrees and coding agents" {
+    technology "org-sandbox CLI"
+  }
+
+  operators -> github "reviews and approves pull requests" {
+    technology "HTTPS"
+  }
+
+  operators -[identity]-> openbao "logs in for routine secrets and admin tasks" {
+    technology "workstation-<handle> · operator (admin/break-glass)"
+  }
+
+  localDevSandbox -[identity]-> github "pushes feature branches, opens PRs, and reads Actions" {
+    technology "per-operator podverse-agent-<handle> App token"
+  }
+
+  localDevSandbox -[identity]-> openbao "reads App and dev secrets through host-side helpers" {
+    technology "HTTPS"
+  }
+
+  github -[identity]-> openbao "loads short-lived CI secrets" {
+    technology "OIDC JWT role"
+  }
+
+  k3sGitops -[deploy]-> github "watches k.podcastdj.com and pulls images" {
+    technology "Argo CD"
+  }
+
+  k3sGitops -[deploy]-> openbao "hosts and reconciles OpenBao" {
+    technology "Argo CD"
+  }
+
+  maintenanceBots -> github "reads Actions results and files triage issues or PRs" {
+    technology "GitHub App API"
+  }
+
+  maintenanceBots -> externalProviders "posts digests to Element rooms" {
+    technology "Matrix / Element"
+  }
+
+  localDevSandbox -[network]-> externalProviders "reaches explicitly allowlisted domains" {
+    technology "per-session egress allowlist proxy"
+  }
+
+  github -> externalProviders "fetches packages and provider APIs during Actions runs" {
+    technology "HTTPS"
+  }
+}
+
+views {
+  view index {
+    title "Level 1 — Podverse Org System Context"
+    description "Next-gen Podverse organization systems, people, and external dependencies. Legacy repositories are out of scope."
+    include *
+    include localDevSandbox with {
+      navigateTo level2-dev-sandbox
+    }
+    autoLayout LeftRight 90 50
+  }
+}
