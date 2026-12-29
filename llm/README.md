@@ -123,6 +123,17 @@ loads in every directory. A consumer repository's own `.agents/skills` link take
 over the global link with the same ID. Run the script again after moving the checkout. Do not
 copy the `abc*` skills into each repo.
 
+## Non-consumer repositories
+
+Repositories that do not commit the `org-shared` submodule do not receive `llm/rules/**` or the
+shared `AGENTS.md`. Add a short local `AGENTS.md` section (or rule) for any such repo where agents
+write host operator instructions. It must require host GitHub network commands to use
+`github-app-command.py` over HTTPS (never plain `git pull`/`fetch`/`push`, SSH, `gh auth login`,
+or a username prompt), and require Fish-safe operator blocks with concrete values (no
+angle-bracket placeholders, no unnecessary variables) and an explicit `cd` for another checkout.
+Without that local rule, agents inside a sandbox can mistake the container's injected Git
+credentials for host credentials and emit host commands that prompt for a GitHub username.
+
 Do not put secrets in this repo.
 
 ## Check
