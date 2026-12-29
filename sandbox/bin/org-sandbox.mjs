@@ -84,6 +84,11 @@ import {
   saveSessionState,
 } from '../src/session-store.mjs'
 import { getHostGitIdentity, inspectWorktree, syncWorktreeSubmodules } from '../src/git-worktree.mjs'
+import {
+  readOpenCodeAuthFile,
+  getOpenCodeAuthPath,
+  writeOpenCodeAuthFile,
+} from '../src/opencode-auth.mjs'
 
 const SANDBOX_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const EGRESS_PROXY_SCRIPT = path.join(SANDBOX_DIR, 'egress-proxy', 'egress-proxy.sh')
@@ -153,6 +158,10 @@ Commands:
 
   refresh-token --worktree <path> [--repo <name>]
       Mint and inject a fresh 1-hour GitHub App token into a running container.
+
+  export-opencode-auth --worktree <path>
+      Export the OpenCode provider credentials from a running authenticated
+      sandbox to ~/.config/podverse-org/sandbox/opencode-auth.json (0600).
 
   down --worktree <path>
       Stop/remove the sandbox container, per-session egress proxy, and any GUI ingress proxy.
@@ -322,7 +331,12 @@ export function parseCliArgs(argv) {
     return opts
   }
 
-  if (command === 'refresh-env' || command === 'refresh-token' || command === 'down') {
+  if (
+    command === 'refresh-env' ||
+    command === 'refresh-token' ||
+    command === 'export-opencode-auth' ||
+    command === 'down'
+  ) {
     for (let i = 0; i < rest.length; i += 1) {
       const arg = rest[i]
       if (arg === '--worktree') {
@@ -771,6 +785,12 @@ async function cmdUp(opts) {
       githubToken,
     })
 
+    if (!(await importOpenCodeAuthToContainer(containerName))) {
+      process.stderr.write(
+        `org-sandbox: OpenCode provider auth file not found at ${getOpenCodeAuthPath(process.env)}; run org-sandbox export-opencode-auth --worktree <path> from an authenticated sandbox to seed it\n`
+      )
+    }
+
     if (opts.brokerPort) {
       const brokerTokenPath = path.join(getSandboxStateDir(process.env), 'broker.token')
       if (fs.existsSync(brokerTokenPath)) {
@@ -914,6 +934,50 @@ async function cmdRefreshEnv(opts) {
   )
 }
 
+async function importOpenCodeAuthToContainer(containerName) {
+  const auth = readOpenCodeAuthFile(process.env)
+  if (!auth) return false
+  await dockerWriteFile(containerName, '/run/secrets/opencode-auth.json', auth.content, '0600')
+  try {
+    runDocker([
+      'exec',
+      containerName,
+      'opencode',
+      'auth',
+      'import',
+      '/run/secrets/opencode-auth.json',
+    ])
+  } catch (error) {
+    throw new Error(`OpenCode auth import failed: ${error.message}`)
+  } finally {
+    runDocker(['exec', containerName, 'sh', '-c', 'rm -f /run/secrets/opencode-auth.json'], {
+      allowFailure: true,
+    })
+  }
+  return true
+}
+
+async function cmdExportOpenCodeAuth(opts) {
+  const gitInfo = inspectWorktree(opts.worktree)
+  const state = findSessionByWorktree(gitInfo.worktreePath, process.env)
+  if (!state) {
+    throw new Error(`No org-sandbox session found for ${gitInfo.worktreePath}`)
+  }
+  if (!dockerContainerRunning(state.containerName)) {
+    throw new Error(`Sandbox container ${state.containerName} is not running`)
+  }
+  const result = runDocker([
+    'exec',
+    state.containerName,
+    'opencode',
+    'auth',
+    'export',
+    'opencode',
+  ])
+  const file = writeOpenCodeAuthFile(result.stdout, process.env)
+  process.stdout.write(`Exported OpenCode provider auth to ${file}\n`)
+}
+
 async function cmdRefreshToken(opts) {
   const gitInfo = inspectWorktree(opts.worktree)
   const state = findSessionByWorktree(gitInfo.worktreePath, process.env)
@@ -1023,6 +1087,7 @@ async function cmdServe(opts) {
   if (!dockerContainerRunning(state.containerName)) {
     throw new Error(`Sandbox container ${state.containerName} is not running`)
   }
+  await importOpenCodeAuthToContainer(state.containerName)
   const port = opts.port || state.servePort
   if (!port) {
     throw new Error(
@@ -1464,6 +1529,10 @@ export async function runCli(argv) {
     }
     if (opts.command === 'refresh-token') {
       await cmdRefreshToken(opts)
+      return 0
+    }
+    if (opts.command === 'export-opencode-auth') {
+      await cmdExportOpenCodeAuth(opts)
       return 0
     }
     if (opts.command === 'down') {

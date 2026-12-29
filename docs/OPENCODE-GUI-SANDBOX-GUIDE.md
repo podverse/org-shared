@@ -92,6 +92,14 @@ Enable the `Org Pair Link` plugin under **Settings > Extensions > Plugins** and 
 
 In that GUI session, invoke `@abcagentmanager` to scan active PRs, plans, and running sandboxes.
 
+Once the `org-shared` sandbox has OpenCode provider access connected, export it once on the host so every repo sandbox is seeded with the same OpenCode Go credential:
+
+```bash
+./sandbox/bin/org-sandbox export-opencode-auth --worktree /path/to/org-shared
+```
+
+This writes `~/.config/podverse-org/sandbox/opencode-auth.json` (`0600`) without printing secrets. `org-sandbox up` and `serve` automatically import it into each sandbox's OpenCode data volume and remove the temporary copy from `/run/secrets`.
+
 ---
 
 ## Step 5: Run two parallel hypothetical sessions
