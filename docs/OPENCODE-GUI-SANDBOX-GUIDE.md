@@ -35,6 +35,12 @@ From your `org-shared` checkout:
 ./sandbox/ingress-proxy/ingress-proxy.sh build
 ```
 
+Link the OpenCode Desktop workflow plugins into the host OpenCode config once per computer:
+
+```bash
+./sandbox/link-global-desktop-plugins.sh
+```
+
 Log in to OpenBao first (run this command by itself so it can prompt for your password):
 
 ```bash
@@ -81,6 +87,8 @@ Start `opencode serve` inside that sandbox, verify host-side reachability throug
 ```
 
 `org-sandbox serve` returns to your terminal prompt once the server is verified reachable on `http://127.0.0.1:4096` (the detached `opencode serve` process stays running inside the container). Open the printed `http://127.0.0.1:4096/auth/connect/<code>` pairing link in **OpenCode Desktop** (or your browser) within 5 minutes. To generate a fresh pairing link later without restarting the server, re-run the same `org-sandbox serve` command.
+
+Enable the `Org Pair Link` plugin under **Settings > Extensions > Plugins** and approve its `embeds` capability. With it active, left-clicking a pairing link in OpenCode chat opens the link in the current session's embedded browser pane instead of the host default browser. You can still paste the URL into the server address field manually.
 
 In that GUI session, invoke `@abcagentmanager` to scan active PRs, plans, and running sandboxes.
 

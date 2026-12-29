@@ -45,6 +45,11 @@ The sandbox image bundles the `org.archive-tab-close` TUI plugin. It listens for
 `session.archived` and closes the archived session's tab, so `@abcarchive` closes the tab after the
 archive API call succeeds.
 
+Host OpenCode Desktop GUI plugins live in `sandbox/desktop-plugins/` and are linked into
+`~/.config/opencode/plugins` by `sandbox/link-global-desktop-plugins.sh`. `org-pair-link` opens
+clicked pairing links in the current session's embedded browser pane using the `embeds`
+capability.
+
 ### Recommended host terminal multiplexer: Herdr
 
 **Herdr** (`herdrdev/herdr`, Apache-2.0) is the recommended host-side terminal multiplexer for
