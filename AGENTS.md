@@ -53,8 +53,10 @@ Missing words stop and ask: `abcdeploysteps` needs `podverse` or `metaboost`, th
 `podverse` today; `abcworktreesclean` needs the GitHub org or username;
 `abcplan`/`abctestall` need the checkout with the work (ask if several fit).
 
-Operator commands are a fish-safe `bash` fence: no heredoc, `VAR=value` prefix, `[[ ]]`, or
-arrays. The agent's own shell may use those.
+Operator commands are a fish-safe `bash` fence: no heredoc, `VAR=value` prefix, `[[ ]]`, arrays,
+or angle-bracket placeholders such as `<handle>` or `<path>`. Use a concrete value or a Fish
+variable (`set handle mitchdowney`), and include a concrete `cd` when commands target another
+repository checkout. The agent's own shell may use those.
 
 ## Nix
 

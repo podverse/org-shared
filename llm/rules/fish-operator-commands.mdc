@@ -9,6 +9,19 @@ A command the operator will copy is a fenced `bash` block that parses in fish. N
 no `VAR=value` prefix, no `[[ ]]`, and no arrays. The agent's own shell may use those. Never put
 a heredoc in a block the operator is told to paste.
 
+Never use angle-bracket placeholders in a command block the operator pastes. Fish treats `<` as
+input redirection, so values such as `<handle>`, `<repo>`, `<path>`, or `<owner>` fail before the
+command runs. Use a concrete value or set a Fish variable in the same block:
+
+```bash
+set handle mitchdowney
+bash ./scripts/openbao/workstation-user.sh --handle $handle
+```
+
+Likewise, include a concrete `cd` or absolute path when a block must run in a specific checkout.
+Do not assume the operator is already in the target repository (for example
+`cd ~/repos/pv/k.podcastdj.com` before running that repo's `scripts/openbao/` commands).
+
 ## Shell assumptions
 
 Assume the operator's shell already has `direnv allow` active and exports the OpenBao address
@@ -34,7 +47,9 @@ they stop at `Username for 'https://github.com':`. Give the `github-app-command.
 instead:
 
 ```bash
-python3 ~/repos/pv/org-shared/llm/scripts/github-app-command.py --repo <owner>/<repo> -- git -C <path> fetch origin
+set repo podverse/org-shared
+set checkout ~/repos/pv/org-shared
+python3 ~/repos/pv/org-shared/llm/scripts/github-app-command.py --repo $repo -- git -C $checkout fetch origin
 ```
 
 Never suggest SSH or `gh auth login` as the workaround. Local commands such as `git worktree add`

@@ -47,7 +47,8 @@ token or the App private key.
    the token on the host only. Always pass `-no-print` so the token is never printed:
 
    ```bash
-   bao login -no-print -method=userpass username=workstation-<handle>
+   set handle mitchdowney
+   bao login -no-print -method=userpass username=workstation-$handle
    ```
 
    Admin-only actions such as OpenBao administration, `configure.sh`/policy changes, secret
@@ -59,7 +60,8 @@ token or the App private key.
 
    ```bash
    # Fish (persists across all terminals without committing to a shared flake):
-   set -Ux AGENT_GITHUB_APP_PATH secret/infra/github/agents/<handle>
+   set handle mitchdowney
+   set -Ux AGENT_GITHUB_APP_PATH secret/infra/github/agents/$handle
    ```
 
    Do not hardcode a personal handle in a shared Nix flake; keep it in your Fish universal
@@ -97,7 +99,8 @@ one-command tooling (outside a container) is human-only and uses the daily works
 must never be run by an agent with host shell access:
 
 ```bash
-python3 llm/scripts/github-app-command.py --repo <owner>/<repo> -- <command> [args...]
+set repo podverse/org-shared
+python3 llm/scripts/github-app-command.py --repo $repo -- gh pr view 267
 ```
 
 ## Host network Git commands
