@@ -163,15 +163,22 @@ function registerPairLinkHandler(ctx, runtime = {}) {
 
   Tabs?.Changed?.Connect?.(syncTrackedTabs)
 
-  async function waitForServerListed(serverKey) {
-    for (let attempt = 0; attempt < 40; attempt += 1) {
+  async function openServerTab(serverKey, sessionId, focus) {
+    for (let attempt = 0; attempt < 60; attempt += 1) {
+      const health = Servers?.Health?.(serverKey)
       const list = Servers?.List?.() || []
-      if (list.some((item) => item && item.key === serverKey)) {
-        return true
+      const listed = list.some((item) => item && item.key === serverKey)
+      if (listed && (!Servers?.Health || health?.healthy)) {
+        const tabId = Tabs?.Open?.({
+          server: serverKey,
+          ...(sessionId ? { sessionId } : {}),
+          focus,
+        })
+        if (tabId) return tabId
       }
-      await wait(0.05)
+      await wait(0.1)
     }
-    return false
+    return null
   }
 
   return ctx.AddLinkHandler({
@@ -267,22 +274,13 @@ function registerPairLinkHandler(ctx, runtime = {}) {
           openedAt: now(),
         })
 
-        const listed = await waitForServerListed(serverKey)
-        if (!listed) {
-          Toast?.Error?.(
-            'Sandbox registered',
-            `Registered ${serverName}, but it did not appear in Servers in time. Open it from Settings → Servers.`
-          )
-          return
-        }
-
-        const tabId = Tabs?.Open?.({
-          server: serverKey,
-          ...(sessionId ? { sessionId } : {}),
-          focus: !link.background,
-        })
+        const tabId = await openServerTab(serverKey, sessionId, !link.background)
         if (!tabId) {
           Servers?.Connect?.(serverKey)
+          Toast?.Error?.(
+            'Sandbox registered',
+            `Registered ${serverName}, but could not open its tab automatically. Open it from Settings → Servers.`
+          )
         }
       })
     },
