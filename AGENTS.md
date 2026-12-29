@@ -24,6 +24,14 @@ Commits must keep the operator's configured Git identity. Never override it (`-c
 `user.email`, `--author`, `GIT_AUTHOR_*`, `GIT_COMMITTER_*`) or use an agent/tool name or
 placeholder email. Stop if identity is missing.
 
+GitHub operations (`git push`, `gh issue`, `gh pr`, etc.) must use the per-operator
+`podverse-agent-<handle>` GitHub App identity, never `gh auth login` or human GitHub credentials.
+Inside `org-sandbox`, `gh` and `git` read the injected `/run/secrets/gh-token`; on the host, wrap
+commands with `python3 llm/scripts/github-app-command.py --repo <owner>/<repo> -- <command>`
+(using `AGENT_GITHUB_APP_PATH`). If OpenBao is logged out, ask the operator to run
+`bao login -no-print -method=userpass username=operator` — never tell them to run `gh auth login`.
+See **agent-github-identity**.
+
 Never merge, publish, or push a protected branch unless the message or skill says so.
 Protected: `develop`, `staging`, `main`, `master`, and each repo's default branch; see
 `/docs/BRANCH-PROTECTION.md`.

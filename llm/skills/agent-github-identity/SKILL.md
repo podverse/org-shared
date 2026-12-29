@@ -1,8 +1,9 @@
 ---
 name: agent-github-identity
 description: >-
-  Read when setting up or verifying a local coding agent identity or sandbox so agents use the
-  per-operator GitHub App helper inside org-sandbox instead of the human GitHub identity.
+  Read when setting up or verifying a local coding agent identity or sandbox, or whenever a Git
+  push or gh command needs GitHub authentication, so agents use the per-operator GitHub App helper
+  via OpenBao instead of gh auth login or the human GitHub identity.
 ---
 
 # Local agent GitHub identity isolation
@@ -32,11 +33,12 @@ Run coding agents and worktrees inside `org-sandbox`. Do not run coding agents d
 operator's login session. The host operator session still logs in to OpenBao and launches the
 container; the container never receives the OpenBao token or the App private key.
 
-1. Build or update the shared sandbox image and egress proxy from `org-shared`:
+1. Build or update the shared sandbox, egress proxy, and ingress proxy images from `org-shared`:
 
    ```bash
    ./sandbox/image/build.sh
    ./sandbox/egress-proxy/egress-proxy.sh build
+   ./sandbox/ingress-proxy/ingress-proxy.sh build
    ```
 
 2. On the host, log in to OpenBao with the operator userpass account and keep the token on the
