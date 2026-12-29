@@ -114,6 +114,7 @@ RUN if id -u node >/dev/null 2>&1; then userdel -r node; fi \
 
 COPY --chmod=0755 entrypoint.sh /usr/local/bin/sandbox-entrypoint.sh
 COPY plugins /usr/local/share/org-sandbox/opencode/plugins
+COPY core-AGENTS.md /usr/local/share/org-sandbox/opencode/AGENTS.md
 
 ENV HOME=/home/agent \
     XDG_CACHE_HOME=/home/agent/.cache \
