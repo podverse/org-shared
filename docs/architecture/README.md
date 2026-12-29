@@ -28,18 +28,16 @@ Legacy repositories are out of scope.
 
 ## View and validate locally
 
-Run from the repository root. The model is validated with LikeC4 1.62.0; pin the version in a
-clean environment or CI with `npx --yes likec4@1.62.0`.
+Run from the repository root. The `likec4` CLI is installed on `mbp4` by `pv-nixos-flake`; on
+other machines use `npx --yes likec4@1.62.0` (pin the same version in CI).
 
 ```bash
-npx likec4 start docs/architecture
-npx likec4 validate docs/architecture
-npx likec4 build docs/architecture -o dist --no-use-dot
+likec4 start docs/architecture
+likec4 validate docs/architecture
+likec4 build docs/architecture -o dist --no-use-dot
 ```
 
-Use `npx --yes likec4@1.62.0 <command>` if LikeC4 is not installed and `npx` would otherwise
-prompt to install it. `--no-use-dot` uses LikeC4's built-in layout and avoids a Graphviz binary
-dependency.
+`--no-use-dot` uses LikeC4's built-in layout and avoids a Graphviz binary dependency.
 
 ## Public-repo rule
 
