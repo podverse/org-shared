@@ -11,12 +11,16 @@ a heredoc in a block the operator is told to paste.
 
 Never use angle-bracket placeholders in a command block the operator pastes. Fish treats `<` as
 input redirection, so values such as `<handle>`, `<repo>`, `<path>`, or `<owner>` fail before the
-command runs. Use a concrete value or set a Fish variable in the same block:
+command runs. Write a concrete value directly instead:
 
 ```bash
-set handle mitchdowney
-bash ./scripts/openbao/workstation-user.sh --handle $handle
+bash ./scripts/openbao/workstation-user.sh --handle mitchdowney
 ```
+
+Do not introduce shell variables just to avoid placeholders. Use a variable only when the same
+value is reused across commands, comes from command output, or would be error-prone to repeat.
+When a value is single-use, write the concrete command; name the example handle in prose if the
+operator must replace it.
 
 Likewise, include a concrete `cd` or absolute path when a block must run in a specific checkout.
 Do not assume the operator is already in the target repository (for example
@@ -47,9 +51,7 @@ they stop at `Username for 'https://github.com':`. Give the `github-app-command.
 instead:
 
 ```bash
-set repo podverse/org-shared
-set checkout ~/repos/pv/org-shared
-python3 ~/repos/pv/org-shared/llm/scripts/github-app-command.py --repo $repo -- git -C $checkout fetch origin
+python3 ~/repos/pv/org-shared/llm/scripts/github-app-command.py --repo podverse/org-shared -- git -C ~/repos/pv/org-shared fetch origin
 ```
 
 Never suggest SSH or `gh auth login` as the workaround. Local commands such as `git worktree add`
