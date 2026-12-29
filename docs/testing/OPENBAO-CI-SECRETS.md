@@ -48,7 +48,7 @@ reports, comments, or artifacts. Unmapped keys from the KV response are ignored.
   OIDC token with the configured audience, calls `POST /v1/auth/<mount>/login` with `role` and
   `jwt`, and reads the KV v2 path with the resulting short-lived token. Defaults: audience
   `openbao`, auth mount `jwt`, role from `OPENBAO_ROLE`.
-- **Local `bao` token:** for operator and agent runs, use a short-lived login outside the
+- **Local `bao` token:** for workstation and agent runs, use a short-lived login outside the
   repository. The loader reads `BAO_TOKEN` or `VAULT_TOKEN` when set; otherwise it reads the local
   token file from `--token-file`, `OPENBAO_TOKEN_FILE`, or `~/.vault-token` written by `bao login`.
   Never put a token in a repo file or command argument. Token mode is selected explicitly with
@@ -183,10 +183,12 @@ Preserve the role's existing TTLs, audience, and policy list when updating it; r
 first avoids dropping unrelated claims. Policy writes also accept stdin with `bao policy write
 <policy-name> -`.
 
-## Operator populate and rotation
+## Admin populate and rotation (admin/break-glass)
 
-Use a secure prompt or temporary out-of-repo input. Do not paste keys into chat, commits, issues,
-or docs. For example, after reading values silently into shell variables, run:
+These are admin/break-glass actions: use the `operator` login (or a per-person admin user with the
+`openbao-operator` policy), not the daily `workstation-<handle>` login. Use a secure prompt or
+temporary out-of-repo input. Do not paste keys into chat, commits, issues, or docs. For example,
+after reading values silently into shell variables, run:
 
 ```bash
 bao kv put secret/ci/podverse/providers/browserstack username="$BROWSERSTACK_USERNAME" access_key="$BROWSERSTACK_ACCESS_KEY"
@@ -212,19 +214,21 @@ No workflow or GitHub environment secret edit is needed for rotated OpenBao valu
 OpenBao JWT role from the platform plan can read only this provider path with a short token TTL,
 and keep audit/snapshot material out of git and CI artifacts.
 
-## Local operator and agent flow
+## Local workstation and agent flow
 
 Assume the operator's interactive shell already has `direnv allow` active for the repo and
 exports the OpenBao address from shell configuration (`OPENBAO_ADDR`, with `BAO_ADDR` set for
 the `bao` CLI). Interactive commands stay plain; set those variables explicitly only for
 non-interactive shells, fresh machines, or remote machines that lack the shell environment.
 
-An operator with a short-lived `bao login` can run the same wrapper locally without exporting
-long-lived keys to the shell. The wrapper requires `--manifest` plus `--provider`; for an ad-hoc
-one-provider check, invoke the loader directly with `--path`/`--map` instead:
+A workstation user with a short-lived `bao login` (the daily `workstation-<handle>` login;
+admin/break-glass actions use `operator` or a per-person admin user with `openbao-operator`) can
+run the same wrapper locally without exporting long-lived keys to the shell. The wrapper requires
+`--manifest` plus `--provider`; for an ad-hoc one-provider check, invoke the loader directly with
+`--path`/`--map` instead:
 
 ```bash
-bao login -no-print -method=userpass username=operator
+bao login -no-print -method=userpass username=workstation-<handle>
 node scripts/testing/openbao-provider-wrapper.mjs \
   --manifest path/to/device-cloud-manifest.json \
   --provider browserstack \

@@ -16,9 +16,11 @@ PATs/credentials for coding-agent Git or GitHub CLI operations.
   `AGENT_GITHUB_APP_PATH`. Never switch a remote to SSH or enter a GitHub username. A
   `Username for 'https://github.com':` prompt means the command bypassed the helper; cancel it
   and rerun wrapped. The Fish `orgpull` helper is only a `git pull --ff-only` convenience.
-- **If OpenBao is not logged in:** stop and ask the operator to run:
-  `bao login -no-print -method=userpass username=operator`
-  (and inside an already-running sandbox, `./sandbox/bin/org-sandbox refresh-token --worktree <path>`
-  if an immediate refresh is needed).
+- **If OpenBao is not logged in:** stop and ask the operator to log in with the daily workstation
+  user: `bao login -no-print -method=userpass username=workstation-<handle>` (routine host helper
+  calls, sandbox token minting, `--with-dev-secrets`, and the Fish `orgpull` helper use this
+  login; admin and break-glass actions keep `operator` or a per-person admin with
+  `openbao-operator`). Inside an already-running sandbox, ask for
+  `./sandbox/bin/org-sandbox refresh-token --worktree <path>` if an immediate refresh is needed.
 
 See the `agent-github-identity` skill for full details.

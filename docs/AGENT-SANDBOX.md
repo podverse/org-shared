@@ -89,7 +89,8 @@ never SSH to the bot host and never receive its SSH keys, tokens, or shell acces
    ./sandbox/bin/org-sandbox down --worktree ../podverse_feat_example
    ```
 
-   Run agents, tests, and builds inside the container, not directly in the operator login session.
+   Run agents, tests, and builds inside the container, not directly in the daily workstation login
+   session.
 
 2. **Least-privilege host boundary.** Only the canonical worktree and narrow linked-worktree git
    metadata are mounted. `~`, `~/.config/*`, `~/.ssh`, `~/.aws`, `~/.kube`, `~/.gitconfig`,
@@ -101,13 +102,17 @@ never SSH to the bot host and never receive its SSH keys, tokens, or shell acces
    at `secret/infra/github/agents/<handle>` (via `AGENT_GITHUB_APP_PATH`), mints a 1-hour `ghs_`
    installation token, and writes only that token into `/run/secrets/gh-token` inside the
    container. The App has Contents, Pull requests, and Issues read/write plus Metadata read; no
-   Administration, Workflows write, or Ruleset bypass. The App private key, OpenBao operator
-   token, and `podverse-alpha-deploy` (including its bypass) never enter coding containers. See
+   Administration, Workflows write, or Ruleset bypass. The App private key, host OpenBao token,
+   and `podverse-alpha-deploy` (including its bypass) never enter coding containers. See
    [agent-github-identity](../llm/skills/agent-github-identity/SKILL.md).
 
    Host-side OpenBao and token-minting helpers (`bao login`, `github-app-command.py`,
    `github-app-token.py`, `org-sandbox refresh-token`, and the Fish `orgpull` wrapper) are
-   operator-only. Agents must never run them on the host or receive host OpenBao credentials.
+   human-only; agents must never run them on the host or receive host OpenBao credentials. Routine
+   helper calls, sandbox token minting, `--with-dev-secrets`, and `orgpull` use the daily
+   `workstation-<handle>` login. OpenBao administration, `configure.sh`/policy changes, secret
+   rotation/metadata, snapshots, break-glass, and admin-only deploy helpers keep `operator` (or a
+   per-person admin user with `openbao-operator`) and are labelled admin/break-glass.
    Inside a container agents use only `/run/secrets/gh-token` through the `gh` and git wrappers.
    That file is readable by the sandbox `agent` user by design; it is a 1-hour installation token
    scoped to the App's installed repositories, never the App private key or OpenBao token. Never
@@ -120,9 +125,9 @@ never SSH to the bot host and never receive its SSH keys, tokens, or shell acces
 4. **Secrets and `.env` boundary.** Host `~/.config/<repo>/local-env-overrides/` holds only
    non-secret personal defaults. The launcher materializes real (non-symlink) `.env` files into
    the worktree; sensitive filenames and private-key/token content are skipped. Real external
-   credentials live in OpenBao under the read-only `dev-sandbox` policy
-   (`secret/dev/sandbox/<repo>`) and are injected in-memory only with `--with-dev-secrets`, never
-   written to disk.
+   credentials live in OpenBao under the canonical read-only `dev-sandbox` policy from
+   `k.podcastdj.com` (`secret/dev/sandbox/<repo>`) and are injected in-memory only with
+   `--with-dev-secrets`, never written to disk.
 
 5. **Network and backing services.** Containers join `podverse_sandbox_internal` (no direct
    internet) plus the repo's shared local backing network on the worktree slot. Outbound traffic
@@ -216,9 +221,9 @@ verification passes. This is a live gate, not documentation alone.
 3. **Remove host admin-credential paths from harness reach.** Disable or remove personal `gh`
    auth/tokens (`~/.config/gh`, `GH_TOKEN`/`GITHUB_TOKEN` in shell/launch environments), personal
    SSH keys/agent forwarding (`~/.ssh`, `SSH_AUTH_SOCK`), personal git credential helpers and
-   stored credentials, OpenBao admin/root/operator tokens and CLI config, and any cloud/kube/other
-   admin credentials reachable by harness processes. None may be mounted, exported, or readable by
-   harnesses or containers.
+   stored credentials, OpenBao workstation/admin/root tokens and CLI config, and any
+   cloud/kube/other admin credentials reachable by harness processes. None may be mounted,
+   exported, or readable by harnesses or containers.
 4. **Retain human-only break-glass.** Keep a documented recovery mechanism only Mitch can activate
    interactively (for example a locked password manager/Keychain item or physically gated local
    credential) that is not present in shell env, launch config, harness config, or container

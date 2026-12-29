@@ -172,7 +172,8 @@ Commands:
 
 Environment:
   AGENT_GITHUB_APP_PATH      Host OpenBao path secret/infra/github/agents/<handle>
-                             for 1-hour GitHub App token injection.
+                             for 1-hour GitHub App token injection (read with the
+                             daily workstation-<handle> OpenBao login).
   ORG_SANDBOX_IMAGE          Sandbox image tag (default: org-sandbox:local).
   ORG_SANDBOX_STATE_DIR      Session state directory (default:
                              ~/.config/podverse-org/sandbox).

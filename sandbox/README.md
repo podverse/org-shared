@@ -16,7 +16,6 @@ unrestricted outbound internet access.
 | `sandbox/src/` | Host launcher modules for profiles, env materialization, secrets/tokens, container planning, serve/pairing readiness, Docker, and state |
 | `sandbox/desktop-plugins/` | OpenCode Desktop GUI plugins hosted by org-shared |
 | `sandbox/link-global-desktop-plugins.sh` | Links the desktop GUI plugins into the host OpenCode config directory |
-| `sandbox/openbao/policies/dev-sandbox.hcl` | Read-only OpenBao policy template for safe dev-tier sandbox secrets |
 | `.devcontainer/devcontainer.json` | Optional Dev Container template sharing the same OCI image |
 | `sandbox/tests/smoke-test.sh` | Automated Docker smoke test covering Plan 01 security and proxy invariants |
 | `sandbox/tests/*.test.mjs`, `test_*.py` | Unit tests for env materialization, container planning, ingress/serve readiness, secrets, and token wrapper |
@@ -102,7 +101,7 @@ match the branch's recorded commit. `broker` reuses a valid existing token file 
 a running overseer sandbox stays connected.
 `export-opencode-auth` exports `opencode auth export opencode` from a running authenticated
 sandbox to `~/.config/podverse-org/sandbox/opencode-auth.json` (`0600`). `up` and `serve` import
-that host file into the sandbox's `org-sandbox-opencode-data-<repo>` volume and remove the
+that host file into the sandbox's slot-specific OpenCode data volume and remove the
 temporary copy from `/run/secrets`, so every repo sandbox gets the OpenCode Go provider credential.
 `refresh-token` mints a fresh 1-hour GitHub App token using the current host OpenBao session and
 writes it into `/run/secrets/gh-token` inside the running container without restarting it.
@@ -110,9 +109,10 @@ The detached host refresher drops inherited `BAO_TOKEN`/`VAULT_TOKEN`/`OPENBAO_T
 refresh reads the host's current OpenBao token store; after a new `bao login`, the retry loop
 recovers automatically or `refresh-token` forces it immediately. It runs only on the host and
 takes no agent turn time.
-OpenCode session data (`/home/agent/.local/share/opencode`) is backed by a per-repo Docker named
-volume (`org-sandbox-opencode-data-<repo>`) so sessions survive `org-sandbox down`/`up` and image
-rebuilds.
+OpenCode session data (`/home/agent/.local/share/opencode`) is backed by a per-slot Docker named
+volume so sessions survive `org-sandbox down`/`up` and image rebuilds without concurrent sandboxes
+sharing one SQLite database. Slot 0 keeps `org-sandbox-opencode-data-<repo>` for compatibility;
+slots 1 and above use `org-sandbox-opencode-data-<repo>-s<slot>`.
 
 `up` also accepts repeatable `--allow-domain <host>` (validated by the Plan 01 domain validator and
 applied only to that session's ephemeral proxy container) and `--with-dev-secrets` (host-side
@@ -160,15 +160,14 @@ App-facing URLs such as `http://localhost:3000` are left unchanged. The containe
 
 ## Tiered OpenBao Secrets & GitHub App Token Injection
 
-Ship and install the read-only dev-tier policy (operator action):
+The canonical read-only dev-tier policy template lives in `podverse/k.podcastdj.com` at
+`scripts/openbao/policies/dev-sandbox.hcl`; org-shared does not carry a copy. An OpenBao
+administrator applies it from the `k.podcastdj.com` checkout with that repo's `configure.sh`
+(admin/break-glass action). Do not install a second divergent copy from org-shared.
 
-```bash
-bao policy write dev-sandbox sandbox/openbao/policies/dev-sandbox.hcl
-```
-
-`dev-sandbox.hcl` grants only `read` on `secret/data/dev/sandbox/*`. Store safe dev-tier external
-keys for a repo at `secret/dev/sandbox/<repo>` with environment-shaped key names (for example
-`PODCAST_INDEX_AUTH_KEY` and `PODCAST_INDEX_SECRET_KEY` under
+The `dev-sandbox` policy grants only `read` on `secret/data/dev/sandbox/*`. Store safe dev-tier
+external keys for a repo at `secret/dev/sandbox/<repo>` with environment-shaped key names (for
+example `PODCAST_INDEX_AUTH_KEY` and `PODCAST_INDEX_SECRET_KEY` under
 `secret/dev/sandbox/podverse`). When `--with-dev-secrets` is passed, `up` reads those keys on the
 host and injects them into the container environment without writing them to disk or passing values
 in argv. Default `up` injects zero external API secrets.
@@ -179,29 +178,36 @@ existing `secret/infra/github/agents/<handle>` path (`AGENT_GITHUB_APP_PATH`) th
 and writes only that ephemeral token into the container's RAM-only `/run/secrets/gh-token`; `gh`
 and git use wrappers/credential helpers that read the token from that file, GitHub SSH remotes are
 rewritten to HTTPS inside the container, and a host refresh hook replaces the token after 50
-minutes. The App private key and OpenBao operator token never enter the container, and host
+minutes. The App private key and host OpenBao token never enter the container, and host
 `~/.config/gh` is never mounted. `podverse-alpha-deploy` is explicitly rejected by the launcher
 and token wrapper and stays host/CI-only.
 
 Host-side OpenBao and token-minting commands (`bao login`, `github-app-command.py`,
 `github-app-token.py`, `org-sandbox refresh-token`, and the Fish `orgpull` wrapper) are
-operator-only. Never run them from an agent shell or expose host OpenBao access to agents.
+human-only. Never run them from an agent shell or expose host OpenBao access to agents. Routine
+helper calls, sandbox token minting, `--with-dev-secrets`, and `orgpull` use the daily
+`workstation-<handle>` login; OpenBao administration, `configure.sh`/policy changes, secret
+rotation/metadata, snapshots, break-glass, and admin-only deploy helpers keep `operator` (or a
+per-person admin user with `openbao-operator`) and are labelled admin/break-glass.
 `/run/secrets/gh-token` inside the container is readable by the sandbox `agent` user so the `gh`
 and git wrappers can use it; it is a 1-hour installation token scoped to installed repositories,
 not the App private key or OpenBao token. Never print it or copy it into repo files, chat, or
 PRs.
 
 If `AGENT_GITHUB_APP_PATH` is unset, `up` starts the container without GitHub token injection and
-prints a warning, so local/offline work remains usable. Set it and log in with the operator's
-userpass account (hidden password prompt; the CLI stores the short-lived token):
+prints a warning, so local/offline work remains usable. Set it and log in with your daily
+workstation user (`workstation-<handle>`) that can read that path (hidden password prompt; the CLI
+stores the short-lived token):
 
 ```bash
-bao login -no-print -method=userpass username=operator
+bao login -no-print -method=userpass username=workstation-<handle>
 ```
 
-Plain `bao login -no-print` defaults to token auth and asks for an existing token, which is not
-the operator's userpass password. Use that only for a bootstrap/root token or when you already
-have an OpenBao token to use; do not paste the password at a token prompt.
+Admin/break-glass actions use `operator` (or a per-person admin user with the `openbao-operator`
+policy), not the daily workstation user. Plain `bao login -no-print` defaults to token auth and
+asks for an existing token, which is not a userpass password. Use that only for a bootstrap/root
+token or when you already have an OpenBao token to use; do not paste the password at a token
+prompt.
 
 ## Network Isolation, Egress Allowlist Proxy & GUI Ingress Proxy
 
@@ -363,10 +369,11 @@ Run the Docker integration tests (use isolated temporary state/worktree director
 ./sandbox/tests/gui-ingress-integration-test.sh
 ```
 
-The live GitHub App token check is gated on operator OpenBao setup. After installing the
-`dev-sandbox` policy, creating the scoped dev-sandbox user/role, completing the
-`podverse-agent-<handle>` App setup from #176/#177, and logging in with
-`bao login -no-print -method=userpass username=operator`, run:
+The live GitHub App token check is gated on host OpenBao setup. After an administrator applies the
+canonical `dev-sandbox` policy from `k.podcastdj.com` with that repo's `configure.sh`, creates the
+scoped dev-sandbox user/role, completes the `podverse-agent-<handle>` App setup from #176/#177,
+and you log in with the daily workstation user
+(`bao login -no-print -method=userpass username=workstation-<handle>`), run:
 
 ```bash
 ORG_SANDBOX_LIVE_VERIFY=1 ./sandbox/tests/integration-test.sh
