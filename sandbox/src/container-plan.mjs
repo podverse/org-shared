@@ -157,6 +157,14 @@ export function assertSafeMountSource(
   return resolved
 }
 
+function isRegularFile(filePath) {
+  try {
+    return fs.statSync(filePath).isFile()
+  } catch {
+    return false
+  }
+}
+
 function submoduleAliasPaths({ canonicalWorktree, gitInfo }) {
   if (!gitInfo || gitInfo.isPrimary) return null
   if (!fs.existsSync(path.join(canonicalWorktree, '.gitmodules'))) return null
@@ -189,6 +197,19 @@ export function buildBindMounts({
       readonly: false,
     },
   ]
+  if (gitInfo && gitInfo.isPrimary) {
+    const gitConfigPath = path.join(canonicalWorktree, '.git', 'config')
+    if (isRegularFile(gitConfigPath)) {
+      // Keep repository config read-only so container-side git cannot rewrite
+      // host core.worktree (or other shared settings) while objects/refs stay writable.
+      mounts.push({
+        type: 'bind',
+        source: gitConfigPath,
+        target: '/workspace/.git/config',
+        readonly: true,
+      })
+    }
+  }
   if (gitInfo && !gitInfo.isPrimary) {
     const gitDir = path.resolve(gitInfo.gitDir)
     const gitCommonDir = path.resolve(gitInfo.gitCommonDir)
@@ -210,6 +231,16 @@ export function buildBindMounts({
         readonly: false,
       }
     )
+    const commonConfigPath = path.join(gitCommonDir, 'config')
+    const hasCommonConfig = isRegularFile(commonConfigPath)
+    if (hasCommonConfig) {
+      mounts.push({
+        type: 'bind',
+        source: commonConfigPath,
+        target: '/run/git/common/config',
+        readonly: true,
+      })
+    }
     const aliases = submoduleAliasPaths({ canonicalWorktree, gitInfo })
     if (aliases) {
       // Submodule .git files use paths relative to the host sibling layout; mirror only
@@ -228,6 +259,14 @@ export function buildBindMounts({
           readonly: false,
         }
       )
+      if (hasCommonConfig) {
+        mounts.push({
+          type: 'bind',
+          source: commonConfigPath,
+          target: `/${aliases.primaryName}/.git/config`,
+          readonly: true,
+        })
+      }
     }
   }
   for (const mount of mounts) {
