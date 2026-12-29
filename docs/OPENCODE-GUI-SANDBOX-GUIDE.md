@@ -34,10 +34,15 @@ From your `org-shared` checkout:
 ./sandbox/egress-proxy/egress-proxy.sh build
 ```
 
-Log in to OpenBao and export your per-operator GitHub App path:
+Log in to OpenBao first (run this command by itself so it can prompt for your password):
 
 ```bash
-bao login -method=oidc
+bao login -no-print -method=userpass username=operator
+```
+
+Then export your per-operator GitHub App path:
+
+```bash
 set -gx AGENT_GITHUB_APP_PATH secret/infra/github/agents/<your-handle>
 ```
 
