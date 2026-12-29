@@ -46,8 +46,9 @@ The sandbox image bundles the `org.archive-tab-close` TUI plugin. It listens for
 archive API call succeeds.
 
 Host OpenCode Desktop GUI plugins live in `sandbox/desktop-plugins/` and are linked into
-`~/.config/opencode/plugins` by `sandbox/link-global-desktop-plugins.sh`. `org-pair-link` opens
-clicked pairing links in an embedded browser panel using the `embeds` capability.
+`~/.config/opencode/plugins` by `sandbox/link-global-desktop-plugins.sh`. `org-pair-link` redeems
+clicked pairing links and opens them as native top-level session tabs using the `network` and
+`servers` capabilities, removing the ephemeral server entry when its last tab closes.
 
 ### Recommended host terminal multiplexer: Herdr
 

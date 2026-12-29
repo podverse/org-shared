@@ -57,9 +57,10 @@ including after `@abcarchive`.
 OpenCode Desktop GUI plugins live in `sandbox/desktop-plugins/`. Run
 `./sandbox/link-global-desktop-plugins.sh` once per host from the org-shared checkout to link
 them into `~/.config/opencode/plugins`, then enable them under **Settings > Extensions >
-Plugins**. `org-pair-link` uses the `embeds` capability to open local pairing links
-(`http://127.0.0.1:<port>/auth/connect/<code>`) in an embedded browser panel inside the current
-session when clicked in chat.
+Plugins**. `org-pair-link` uses the `network` and `servers` capabilities to redeem local pairing
+links (`http://127.0.0.1:<port>/auth/connect/<code>`), register the sandbox as an ephemeral server,
+and open its session as a native top-level OpenCode Desktop tab (removing the server entry when
+its last tab closes).
 
 ## Building Locally
 

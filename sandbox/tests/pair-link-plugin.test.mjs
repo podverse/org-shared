@@ -6,39 +6,130 @@ import { createRequire } from 'node:module'
 
 const require = createRequire(import.meta.url)
 const pluginDir = path.resolve(import.meta.dirname, '../desktop-plugins/org-pair-link')
-const { isPairingUrl, registerPairLinkHandler } = require(path.join(pluginDir, 'pair-link.js'))
+const {
+  CONTRACT_ID,
+  isPairingUrl,
+  parsePairingUrl,
+  pickLatestSession,
+  registerPairLinkApp,
+  registerPairLinkHandler,
+} = require(path.join(pluginDir, 'pair-link.js'))
 
-function makeContext({
-  available = true,
-  embedId = null,
-  createError = null,
-  routedId = 'ses_routed',
+function makeHarness({
+  fetchHandler,
+  openTabResult = 'tab-1',
+  listServerImmediately = true,
 } = {}) {
   const calls = []
-  let embedCounter = 0
-  let signalVersion = 0
-  const services = {
-    Embeds: {
-      Available() {
-        return available
-      },
-      async CreateAsync(options) {
-        calls.push(['create', options])
-        if (createError) throw createError
-        return embedId ?? `embed-${++embedCounter}`
-      },
-      Close(id) {
-        calls.push(['close', id])
+  let publishedEntries = []
+  let providedContract = null
+  let openTabs = []
+  const tabChangedListeners = []
+
+  const appServices = {
+    Contracts: {
+      Provide(id, value) {
+        calls.push(['provide', id])
+        providedContract = value
+        return { id }
       },
     },
-    Layout: {
-      OpenPanel(panelId, options) {
-        calls.push(['openPanel', panelId, options])
+  }
+
+  let serverSourceSpec = null
+  const appCtx = {
+    GetService(name) {
+      return appServices[name]
+    },
+    AddServerSource(spec) {
+      serverSourceSpec = spec
+      return {
+        SetEntries(entries, ready) {
+          publishedEntries = entries.map((e) => ({ ...e }))
+          calls.push(['setEntries', entries.map((e) => e.id), ready])
+        },
+        Withdraw() {
+          calls.push(['withdraw'])
+        },
+      }
+    },
+  }
+
+  registerPairLinkApp(appCtx)
+
+  const windowServices = {
+    Http: {
+      async FetchAsync(req) {
+        calls.push(['fetch', req.url, Boolean(req.basicAuth)])
+        if (fetchHandler) return fetchHandler(req)
+        if (req.url.includes('/auth/connect/')) {
+          return { ok: true, status: 200, json: { token: 'tok_secret' }, text: '' }
+        }
+        if (req.url.endsWith('/api/session')) {
+          return {
+            ok: true,
+            status: 200,
+            json: {
+              data: [
+                {
+                  id: 'ses_old',
+                  title: 'older',
+                  time: { updated: 100 },
+                },
+                {
+                  id: 'ses_latest',
+                  title: 'podverse: docs/smoke',
+                  time: { updated: 200 },
+                },
+              ],
+            },
+            text: '',
+          }
+        }
+        return { ok: false, status: 404, text: '' }
       },
     },
-    Sessions: {
-      Routed() {
-        return routedId ? { id: routedId } : null
+    Contracts: {
+      Use(id) {
+        return {
+          Get() {
+            return id === CONTRACT_ID ? providedContract : null
+          },
+        }
+      },
+    },
+    Servers: {
+      List() {
+        if (!listServerImmediately) return []
+        return publishedEntries.map((entry) => ({
+          key: `org-pair-link:${entry.id}`,
+          name: entry.name,
+          state: entry.state,
+        }))
+      },
+      Connect(key) {
+        calls.push(['connect', key])
+      },
+    },
+    Tabs: {
+      List() {
+        return openTabs
+      },
+      Open(spec) {
+        calls.push(['tabsOpen', spec])
+        if (!openTabResult) return null
+        openTabs.push({
+          id: openTabResult,
+          server: spec.server,
+          sessionId: spec.sessionId,
+        })
+        return openTabResult
+      },
+      Changed: {
+        Connect(listener) {
+          tabChangedListeners.push(listener)
+          return { Disconnect() {} }
+        },
       },
     },
     Toast: {
@@ -47,71 +138,52 @@ function makeContext({
       },
     },
   }
+
   let linkHandler = null
-  const panels = []
-  const ctx = {
+  const windowCtx = {
     GetService(name) {
-      return services[name]
-    },
-    CreateSignal() {
-      return {
-        Version() {
-          return signalVersion
-        },
-        Fire() {
-          signalVersion += 1
-          calls.push(['fire'])
-        },
-      }
-    },
-    AddPanel(spec) {
-      panels.push(spec)
-      return { id: spec.id }
+      return windowServices[name]
     },
     AddLinkHandler(spec) {
       linkHandler = spec
       return { id: spec.id }
     },
   }
-  const ui = {
-    text(text, props) {
-      return { kind: 'text', text, props }
-    },
-    embed(props) {
-      return { kind: 'embed', props }
-    },
-  }
-  return { ctx, calls, panels, ui, getLinkHandler: () => linkHandler }
-}
 
-function setup(options = {}) {
-  const context = makeContext(options)
   const jobs = []
-  registerPairLinkHandler(context.ctx, {
-    ui: context.ui,
+  registerPairLinkHandler(windowCtx, {
     spawn(callback) {
       jobs.push(callback())
     },
+    async wait() {
+      return 0
+    },
   })
+
   return {
-    ...context,
-    handler: context.getLinkHandler(),
-    panel: context.panels[0],
+    calls,
+    handler: linkHandler,
+    serverSourceSpec,
+    getPublishedEntries: () => publishedEntries,
+    setOpenTabs(tabs) {
+      openTabs = tabs
+      for (const listener of tabChangedListeners) listener()
+    },
     async flush() {
       await Promise.all(jobs)
     },
   }
 }
 
-const renderView = {
-  Memo(_key, _version, build) {
-    return build()
-  },
-}
-
 test('recognizes local OpenCode pairing links only', () => {
   assert.equal(isPairingUrl('http://127.0.0.1:48000/auth/connect/H4gMCQyNNlxKEVY09B6Jxw'), true)
   assert.equal(isPairingUrl('http://localhost:4096/auth/connect/abc_DEF-123'), true)
+  assert.deepEqual(parsePairingUrl('http://127.0.0.1:48000/auth/connect/code123'), {
+    href: 'http://127.0.0.1:48000/auth/connect/code123',
+    baseUrl: 'http://127.0.0.1:48000',
+    port: '48000',
+    entryId: 'port-48000',
+  })
 
   for (const value of [
     'https://example.com/auth/connect/abc',
@@ -131,151 +203,122 @@ test('recognizes local OpenCode pairing links only', () => {
   }
 })
 
-test('opens matching links in an embedded panel for the link session', async () => {
-  const { handler, panel, calls, flush } = setup()
+test('pickLatestSession selects newest non-archived session', () => {
+  assert.deepEqual(
+    pickLatestSession({
+      data: [
+        { id: 'ses_arch', title: 'archived', archived: true, time: { updated: 999 } },
+        { id: 'ses_1', title: 'first', time: { updated: 10 } },
+        { id: 'ses_2', title: 'second', time: { updated: 20 } },
+      ],
+    }),
+    { id: 'ses_2', title: 'second' }
+  )
+  assert.equal(pickLatestSession({ data: [] }), null)
+})
+
+test('redeems pairing link, registers native server, opens top-level tab, and cleans up on tab close', async () => {
+  const { handler, calls, getPublishedEntries, setOpenTabs, flush } = makeHarness()
   const url = 'http://127.0.0.1:48000/auth/connect/H4gMCQyNNlxKEVY09B6Jxw'
 
   assert.equal(handler.id, 'pair-link')
-  assert.equal(handler.priority, 100)
   assert.equal(handler.match({ href: url }), true)
   assert.equal(handler.exists({ href: url }), true)
   assert.equal(handler.match({ href: 'https://opencode.ai/docs/' }), false)
-  assert.equal(panel.id, 'pair-browser')
-  assert.equal(panel.transient, true)
-  assert.equal(panel.launcher, false)
 
-  handler.open({ href: url, sessionId: 'ses_link' })
+  handler.open({ href: url })
   await flush()
 
-  assert.deepEqual(calls, [
-    ['create', { url, title: 'Pair Link' }],
-    ['fire'],
-    ['openPanel', 'pair-browser', { sessionId: 'ses_link' }],
+  assert.deepEqual(getPublishedEntries(), [
+    {
+      id: 'port-48000',
+      name: 'podverse: docs/smoke',
+      label: 'Sandbox',
+      state: 'ready',
+      listed: true,
+      managed: false,
+      http: { url: 'http://127.0.0.1:48000', password: 'tok_secret' },
+    },
   ])
-  assert.deepEqual(panel.render(renderView), {
-    kind: 'embed',
-    props: { embed: 'embed-1', w: 'full', h: 'full', label: 'Pair link' },
-  })
-})
-
-test('replaces the previous embed when another pairing link is opened', async () => {
-  const { handler, calls, flush } = setup()
-  const first = 'http://127.0.0.1:48000/auth/connect/first'
-  const second = 'http://127.0.0.1:48001/auth/connect/second'
-
-  handler.open({ href: first, sessionId: 'ses_first' })
-  await flush()
-  handler.open({ href: second, sessionId: 'ses_second' })
-  await flush()
-
-  assert.deepEqual(
-    calls.map((call) => call[0]),
-    ['create', 'fire', 'openPanel', 'create', 'fire', 'close', 'openPanel']
+  assert.ok(
+    calls.some(
+      (c) =>
+        c[0] === 'tabsOpen' &&
+        c[1].server === 'org-pair-link:port-48000' &&
+        c[1].sessionId === 'ses_latest' &&
+        c[1].focus === true
+    )
   )
-  assert.deepEqual(calls[5], ['close', 'embed-1'])
-  assert.deepEqual(calls[6], ['openPanel', 'pair-browser', { sessionId: 'ses_second' }])
+
+  // Closing the last tab for that server automatically removes the server entry.
+  setOpenTabs([])
+  assert.deepEqual(getPublishedEntries(), [])
 })
 
-test('falls back to the routed session when the link has no session id', async () => {
-  const { handler, calls, flush } = setup({ routedId: 'ses_routed' })
-
-  handler.open({ href: 'http://127.0.0.1:4096/auth/connect/abc123' })
-  await flush()
-
-  assert.deepEqual(calls, [
-    ['create', { url: 'http://127.0.0.1:4096/auth/connect/abc123', title: 'Pair Link' }],
-    ['fire'],
-    ['openPanel', 'pair-browser', { sessionId: 'ses_routed' }],
-  ])
-})
-
-test('does not open a link without an active session', async () => {
-  const { handler, calls, flush } = setup({ routedId: null })
-
-  handler.open({ href: 'http://127.0.0.1:48000/auth/connect/abc123' })
-  await flush()
-
-  assert.equal(calls.length, 1)
-  assert.equal(calls[0][0], 'toast')
-})
-
-test('shows an error toast when the embed engine is unavailable', async () => {
-  const { handler, calls, flush } = setup({ available: false })
-
-  handler.open({
-    href: 'http://127.0.0.1:48000/auth/connect/abc123',
-    sessionId: 'ses_link',
+test('replaces existing entry when a port is reused with a new pairing link', async () => {
+  let tokenCount = 0
+  const { handler, getPublishedEntries, flush } = makeHarness({
+    fetchHandler(req) {
+      if (req.url.includes('/auth/connect/')) {
+        tokenCount += 1
+        return { ok: true, status: 200, json: { token: `tok_${tokenCount}` }, text: '' }
+      }
+      return { ok: true, status: 200, json: { data: [] }, text: '' }
+    },
   })
+
+  handler.open({ href: 'http://127.0.0.1:48000/auth/connect/first' })
+  await flush()
+  handler.open({ href: 'http://127.0.0.1:48000/auth/connect/second' })
   await flush()
 
-  assert.equal(calls.length, 1)
-  assert.equal(calls[0][0], 'toast')
+  assert.equal(getPublishedEntries().length, 1)
+  assert.equal(getPublishedEntries()[0].http.password, 'tok_2')
 })
 
-test('shows an error toast when embed creation fails', async () => {
-  const { handler, calls, flush } = setup({ createError: new Error('engine failed') })
-
-  handler.open({
-    href: 'http://127.0.0.1:48000/auth/connect/abc123',
-    sessionId: 'ses_link',
+test('shows expired toast on 401 without registering a server', async () => {
+  const { handler, calls, getPublishedEntries, flush } = makeHarness({
+    fetchHandler() {
+      return { ok: false, status: 401, text: '' }
+    },
   })
+
+  handler.open({ href: 'http://127.0.0.1:48000/auth/connect/expired' })
   await flush()
 
-  assert.deepEqual(
-    calls.map((call) => call[0]),
-    ['create', 'toast']
-  )
+  assert.deepEqual(getPublishedEntries(), [])
+  assert.ok(calls.some((c) => c[0] === 'toast' && c[1] === 'Pairing link expired'))
 })
 
-test('closes the embed and clears the panel when the tab closes', async () => {
-  const { handler, panel, calls, flush } = setup()
-  const url = 'http://127.0.0.1:48000/auth/connect/abc123'
-  handler.open({ href: url, sessionId: 'ses_link' })
-  await flush()
-
-  calls.length = 0
-  panel.onClose()
-
-  assert.deepEqual(
-    calls.map((call) => call[0]),
-    ['close', 'fire']
-  )
-  assert.deepEqual(panel.render(renderView), {
-    kind: 'text',
-    text: 'Open a pairing link to view it here.',
-    props: { color: 'text-weak' },
-  })
-})
-
-test('init.js registers the window plugin through the host plugin API', () => {
+test('app.js and init.js register through @opencode/plugin', () => {
+  const appPath = path.join(pluginDir, 'app.js')
   const initPath = path.join(pluginDir, 'init.js')
   const originalLoad = Module._load
-  let setup = null
-  const uiStub = { embed() {}, text() {} }
   try {
     Module._load = function load(request, parent, isMain) {
       if (request === '@opencode/plugin') {
         return {
+          defineApp(callback) {
+            return { half: 'app', setup: callback }
+          },
           defineWindow(callback) {
-            setup = callback
             return { half: 'window', setup: callback }
           },
         }
       }
-      if (request === '@opencode/ui') return uiStub
       return originalLoad.call(this, request, parent, isMain)
     }
+    delete require.cache[require.resolve(appPath)]
     delete require.cache[require.resolve(initPath)]
-    const half = require(initPath)
-    assert.equal(half.half, 'window')
-    assert.equal(typeof setup, 'function')
-
-    const context = makeContext()
-    setup(context.ctx)
-    assert.equal(context.panels.length, 1)
-    assert.equal(context.getLinkHandler().id, 'pair-link')
+    const appHalf = require(appPath)
+    const windowHalf = require(initPath)
+    assert.equal(appHalf.half, 'app')
+    assert.equal(typeof appHalf.setup, 'function')
+    assert.equal(windowHalf.half, 'window')
+    assert.equal(typeof windowHalf.setup, 'function')
   } finally {
     Module._load = originalLoad
+    delete require.cache[require.resolve(appPath)]
     delete require.cache[require.resolve(initPath)]
   }
 })
