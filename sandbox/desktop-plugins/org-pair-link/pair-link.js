@@ -157,11 +157,38 @@ function registerPairLinkHandler(ctx, runtime = {}) {
       if (info.sawTab && now() - info.openedAt >= closeGraceMs) {
         trackedServers.delete(serverKey)
         registry?.unregister?.(info.entryId)
+        if (info.sessionId && info.baseUrl && info.token) {
+          spawn(async () => {
+            try {
+              await Http.FetchAsync({
+                url: `${info.baseUrl}/api/session/${encodeURIComponent(info.sessionId)}`,
+                method: 'PATCH',
+                basicAuth: { user: 'opencode', password: info.token },
+                headers: { accept: 'application/json' },
+                json: { archived: true },
+                timeout: 5,
+              })
+            } catch {
+              // Best-effort archive; the worktree and session remain intact either way.
+            }
+          })
+        }
       }
     }
   }
 
   Tabs?.Changed?.Connect?.(syncTrackedTabs)
+
+  async function waitForTabListed(serverKey) {
+    for (let attempt = 0; attempt < 50; attempt += 1) {
+      const list = Tabs?.List?.() || []
+      if (list.some((tab) => tab && tab.server === serverKey)) {
+        return true
+      }
+      await wait(0.1)
+    }
+    return false
+  }
 
   async function openServerTab(serverKey, sessionId, focus) {
     for (let attempt = 0; attempt < 60; attempt += 1) {
@@ -174,7 +201,13 @@ function registerPairLinkHandler(ctx, runtime = {}) {
           ...(sessionId ? { sessionId } : {}),
           focus,
         })
-        if (tabId) return tabId
+        if (tabId) {
+          const entry = trackedServers.get(serverKey)
+          if (entry && (await waitForTabListed(serverKey))) {
+            entry.sawTab = true
+          }
+          return tabId
+        }
       }
       await wait(0.1)
     }
@@ -270,6 +303,9 @@ function registerPairLinkHandler(ctx, runtime = {}) {
 
         trackedServers.set(serverKey, {
           entryId: parsed.entryId,
+          baseUrl: parsed.baseUrl,
+          token,
+          sessionId,
           sawTab: false,
           openedAt: now(),
         })

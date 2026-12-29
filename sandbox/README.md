@@ -59,8 +59,9 @@ OpenCode Desktop GUI plugins live in `sandbox/desktop-plugins/`. Run
 them into `~/.config/opencode/plugins`, then enable them under **Settings > Extensions >
 Plugins**. `org-pair-link` uses the `network` and `servers` capabilities to redeem local pairing
 links (`http://127.0.0.1:<port>/auth/connect/<code>`), register the sandbox as an ephemeral server,
-and open its session as a native top-level OpenCode Desktop tab (removing the server entry when
-its last tab closes).
+and open its session as a native top-level OpenCode Desktop tab. When the last tab for that server
+closes, the server entry is removed and the session is archived (non-destructive; available under
+Show archived sessions).
 
 ## Building Locally
 

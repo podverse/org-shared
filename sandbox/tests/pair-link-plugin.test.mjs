@@ -60,10 +60,13 @@ function makeHarness({
   const windowServices = {
     Http: {
       async FetchAsync(req) {
-        calls.push(['fetch', req.url, Boolean(req.basicAuth)])
+        calls.push(['fetch', req.url, Boolean(req.basicAuth), req.method || 'GET', req.json || null])
         if (fetchHandler) return fetchHandler(req)
         if (req.url.includes('/auth/connect/')) {
           return { ok: true, status: 200, json: { token: 'tok_secret' }, text: '' }
+        }
+        if (req.url.endsWith('/api/session/ses_latest') && req.method === 'PATCH') {
+          return { ok: true, status: 204, text: '' }
         }
         if (req.url.endsWith('/api/session')) {
           return {
@@ -272,7 +275,18 @@ test('redeems pairing link, registers native server, opens top-level tab, and cl
 
   advanceClock(2000)
   setOpenTabs([])
+  await flush()
   assert.deepEqual(getPublishedEntries(), [])
+  assert.ok(
+    calls.some(
+      (c) =>
+        c[0] === 'fetch' &&
+        c[1] === 'http://127.0.0.1:48000/api/session/ses_latest' &&
+        c[2] === true &&
+        c[3] === 'PATCH' &&
+        c[4]?.archived === true
+    )
+  )
 })
 
 test('replaces existing entry when a port is reused with a new pairing link', async () => {
