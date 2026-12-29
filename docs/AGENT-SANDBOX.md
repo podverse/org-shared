@@ -47,8 +47,7 @@ archive API call succeeds.
 
 Host OpenCode Desktop GUI plugins live in `sandbox/desktop-plugins/` and are linked into
 `~/.config/opencode/plugins` by `sandbox/link-global-desktop-plugins.sh`. `org-pair-link` opens
-clicked pairing links in the current session's embedded browser pane using the `embeds`
-capability.
+clicked pairing links in an embedded browser panel using the `embeds` capability.
 
 ### Recommended host terminal multiplexer: Herdr
 
