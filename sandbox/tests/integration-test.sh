@@ -258,7 +258,7 @@ else
   echo "SKIP: shared local Podverse Postgres/Valkey containers or network are not running"
 fi
 
-echo "=== 6. GitHub App token injection (operator live gate) ==="
+echo "=== 6. GitHub App token injection (live gate) ==="
 if [ "${LIVE_VERIFY}" = "1" ]; then
   [ -n "${ORIGINAL_AGENT_APP_PATH}" ] || fail "ORG_SANDBOX_LIVE_VERIFY=1 requires AGENT_GITHUB_APP_PATH"
   run_launcher_no_token down --worktree "${WT}" >/dev/null
@@ -283,7 +283,7 @@ if (!s || s.githubTokenInjected !== true) process.exit(1);
   ' || fail "container gh auth is not using only the injected podverse-agent App token"
   pass "gh auth uses the injected 1-hour podverse-agent installation token"
 else
-  echo "SKIP: live OpenBao/GitHub App token check (operator gate). After bao login -no-print -method=userpass username=operator, installing dev-sandbox.hcl, and completing podverse-agent setup, run with ORG_SANDBOX_LIVE_VERIFY=1."
+  echo "SKIP: live OpenBao/GitHub App token check (live gate). After an administrator applies the canonical dev-sandbox policy from k.podcastdj.com with its configure.sh, completes podverse-agent setup, and you log in with the daily workstation user (bao login -no-print -method=userpass username=workstation-<handle>), run with ORG_SANDBOX_LIVE_VERIFY=1."
 fi
 
 echo "=== 7. Down removes container and per-session proxy ==="

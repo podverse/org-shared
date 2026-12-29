@@ -233,7 +233,7 @@ test('mintGithubToken falls back to the host token store when ambient OpenBao en
     spawnSyncImpl: (bin, args, options) => {
       calls.push(options.env)
       if (calls.length === 1) {
-        return { status: 2, stdout: '', stderr: 'OpenBao credential is unavailable; run bao login first' }
+        return { status: 2, stdout: '', stderr: 'OpenBao credential is unavailable; log in with your workstation user (workstation-<handle>) first' }
       }
       return { status: 0, stdout: JSON.stringify({ token, expires_at: 2000000000 }) }
     },

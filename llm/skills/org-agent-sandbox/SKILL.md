@@ -33,13 +33,17 @@ standard: [docs/AGENT-SANDBOX.md](../../docs/AGENT-SANDBOX.md). Implementation a
    materialized as real `.env` files into the worktree; secrets stay out.
 4. **Per-operator GitHub App only.** Host `org-sandbox` reads
    `secret/infra/github/agents/<handle>` from OpenBao and injects only a 1-hour `ghs_` token into
-   the container's RAM-only `/run/secrets/gh-token`. Never use the operator's human `gh` login,
-   SSH key, git credential helper, Keychain, or OpenBao admin/operator token for agent work.
-   Host OpenBao/token helpers (`bao login`, `github-app-command.py`, `github-app-token.py`,
-   `org-sandbox refresh-token`, and `orgpull`) are operator-only; agents never run them on the
-   host. Inside the container `/run/secrets/gh-token` is readable by the sandbox `agent` user by
-   design; never print or copy it. `podverse-alpha-deploy` and its bypass stay host/CI-only and
-   outside coding containers.
+   the container's RAM-only `/run/secrets/gh-token`. Never use a human `gh` login, SSH key, git
+   credential helper, Keychain, or OpenBao admin/operator token for agent work. Host
+   OpenBao/token helpers (`bao login`, `github-app-command.py`, `github-app-token.py`,
+   `org-sandbox refresh-token`, and `orgpull`) are human-only; agents never run them on the host.
+   Routine helper calls, sandbox token minting, `--with-dev-secrets`, and `orgpull` use the daily
+   `workstation-<handle>` login; OpenBao administration, `configure.sh`/policy changes, secret
+   rotation/metadata, snapshots, break-glass, and admin-only deploy helpers keep `operator` (or a
+   per-person admin user with `openbao-operator`) and are labelled admin/break-glass. Inside the
+   container `/run/secrets/gh-token` is readable by the sandbox `agent` user by design; never
+   print or copy it. `podverse-alpha-deploy` and its bypass stay host/CI-only and outside coding
+   containers.
 5. **Backing services use slot DNS names.** Containers join the repo's shared backing network
    (`podverse_local_network` or `metaboost_local_network`) on the worktree's managed slot. Use
    container-side service hostnames (`podverse_local_db`, `podverse_local_keyvaldb`,

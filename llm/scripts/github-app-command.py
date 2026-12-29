@@ -11,8 +11,12 @@ The workstation-agent App has Contents, Pull requests, and Issues read/write
 plus Metadata read. It must not have Workflows write, Administration, or
 Ruleset bypass.
 
-Requires a logged-in operator OpenBao session:
-  bao login -no-print -method=userpass username=operator
+Requires a logged-in OpenBao session for the daily workstation user (`workstation-<handle>`) that
+can read the configured App path:
+  bao login -no-print -method=userpass username=workstation-<handle>
+
+Admin and break-glass actions use the `operator` login (or a per-person admin with the
+`openbao-operator` policy) instead.
 """
 
 from __future__ import annotations
@@ -82,7 +86,8 @@ def load_app_credentials(path=None, runner=None):
                     f"OpenBao path not found ({path}); run bao kv list secret/infra/github/agents to verify your handle"
                 )
             raise HelperError(
-                "OpenBao credential is unavailable; run bao login -no-print first"
+                "OpenBao credential is unavailable; log in with your workstation user "
+                "(workstation-<handle>) that can read this path, then run bao login -no-print first"
             )
         raw = out.stdout
     else:

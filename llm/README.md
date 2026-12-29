@@ -60,8 +60,10 @@ python3 llm/scripts/github-app-command.py --repo <owner>/<repo> -- <command> [ar
 The helper reads credentials from `--openbao-path` or `AGENT_GITHUB_APP_PATH`, discovers the
 App installation for `--repo`, mints a short-lived installation token, and injects it through
 `GH_TOKEN` and git's `http.extraHeader` environment (never argv). It supports `gh`, `git`,
-and ordinary commands. It does not print tokens. It needs a logged-in operator OpenBao
-session (`bao login -no-print -method=userpass username=operator`).
+and ordinary commands. It does not print tokens. It needs a logged-in OpenBao session for the
+daily workstation user (`workstation-<handle>`) that can read `secret/infra/github/agents/<handle>`
+(`bao login -no-print -method=userpass username=workstation-<handle>`). OpenBao admin and
+break-glass actions use `operator` (or a per-person admin user with `openbao-operator`).
 
 Host checkouts use HTTPS remotes intentionally and have no stored Git credential. On the host,
 wrap every network Git operation — `git clone`, `git fetch`, `git pull`, `git ls-remote`, and
@@ -120,6 +122,17 @@ The script links every `llm/skills/abc*` directory into `~/.agents/skills`, whic
 loads in every directory. A consumer repository's own `.agents/skills` link takes precedence
 over the global link with the same ID. Run the script again after moving the checkout. Do not
 copy the `abc*` skills into each repo.
+
+## Non-consumer repositories
+
+Repositories that do not commit the `org-shared` submodule do not receive `llm/rules/**` or the
+shared `AGENTS.md`. Add a short local `AGENTS.md` section (or rule) for any such repo where agents
+write host operator instructions. It must require host GitHub network commands to use
+`github-app-command.py` over HTTPS (never plain `git pull`/`fetch`/`push`, SSH, `gh auth login`,
+or a username prompt), and require Fish-safe operator blocks with concrete values (no
+angle-bracket placeholders, no unnecessary variables) and an explicit `cd` for another checkout.
+Without that local rule, agents inside a sandbox can mistake the container's injected Git
+credentials for host credentials and emit host commands that prompt for a GitHub username.
 
 Do not put secrets in this repo.
 

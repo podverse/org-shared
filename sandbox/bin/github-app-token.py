@@ -85,8 +85,9 @@ def mint_token(repo, openbao_path, api_url=None, helper=None, now=None):
             else "GitHub App token helper failed"
         )
         message = message.replace(
-            "run bao login -no-print first",
-            "run bao login -no-print -method=userpass username=operator first",
+            "log in with your workstation user (workstation-<handle>) that can read this path",
+            "log in with your workstation user (workstation-<handle>) that can read this path "
+            "(admin/break-glass actions use operator)",
         )
         raise TokenHelperError(message) from None
     if (

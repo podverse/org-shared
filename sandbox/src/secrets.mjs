@@ -111,14 +111,19 @@ export function baoKvGet(path, { runnerEnv = process.env } = {}) {
   if (result.error) {
     if (result.error.code === 'ENOENT') {
       throw new SecretsError(
-        'OpenBao CLI (bao) is not available on the host; install bao and run bao login -no-print -method=userpass username=operator first'
+        'OpenBao CLI (bao) is not available on the host; install bao and log in with ' +
+          'your workstation user (workstation-<handle>) that can read this path: ' +
+          'bao login -no-print -method=userpass username=workstation-<handle>'
       )
     }
     throw new SecretsError('Could not read OpenBao secret from the host')
   }
   if (result.status !== 0) {
     throw new SecretsError(
-      `OpenBao secret is unavailable at ${path}; run bao login -no-print -method=userpass username=operator first`
+      `OpenBao secret is unavailable at ${path}; log in with your workstation user ` +
+        `(workstation-<handle>) that can read this path: ` +
+        `bao login -no-print -method=userpass username=workstation-<handle> ` +
+        `(admin/break-glass actions use operator)`
     )
   }
   return result.stdout
