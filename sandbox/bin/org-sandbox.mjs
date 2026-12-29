@@ -1212,6 +1212,7 @@ async function cmdSpawn(opts, { autoAllocateServePort = false } = {}) {
         password: serveResult.password,
         directory: '/workspace',
         title: `${repo}: ${opts.branch}`,
+        model: { providerID: 'opencode-go', id: 'deepseek-v4.1-flash' },
       })
       opencodeSessionId = created.sessionId
       await sendOpenCodePrompt({
