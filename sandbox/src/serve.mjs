@@ -319,6 +319,7 @@ export async function createOpenCodeSession({
   password,
   directory = '/workspace',
   title = '',
+  model = null,
   fetchImpl = fetch,
   timeoutMs = 5000,
 }) {
@@ -327,6 +328,7 @@ export async function createOpenCodeSession({
   }
   const payload = { directory }
   if (title) payload.title = title
+  if (model) payload.model = model
 
   const response = await fetchWithTimeout(
     fetchImpl,

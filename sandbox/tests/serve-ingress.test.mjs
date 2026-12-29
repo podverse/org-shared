@@ -350,9 +350,18 @@ test('createOpenCodeSession, sendOpenCodePrompt, and fetchSandboxSessionSummary 
     port: 48000,
     password: pw,
     title: 'podverse: feat/demo',
+    model: { providerID: 'opencode-go', id: 'deepseek-v4.1-flash' },
     fetchImpl,
   })
   assert.equal(created.sessionId, 'ses_demo123')
+  const sessionCreate = calls.find(
+    (call) => call.url.endsWith('/api/session') && call.method === 'POST'
+  )
+  assert.deepEqual(JSON.parse(sessionCreate.body), {
+    directory: '/workspace',
+    title: 'podverse: feat/demo',
+    model: { providerID: 'opencode-go', id: 'deepseek-v4.1-flash' },
+  })
 
   const sent = await sendOpenCodePrompt({
     port: 48000,
