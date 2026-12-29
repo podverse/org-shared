@@ -54,9 +54,11 @@ instead:
 python3 ~/repos/pv/org-shared/llm/scripts/github-app-command.py --repo podverse/org-shared -- git -C ~/repos/pv/org-shared fetch origin
 ```
 
-Never suggest SSH or `gh auth login` as the workaround. Local commands such as `git worktree add`
-after a wrapped fetch do not need the wrapper. The Fish `orgpull` helper covers current-branch
-`git pull --ff-only` only.
+Never suggest SSH or `gh auth login` as the workaround. Always give the operator the complete
+wrapped `github-app-command.py` command to copy (including the full script path, `--repo`, and
+`--`); never say only "use the helper" or "pull via the helper" and leave the operator to assemble
+the long command. Local commands such as `git worktree add` after a wrapped fetch do not need the
+wrapper. The Fish `orgpull` helper covers current-branch `git pull --ff-only` only.
 
 ## One block is one step
 
