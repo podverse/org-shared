@@ -63,6 +63,12 @@ Follow `AGENTS.md` and `branch-naming`. Every repo edit happens in a sibling wor
 pushes the feature branch, and opens a pull request into `main`; do not merge it. Use the
 `github-app-command.py` helper for every host GitHub network command; remotes stay HTTPS.
 
+A spawned worktree for another repo (for example `k.podcastdj.com`) does not mount `org-shared`.
+Prompts for those repos must read the plan from draft PR #268 head branch
+`llm/openbao-workstation-roles` (for example with `gh api ... --jq .content | base64 -d`) or include
+the plan text in the prompt. Do not tell the agent to read a local `org-shared` plan path that is
+not present in its worktree.
+
 Do not create live OpenBao users, print secrets, pass passwords on command lines, or run OpenBao
 admin commands from an agent sandbox. Provisioning is an operator action on the host after the
 implementation PRs merge.
