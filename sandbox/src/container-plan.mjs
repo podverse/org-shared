@@ -3,8 +3,10 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import {
+  DEFAULT_INGRESS_PROXY_IMAGE,
   DEFAULT_SANDBOX_IMAGE,
   EGRESS_PROXY_PORT,
+  INGRESS_PROXY_NETWORK,
   INTERNAL_SANDBOX_NETWORK,
 } from './profiles.mjs'
 import { assertSafeDevSecretKeys } from './secrets.mjs'
@@ -15,6 +17,11 @@ const DEFAULT_PATH =
 export function getSandboxImageName(env = process.env) {
   const value = String(env.ORG_SANDBOX_IMAGE || '').trim()
   return value || DEFAULT_SANDBOX_IMAGE
+}
+
+export function getIngressProxyImageName(env = process.env) {
+  const value = String(env.INGRESS_PROXY_IMAGE || '').trim()
+  return value || DEFAULT_INGRESS_PROXY_IMAGE
 }
 
 export function makeSessionId({ repo, slot, worktreePath }) {
@@ -33,6 +40,46 @@ export function containerNameForSession(sessionId) {
 
 export function proxyNameForSession(sessionId) {
   return `org-sandbox-egress-${sessionId}`
+}
+
+export function ingressProxyNameForSession(sessionId) {
+  return `org-sandbox-ingress-${sessionId}`
+}
+
+export function buildIngressProxyArgs({
+  ingressProxyName,
+  targetContainerName,
+  port,
+  sessionId = '',
+  image = DEFAULT_INGRESS_PROXY_IMAGE,
+  internalNetwork = INTERNAL_SANDBOX_NETWORK,
+  ingressNetwork = INGRESS_PROXY_NETWORK,
+}) {
+  if (!ingressProxyName) throw new Error('ingressProxyName is required')
+  if (!targetContainerName) throw new Error('targetContainerName is required')
+  const validatedPort = validateServePort(port)
+  if (!validatedPort) throw new Error('port is required for ingress proxy')
+  const args = [
+    'up',
+    '--name',
+    ingressProxyName,
+    '--target-host',
+    targetContainerName,
+    '--target-port',
+    String(validatedPort),
+    '--listen-port',
+    String(validatedPort),
+    '--internal-network',
+    internalNetwork,
+    '--ingress-network',
+    ingressNetwork,
+    '--image',
+    image,
+  ]
+  if (sessionId) {
+    args.push('--session-id', sessionId)
+  }
+  return args
 }
 
 export function opencodeDataVolumeName(repo) {
@@ -331,9 +378,6 @@ export function buildContainerRunPlan({
     'org.podverse.sandbox.mode=local',
   ]
 
-  if (validatedServePort) {
-    args.push('-p', `127.0.0.1:${validatedServePort}:${validatedServePort}`)
-  }
   if (validatedBrokerPort) {
     args.push('--add-host', 'host.docker.internal:host-gateway')
   }

@@ -5,7 +5,7 @@ This guide walks from a clean workstation (without OpenCode installed) to a runn
 ## Architecture at a glance
 
 - **Coding agents run inside `org-sandbox` containers:** each worktree gets its own hardened Linux OCI container (non-root `agent`, read-only rootfs, per-session egress proxy, 1-hour GitHub App token, no `~/.ssh` / `~/.config` / Docker socket).
-- **OpenCode GUI connects as a thin client:** each sandbox runs `opencode serve` bound strictly to `127.0.0.1:<port>` on the host. You connect the OpenCode GUI via `opencode pair --url http://127.0.0.1:<port>` — no host credentials are ever needed in the GUI.
+- **OpenCode GUI connects as a thin client:** each sandbox runs `opencode serve` inside its `--internal` container, reachable on the host strictly via a hardened per-session localhost TCP ingress proxy (`127.0.0.1:<port>` -> `org-sandbox-ingress-<session>` -> `org-sandbox-<session>:<port>`). `org-sandbox serve` verifies host-side API readiness and mints a one-time pairing URL directly from that server (`POST /api/pair`) — no host credentials are ever needed in the GUI.
 - **`abcagentmanager` acts as a read-only overseer:** a loopback-only host broker (`org-sandbox broker`) lets `abcagentmanager` list running sandboxes (`GET /sandboxes`) and request new isolated worktree sandboxes (`POST /sandboxes/spawn`) without giving any container Docker or host access.
 
 ---
@@ -32,6 +32,7 @@ From your `org-shared` checkout:
 ```bash
 ./sandbox/image/build.sh
 ./sandbox/egress-proxy/egress-proxy.sh build
+./sandbox/ingress-proxy/ingress-proxy.sh build
 ```
 
 Log in to OpenBao first (run this command by itself so it can prompt for your password):
@@ -73,13 +74,13 @@ Start a sandbox for `org-shared` wired to the broker (`--broker-port 48210`) and
   --broker-port 48210
 ```
 
-Start `opencode serve` inside that sandbox and print the one-time pairing link:
+Start `opencode serve` inside that sandbox, verify host-side reachability through the per-session ingress proxy, and print a one-time pairing link:
 
 ```bash
 ./sandbox/bin/org-sandbox serve --worktree /path/to/org-shared --port 4096
 ```
 
-Open the printed pairing link in the **OpenCode GUI** (or browser). You now have your overseer session running inside a container and visible in the GUI.
+`org-sandbox serve` returns to your terminal prompt once the server is verified reachable on `http://127.0.0.1:4096` (the detached `opencode serve` process stays running inside the container). Open the printed `http://127.0.0.1:4096/auth/connect/<code>` pairing link in **OpenCode Desktop** (or your browser) within 5 minutes. To generate a fresh pairing link later without restarting the server, re-run the same `org-sandbox serve` command.
 
 In that GUI session, invoke `@abcagentmanager` to scan active PRs, plans, and running sandboxes.
 

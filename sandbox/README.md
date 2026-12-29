@@ -11,13 +11,15 @@ unrestricted outbound internet access.
 | ---- | ------- |
 | `sandbox/image/` | Hardened non-root OCI image (`Dockerfile`, `VERSION`, `entrypoint.sh`, `build.sh`) |
 | `sandbox/egress-proxy/` | Lightweight Alpine/Squid allowlist-only forward proxy (`Dockerfile`, `allowlist.base.txt`, `validate-domain.sh`, `egress-proxy.sh`) |
+| `sandbox/ingress-proxy/` | Minimal Alpine/`socat` localhost-only TCP ingress relay for OpenCode GUI sessions (`Dockerfile`, `entrypoint.sh`, `ingress-proxy.sh`) |
 | `sandbox/bin/org-sandbox` | Host launcher CLI entrypoint (`sandbox/bin/org-sandbox.mjs`) |
-| `sandbox/src/` | Host launcher modules for profiles, env materialization, secrets/tokens, container planning, Docker, and state |
+| `sandbox/src/` | Host launcher modules for profiles, env materialization, secrets/tokens, container planning, serve/pairing readiness, Docker, and state |
 | `sandbox/openbao/policies/dev-sandbox.hcl` | Read-only OpenBao policy template for safe dev-tier sandbox secrets |
 | `.devcontainer/devcontainer.json` | Optional Dev Container template sharing the same OCI image |
 | `sandbox/tests/smoke-test.sh` | Automated Docker smoke test covering Plan 01 security and proxy invariants |
-| `sandbox/tests/*.test.mjs`, `test_*.py` | Unit tests for env materialization, container planning, secrets, and token wrapper |
+| `sandbox/tests/*.test.mjs`, `test_*.py` | Unit tests for env materialization, container planning, ingress/serve readiness, secrets, and token wrapper |
 | `sandbox/tests/integration-test.sh` | Docker integration test for host isolation, backing-service reachability, and token injection |
+| `sandbox/tests/gui-ingress-integration-test.sh` | Docker integration test for per-session GUI ingress proxy, host pairing, multi-session isolation, and port collisions |
 
 ## Hardened Container Defaults
 
@@ -52,12 +54,20 @@ including after `@abcarchive`.
 
 ## Building Locally
 
-Build both images from the `org-shared` repository root:
+Build all three images from the `org-shared` repository root:
 
 ```bash
 ./sandbox/image/build.sh
 ./sandbox/egress-proxy/egress-proxy.sh build
+./sandbox/ingress-proxy/ingress-proxy.sh build
 ```
+
+You do not need to rebuild `org-sandbox:local` or `org-sandbox-egress-proxy:local` just to adopt
+the GUI ingress proxy; only `org-sandbox-ingress-proxy:local` is new. Existing sandbox sessions
+do not need to be recreated just for ingress — running `org-sandbox serve --worktree <path> --port <port>`
+automatically creates the per-session ingress proxy and starts an authenticated `opencode serve`
+instance — though recreating with `org-sandbox down` + `org-sandbox up` removes any unused legacy
+`-p` port-binding metadata from the agent container.
 
 ## Host Launcher (`org-sandbox`)
 
@@ -166,14 +176,88 @@ Plain `bao login -no-print` defaults to token auth and asks for an existing toke
 the operator's userpass password. Use that only for a bootstrap/root token or when you already
 have an OpenBao token to use; do not paste the password at a token prompt.
 
-## Network Isolation & Egress Allowlist Proxy
+## Network Isolation, Egress Allowlist Proxy & GUI Ingress Proxy
 
 Outbound internet access from sandbox containers is restricted by combining two Docker networks:
 
 1. **`podverse_sandbox_internal`** (`docker network create --internal`): has no default route to
-   the internet. Agent containers attach here (plus the repo's shared local backing Docker network
-   when running app/E2E services) and cannot make direct outbound connections.
-2. **`podverse_sandbox_egress`** (standard bridge): only the egress proxy container attaches here.
+   the internet. Agent containers attach here and cannot make direct outbound connections.
+2. **`podverse_sandbox_egress`** (standard bridge): only per-session egress proxy containers attach
+   here.
+
+### Why GUI Access Uses a Dedicated Per-Session Ingress Proxy
+
+Docker publishes `-p` host ports through a container's default-gateway network. Containers attached
+exclusively to an `--internal` Docker network (`podverse_sandbox_internal`) have no default gateway,
+so Docker accepts `-p 127.0.0.1:<port>:<port>` on the agent container without ever activating the
+host port mapping (upstream Moby discussion #53256).
+
+To preserve strict outbound isolation while allowing OpenCode Desktop on macOS to connect:
+
+- **Inbound GUI path:**
+  `OpenCode Desktop (macOS)` -> `127.0.0.1:<port>` -> `org-sandbox-ingress-<session>` (minimal
+  Alpine/`socat` TCP relay dual-homed on `podverse_sandbox_ingress` + `podverse_sandbox_internal`)
+  -> `opencode serve` inside `org-sandbox-<session>` on `<port>`.
+- **Outbound agent path (unchanged):**
+  `org-sandbox-<session>` -> `org-sandbox-egress-<session>` (Squid allowlist proxy) ->
+  `podverse_sandbox_egress` -> approved external destinations.
+
+Security properties of `org-sandbox-ingress-<session>`:
+
+- Created **only** when `--serve-port` or `org-sandbox serve` is used.
+- Publishes exclusively to `127.0.0.1:<port>` (never `0.0.0.0`).
+- Runs as unprivileged user `ingress`, `--cap-drop=ALL`, `--security-opt=no-new-privileges:true`,
+  `--read-only`, `--memory=64m`, `--pids-limit=64`.
+- Has zero bind mounts, zero volumes, zero Docker socket access, and zero secret/credential env vars.
+- Forwards TCP traffic to one fixed target container and port only; it is not an HTTP/SOCKS proxy
+  and cannot be used by another sandbox as an outbound relay.
+- Uses its own dedicated `podverse_sandbox_ingress` bridge network separate from
+  `podverse_sandbox_egress`.
+- Automatically removed on `org-sandbox down` or partial `org-sandbox up` failures.
+
+### OpenCode Desktop Pairing & Expected `org-sandbox serve` Behavior
+
+In `@opencode/cli` v2.6.7, `opencode pair --url <url>` spawns/queries a separate background
+`opencode serve --service` instance on a random port and only uses `--url` to format the printed
+link, causing pairing codes to fail with `401 Pairing link expired or already used` against the
+target server.
+
+Instead, `org-sandbox serve`:
+
+1. Ensures the session's `org-sandbox-ingress-<session>` container is running and publishing
+   `127.0.0.1:<port>`.
+2. Generates a random 32-byte server password stored only in RAM-only
+   `/run/secrets/opencode-serve-password` (`0600`) inside the sandbox container (never in CLI argv,
+   host disk, or logs) and starts `opencode serve --hostname 0.0.0.0 --port <port>` detached with
+   `OPENCODE_SERVER_PASSWORD`.
+3. Runs bounded host-side readiness checks against `GET http://127.0.0.1:<port>/api/config` using
+   HTTP Basic auth (`opencode:<password>`), verifying the sandbox container, ingress proxy, JSON API
+   response (not SPA HTML), and session ownership.
+4. Calls `POST http://127.0.0.1:<port>/api/pair` against that verified server to mint a one-time
+   pairing URL (`http://127.0.0.1:<port>/auth/connect/<code>`), prints it, and returns cleanly to
+   your terminal prompt while the detached `opencode serve` process stays running.
+5. On repeated `org-sandbox serve` invocations, reuses the running server without starting duplicate
+   processes and mints a fresh one-time pairing link.
+
+### Diagnosing Port Collisions, Connectivity & Verifying Isolation
+
+- **Port collision:** `org-sandbox up --serve-port <port>` and `org-sandbox serve` check both active
+  `org-sandbox` sessions and `127.0.0.1:<port>` availability up front. Inspect port owners with
+  `./sandbox/bin/org-sandbox status --json` or `lsof -nP -iTCP:<port> -sTCP:LISTEN`.
+- **Connectivity check:** Verify the ingress proxy port mapping (`docker port org-sandbox-ingress-<session>`)
+  and confirm `curl --noproxy '*' -i http://127.0.0.1:<port>/api/config` returns `HTTP/1.1 401`
+  JSON (`Authentication required`), which confirms the host reaches the containerized OpenCode API.
+- **Verify agent isolation:** Confirm the agent container has no published ports (`docker port org-sandbox-<session>`
+  is empty), is attached to `podverse_sandbox_internal` (`Internal=true`), and blocks direct egress
+  (`org-sandbox exec --worktree <path> -- curl --noproxy '*' --max-time 5 https://1.1.1.1` fails).
+
+> **Security note on backing networks (`podverse` / `metaboost`):** Profiles with `backingNetwork`
+> currently attach the agent container to `podverse_local_network` or `metaboost_local_network`,
+> which are created as standard non-internal bridges (`Internal=false`) by `dev-env`. An agent
+> container attached to a non-internal backing network can reach external IPs if it bypasses
+> `HTTP_PROXY` (`--noproxy '*'`). Isolating `dev-env` backing networks as `--internal` (or routing
+> backing services without a default gateway) is tracked separately so this GUI ingress fix stays
+> scoped.
 
 The egress proxy container (`org-sandbox-egress-proxy`) is dual-homed on both networks and listens
 on port `3128`. Agent containers set:
@@ -245,10 +329,11 @@ Run the Plan 02 unit tests:
 ./sandbox/tests/run-unit-tests.sh
 ```
 
-Run the Docker integration test (uses isolated temporary state/worktree directories):
+Run the Docker integration tests (use isolated temporary state/worktree directories):
 
 ```bash
 ./sandbox/tests/integration-test.sh
+./sandbox/tests/gui-ingress-integration-test.sh
 ```
 
 The live GitHub App token check is gated on operator OpenBao setup. After installing the

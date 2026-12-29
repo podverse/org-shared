@@ -94,6 +94,18 @@ export function dockerRemoveForce(container) {
   dockerRunSync(['rm', '-f', container])
 }
 
+export function dockerContainerPort(container, port) {
+  const result = dockerRunSync(['port', container, `${port}/tcp`])
+  if (result.status !== 0) return ''
+  return String(result.stdout || '').trim()
+}
+
+export function dockerReadFile(container, filePath) {
+  const result = dockerRunSync(['exec', container, 'sh', '-eu', '-c', 'cat "$1"', 'sh', filePath])
+  if (result.status !== 0) return null
+  return String(result.stdout || '')
+}
+
 export function dockerExecInteractive(container, command) {
   const interactive = Boolean(process.stdin.isTTY && process.stdout.isTTY)
   const args = ['exec']

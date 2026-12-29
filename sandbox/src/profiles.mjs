@@ -5,8 +5,10 @@ import { computeSlotEnv } from '../../worktree-env/src/ports.mjs'
 
 export const INTERNAL_SANDBOX_NETWORK = 'podverse_sandbox_internal'
 export const EGRESS_PROXY_NETWORK = 'podverse_sandbox_egress'
+export const INGRESS_PROXY_NETWORK = 'podverse_sandbox_ingress'
 export const EGRESS_PROXY_PORT = 3128
 export const DEFAULT_SANDBOX_IMAGE = 'org-sandbox:local'
+export const DEFAULT_INGRESS_PROXY_IMAGE = 'org-sandbox-ingress-proxy:local'
 
 const PODVERSE_PROFILE = {
   repo: 'podverse',

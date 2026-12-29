@@ -5,7 +5,12 @@ import {
   generateBrokerToken,
   validateSpawnRequest,
 } from '../src/broker.mjs'
-import { buildContainerRunPlan, validateServePort } from '../src/container-plan.mjs'
+import {
+  buildContainerRunPlan,
+  buildIngressProxyArgs,
+  ingressProxyNameForSession,
+  validateServePort,
+} from '../src/container-plan.mjs'
 import { getSandboxProfile } from '../src/profiles.mjs'
 import { parseCliArgs } from '../bin/org-sandbox.mjs'
 
@@ -19,7 +24,7 @@ test('validateServePort accepts valid unprivileged ports and rejects invalid val
   assert.throws(() => validateServePort('abc'), /1024 and 65535/)
 })
 
-test('buildContainerRunPlan publishes servePort strictly on 127.0.0.1 and configures brokerPort', () => {
+test('buildContainerRunPlan keeps agent container internal-only and configures servePort/brokerPort env', () => {
   const plan = buildContainerRunPlan({
     containerName: 'org-sandbox-podverse-s1-abc',
     image: 'org-sandbox:local',
@@ -36,15 +41,25 @@ test('buildContainerRunPlan publishes servePort strictly on 127.0.0.1 and config
     brokerPort: 48210,
   })
 
-  const portFlagIndex = plan.args.indexOf('-p')
-  assert.notEqual(portFlagIndex, -1)
-  assert.equal(plan.args[portFlagIndex + 1], '127.0.0.1:4096:4096')
+  // Agent container must never publish ports directly; ingress proxy owns 127.0.0.1 publishing.
+  assert.equal(plan.args.indexOf('-p'), -1)
+  assert.equal(plan.args.indexOf('--publish'), -1)
   assert.equal(plan.env.ORG_SANDBOX_SERVE_PORT, '4096')
   assert.equal(plan.env.ORG_SANDBOX_BROKER_URL, 'http://host.docker.internal:48210')
   assert.ok(plan.env.NO_PROXY.includes('host.docker.internal'))
   const addHostIndex = plan.args.indexOf('--add-host')
   assert.notEqual(addHostIndex, -1)
   assert.equal(plan.args[addHostIndex + 1], 'host.docker.internal:host-gateway')
+
+  const ingressArgs = buildIngressProxyArgs({
+    ingressProxyName: ingressProxyNameForSession('podverse-s1-abc'),
+    targetContainerName: 'org-sandbox-podverse-s1-abc',
+    port: 4096,
+    sessionId: 'podverse-s1-abc',
+  })
+  assert.ok(ingressArgs.includes('org-sandbox-ingress-podverse-s1-abc'))
+  assert.ok(ingressArgs.includes('org-sandbox-podverse-s1-abc'))
+  assert.ok(ingressArgs.includes('4096'))
 })
 
 test('parseCliArgs parses up --serve-port/--broker-port, serve, spawn, and broker', () => {
