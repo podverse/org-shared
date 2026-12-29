@@ -41,11 +41,17 @@ Link the OpenCode Desktop workflow plugins into the host OpenCode config once pe
 ./sandbox/link-global-desktop-plugins.sh
 ```
 
-Log in to OpenBao first (run this command by itself so it can prompt for your password):
+Log in to OpenBao first with your daily workstation user (`workstation-<handle>`) that can read
+`secret/infra/github/agents/<handle>` and, when granted, `secret/dev/sandbox/*` (run this command
+by itself so it can prompt for your password):
 
 ```bash
-bao login -no-print -method=userpass username=operator
+bao login -no-print -method=userpass username=workstation-<handle>
 ```
+
+OpenBao administration, `configure.sh`/policy changes, secret rotation/metadata, snapshots,
+break-glass, and admin-only deploy helpers keep the `operator` login (or a per-person admin user
+with the `openbao-operator` policy) and are labelled admin/break-glass.
 
 Then verify your handle and persist `AGENT_GITHUB_APP_PATH` once in Fish (do not hardcode a personal handle in a shared Nix flake):
 

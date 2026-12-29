@@ -32,9 +32,10 @@ the command bypassed the helper — cancel it with Ctrl-C and rerun wrapped. Ins
 `gh` and `git` read the injected `/run/secrets/gh-token`; on the host, wrap commands with
 `python3 llm/scripts/github-app-command.py --repo <owner>/<repo> -- <command>` (using
 `AGENT_GITHUB_APP_PATH`). A local `git worktree add` needs no wrapper after the remote branch is
-fetched through the helper. If OpenBao is logged out, ask the operator to run
-`bao login -no-print -method=userpass username=operator` — never tell them to run `gh auth login`.
-See **agent-github-identity**.
+fetched through the helper. If OpenBao is logged out, ask the operator to log in with the daily
+workstation user: `bao login -no-print -method=userpass username=workstation-<handle>` (admin and
+break-glass actions use `operator` or a per-person admin with `openbao-operator`) — never tell them
+to run `gh auth login`. See **agent-github-identity**.
 
 Never merge, publish, or push a protected branch unless the message or skill says so.
 Protected: `develop`, `staging`, `main`, `master`, and each repo's default branch; see

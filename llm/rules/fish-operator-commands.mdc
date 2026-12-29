@@ -14,9 +14,13 @@ a heredoc in a block the operator is told to paste.
 Assume the operator's shell already has `direnv allow` active and exports the OpenBao address
 (`OPENBAO_ADDR`; `BAO_ADDR`/`VAULT_ADDR` work too). Do not prefix interactive commands with
 `direnv exec <repo>` or repeat `export OPENBAO_ADDR=...` / `export BAO_ADDR=...`; use plain
-commands such as `bao login -no-print -method=userpass username=operator`. Before a credential
-prompt, name the exact OpenBao user and policy and distinguish it from other users; never say
-only "enter the password".
+commands such as `bao login -no-print -method=userpass username=workstation-<handle>`. Routine
+host helper calls, sandbox token minting, `--with-dev-secrets`, and the Fish `orgpull` helper use
+the daily `workstation-<handle>` login. OpenBao administration, `configure.sh`/policy changes,
+secret rotation/metadata, snapshots, break-glass, and admin-only deploy helpers keep `operator`
+(or a per-person admin user with `openbao-operator`) and are labelled admin/break-glass. Never
+tell an agent to run `bao login`. Before a credential prompt, name the exact OpenBao user and
+policy and distinguish it from other users; never say only "enter the password".
 
 Use `direnv exec <repo>` or explicit environment assignments only for non-interactive shells,
 fresh machines, or commands that must target a different repo. On a remote machine that has not

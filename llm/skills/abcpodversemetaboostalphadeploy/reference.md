@@ -40,7 +40,10 @@ python3 <org-shared>/scripts/alpha-deploy/cli.py ship --product <name> [--notes-
 once, early, then runs all deploy writes internally. Do not hand-edit permissions, use raw
 `git push`/`gh pr merge`, or invoke any separate GitHub App helper.
 
-If `preflight` reports OpenBao is not logged in, ask the operator to run:
+This admin-only deploy helper reads `secret/infra/github/alpha-deploy` and still requires an admin
+OpenBao login (`operator`, or a per-person admin user with the `openbao-operator` policy), not the
+daily `workstation-<handle>` login. If `preflight` reports OpenBao is not logged in, ask the
+operator to run the admin/break-glass login:
 
 ```bash
 bao login -no-print -method=userpass username=operator

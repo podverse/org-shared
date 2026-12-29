@@ -35,8 +35,10 @@ ship (for example, MetaBoost skips mobile jobs until it adds a mobile app).
   (`OPENBAO_ADDR`, with `BAO_ADDR`/`VAULT_ADDR` recognized by CLI tools and loaders). Interactive
   operator commands stay plain: do not repeat `direnv exec` or address exports in them. Add those
   only for non-interactive shells, fresh machines, or remote hosts that lack the shell
-  environment. `bao login` uses `-no-print` and an interactive password prompt; stored tokens stay
-  in the CLI token helper, never in repo files or command history.
+  environment. `bao login` uses `-no-print` and an interactive password prompt; routine work uses
+  the daily `workstation-<handle>` user and admin/break-glass actions use `operator` (or a
+  per-person admin user with `openbao-operator`). Stored tokens stay in the CLI token helper,
+  never in repo files or command history.
 - **OpenBao + Tailscale WIF for CI secrets:** Never store long-lived provider or
   signing secrets directly in GitHub Actions as the final state. Load secrets
   through `org-shared/scripts/testing/openbao-provider-wrapper.mjs` (or
