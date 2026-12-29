@@ -1,9 +1,6 @@
 ---
 name: agent-github-identity
-description: >-
-  Read when setting up or verifying a local coding agent identity or sandbox, or whenever a Git
-  push or gh command needs GitHub authentication, so agents use the per-operator GitHub App helper
-  via OpenBao instead of gh auth login or the human GitHub identity.
+description: Read when setting up or verifying agent GitHub identity, or when a Git push or gh command needs auth; use the per-operator OpenBao GitHub App helper, not gh auth login.
 ---
 
 # Local agent GitHub identity isolation

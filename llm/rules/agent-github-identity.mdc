@@ -1,26 +1,15 @@
 ---
-description: Agents use the per-operator podverse-agent GitHub App via OpenBao, never gh auth login.
+description: Use GitHub App auth via OpenBao; never gh auth login.
 alwaysApply: true
 ---
 
-Never run or suggest `gh auth login`, human `GH_TOKEN`/`GITHUB_TOKEN` exports, or human GitHub
-PATs/credentials for coding-agent Git or GitHub CLI operations.
+Never use `gh auth login`, human GitHub credentials, SSH, or a username prompt. In `org-sandbox`,
+`gh`/`git` use `/run/secrets/gh-token`. On the host, wrap every GitHub network command
+(`git clone/fetch/pull/ls-remote/push`, `gh`) with
+`python3 org-shared/llm/scripts/github-app-command.py --repo <owner>/<repo> -- <command>` (or
+`llm/scripts/...` in org-shared) using `AGENT_GITHUB_APP_PATH`; give the operator the full command.
+On a username prompt, Ctrl-C and rerun wrapped. Routine OpenBao login is `workstation-<handle>`;
+admin/break-glass is `operator`; agents never run `bao login`. In a running sandbox ask for
+`./sandbox/bin/org-sandbox refresh-token --worktree <path>`.
 
-- **Inside `org-sandbox`:** `gh` and `git` use the host-injected 1-hour `podverse-agent-<handle>`
-  installation token in `/run/secrets/gh-token`.
-- **On the host (outside a sandbox):** remotes are HTTPS and deliberately have no stored Git
-  credential. Wrap every GitHub network operation — `git clone`, `git fetch`, `git pull`,
-  `git ls-remote`, `git push`, `gh pr`, `gh issue`, and other GitHub commands — with
-  `python3 llm/scripts/github-app-command.py --repo <owner>/<repo> -- <command>` (or
-  `org-shared/llm/scripts/github-app-command.py` from a consumer repo) using
-  `AGENT_GITHUB_APP_PATH`. Never switch a remote to SSH or enter a GitHub username. A
-  `Username for 'https://github.com':` prompt means the command bypassed the helper; cancel it
-  and rerun wrapped. The Fish `orgpull` helper is only a `git pull --ff-only` convenience.
-- **If OpenBao is not logged in:** stop and ask the operator to log in with the daily workstation
-  user: `bao login -no-print -method=userpass username=workstation-<handle>` (routine host helper
-  calls, sandbox token minting, `--with-dev-secrets`, and the Fish `orgpull` helper use this
-  login; admin and break-glass actions keep `operator` or a per-person admin with
-  `openbao-operator`). Inside an already-running sandbox, ask for
-  `./sandbox/bin/org-sandbox refresh-token --worktree <path>` if an immediate refresh is needed.
-
-See the `agent-github-identity` skill for full details.
+See the `agent-github-identity` skill.

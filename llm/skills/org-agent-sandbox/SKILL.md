@@ -1,9 +1,6 @@
 ---
 name: org-agent-sandbox
-description: >-
-  Use when running coding agents or local dev checks in Podverse org repositories, wiring
-  `.devcontainer` or sandbox Make targets in consumers, choosing a mobile testing lane, debugging
-  third-party RSS feeds, or locking down local agent harnesses.
+description: Use when running coding agents or local dev checks in Podverse org repos, wiring devcontainer/sandbox targets, choosing a mobile test lane, debugging RSS feeds, or locking down local harnesses.
 ---
 
 # Org agent sandbox
