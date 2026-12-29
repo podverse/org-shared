@@ -8,7 +8,12 @@ const require = createRequire(import.meta.url)
 const pluginDir = path.resolve(import.meta.dirname, '../desktop-plugins/org-pair-link')
 const { isPairingUrl, registerPairLinkHandler } = require(path.join(pluginDir, 'pair-link.js'))
 
-function makeContext({ available = true, openResult = { id: 'tab-1' }, routedId = 'ses_routed' } = {}) {
+function makeContext({
+  available = true,
+  openResult = { id: 'tab-1' },
+  routedId = 'ses_routed',
+  browserContract = null,
+} = {}) {
   const calls = []
   const services = {
     Browser: {
@@ -21,6 +26,16 @@ function makeContext({ available = true, openResult = { id: 'tab-1' }, routedId 
       async OpenAsync(spec) {
         calls.push(['open', spec])
         return openResult
+      },
+    },
+    Contracts: {
+      Use(id) {
+        calls.push(['contractUse', id])
+        return {
+          Get() {
+            return browserContract
+          },
+        }
       },
     },
     Sessions: {
@@ -89,9 +104,43 @@ test('opens matching links in the embedded browser for the link session', async 
   await Promise.all(jobs)
 
   assert.deepEqual(calls, [
+    ['contractUse', 'browser'],
     ['prepare', 5],
     ['open', { url, sessionId: 'ses_link' }],
   ])
+})
+
+test('uses the browser contract for remote sandbox sessions before Browser.OpenAsync', async () => {
+  const contractCalls = []
+  const browserContract = {
+    canOpen(sessionId, url) {
+      contractCalls.push(['canOpen', sessionId, url])
+      return true
+    },
+    open(sessionId, url) {
+      contractCalls.push(['contractOpen', sessionId, url])
+    },
+  }
+  const { ctx, calls, getLinkHandler } = makeContext({ browserContract })
+  const jobs = []
+  registerPairLinkHandler(ctx, {
+    spawn(callback) {
+      jobs.push(callback())
+    },
+  })
+
+  const url = 'http://127.0.0.1:48000/auth/connect/H4gMCQyNNlxKEVY09B6Jxw'
+  getLinkHandler().open({ href: url, sessionId: 'ses_link' })
+  await Promise.all(jobs)
+
+  assert.deepEqual(contractCalls, [
+    ['canOpen', 'ses_link', url],
+    ['contractOpen', 'ses_link', url],
+  ])
+  assert.deepEqual(
+    calls.map((call) => call[0]),
+    ['contractUse', 'prepare']
+  )
 })
 
 test('falls back to the routed session when the link has no session id', async () => {
@@ -107,6 +156,7 @@ test('falls back to the routed session when the link has no session id', async (
   await Promise.all(jobs)
 
   assert.deepEqual(calls, [
+    ['contractUse', 'browser'],
     ['prepare', 5],
     ['open', { url: 'http://127.0.0.1:4096/auth/connect/abc123', sessionId: 'ses_routed' }],
   ])
@@ -127,8 +177,10 @@ test('shows an error toast when the embedded browser is unavailable', async () =
   })
   await Promise.all(jobs)
 
-  assert.equal(calls.length, 1)
-  assert.equal(calls[0][0], 'toast')
+  assert.deepEqual(
+    calls.map((call) => call[0]),
+    ['contractUse', 'toast']
+  )
 })
 
 test('shows an error toast when the browser pane declines to open', async () => {
@@ -148,7 +200,7 @@ test('shows an error toast when the browser pane declines to open', async () => 
 
   assert.deepEqual(
     calls.map((call) => call[0]),
-    ['prepare', 'open', 'toast']
+    ['contractUse', 'prepare', 'open', 'toast']
   )
 })
 

@@ -23,6 +23,7 @@ function isPairingUrl(value) {
 
 function registerPairLinkHandler(ctx, runtime = {}) {
   const Browser = ctx.GetService('Browser')
+  const Contracts = ctx.GetService('Contracts')
   const Sessions = ctx.GetService('Sessions')
   const Toast = ctx.GetService('Toast')
   const spawn =
@@ -42,6 +43,18 @@ function registerPairLinkHandler(ctx, runtime = {}) {
     open: (link) => {
       const sessionId = link.sessionId || Sessions?.Routed?.()?.id || null
       spawn(async () => {
+        if (sessionId) {
+          try {
+            const browserContract = Contracts?.Use?.('browser')?.Get?.()
+            if (browserContract?.canOpen?.(sessionId, link.href)) {
+              Browser?.Prepare?.(5)
+              browserContract.open(sessionId, link.href)
+              return
+            }
+          } catch {
+            // Fall through to the Browser service below.
+          }
+        }
         if (!Browser?.Available?.()) {
           Toast?.Error?.(
             'Pairing link not opened',
