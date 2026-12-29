@@ -1,6 +1,6 @@
 id = "org-pair-link"
 name = "Org Pair Link"
-version = "2.0.1"
+version = "2.0.2"
 contract = "1.22"
 entry = "init.js"
 app = "app.js"

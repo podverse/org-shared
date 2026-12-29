@@ -107,6 +107,12 @@ function makeHarness({
           state: entry.state,
         }))
       },
+      Health(key) {
+        if (!listServerImmediately) return null
+        return publishedEntries.some((entry) => `org-pair-link:${entry.id}` === key)
+          ? { healthy: true }
+          : null
+      },
       Connect(key) {
         calls.push(['connect', key])
       },
