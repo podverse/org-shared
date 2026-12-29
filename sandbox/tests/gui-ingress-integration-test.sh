@@ -74,8 +74,13 @@ run_launcher() {
     "${SANDBOX_BIN}" "$@"
 }
 
+BROKER_PID=""
+
 cleanup() {
   set +e
+  if [ -n "${BROKER_PID}" ]; then
+    kill "${BROKER_PID}" >/dev/null 2>&1 || true
+  fi
   for wt in "${WT1}" "${WT2}" "${WT3}"; do
     if [ -d "${wt}" ]; then
       run_launcher down --worktree "${wt}" >/dev/null 2>&1
@@ -204,5 +209,71 @@ S2_STILL_UP="$(curl --noproxy '*' -sS -o /dev/null -w "%{http_code}" "http://127
 
 run_launcher down --worktree "${WT2}" >/dev/null
 pass "simultaneous sessions work independently and down cleans up ingress resources cleanly"
+
+echo "=== 7. Host broker bridge from --internal overseer, summary, pair refresh, and operator down ==="
+BROKER_PORT="$(pick_free_port)"
+run_launcher broker --port "${BROKER_PORT}" > "${TMP}/broker.log" 2>&1 &
+BROKER_PID=$!
+
+BROKER_READY=0
+for _ in $(seq 1 30); do
+  if curl --noproxy '*' -fsS "http://127.0.0.1:${BROKER_PORT}/health" >/dev/null 2>&1; then
+    BROKER_READY=1
+    break
+  fi
+  sleep 0.2
+done
+[ "${BROKER_READY}" = "1" ] || fail "broker did not become ready: $(cat "${TMP}/broker.log")"
+
+# Start overseer sandbox (WT1) wired to broker + worker sandbox (WT2) with serve.
+run_launcher up --repo org-shared --worktree "${WT1}" --serve-port "${PORT1}" --broker-port "${BROKER_PORT}" >/dev/null
+run_launcher up --repo org-shared --worktree "${WT2}" --serve-port "${PORT2}" >/dev/null
+run_launcher serve --worktree "${WT2}" --port "${PORT2}" >/dev/null
+
+OVERSEER_ID="$(run_launcher status --json | node -e 'const d=JSON.parse(require("fs").readFileSync(0,"utf8")); const s=d.sessions.find((x)=>x.worktreePath.endsWith("org-shared_gui_test_1")); process.stdout.write(s?.id||"")')"
+WORKER_ID="$(run_launcher status --json | node -e 'const d=JSON.parse(require("fs").readFileSync(0,"utf8")); const s=d.sessions.find((x)=>x.worktreePath.endsWith("org-shared_gui_test_2")); process.stdout.write(s?.id||"")')"
+[ -n "${OVERSEER_ID}" ] || fail "missing overseer session ID"
+[ -n "${WORKER_ID}" ] || fail "missing worker session ID"
+
+# Overseer remains strictly internal-only yet reaches broker through dedicated broker bridge.
+if run_launcher exec --worktree "${WT1}" -- curl -fsS --noproxy '*' --max-time 5 https://1.1.1.1 >/dev/null 2>&1; then
+  fail "overseer container unexpectedly had direct outbound egress"
+fi
+run_launcher exec --worktree "${WT1}" -- sh -eu -c '
+  token="$(cat /run/secrets/broker-token)"
+  curl -fsS --max-time 5 "${ORG_SANDBOX_BROKER_URL}/health" | grep -q "\"ok\":true"
+  curl -fsS --max-time 5 -H "Authorization: Bearer ${token}" "${ORG_SANDBOX_BROKER_URL}/sandboxes"
+' > "${TMP}/broker-list.json" || fail "overseer could not reach host broker through broker bridge"
+
+node -e '
+const fs = require("fs");
+const d = JSON.parse(fs.readFileSync(process.argv[1], "utf8"));
+if (!Array.isArray(d.sandboxes) || d.sandboxes.length < 2) process.exit(1);
+if (!d.capacity || d.capacity.guiPortRange.start !== 48000) process.exit(2);
+' "${TMP}/broker-list.json" || fail "broker /sandboxes payload missing sandboxes or capacity"
+
+# Read-only summary, on-demand pair refresh, self-stop 403, and worker stop 200 all from inside overseer.
+run_launcher exec --worktree "${WT1}" -- sh -eu -c '
+  token="$(cat /run/secrets/broker-token)"
+  curl -fsS --max-time 5 -H "Authorization: Bearer ${token}" "${ORG_SANDBOX_BROKER_URL}/sandboxes/$1/summary" | grep -q "\"reachable\":true"
+  pair_json="$(curl -fsS --max-time 10 -X POST -H "Authorization: Bearer ${token}" "${ORG_SANDBOX_BROKER_URL}/sandboxes/$1/pair")"
+  printf "%s\n" "${pair_json}"
+  self_status="$(curl -sS -o /dev/null -w "%{http_code}" -X POST -H "Authorization: Bearer ${token}" "${ORG_SANDBOX_BROKER_URL}/sandboxes/$2/down")"
+  test "${self_status}" = "403"
+  down_status="$(curl -sS -o /dev/null -w "%{http_code}" -X POST -H "Authorization: Bearer ${token}" "${ORG_SANDBOX_BROKER_URL}/sandboxes/$1/down")"
+  test "${down_status}" = "200"
+' sh "${WORKER_ID}" "${OVERSEER_ID}" > "${TMP}/broker-pair.json" || fail "broker summary/pair/down checks failed from overseer"
+
+grep -q "/auth/connect/" "${TMP}/broker-pair.json" || fail "broker /pair did not return a pairing URL"
+
+# Worker container must now be gone from Docker and unreachable on PORT2.
+if curl --noproxy '*' -fsS --max-time 2 "http://127.0.0.1:${PORT2}/" >/dev/null 2>&1; then
+  fail "worker port ${PORT2} still reachable after broker /down"
+fi
+
+run_launcher down --worktree "${WT1}" >/dev/null
+kill "${BROKER_PID}" >/dev/null 2>&1 || true
+BROKER_PID=""
+pass "overseer reached host broker over --internal bridge, read summary, refreshed pair link, blocked self-stop, and tore down worker"
 
 echo "=== All org-sandbox GUI ingress & pairing integration tests passed ==="

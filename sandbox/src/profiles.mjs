@@ -7,6 +7,8 @@ export const INTERNAL_SANDBOX_NETWORK = 'podverse_sandbox_internal'
 export const EGRESS_PROXY_NETWORK = 'podverse_sandbox_egress'
 export const INGRESS_PROXY_NETWORK = 'podverse_sandbox_ingress'
 export const EGRESS_PROXY_PORT = 3128
+export const GUI_SERVE_PORT_RANGE_START = 48000
+export const GUI_SERVE_PORT_RANGE_END = 48199
 export const DEFAULT_SANDBOX_IMAGE = 'org-sandbox:local'
 export const DEFAULT_INGRESS_PROXY_IMAGE = 'org-sandbox-ingress-proxy:local'
 

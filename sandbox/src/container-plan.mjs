@@ -46,6 +46,47 @@ export function ingressProxyNameForSession(sessionId) {
   return `org-sandbox-ingress-${sessionId}`
 }
 
+export function brokerBridgeNameForSession(sessionId) {
+  return `org-sandbox-broker-${sessionId}`
+}
+
+export function buildBrokerBridgeArgs({
+  brokerBridgeName,
+  brokerPort,
+  sessionId = '',
+  image = DEFAULT_INGRESS_PROXY_IMAGE,
+  internalNetwork = INTERNAL_SANDBOX_NETWORK,
+  ingressNetwork = INGRESS_PROXY_NETWORK,
+}) {
+  if (!brokerBridgeName) throw new Error('brokerBridgeName is required')
+  const validatedPort = validateServePort(brokerPort)
+  if (!validatedPort) throw new Error('brokerPort is required for broker bridge')
+  const args = [
+    'up',
+    '--name',
+    brokerBridgeName,
+    '--target-host',
+    'host.docker.internal',
+    '--target-port',
+    String(validatedPort),
+    '--listen-port',
+    String(validatedPort),
+    '--no-publish',
+    '--add-host',
+    'host.docker.internal:host-gateway',
+    '--internal-network',
+    internalNetwork,
+    '--ingress-network',
+    ingressNetwork,
+    '--image',
+    image,
+  ]
+  if (sessionId) {
+    args.push('--session-id', sessionId)
+  }
+  return args
+}
+
 export function buildIngressProxyArgs({
   ingressProxyName,
   targetContainerName,
@@ -243,6 +284,7 @@ export function buildContainerRunPlan({
   devSecretKeys = [],
   servePort = null,
   brokerPort = null,
+  brokerBridgeName = null,
   homeDir = os.homedir(),
 }) {
   if (!containerName) throw new Error('containerName is required')
@@ -255,11 +297,12 @@ export function buildContainerRunPlan({
   const validatedBrokerPort = validateServePort(brokerPort)
 
   const mounts = buildBindMounts({ worktreePath, gitInfo, homeDir })
+  const brokerHost = brokerBridgeName || 'host.docker.internal'
   const noProxy = [
     'localhost',
     '127.0.0.1',
     '.local',
-    ...(validatedBrokerPort ? ['host.docker.internal'] : []),
+    ...(validatedBrokerPort ? [brokerHost] : []),
     ...(profile.backingHostnames || []),
   ].join(',')
   const proxyUrl = `http://${proxyName}:${EGRESS_PROXY_PORT}`
@@ -327,7 +370,7 @@ export function buildContainerRunPlan({
     env.ORG_SANDBOX_SERVE_PORT = String(validatedServePort)
   }
   if (validatedBrokerPort) {
-    env.ORG_SANDBOX_BROKER_URL = `http://host.docker.internal:${validatedBrokerPort}`
+    env.ORG_SANDBOX_BROKER_URL = `http://${brokerHost}:${validatedBrokerPort}`
   }
 
   for (const key of devSecretKeys) {
@@ -378,7 +421,7 @@ export function buildContainerRunPlan({
     'org.podverse.sandbox.mode=local',
   ]
 
-  if (validatedBrokerPort) {
+  if (validatedBrokerPort && !brokerBridgeName) {
     args.push('--add-host', 'host.docker.internal:host-gateway')
   }
   for (const mount of mounts) {

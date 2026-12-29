@@ -1,11 +1,14 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
+  BrokerHttpError,
   createBrokerServer,
   generateBrokerToken,
   validateSpawnRequest,
 } from '../src/broker.mjs'
 import {
+  brokerBridgeNameForSession,
+  buildBrokerBridgeArgs,
   buildContainerRunPlan,
   buildIngressProxyArgs,
   ingressProxyNameForSession,
@@ -192,6 +195,118 @@ test('createBrokerServer enforces bearer auth and routes health, sandboxes, and 
     const spawnBody = await goodSpawn.json()
     assert.equal(spawnBody.sessionId, 'podverse-s2-def')
     assert.equal(spawned.length, 1)
+  } finally {
+    await new Promise((resolve) => server.close(resolve))
+  }
+})
+
+test('buildContainerRunPlan routes broker traffic through dedicated brokerBridgeName when provided', () => {
+  const bridgeName = brokerBridgeNameForSession('org-shared-s0-abc')
+  assert.equal(bridgeName, 'org-sandbox-broker-org-shared-s0-abc')
+
+  const plan = buildContainerRunPlan({
+    containerName: 'org-sandbox-org-shared-s0-abc',
+    image: 'org-sandbox:local',
+    worktreePath: '/tmp/org-shared',
+    gitInfo: { isPrimary: true, worktreePath: '/tmp/org-shared' },
+    profile: getSandboxProfile('org-shared'),
+    slot: 0,
+    slotEnv: {},
+    gitIdentity: { name: 'Agent Test', email: 'agent@example.com' },
+    containerUid: 1000,
+    containerGid: 1000,
+    proxyName: 'org-sandbox-egress-org-shared-s0-abc',
+    servePort: 4096,
+    brokerPort: 48210,
+    brokerBridgeName: bridgeName,
+  })
+
+  assert.equal(plan.env.ORG_SANDBOX_BROKER_URL, `http://${bridgeName}:48210`)
+  assert.ok(plan.env.NO_PROXY.includes(bridgeName))
+  assert.equal(plan.args.indexOf('--add-host'), -1)
+
+  const bridgeArgs = buildBrokerBridgeArgs({
+    brokerBridgeName: bridgeName,
+    brokerPort: 48210,
+    sessionId: 'org-shared-s0-abc',
+  })
+  assert.ok(bridgeArgs.includes('--no-publish'))
+  assert.ok(bridgeArgs.includes('--add-host'))
+  assert.ok(bridgeArgs.includes('host.docker.internal:host-gateway'))
+  assert.ok(bridgeArgs.includes('48210'))
+})
+
+test('createBrokerServer supports capacity, summary, pair, and down endpoints with auth and validation', async () => {
+  const token = generateBrokerToken()
+  const stopped = []
+  const server = createBrokerServer({
+    token,
+    listSandboxes: async () => ({
+      sandboxes: [
+        { id: 'podverse-s1-abc', repo: 'podverse', status: 'running', busy: false },
+      ],
+      capacity: {
+        maxSlotsPerRepo: 4,
+        repos: { podverse: { usedSlots: 1, maxSlots: 4, availableSlots: 3 } },
+        guiPortRange: { start: 48000, end: 48199, usedCount: 1, availableCount: 199 },
+      },
+    }),
+    spawnSandbox: async (req) => ({ sessionId: 'podverse-s2-def', ...req }),
+    getSandboxSummary: async (id) => {
+      if (id !== 'podverse-s1-abc') throw new BrokerHttpError(404, 'Unknown session')
+      return { id, busy: false, sessionCount: 1, latestSession: { id: 'ses_1', title: 'Demo' } }
+    },
+    pairSandbox: async (id) => {
+      if (id !== 'podverse-s1-abc') throw new BrokerHttpError(404, 'Unknown session')
+      return { id, serveUrl: 'http://127.0.0.1:48000', pairUrl: 'http://127.0.0.1:48000/auth/connect/xyz', expiresIn: 300 }
+    },
+    stopSandbox: async (id) => {
+      if (id === 'org-shared-s0-overseer') throw new BrokerHttpError(403, 'Cannot stop overseer')
+      stopped.push(id)
+      return { stopped: true, id }
+    },
+  })
+
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve))
+  const { port } = server.address()
+  const baseUrl = `http://127.0.0.1:${port}`
+  const headers = { authorization: `Bearer ${token}` }
+
+  try {
+    const listRes = await fetch(`${baseUrl}/sandboxes`, { headers })
+    assert.equal(listRes.status, 200)
+    const listBody = await listRes.json()
+    assert.equal(listBody.capacity.guiPortRange.start, 48000)
+    assert.equal(listBody.capacity.repos.podverse.availableSlots, 3)
+
+    const summaryRes = await fetch(`${baseUrl}/sandboxes/podverse-s1-abc/summary`, { headers })
+    assert.equal(summaryRes.status, 200)
+    const summaryBody = await summaryRes.json()
+    assert.equal(summaryBody.latestSession.title, 'Demo')
+
+    const missingSummary = await fetch(`${baseUrl}/sandboxes/unknown-s1-xyz/summary`, { headers })
+    assert.equal(missingSummary.status, 404)
+
+    const pairRes = await fetch(`${baseUrl}/sandboxes/podverse-s1-abc/pair`, {
+      method: 'POST',
+      headers,
+    })
+    assert.equal(pairRes.status, 200)
+    const pairBody = await pairRes.json()
+    assert.match(pairBody.pairUrl, /\/auth\/connect\/xyz$/)
+
+    const badSelfStop = await fetch(`${baseUrl}/sandboxes/org-shared-s0-overseer/down`, {
+      method: 'POST',
+      headers,
+    })
+    assert.equal(badSelfStop.status, 403)
+
+    const downRes = await fetch(`${baseUrl}/sandboxes/podverse-s1-abc/down`, {
+      method: 'POST',
+      headers,
+    })
+    assert.equal(downRes.status, 200)
+    assert.deepEqual(stopped, ['podverse-s1-abc'])
   } finally {
     await new Promise((resolve) => server.close(resolve))
   }

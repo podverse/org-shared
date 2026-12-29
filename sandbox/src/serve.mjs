@@ -1,5 +1,9 @@
 import crypto from 'node:crypto'
 import net from 'node:net'
+import {
+  GUI_SERVE_PORT_RANGE_END,
+  GUI_SERVE_PORT_RANGE_START,
+} from './profiles.mjs'
 
 export const OPENCODE_SERVE_PASSWORD_PATH = '/run/secrets/opencode-serve-password'
 export const OPENCODE_SERVE_LOG_PATH = '/tmp/opencode-serve.log'
@@ -277,5 +281,238 @@ export async function requestPairingCode({
     code,
     expiresIn,
     pairUrl: `http://127.0.0.1:${port}/auth/connect/${code}`,
+  }
+}
+
+export async function allocateServePort({
+  sessions = [],
+  isSessionActive = () => true,
+  checkPortAvailable = assertLocalPortAvailable,
+  rangeStart = GUI_SERVE_PORT_RANGE_START,
+  rangeEnd = GUI_SERVE_PORT_RANGE_END,
+} = {}) {
+  const usedPorts = new Set()
+  for (const session of sessions) {
+    if (!session || !session.servePort) continue
+    if (isSessionActive(session)) {
+      usedPorts.add(Number(session.servePort))
+    }
+  }
+
+  for (let port = rangeStart; port <= rangeEnd; port += 1) {
+    if (usedPorts.has(port)) continue
+    try {
+      await checkPortAvailable(port)
+      return port
+    } catch {
+      // Port occupied on host; try next candidate in safe range.
+    }
+  }
+
+  throw new Error(
+    `No free GUI serve ports available in reserved range ${rangeStart}-${rangeEnd}; stop unused sandboxes first`
+  )
+}
+
+export async function createOpenCodeSession({
+  port,
+  password,
+  directory = '/workspace',
+  title = '',
+  fetchImpl = fetch,
+  timeoutMs = 5000,
+}) {
+  if (!password) {
+    throw new Error('Cannot create OpenCode session without server credentials')
+  }
+  const payload = { directory }
+  if (title) payload.title = title
+
+  const response = await fetchWithTimeout(
+    fetchImpl,
+    `http://127.0.0.1:${port}/api/session`,
+    {
+      method: 'POST',
+      headers: {
+        authorization: basicAuthHeader(password),
+        'content-type': 'application/json',
+        accept: 'application/json',
+      },
+      body: JSON.stringify(payload),
+    },
+    timeoutMs
+  )
+  if (response.status !== 200 && response.status !== 201) {
+    throw new Error(
+      `OpenCode server at http://127.0.0.1:${port} rejected session creation with HTTP ${response.status}`
+    )
+  }
+  const body = await response.json()
+  const sessionId = body?.data?.id || body?.id || ''
+  if (!sessionId || typeof sessionId !== 'string') {
+    throw new Error(`OpenCode server at http://127.0.0.1:${port} did not return a session ID`)
+  }
+  return { sessionId }
+}
+
+export async function sendOpenCodePrompt({
+  port,
+  password,
+  sessionId,
+  text,
+  fetchImpl = fetch,
+  timeoutMs = 10000,
+}) {
+  if (!password) {
+    throw new Error('Cannot send OpenCode prompt without server credentials')
+  }
+  if (!sessionId) throw new Error('sessionId is required')
+  if (!text || typeof text !== 'string') throw new Error('prompt text is required')
+
+  const response = await fetchWithTimeout(
+    fetchImpl,
+    `http://127.0.0.1:${port}/api/session/${encodeURIComponent(sessionId)}/prompt`,
+    {
+      method: 'POST',
+      headers: {
+        authorization: basicAuthHeader(password),
+        'content-type': 'application/json',
+        accept: 'application/json',
+      },
+      body: JSON.stringify({ text }),
+    },
+    timeoutMs
+  )
+  if (response.status !== 200 && response.status !== 201 && response.status !== 202) {
+    throw new Error(
+      `OpenCode server at http://127.0.0.1:${port} rejected prompt submission with HTTP ${response.status}`
+    )
+  }
+  const body = await response.json().catch(() => ({}))
+  return { messageId: body?.data?.id || body?.id || null }
+}
+
+function extractMessageText(message) {
+  if (!message || typeof message !== 'object') return ''
+  if (typeof message.text === 'string' && message.text.trim()) {
+    return message.text.trim()
+  }
+  if (typeof message.payload?.text === 'string' && message.payload.text.trim()) {
+    return message.payload.text.trim()
+  }
+  if (Array.isArray(message.content)) {
+    const parts = message.content
+      .filter((part) => part && part.type === 'text' && typeof part.text === 'string')
+      .map((part) => part.text.trim())
+      .filter(Boolean)
+    if (parts.length > 0) return parts.join('\n')
+  }
+  return ''
+}
+
+function truncateSanitized(raw, maxLen = 500) {
+  const cleaned = sanitizeServerLogs(raw)
+  if (cleaned.length <= maxLen) return cleaned
+  return `${cleaned.slice(0, maxLen - 3)}...`
+}
+
+export async function fetchSandboxSessionSummary({
+  port,
+  password,
+  includeMessages = false,
+  fetchImpl = fetch,
+  timeoutMs = 3000,
+}) {
+  if (!port || !password) {
+    return {
+      reachable: false,
+      busy: false,
+      activeCount: 0,
+      sessionCount: 0,
+      latestSession: null,
+    }
+  }
+  const headers = {
+    authorization: basicAuthHeader(password),
+    accept: 'application/json',
+  }
+
+  try {
+    const [sessionsRes, activeRes] = await Promise.all([
+      fetchWithTimeout(fetchImpl, `http://127.0.0.1:${port}/api/session`, { method: 'GET', headers }, timeoutMs),
+      fetchWithTimeout(fetchImpl, `http://127.0.0.1:${port}/api/session/active`, { method: 'GET', headers }, timeoutMs),
+    ])
+
+    if (sessionsRes.status !== 200) {
+      return {
+        reachable: false,
+        busy: false,
+        activeCount: 0,
+        sessionCount: 0,
+        latestSession: null,
+      }
+    }
+
+    const sessionsBody = await sessionsRes.json().catch(() => ({}))
+    const activeBody = activeRes.status === 200 ? await activeRes.json().catch(() => ({})) : {}
+
+    const list = Array.isArray(sessionsBody?.data) ? sessionsBody.data : []
+    const activeMap =
+      activeBody?.data && typeof activeBody.data === 'object' && !Array.isArray(activeBody.data)
+        ? activeBody.data
+        : {}
+    const activeIds = new Set(Object.keys(activeMap))
+
+    const sorted = [...list].sort(
+      (a, b) => Number(b?.time?.updated || b?.time?.created || 0) - Number(a?.time?.updated || a?.time?.created || 0)
+    )
+    const latest = sorted[0] || null
+
+    let latestSession = null
+    if (latest && latest.id) {
+      latestSession = {
+        id: latest.id,
+        title: typeof latest.title === 'string' ? latest.title : '(untitled)',
+        updatedAt: latest.time?.updated ? new Date(latest.time.updated).toISOString() : null,
+        busy: activeIds.has(latest.id),
+      }
+
+      if (includeMessages) {
+        const msgRes = await fetchWithTimeout(
+          fetchImpl,
+          `http://127.0.0.1:${port}/api/session/${encodeURIComponent(latest.id)}/message`,
+          { method: 'GET', headers },
+          timeoutMs
+        )
+        if (msgRes.status === 200) {
+          const msgBody = await msgRes.json().catch(() => ({}))
+          const messages = Array.isArray(msgBody?.data) ? msgBody.data : []
+          const newestUser = messages.find((m) => m?.type === 'user' && extractMessageText(m))
+          const newestAssistant = messages.find((m) => m?.type === 'assistant' && extractMessageText(m))
+          latestSession.lastUserText = newestUser
+            ? truncateSanitized(extractMessageText(newestUser))
+            : null
+          latestSession.lastAssistantText = newestAssistant
+            ? truncateSanitized(extractMessageText(newestAssistant))
+            : null
+        }
+      }
+    }
+
+    return {
+      reachable: true,
+      busy: activeIds.size > 0,
+      activeCount: activeIds.size,
+      sessionCount: list.length,
+      latestSession,
+    }
+  } catch {
+    return {
+      reachable: false,
+      busy: false,
+      activeCount: 0,
+      sessionCount: 0,
+      latestSession: null,
+    }
   }
 }

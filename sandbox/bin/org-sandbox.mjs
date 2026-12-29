@@ -6,12 +6,15 @@ import { spawn, spawnSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import {
   EGRESS_PROXY_NETWORK,
+  GUI_SERVE_PORT_RANGE_END,
+  GUI_SERVE_PORT_RANGE_START,
   INGRESS_PROXY_NETWORK,
   INTERNAL_SANDBOX_NETWORK,
   acquireWorktreeSlot,
   getSandboxProfile,
   normalizeRepoName,
 } from '../src/profiles.mjs'
+import { listSlotStatus } from '../../worktree-env/src/slots.mjs'
 import { materializeWorktreeEnv } from '../src/env-materializer.mjs'
 import {
   SecretsError,
@@ -25,6 +28,8 @@ import {
   withoutOpenBaoTokenEnv,
 } from '../src/github-token.mjs'
 import {
+  brokerBridgeNameForSession,
+  buildBrokerBridgeArgs,
   buildContainerRunPlan,
   buildIngressProxyArgs,
   containerNameForSession,
@@ -36,6 +41,7 @@ import {
   validateServePort,
 } from '../src/container-plan.mjs'
 import {
+  BrokerHttpError,
   DEFAULT_BROKER_PORT,
   createBrokerServer,
   generateBrokerToken,
@@ -58,11 +64,15 @@ import {
 import {
   OPENCODE_SERVE_LOG_PATH,
   OPENCODE_SERVE_PASSWORD_PATH,
+  allocateServePort,
   assertLocalPortAvailable,
+  createOpenCodeSession,
+  fetchSandboxSessionSummary,
   findConflictingSessionForPort,
   generateServePassword,
   probeOpenCodeApi,
   requestPairingCode,
+  sendOpenCodePrompt,
   waitForOpenCodeServerReady,
 } from '../src/serve.mjs'
 import {
@@ -581,11 +591,15 @@ async function stopSession(state, { quiet = false } = {}) {
       // Refresher may already have exited.
     }
   }
-  const ingressNames = new Set()
-  if (state.ingressProxyName) ingressNames.add(state.ingressProxyName)
-  if (state.id) ingressNames.add(ingressProxyNameForSession(state.id))
-  for (const ingressName of ingressNames) {
-    stopIngressProxy(ingressName, { quiet })
+  const relayNames = new Set()
+  if (state.ingressProxyName) relayNames.add(state.ingressProxyName)
+  if (state.brokerBridgeName) relayNames.add(state.brokerBridgeName)
+  if (state.id) {
+    relayNames.add(ingressProxyNameForSession(state.id))
+    relayNames.add(brokerBridgeNameForSession(state.id))
+  }
+  for (const relayName of relayNames) {
+    stopIngressProxy(relayName, { quiet })
   }
   if (state.containerName) dockerRemoveForce(state.containerName)
   if (state.proxyName) {
@@ -624,7 +638,7 @@ async function cmdUp(opts) {
     )
   }
   const ingressImage = getIngressProxyImageName(process.env)
-  if (opts.servePort && !dockerImageExists(ingressImage)) {
+  if ((opts.servePort || opts.brokerPort) && !dockerImageExists(ingressImage)) {
     throw new Error(
       `Ingress proxy image ${ingressImage} is missing; build it first with ./sandbox/ingress-proxy/ingress-proxy.sh build`
     )
@@ -673,6 +687,7 @@ async function cmdUp(opts) {
   const containerName = containerNameForSession(sessionId)
   const proxyName = proxyNameForSession(sessionId)
   const ingressProxyName = opts.servePort ? ingressProxyNameForSession(sessionId) : null
+  const brokerBridgeName = opts.brokerPort ? brokerBridgeNameForSession(sessionId) : null
 
   const existing =
     loadSessionState(sessionId, process.env) ||
@@ -691,6 +706,7 @@ async function cmdUp(opts) {
   let proxyStarted = false
   let containerStarted = false
   let ingressProxyStarted = false
+  let brokerBridgeStarted = false
   try {
     const proxyArgs = [
       'up',
@@ -707,6 +723,19 @@ async function cmdUp(opts) {
     runSandboxScript(EGRESS_PROXY_SCRIPT, proxyArgs)
     proxyStarted = true
 
+    if (opts.brokerPort && brokerBridgeName) {
+      const bridgeArgs = buildBrokerBridgeArgs({
+        brokerBridgeName,
+        brokerPort: opts.brokerPort,
+        sessionId,
+        image: ingressImage,
+        internalNetwork: INTERNAL_SANDBOX_NETWORK,
+        ingressNetwork: INGRESS_PROXY_NETWORK,
+      })
+      runSandboxScript(INGRESS_PROXY_SCRIPT, bridgeArgs)
+      brokerBridgeStarted = true
+    }
+
     const plan = buildContainerRunPlan({
       containerName,
       image,
@@ -722,6 +751,7 @@ async function cmdUp(opts) {
       devSecretKeys,
       servePort: opts.servePort ?? null,
       brokerPort: opts.brokerPort ?? null,
+      brokerBridgeName,
       homeDir: hostHomeDir(),
     })
 
@@ -772,6 +802,7 @@ async function cmdUp(opts) {
       containerName,
       proxyName,
       ingressProxyName,
+      brokerBridgeName,
       repo: profile.repo,
       slot,
       mode: 'local',
@@ -811,10 +842,16 @@ async function cmdUp(opts) {
     if (opts.servePort && ingressProxyName) {
       outputLines.push(`  GUI ingress: http://127.0.0.1:${opts.servePort} (via ${ingressProxyName})`)
     }
+    if (opts.brokerPort && brokerBridgeName) {
+      outputLines.push(`  broker bridge: http://${brokerBridgeName}:${opts.brokerPort}`)
+    }
     process.stdout.write(`${outputLines.join('\n')}\n`)
   } catch (error) {
     if (ingressProxyStarted && ingressProxyName) {
       stopIngressProxy(ingressProxyName, { quiet: true })
+    }
+    if (brokerBridgeStarted && brokerBridgeName) {
+      stopIngressProxy(brokerBridgeName, { quiet: true })
     }
     if (containerStarted) dockerRemoveForce(containerName)
     if (proxyStarted) {
@@ -1083,6 +1120,14 @@ async function cmdServe(opts) {
       `  ${pairing.pairUrl}`,
     ].join('\n') + '\n'
   )
+  return {
+    port,
+    serveUrl,
+    pairUrl: pairing.pairUrl,
+    expiresIn: pairing.expiresIn,
+    ingressProxyName,
+    password,
+  }
 }
 
 function defaultBaseRefForRepo(repo) {
@@ -1104,7 +1149,7 @@ function resolvePrimaryRepoDir(repo) {
   )
 }
 
-async function cmdSpawn(opts) {
+async function cmdSpawn(opts, { autoAllocateServePort = false } = {}) {
   const repo = normalizeRepoName(opts.repo)
   getSandboxProfile(repo)
   const slug = opts.branch.replace(/[^a-zA-Z0-9._-]+/g, '_')
@@ -1134,30 +1179,58 @@ async function cmdSpawn(opts) {
     }
   }
 
+  let servePort = opts.servePort ?? null
+  if (!servePort && autoAllocateServePort) {
+    servePort = await allocateServePort({
+      sessions: listSessionStates(process.env),
+      isSessionActive: (s) =>
+        dockerContainerRunning(s.containerName) ||
+        Boolean(s.ingressProxyName && dockerContainerRunning(s.ingressProxyName)),
+    })
+  }
+
   await cmdUp({
     repo,
     worktree: worktreePath,
     allowDomains: opts.allowDomains || [],
     withDevSecrets: Boolean(opts.withDevSecrets),
-    servePort: opts.servePort ?? null,
+    servePort,
     brokerPort: null,
   })
 
-  if (opts.servePort) {
-    await cmdServe({ worktree: worktreePath, port: opts.servePort })
+  let serveResult = null
+  if (servePort) {
+    serveResult = await cmdServe({ worktree: worktreePath, port: servePort })
   }
 
   const state = findSessionByWorktree(worktreePath, process.env)
+  let opencodeSessionId = null
   if (opts.prompt && state) {
-    runDocker([
-      'exec',
-      '-d',
-      state.containerName,
-      'opencode',
-      'run',
-      '-p',
-      opts.prompt,
-    ])
+    if (serveResult) {
+      const created = await createOpenCodeSession({
+        port: serveResult.port,
+        password: serveResult.password,
+        directory: '/workspace',
+        title: `${repo}: ${opts.branch}`,
+      })
+      opencodeSessionId = created.sessionId
+      await sendOpenCodePrompt({
+        port: serveResult.port,
+        password: serveResult.password,
+        sessionId: created.sessionId,
+        text: opts.prompt,
+      })
+    } else {
+      runDocker([
+        'exec',
+        '-d',
+        state.containerName,
+        'opencode',
+        'run',
+        '-p',
+        opts.prompt,
+      ])
+    }
   }
 
   return {
@@ -1167,7 +1240,67 @@ async function cmdSpawn(opts) {
     repo,
     branch: opts.branch,
     worktreePath,
-    serveUrl: opts.servePort ? `http://127.0.0.1:${opts.servePort}` : null,
+    servePort,
+    serveUrl: serveResult ? serveResult.serveUrl : servePort ? `http://127.0.0.1:${servePort}` : null,
+    pairUrl: serveResult ? serveResult.pairUrl : null,
+    pairExpiresIn: serveResult ? serveResult.expiresIn : null,
+    opencodeSessionId,
+  }
+}
+
+async function readSandboxRuntimeSummary(state, { includeMessages = false } = {}) {
+  const status = dockerContainerStatus(state.containerName)
+  if (status !== 'running' || !state.servePort) {
+    return {
+      status,
+      reachable: false,
+      busy: false,
+      activeCount: 0,
+      sessionCount: 0,
+      latestSession: null,
+    }
+  }
+  const password = (dockerReadFile(state.containerName, OPENCODE_SERVE_PASSWORD_PATH) || '').trim()
+  const summary = await fetchSandboxSessionSummary({
+    port: state.servePort,
+    password,
+    includeMessages,
+  })
+  return { status, ...summary }
+}
+
+function computeBrokerCapacity(states) {
+  const slotStatus = listSlotStatus({ env: process.env })
+  const maxSlots = slotStatus.maxSlots
+  const repoNames = new Set(['podverse', 'metaboost', 'org-shared', ...Object.keys(slotStatus.repos || {})])
+  const repos = {}
+  for (const repo of [...repoNames].sort()) {
+    const usedSlots = Object.keys((slotStatus.repos && slotStatus.repos[repo]) || {}).length
+    repos[repo] = {
+      usedSlots,
+      maxSlots,
+      availableSlots: Math.max(0, maxSlots - usedSlots),
+    }
+  }
+
+  const totalGuiPorts = GUI_SERVE_PORT_RANGE_END - GUI_SERVE_PORT_RANGE_START + 1
+  const usedGuiPorts = states.filter(
+    (s) =>
+      s.servePort >= GUI_SERVE_PORT_RANGE_START &&
+      s.servePort <= GUI_SERVE_PORT_RANGE_END &&
+      (dockerContainerRunning(s.containerName) ||
+        Boolean(s.ingressProxyName && dockerContainerRunning(s.ingressProxyName)))
+  ).length
+
+  return {
+    maxSlotsPerRepo: maxSlots,
+    repos,
+    guiPortRange: {
+      start: GUI_SERVE_PORT_RANGE_START,
+      end: GUI_SERVE_PORT_RANGE_END,
+      usedCount: usedGuiPorts,
+      availableCount: Math.max(0, totalGuiPorts - usedGuiPorts),
+    },
   }
 }
 
@@ -1181,18 +1314,96 @@ async function cmdBroker(opts) {
 
   const server = createBrokerServer({
     token,
-    listSandboxes: () =>
-      listSessionStates(process.env).map((state) => ({
+    listSandboxes: async () => {
+      const states = listSessionStates(process.env)
+      const sandboxes = await Promise.all(
+        states.map(async (state) => {
+          const runtime = await readSandboxRuntimeSummary(state, { includeMessages: false })
+          return {
+            id: state.id,
+            containerName: state.containerName,
+            ingressProxyName: state.ingressProxyName || null,
+            repo: state.repo,
+            slot: state.slot,
+            branch: state.branch || '',
+            worktreePath: state.worktreePath,
+            servePort: state.servePort || null,
+            serveUrl: state.servePort ? `http://127.0.0.1:${state.servePort}` : null,
+            isOverseer: Boolean(state.brokerPort),
+            status: runtime.status,
+            busy: runtime.busy,
+            activeCount: runtime.activeCount,
+            sessionCount: runtime.sessionCount,
+            latestSession: runtime.latestSession,
+          }
+        })
+      )
+      return {
+        sandboxes,
+        capacity: computeBrokerCapacity(states),
+      }
+    },
+    getSandboxSummary: async (sessionId) => {
+      const state = loadSessionState(sessionId, process.env)
+      if (!state) {
+        throw new BrokerHttpError(404, `Unknown org-sandbox session: ${sessionId}`)
+      }
+      const runtime = await readSandboxRuntimeSummary(state, { includeMessages: true })
+      return {
         id: state.id,
-        containerName: state.containerName,
         repo: state.repo,
-        slot: state.slot,
         branch: state.branch || '',
         worktreePath: state.worktreePath,
         serveUrl: state.servePort ? `http://127.0.0.1:${state.servePort}` : null,
-        status: dockerContainerStatus(state.containerName),
-      })),
-    spawnSandbox: (req) => cmdSpawn(req),
+        ...runtime,
+      }
+    },
+    spawnSandbox: (req) => cmdSpawn(req, { autoAllocateServePort: true }),
+    pairSandbox: async (sessionId) => {
+      const state = loadSessionState(sessionId, process.env)
+      if (!state) {
+        throw new BrokerHttpError(404, `Unknown org-sandbox session: ${sessionId}`)
+      }
+      if (!dockerContainerRunning(state.containerName)) {
+        throw new BrokerHttpError(409, `Sandbox container ${state.containerName} is not running`)
+      }
+      const servePort =
+        state.servePort ||
+        (await allocateServePort({
+          sessions: listSessionStates(process.env),
+          isSessionActive: (s) =>
+            dockerContainerRunning(s.containerName) ||
+            Boolean(s.ingressProxyName && dockerContainerRunning(s.ingressProxyName)),
+        }))
+      const result = await cmdServe({ worktree: state.worktreePath, port: servePort })
+      return {
+        id: state.id,
+        servePort: result.port,
+        serveUrl: result.serveUrl,
+        pairUrl: result.pairUrl,
+        expiresIn: result.expiresIn,
+      }
+    },
+    stopSandbox: async (sessionId) => {
+      const state = loadSessionState(sessionId, process.env)
+      if (!state) {
+        throw new BrokerHttpError(404, `Unknown org-sandbox session: ${sessionId}`)
+      }
+      if (state.brokerPort) {
+        throw new BrokerHttpError(
+          403,
+          'Refusing to stop the overseer sandbox via the broker; use org-sandbox down on the host'
+        )
+      }
+      await stopSession(state)
+      return {
+        stopped: true,
+        id: state.id,
+        repo: state.repo,
+        branch: state.branch || '',
+        worktreePath: state.worktreePath,
+      }
+    },
   })
 
   await new Promise((resolve, reject) => {
@@ -1202,7 +1413,8 @@ async function cmdBroker(opts) {
         [
           `org-sandbox broker listening on http://127.0.0.1:${port}`,
           `  token file: ${tokenPath} (0600)`,
-          `  endpoints: GET /health, GET /sandboxes, POST /sandboxes/spawn`,
+          `  GUI port pool: ${GUI_SERVE_PORT_RANGE_START}-${GUI_SERVE_PORT_RANGE_END}`,
+          `  endpoints: GET /health, GET /sandboxes, GET /sandboxes/:id/summary, POST /sandboxes/spawn, POST /sandboxes/:id/pair, POST /sandboxes/:id/down`,
         ].join('\n') + '\n'
       )
       resolve()
