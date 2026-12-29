@@ -172,6 +172,15 @@ function validateEnvValue(key, value) {
   }
 }
 
+export function validateServePort(port) {
+  if (port === undefined || port === null || port === '') return null
+  const parsed = Number(port)
+  if (!Number.isInteger(parsed) || parsed < 1024 || parsed > 65535) {
+    throw new Error(`servePort must be an integer between 1024 and 65535 (got ${port})`)
+  }
+  return parsed
+}
+
 export function buildContainerRunPlan({
   containerName,
   image,
@@ -185,6 +194,8 @@ export function buildContainerRunPlan({
   containerGid,
   proxyName,
   devSecretKeys = [],
+  servePort = null,
+  brokerPort = null,
   homeDir = os.homedir(),
 }) {
   if (!containerName) throw new Error('containerName is required')
@@ -193,12 +204,15 @@ export function buildContainerRunPlan({
     throw new Error('Host git user.name and user.email are required')
   }
   assertSafeDevSecretKeys(devSecretKeys)
+  const validatedServePort = validateServePort(servePort)
+  const validatedBrokerPort = validateServePort(brokerPort)
 
   const mounts = buildBindMounts({ worktreePath, gitInfo, homeDir })
   const noProxy = [
     'localhost',
     '127.0.0.1',
     '.local',
+    ...(validatedBrokerPort ? ['host.docker.internal'] : []),
     ...(profile.backingHostnames || []),
   ].join(',')
   const proxyUrl = `http://${proxyName}:${EGRESS_PROXY_PORT}`
@@ -262,6 +276,12 @@ export function buildContainerRunPlan({
     env.GIT_COMMON_DIR = '/run/git/common'
     env.GIT_WORK_TREE = '/workspace'
   }
+  if (validatedServePort) {
+    env.ORG_SANDBOX_SERVE_PORT = String(validatedServePort)
+  }
+  if (validatedBrokerPort) {
+    env.ORG_SANDBOX_BROKER_URL = `http://host.docker.internal:${validatedBrokerPort}`
+  }
 
   for (const key of devSecretKeys) {
     if (Object.prototype.hasOwnProperty.call(env, key)) {
@@ -311,6 +331,12 @@ export function buildContainerRunPlan({
     'org.podverse.sandbox.mode=local',
   ]
 
+  if (validatedServePort) {
+    args.push('-p', `127.0.0.1:${validatedServePort}:${validatedServePort}`)
+  }
+  if (validatedBrokerPort) {
+    args.push('--add-host', 'host.docker.internal:host-gateway')
+  }
   for (const mount of mounts) {
     args.push('--mount', renderMountArg(mount))
   }

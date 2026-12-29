@@ -76,6 +76,11 @@ def load_app_credentials(path=None, runner=None):
         except (OSError, subprocess.SubprocessError):
             raise HelperError("could not read OpenBao credentials") from None
         if out.returncode != 0:
+            stderr = (out.stderr or "").lower()
+            if "no value found" in stderr:
+                raise HelperError(
+                    f"OpenBao path not found ({path}); run bao kv list secret/infra/github/agents to verify your handle"
+                )
             raise HelperError(
                 "OpenBao credential is unavailable; run bao login -no-print first"
             )

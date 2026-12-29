@@ -36,19 +36,18 @@ Every sandbox container runs with these defaults (enforced by the host launcher 
   Optional Cursor CLI installation is available via `--build-arg INSTALL_CURSOR_CLI=true` and
   `--build-arg CURSOR_CLI_INSTALL_CMD="..."`.
 
-## OpenCode CLI Standard
+## OpenCode GUI + Server Standard
 
-OpenCode v2 (`@opencode/cli`) is the canonical agent harness and runs as `opencode` inside the
-container. Host-native OpenCode GUI apps are not a supported agent path; any optional UI must
-connect to the containerized CLI server via `opencode serve` and `opencode pair` without host
-admin credentials. Sessions are server-side CLI sessions, not desktop tabs: list them with
-`opencode session list` and resume or attach with `opencode --session <id>`,
-`opencode mini --session <id>`, or `opencode run --session <id>`.
+OpenCode v2 (`@opencode/cli`) runs as `opencode` inside each sandbox container. Connect the
+OpenCode GUI as a thin client to containerized servers bound strictly to `127.0.0.1:<port>` via
+`org-sandbox up --serve-port <port>` and `org-sandbox serve --worktree <path>`. See
+[docs/OPENCODE-GUI-SANDBOX-GUIDE.md](../docs/OPENCODE-GUI-SANDBOX-GUIDE.md) for the full
+walkthrough.
 
 Bundled TUI plugins live in `sandbox/image/plugins/` and are copied to
 `/usr/local/share/org-sandbox/opencode/plugins` in the image. At container start, `entrypoint.sh`
 links them into the writable `~/.config/opencode/plugins` directory (the config directory is a
-tmpfs mount). `org-archive-tab-close` closes a session's TUI tab when `session.archived` fires,
+tmpfs mount). `org-archive-tab-close` closes a session's tab when `session.archived` fires,
 including after `@abcarchive`.
 
 ## Building Locally
@@ -65,7 +64,10 @@ Build both images from the `org-shared` repository root:
 Run the launcher from the `org-shared` checkout (Node 26 via the repo flake):
 
 ```bash
-./sandbox/bin/org-sandbox up --repo podverse --worktree ../podverse_feat_example
+./sandbox/bin/org-sandbox broker --port 48210
+./sandbox/bin/org-sandbox up --repo podverse --worktree ../podverse_feat_example --serve-port 4097
+./sandbox/bin/org-sandbox serve --worktree ../podverse_feat_example --port 4097
+./sandbox/bin/org-sandbox spawn --repo podverse --branch feat/example --serve-port 4097
 ./sandbox/bin/org-sandbox exec --worktree ../podverse_feat_example -- npm run lint
 ./sandbox/bin/org-sandbox refresh-env --worktree ../podverse_feat_example
 ./sandbox/bin/org-sandbox refresh-token --worktree ../podverse_feat_example

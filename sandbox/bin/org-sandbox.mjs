@@ -29,7 +29,13 @@ import {
   getSandboxImageName,
   makeSessionId,
   proxyNameForSession,
+  validateServePort,
 } from '../src/container-plan.mjs'
+import {
+  DEFAULT_BROKER_PORT,
+  createBrokerServer,
+  generateBrokerToken,
+} from '../src/broker.mjs'
 import {
   dockerConnectNetwork,
   dockerContainerRunning,
@@ -97,9 +103,20 @@ export function usage() {
   return `Usage: org-sandbox <command> [options]
 
 Commands:
-  up --repo <name> --worktree <path> [--allow-domain <host>]... [--with-dev-secrets]
+  up --repo <name> --worktree <path> [--serve-port <port>] [--broker-port <port>] [--allow-domain <host>]... [--with-dev-secrets]
       Materialize host .env overrides, acquire the worktree slot, start the
       per-session egress proxy and hardened container, and inject secrets.
+
+  serve --worktree <path> [--port <port>]
+      Start opencode serve inside the running sandbox and print a GUI pairing link.
+
+  spawn --repo <name> --branch <type/slug> [--base <ref>] [--worktree <path>] [--serve-port <port>] [--allow-domain <host>]... [--with-dev-secrets] [--prompt <text>]
+      Create a sibling worktree, start its org-sandbox container, and optionally
+      start opencode serve and an initial OpenCode session.
+
+  broker [--port <port>]
+      Run the loopback-only host sandbox broker (default port 48210) so the
+      abcagentmanager overseer can list sandboxes and request new worktree sandboxes.
 
   exec --worktree <path> -- <command> [args...]
       Run a command inside the running worktree sandbox container.
@@ -159,6 +176,12 @@ export function parseCliArgs(argv) {
       } else if (arg === '--allow-domain') {
         opts.allowDomains.push(takeValue(rest, i, arg))
         i += 1
+      } else if (arg === '--serve-port') {
+        opts.servePort = validateServePort(takeValue(rest, i, arg))
+        i += 1
+      } else if (arg === '--broker-port') {
+        opts.brokerPort = validateServePort(takeValue(rest, i, arg))
+        i += 1
       } else if (arg === '--with-dev-secrets') {
         opts.withDevSecrets = true
       } else if (arg === '-h' || arg === '--help') {
@@ -169,6 +192,78 @@ export function parseCliArgs(argv) {
     }
     if (!opts.repo) throw new Error('up requires --repo <name>')
     if (!opts.worktree) throw new Error('up requires --worktree <path>')
+    return opts
+  }
+
+  if (command === 'serve') {
+    for (let i = 0; i < rest.length; i += 1) {
+      const arg = rest[i]
+      if (arg === '--worktree') {
+        opts.worktree = takeValue(rest, i, arg)
+        i += 1
+      } else if (arg === '--port') {
+        opts.port = validateServePort(takeValue(rest, i, arg))
+        i += 1
+      } else if (arg === '-h' || arg === '--help') {
+        return { command: 'help' }
+      } else {
+        throw new Error(`Unknown option for serve: ${arg}`)
+      }
+    }
+    if (!opts.worktree) throw new Error('serve requires --worktree <path>')
+    return opts
+  }
+
+  if (command === 'spawn') {
+    for (let i = 0; i < rest.length; i += 1) {
+      const arg = rest[i]
+      if (arg === '--repo') {
+        opts.repo = takeValue(rest, i, arg)
+        i += 1
+      } else if (arg === '--branch') {
+        opts.branch = takeValue(rest, i, arg)
+        i += 1
+      } else if (arg === '--base') {
+        opts.base = takeValue(rest, i, arg)
+        i += 1
+      } else if (arg === '--worktree') {
+        opts.worktree = takeValue(rest, i, arg)
+        i += 1
+      } else if (arg === '--serve-port') {
+        opts.servePort = validateServePort(takeValue(rest, i, arg))
+        i += 1
+      } else if (arg === '--allow-domain') {
+        opts.allowDomains.push(takeValue(rest, i, arg))
+        i += 1
+      } else if (arg === '--with-dev-secrets') {
+        opts.withDevSecrets = true
+      } else if (arg === '--prompt') {
+        opts.prompt = takeValue(rest, i, arg)
+        i += 1
+      } else if (arg === '-h' || arg === '--help') {
+        return { command: 'help' }
+      } else {
+        throw new Error(`Unknown option for spawn: ${arg}`)
+      }
+    }
+    if (!opts.repo) throw new Error('spawn requires --repo <name>')
+    if (!opts.branch) throw new Error('spawn requires --branch <type/slug>')
+    return opts
+  }
+
+  if (command === 'broker') {
+    opts.port = DEFAULT_BROKER_PORT
+    for (let i = 0; i < rest.length; i += 1) {
+      const arg = rest[i]
+      if (arg === '--port') {
+        opts.port = validateServePort(takeValue(rest, i, arg))
+        i += 1
+      } else if (arg === '-h' || arg === '--help') {
+        return { command: 'help' }
+      } else {
+        throw new Error(`Unknown option for broker: ${arg}`)
+      }
+    }
     return opts
   }
 
@@ -530,6 +625,8 @@ async function cmdUp(opts) {
       containerGid: gid,
       proxyName,
       devSecretKeys,
+      servePort: opts.servePort ?? null,
+      brokerPort: opts.brokerPort ?? null,
       homeDir: hostHomeDir(),
     })
 
@@ -549,6 +646,16 @@ async function cmdUp(opts) {
       githubToken,
     })
 
+    if (opts.brokerPort) {
+      const brokerTokenPath = path.join(getSandboxStateDir(process.env), 'broker.token')
+      if (fs.existsSync(brokerTokenPath)) {
+        const brokerToken = fs.readFileSync(brokerTokenPath, 'utf8').trim()
+        if (brokerToken) {
+          await dockerWriteFile(containerName, '/run/secrets/broker-token', brokerToken, '0600')
+        }
+      }
+    }
+
     const now = new Date().toISOString()
     const state = {
       version: 1,
@@ -560,6 +667,8 @@ async function cmdUp(opts) {
       mode: 'local',
       worktreePath,
       branch: gitInfo.branch,
+      servePort: opts.servePort ?? null,
+      brokerPort: opts.brokerPort ?? null,
       allowDomains,
       materializedEnvFiles: envResult.written.length,
       devSecretsInjected: devSecretKeys.length,
@@ -714,6 +823,8 @@ async function cmdStatus(opts) {
     slot: state.slot,
     mode: state.mode || 'local',
     worktreePath: state.worktreePath,
+    branch: state.branch || '',
+    serveUrl: state.servePort ? `http://127.0.0.1:${state.servePort}` : null,
     status: dockerContainerStatus(state.containerName),
     githubTokenInjected: Boolean(state.githubTokenInjected),
   }))
@@ -747,6 +858,178 @@ async function cmdStatus(opts) {
   for (const row of rows) process.stdout.write(`${formatRow(row)}\n`)
 }
 
+async function cmdServe(opts) {
+  const gitInfo = inspectWorktree(opts.worktree)
+  const state = findSessionByWorktree(gitInfo.worktreePath, process.env)
+  if (!state) {
+    throw new Error(
+      `No org-sandbox session found for ${gitInfo.worktreePath}; run org-sandbox up --serve-port <port> first`
+    )
+  }
+  if (!dockerContainerRunning(state.containerName)) {
+    throw new Error(`Sandbox container ${state.containerName} is not running`)
+  }
+  const port = opts.port || state.servePort
+  if (!port) {
+    throw new Error(
+      'No serve port configured for this sandbox; recreate with org-sandbox up --serve-port <port>'
+    )
+  }
+  const serveUrl = `http://127.0.0.1:${port}`
+  runDocker([
+    'exec',
+    '-d',
+    state.containerName,
+    'opencode',
+    'serve',
+    '--hostname',
+    '0.0.0.0',
+    '--port',
+    String(port),
+  ])
+  process.stdout.write(`OpenCode server started in ${state.containerName} at ${serveUrl}\n`)
+  process.stdout.write(`Generating GUI pairing link:\n`)
+  const code = dockerExecInteractive(state.containerName, [
+    'opencode',
+    'pair',
+    '--url',
+    serveUrl,
+  ])
+  if (code !== 0) process.exitCode = code
+}
+
+function defaultBaseRefForRepo(repo) {
+  return repo === 'podverse' || repo === 'metaboost' || repo === 'partytime'
+    ? 'origin/develop'
+    : 'origin/main'
+}
+
+function resolvePrimaryRepoDir(repo) {
+  const workspaceRoot = path.resolve(SANDBOX_DIR, '..', '..')
+  const candidate = path.join(workspaceRoot, repo)
+  if (fs.existsSync(path.join(candidate, '.git'))) return candidate
+  const parentCandidate = path.resolve(SANDBOX_DIR, '..')
+  if (repo === 'org-shared' && fs.existsSync(path.join(parentCandidate, '.git'))) {
+    return parentCandidate
+  }
+  throw new Error(
+    `Could not locate primary checkout for repo "${repo}" under ${workspaceRoot}; pass --worktree <path> explicitly`
+  )
+}
+
+async function cmdSpawn(opts) {
+  const repo = normalizeRepoName(opts.repo)
+  getSandboxProfile(repo)
+  const slug = opts.branch.replace(/[^a-zA-Z0-9._-]+/g, '_')
+  let worktreePath = opts.worktree ? path.resolve(opts.worktree) : null
+
+  if (!worktreePath) {
+    const primaryDir = resolvePrimaryRepoDir(repo)
+    worktreePath = path.join(path.dirname(primaryDir), `${repo}_${slug}`)
+    if (!fs.existsSync(worktreePath)) {
+      const baseRef = opts.base || defaultBaseRefForRepo(repo)
+      const fetchResult = spawnSync('git', ['-C', primaryDir, 'fetch', 'origin'], {
+        encoding: 'utf8',
+      })
+      if (fetchResult.status !== 0) {
+        throw new Error(`git fetch origin failed: ${fetchResult.stderr || fetchResult.stdout}`)
+      }
+      const addResult = spawnSync(
+        'git',
+        ['-C', primaryDir, 'worktree', 'add', '-b', opts.branch, worktreePath, baseRef],
+        { encoding: 'utf8' }
+      )
+      if (addResult.status !== 0) {
+        throw new Error(
+          `git worktree add failed: ${addResult.stderr || addResult.stdout}`
+        )
+      }
+    }
+  }
+
+  await cmdUp({
+    repo,
+    worktree: worktreePath,
+    allowDomains: opts.allowDomains || [],
+    withDevSecrets: Boolean(opts.withDevSecrets),
+    servePort: opts.servePort ?? null,
+    brokerPort: null,
+  })
+
+  if (opts.servePort) {
+    await cmdServe({ worktree: worktreePath, port: opts.servePort })
+  }
+
+  const state = findSessionByWorktree(worktreePath, process.env)
+  if (opts.prompt && state) {
+    runDocker([
+      'exec',
+      '-d',
+      state.containerName,
+      'opencode',
+      'run',
+      '-p',
+      opts.prompt,
+    ])
+  }
+
+  return {
+    sessionId: state?.id || null,
+    containerName: state?.containerName || null,
+    repo,
+    branch: opts.branch,
+    worktreePath,
+    serveUrl: opts.servePort ? `http://127.0.0.1:${opts.servePort}` : null,
+  }
+}
+
+async function cmdBroker(opts) {
+  const port = opts.port || DEFAULT_BROKER_PORT
+  const stateDir = getSandboxStateDir(process.env)
+  fs.mkdirSync(stateDir, { recursive: true, mode: 0o700 })
+  const token = generateBrokerToken()
+  const tokenPath = path.join(stateDir, 'broker.token')
+  fs.writeFileSync(tokenPath, `${token}\n`, { mode: 0o600 })
+
+  const server = createBrokerServer({
+    token,
+    listSandboxes: () =>
+      listSessionStates(process.env).map((state) => ({
+        id: state.id,
+        containerName: state.containerName,
+        repo: state.repo,
+        slot: state.slot,
+        branch: state.branch || '',
+        worktreePath: state.worktreePath,
+        serveUrl: state.servePort ? `http://127.0.0.1:${state.servePort}` : null,
+        status: dockerContainerStatus(state.containerName),
+      })),
+    spawnSandbox: (req) => cmdSpawn(req),
+  })
+
+  await new Promise((resolve, reject) => {
+    server.once('error', reject)
+    server.listen(port, '127.0.0.1', () => {
+      process.stdout.write(
+        [
+          `org-sandbox broker listening on http://127.0.0.1:${port}`,
+          `  token file: ${tokenPath} (0600)`,
+          `  endpoints: GET /health, GET /sandboxes, POST /sandboxes/spawn`,
+        ].join('\n') + '\n'
+      )
+      resolve()
+    })
+  })
+
+  await new Promise((resolve) => {
+    const shutdown = () => {
+      server.close(() => resolve())
+    }
+    process.once('SIGINT', shutdown)
+    process.once('SIGTERM', shutdown)
+  })
+}
+
 export async function runCli(argv) {
   try {
     const opts = parseCliArgs(argv)
@@ -756,6 +1039,18 @@ export async function runCli(argv) {
     }
     if (opts.command === 'up') {
       await cmdUp(opts)
+      return 0
+    }
+    if (opts.command === 'serve') {
+      await cmdServe(opts)
+      return 0
+    }
+    if (opts.command === 'spawn') {
+      await cmdSpawn(opts)
+      return 0
+    }
+    if (opts.command === 'broker') {
+      await cmdBroker(opts)
       return 0
     }
     if (opts.command === 'exec') {

@@ -10,27 +10,36 @@ containerized human dev flow plan (Plan 06).
 Implementation and flags live in [sandbox/README.md](../sandbox/README.md); consumer adoption and
 slot isolation are in [WORKTREE-ISOLATION.md](WORKTREE-ISOLATION.md).
 
-## OpenCode CLI standard
+## OpenCode GUI + containerized server standard
 
-The canonical coding-agent harness is the OpenCode CLI inside `org-sandbox`. Use the CLI for all
-agent sessions and automation. Host-native OpenCode desktop or GUI apps are not a supported agent
-runtime because they bypass the container, token wrappers, and host-credential lockdown. Optional
-browser or app UI is allowed only as a thin client attached to the containerized CLI server
-(`opencode serve` plus `opencode pair`); never install host admin credentials or a host-native
-agent app for that UI.
+All coding agents run inside `org-sandbox` containers using OpenCode (`opencode`). Connect the
+**OpenCode GUI** (desktop or browser) as a thin client to containerized servers bound strictly to
+`127.0.0.1:<port>` via `opencode serve` and `opencode pair`. Never grant host admin credentials or
+direct host filesystem access to the GUI.
 
-Sessions are server-side CLI sessions, not desktop tabs. Discover and resume them from the target
-checkout:
+See [OPENCODE-GUI-SANDBOX-GUIDE.md](OPENCODE-GUI-SANDBOX-GUIDE.md) for the complete end-to-end
+setup and walkthrough (installation, `org-sandbox broker`, `abcagentmanager` overseer, and parallel
+worktree sessions).
+
+```bash
+./sandbox/bin/org-sandbox broker --port 48210
+./sandbox/bin/org-sandbox up --repo org-shared --worktree /path/to/org-shared --serve-port 4096 --broker-port 48210
+./sandbox/bin/org-sandbox serve --worktree /path/to/org-shared --port 4096
+./sandbox/bin/org-sandbox spawn --repo podverse --branch feat/example --serve-port 4097
+```
+
+Sessions are server-side OpenCode sessions that survive container restarts via per-repo Docker
+volumes. Discover and resume them from any paired GUI tab or CLI:
 
 ```bash
 opencode session list
 opencode --session <session-id>
-opencode mini --session <session-id>
 opencode run --session <session-id> -p "<prompt>"
 ```
 
-`abcagentmanager` and other dispatchers report session IDs, directories, and resume commands
-instead of attempting desktop-tab deep links (`opencode://session/...`).
+`abcagentmanager` oversees active sandboxes and PRs through the loopback-only host broker
+(`GET /sandboxes`, `POST /sandboxes/spawn`) and reports session IDs, worktrees, and GUI pairing
+URLs (`http://127.0.0.1:<port>`).
 
 The sandbox image bundles the `org.archive-tab-close` TUI plugin. It listens for
 `session.archived` and closes the archived session's tab, so `@abcarchive` closes the tab after the
