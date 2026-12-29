@@ -4,7 +4,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import test from 'node:test'
-import { inspectWorktree, syncWorktreeSubmodules } from '../src/git-worktree.mjs'
+import { assessMergedWorktreeCleanup, inspectWorktree, syncWorktreeSubmodules } from '../src/git-worktree.mjs'
 
 function runGit(cwd, args, env) {
   const result = spawnSync('git', ['-C', cwd, ...args], {
@@ -152,5 +152,47 @@ test('syncWorktreeSubmodules checks out the recorded submodule commit in a new w
     if (previousGitConfigGlobal === undefined) delete process.env.GIT_CONFIG_GLOBAL
     else process.env.GIT_CONFIG_GLOBAL = previousGitConfigGlobal
     fs.rmSync(temp, { recursive: true, force: true })
+  }
+})
+
+test('assessMergedWorktreeCleanup allows only clean, merged linked worktrees', () => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'org-sandbox-cleanup-check-'))
+  try {
+    const primary = path.join(tmp, 'repo')
+    fs.mkdirSync(primary, { recursive: true })
+    runGit(primary, ['init', '-b', 'main'])
+    runGit(primary, ['config', 'user.name', 'Test'])
+    runGit(primary, ['config', 'user.email', 'test@example.com'])
+    fs.writeFileSync(path.join(primary, 'a.txt'), 'v1\n')
+    runGit(primary, ['add', 'a.txt'])
+    runGit(primary, ['commit', '-m', 'init'])
+
+    // Primary checkout must be refused.
+    const primaryCheck = assessMergedWorktreeCleanup(primary, { baseRef: 'main' })
+    assert.equal(primaryCheck.safe, false)
+    assert.match(primaryCheck.reason, /primary/i)
+
+    // Linked worktree at same commit as main -> safe.
+    const wt = path.join(tmp, 'repo_feat_merged')
+    runGit(primary, ['worktree', 'add', '-b', 'feat/merged', wt, 'main'])
+    const mergedCheck = assessMergedWorktreeCleanup(wt, { baseRef: 'main' })
+    assert.equal(mergedCheck.safe, true)
+
+    // Dirty linked worktree -> refused.
+    fs.writeFileSync(path.join(wt, 'untracked.txt'), 'dirty\n')
+    const dirtyCheck = assessMergedWorktreeCleanup(wt, { baseRef: 'main' })
+    assert.equal(dirtyCheck.safe, false)
+    assert.match(dirtyCheck.reason, /uncommitted|untracked/i)
+    fs.unlinkSync(path.join(wt, 'untracked.txt'))
+
+    // Unmerged commit -> refused.
+    fs.writeFileSync(path.join(wt, 'b.txt'), 'unmerged\n')
+    runGit(wt, ['add', 'b.txt'])
+    runGit(wt, ['commit', '-m', 'unmerged'])
+    const unmergedCheck = assessMergedWorktreeCleanup(wt, { baseRef: 'main' })
+    assert.equal(unmergedCheck.safe, false)
+    assert.match(unmergedCheck.reason, /not merged/i)
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true })
   }
 })

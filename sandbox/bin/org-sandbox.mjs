@@ -84,7 +84,7 @@ import {
   loadSessionState,
   saveSessionState,
 } from '../src/session-store.mjs'
-import { getHostGitIdentity, inspectWorktree, syncWorktreeSubmodules } from '../src/git-worktree.mjs'
+import { getHostGitIdentity, inspectWorktree, removeSafeMergedWorktree, syncWorktreeSubmodules } from '../src/git-worktree.mjs'
 import {
   readOpenCodeAuthFile,
   getOpenCodeAuthPath,
@@ -1452,7 +1452,24 @@ async function cmdBroker(opts) {
         ...runtime,
       }
     },
-    spawnSandbox: (req) => cmdSpawn(req, { autoAllocateServePort: true }),
+    spawnSandbox: async (req) => {
+      const states = listSessionStates(process.env)
+      const cap = computeBrokerCapacity(states)
+      const repoCap = cap.repos[normalizeRepoName(req.repo)]
+      if (repoCap && repoCap.availableSlots === 0) {
+        for (const state of states) {
+          if (state.repo !== normalizeRepoName(req.repo) || state.brokerPort) continue
+          if (dockerContainerRunning(state.containerName)) continue
+          const res = removeSafeMergedWorktree(state.worktreePath, {
+            baseRef: defaultBaseRefForRepo(state.repo),
+          })
+          if (res.removed) {
+            deleteSessionState(state.id, process.env)
+          }
+        }
+      }
+      return cmdSpawn(req, { autoAllocateServePort: true })
+    },
     pairSandbox: async (sessionId) => {
       const state = loadSessionState(sessionId, process.env)
       if (!state) {
@@ -1498,6 +1515,32 @@ async function cmdBroker(opts) {
         worktreePath: state.worktreePath,
       }
     },
+    cleanupSandbox: async (sessionId) => {
+      const state = loadSessionState(sessionId, process.env)
+      if (!state) {
+        throw new BrokerHttpError(404, `Unknown org-sandbox session: ${sessionId}`)
+      }
+      if (state.brokerPort) {
+        throw new BrokerHttpError(403, 'Refusing to remove the overseer worktree via the broker')
+      }
+      if (dockerContainerRunning(state.containerName)) {
+        throw new BrokerHttpError(409, `Sandbox container ${state.containerName} is still running; stop it first`)
+      }
+      const res = removeSafeMergedWorktree(state.worktreePath, {
+        baseRef: defaultBaseRefForRepo(state.repo),
+      })
+      if (!res.removed) {
+        throw new BrokerHttpError(409, res.reason || 'Worktree is not safe to remove')
+      }
+      deleteSessionState(state.id, process.env)
+      return {
+        cleaned: true,
+        id: state.id,
+        repo: state.repo,
+        branch: state.branch || '',
+        worktreePath: state.worktreePath,
+      }
+    },
   })
 
   await new Promise((resolve, reject) => {
@@ -1508,7 +1551,7 @@ async function cmdBroker(opts) {
           `org-sandbox broker listening on http://127.0.0.1:${port}`,
           `  token file: ${tokenPath} (0600)`,
           `  GUI port pool: ${GUI_SERVE_PORT_RANGE_START}-${GUI_SERVE_PORT_RANGE_END}`,
-          `  endpoints: GET /health, GET /sandboxes, GET /sandboxes/:id/summary, POST /sandboxes/spawn, POST /sandboxes/:id/pair, POST /sandboxes/:id/down`,
+          `  endpoints: GET /health, GET /sandboxes, GET /sandboxes/:id/summary, POST /sandboxes/spawn, POST /sandboxes/:id/pair, POST /sandboxes/:id/down, POST /sandboxes/:id/cleanup`,
         ].join('\n') + '\n'
       )
       resolve()
