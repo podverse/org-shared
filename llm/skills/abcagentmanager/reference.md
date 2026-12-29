@@ -22,8 +22,10 @@ sessions and pull requests immediately before replying.
 Do not edit files, create worktrees, fetch branches, commit, push, comment, open or close
 pull requests, approve, merge, or send follow-up messages to existing sessions. Creating
 new sessions for clear prompts is allowed and expected as described in § Auto-creating
-sessions. The one other exception is metadata-only on open draft PRs: when re-checking a
-blocked draft PR, you may add, update, or remove the `blocked` label and its top
+sessions. Another exception is stale sandbox cleanup: you may call the broker `/down`
+endpoint for completed sandboxes when the § Stale sandbox cleanup pass criteria are met.
+The final exception is metadata-only on open draft PRs: when re-checking a blocked draft
+PR, you may add, update, or remove the `blocked` label and its top
 `> **Blocked:** ...` description line when the blocker changed or cleared. Do not edit any
 other label, PR body content, or repository state.
 
@@ -102,10 +104,11 @@ Creation rules:
     your reply.
   - **Refresh an expired pairing link:** `POST $ORG_SANDBOX_BROKER_URL/sandboxes/<id>/pair` mints a
     fresh 5-minute `pairUrl` without restarting the sandbox.
-  - **Tear down a sandbox (operator request only):** `POST $ORG_SANDBOX_BROKER_URL/sandboxes/<id>/down`
-    stops the container and its ingress/egress proxies and removes it from future scans (leaving
-    the git worktree on disk). Never call `/down` automatically; only call it when the operator
-    explicitly asks to tear down a session, and warn first if `busy` is `true`.
+  - **Tear down a sandbox:** `POST $ORG_SANDBOX_BROKER_URL/sandboxes/<id>/down` stops the
+    container and its ingress/egress proxies and removes it from future scans (leaving the git
+    worktree on disk). Call `/down` automatically only when the § Stale sandbox cleanup pass
+    criteria are met, or when the operator explicitly asks to tear down a session. Never stop a
+    sandbox when `busy` is `true`; list a busy sandbox for the operator instead.
 - Otherwise (host-only OpenCode shared service), use the OpenCode shared service session API or tool
   to create the session, verify it with `opencode session list --format json`, and report the
   session ID, directory, and GUI pairing / resume command.
@@ -117,6 +120,31 @@ Creation rules:
   visible for the operator.
 - A created session is in progress on the next scan; do not recreate its prompt unless the
   operator asks or its earlier prompt is now wrong.
+
+## Stale sandbox cleanup pass
+
+Run this cleanup pass on every scan (`prompt`, `next`, `more`, etc.) using the fresh broker
+snapshot from `GET /sandboxes`. For each non-overseer sandbox, call
+`GET /sandboxes/<id>/summary` and classify it:
+
+- **Safe to stop automatically:** `status` is `running`, `busy` is `false`, `activeCount` is
+  `0`, `isOverseer` is not true, and the summary shows a clearly completed handoff: the newest
+  assistant reply records a finished task/PR, and any PR it opened is merged or closed (verify
+  with `gh pr view`/`gh pr list` when a PR URL is present). If it has no PR, the summary must
+  unambiguously say the work is done with no follow-up or uncommitted/unpushed work. The
+  operator has explicitly authorized automatic `/down` in this safe case.
+- **Needs operator decision (do not stop):** any sandbox that is busy, has an active session,
+  still has uncommitted/unpushed work mentioned, has an open PR, has an ambiguous/missing
+  summary, is `starting`/`failed`/`incompatible`, or is stale but one of the safe criteria
+  cannot be verified. List the sandbox id, repo, branch, status, session summary evidence, and
+  exactly what is uncertain. Do not call `/down` for these; wait for the operator.
+- **Leave host worktrees alone:** `/down` leaves the git worktree on disk. Do not run host
+  worktree-removal commands; if a stopped sandbox's worktree also looks stale, report the
+  worktree path and mention that the operator can remove it with
+  `remove-worktree.sh` when ready. Never close PRs automatically in this cleanup pass.
+
+In the reply, show a concise **Stale sandbox cleanup** block after Active sandboxes with any
+auto-stopped sandboxes and any **Needs your call** stale sandboxes.
 
 ## Repository scope
 
@@ -747,6 +775,10 @@ Review external pull request https://github.com/OWNER/REPO/pull/N in OWNER/REPO 
   obsolete, put it under draft close-outs with evidence and a close-out prompt or concrete
   operator recommendation; never silently omit it or leave it lingering.
 - Put external PRs under the bold header `**Needs your call — decide before running anything:**`, separated by a horizontal rule, with the warning, summary, and question. Do not give a prompt there until the operator says yes.
+- Include the **Stale sandbox cleanup** block after Active sandboxes: list sandboxes stopped
+  automatically under § Stale sandbox cleanup pass, and list any stale/uncertain sandboxes
+  under **Needs your call — stale sandbox cleanup** with the evidence and what to check. If
+  there are none, omit the block.
 - Use linked Markdown PR references in prose (`[PR #123](https://...)`), not bare
   `#123`.
 - Do not repeat PRs already offered in this chat unless their prompt is now wrong.
