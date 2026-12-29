@@ -22,6 +22,21 @@ Use `direnv exec <repo>` or explicit environment assignments only for non-intera
 fresh machines, or commands that must target a different repo. On a remote machine that has not
 inherited the shell environment, set those variables explicitly in that remote command.
 
+## Host GitHub network commands
+
+Host checkouts use HTTPS GitHub remotes with no stored Git credential. Never put plain `git clone`,
+`git fetch`, `git pull`, `git ls-remote`, or `git push` for a private repo in an operator block;
+they stop at `Username for 'https://github.com':`. Give the `github-app-command.py` wrapped form
+instead:
+
+```bash
+python3 ~/repos/pv/org-shared/llm/scripts/github-app-command.py --repo <owner>/<repo> -- git -C <path> fetch origin
+```
+
+Never suggest SSH or `gh auth login` as the workaround. Local commands such as `git worktree add`
+after a wrapped fetch do not need the wrapper. The Fish `orgpull` helper covers current-branch
+`git pull --ff-only` only.
+
 ## One block is one step
 
 Assume the operator runs every command in a block together before replying. If a later command

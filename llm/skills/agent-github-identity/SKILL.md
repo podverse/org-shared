@@ -93,6 +93,25 @@ host shell access:
 python3 llm/scripts/github-app-command.py --repo <owner>/<repo> -- <command> [args...]
 ```
 
+## Host network Git commands
+
+Host checkouts use HTTPS GitHub remotes on purpose and do not store a Git credential or SSH key.
+On the host (outside a sandbox), every network Git operation and GitHub CLI command must run
+through the App helper: `git clone`, `git fetch`, `git pull`, `git ls-remote`, `git push`, and
+`gh ...`. For example, to fetch a branch in a repo without an `org-shared` submodule:
+
+```bash
+python3 ~/repos/pv/org-shared/llm/scripts/github-app-command.py --repo podverse/pv-nixos-flake -- git -C ~/repos/pv/pv-nixos-flake fetch origin
+```
+
+Then create the worktree locally from the fetched ref; `git worktree add` itself does not need
+the helper. A `Username for 'https://github.com':` prompt means the command bypassed the helper:
+press Ctrl-C, do not enter a username and do not switch the remote to SSH, and rerun the command
+wrapped with `github-app-command.py` after `bao login -no-print -method=userpass username=operator`
+if needed. The Fish `orgpull` helper wraps only `git pull --ff-only` for the current branch; it is
+not a replacement for wrapping `fetch`, `clone`, `ls-remote`, or `push`. Operator command blocks
+must give the wrapped command, not plain `git fetch`.
+
 Agents inside `org-sandbox` must never run `bao login`, `github-app-command.py`,
 `github-app-token.py`, `org-sandbox refresh-token`, or the Fish `orgpull` helper on the host.
 Those commands use your host OpenBao access and can read the App private key. Inside a container

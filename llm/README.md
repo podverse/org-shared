@@ -63,6 +63,21 @@ App installation for `--repo`, mints a short-lived installation token, and injec
 and ordinary commands. It does not print tokens. It needs a logged-in operator OpenBao
 session (`bao login -no-print -method=userpass username=operator`).
 
+Host checkouts use HTTPS remotes intentionally and have no stored Git credential. On the host,
+wrap every network Git operation — `git clone`, `git fetch`, `git pull`, `git ls-remote`, and
+`git push` — as well as `gh` commands. Never switch a remote to SSH or enter a GitHub username.
+A `Username for 'https://github.com':` prompt means the command bypassed the helper: press
+Ctrl-C and rerun it wrapped. For a repo without an `org-shared` submodule, such as
+`pv-nixos-flake`, call the helper from the org-shared checkout:
+
+```bash
+python3 ~/repos/pv/org-shared/llm/scripts/github-app-command.py --repo podverse/pv-nixos-flake -- git -C ~/repos/pv/pv-nixos-flake fetch origin
+```
+
+Then run local commands such as `git worktree add` from the fetched ref without the helper. The
+Fish `orgpull` helper is a convenience for current-branch `git pull --ff-only` only; it does not
+cover `fetch`, `clone`, `ls-remote`, or `push`.
+
 ## First checkout of Podverse or MetaBoost
 
 The consumer repos commit the symlinks. After a clone, and in each new worktree,

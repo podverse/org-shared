@@ -111,7 +111,11 @@ never SSH to the bot host and never receive its SSH keys, tokens, or shell acces
    Inside a container agents use only `/run/secrets/gh-token` through the `gh` and git wrappers.
    That file is readable by the sandbox `agent` user by design; it is a 1-hour installation token
    scoped to the App's installed repositories, never the App private key or OpenBao token. Never
-   print it, copy it into repo files/chat/PRs, or use it to escape the sandbox.
+   print it, copy it into repo files/chat/PRs, or use it to escape the sandbox. On the host,
+   private checkouts use HTTPS remotes without a stored Git credential; every network Git
+   operation (`clone`, `fetch`, `pull`, `ls-remote`, `push`) and `gh` command must use the helper.
+   A `Username for 'https://github.com':` prompt means the helper was bypassed; cancel and rerun
+   wrapped.
 
 4. **Secrets and `.env` boundary.** Host `~/.config/<repo>/local-env-overrides/` holds only
    non-secret personal defaults. The launcher materializes real (non-symlink) `.env` files into
