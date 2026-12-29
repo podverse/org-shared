@@ -1,8 +1,9 @@
 id = "org-pair-link"
 name = "Org Pair Link"
-version = "1.0.1"
+version = "2.0.0"
 contract = "1.22"
 entry = "init.js"
-description = "Open org-sandbox pairing links in an embedded OpenCode browser panel."
-capabilities = ["embeds"]
+app = "app.js"
+description = "Open org-sandbox pairing links as native top-level OpenCode Desktop tabs."
+capabilities = ["network", "servers"]
 license = "AGPL-3.0-only"

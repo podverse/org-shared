@@ -1,5 +1,7 @@
 'use strict'
 
+const PLUGIN_ID = 'org-pair-link'
+const CONTRACT_ID = 'org-pair-link'
 const LOOPBACK_HOSTS = new Set(['127.0.0.1', 'localhost'])
 const PAIR_PATH_RE = /^\/auth\/connect\/[A-Za-z0-9_-]+$/
 
@@ -21,14 +23,103 @@ function isPairingUrl(value) {
   return PAIR_PATH_RE.test(url.pathname)
 }
 
+function parsePairingUrl(value) {
+  if (!isPairingUrl(value)) return null
+  const url = new URL(value)
+  return {
+    href: value,
+    baseUrl: url.origin,
+    port: url.port,
+    entryId: `port-${url.port}`,
+  }
+}
+
+function pickLatestSession(payload) {
+  const list = Array.isArray(payload)
+    ? payload
+    : Array.isArray(payload?.data)
+      ? payload.data
+      : []
+  const candidates = list.filter((item) => item && typeof item.id === 'string' && !item.archived)
+  if (candidates.length === 0) return null
+  candidates.sort((a, b) => {
+    const aTime = Number(a?.time?.updated || a?.updatedAt || 0)
+    const bTime = Number(b?.time?.updated || b?.updatedAt || 0)
+    return bTime - aTime
+  })
+  const latest = candidates[0]
+  return {
+    id: latest.id,
+    title: typeof latest.title === 'string' && latest.title.trim() ? latest.title.trim() : null,
+  }
+}
+
+function registerPairLinkApp(ctx) {
+  const Contracts = ctx.GetService('Contracts')
+  const entries = new Map()
+
+  const source = ctx.AddServerSource({
+    id: 'sandboxes',
+    title: 'Org Sandboxes',
+    order: 20,
+    remove: (id) => {
+      if (entries.delete(id)) {
+        publish()
+      }
+    },
+  })
+
+  function publish() {
+    const list = Array.from(entries.values())
+    list.sort((a, b) => a.name.localeCompare(b.name))
+    source.SetEntries(list, true)
+  }
+
+  publish()
+
+  const api = {
+    register(spec) {
+      if (!spec || typeof spec.id !== 'string' || !spec.id) {
+        throw new Error('Server entry id is required')
+      }
+      if (typeof spec.url !== 'string' || !spec.url) {
+        throw new Error('Server entry url is required')
+      }
+      entries.set(spec.id, {
+        id: spec.id,
+        name: typeof spec.name === 'string' && spec.name.trim() ? spec.name.trim() : spec.id,
+        label: 'Sandbox',
+        state: 'ready',
+        listed: true,
+        managed: false,
+        http: {
+          url: spec.url,
+          ...(spec.password ? { password: spec.password } : {}),
+        },
+      })
+      publish()
+      return `${PLUGIN_ID}:${spec.id}`
+    },
+    unregister(id) {
+      if (entries.delete(id)) {
+        publish()
+        return true
+      }
+      return false
+    },
+  }
+
+  Contracts.Provide(CONTRACT_ID, api)
+  return { source, api }
+}
+
 function registerPairLinkHandler(ctx, runtime = {}) {
-  const Embeds = ctx.GetService('Embeds')
-  const Layout = ctx.GetService('Layout')
-  const Sessions = ctx.GetService('Sessions')
+  const Http = ctx.GetService('Http')
+  const Contracts = ctx.GetService('Contracts')
+  const Tabs = ctx.GetService('Tabs')
+  const Servers = ctx.GetService('Servers')
   const Toast = ctx.GetService('Toast')
-  const ui = runtime.ui
-  const changed = ctx.CreateSignal()
-  let activeEmbed = null
+
   const spawn =
     runtime.spawn ||
     ((callback) => {
@@ -37,32 +128,48 @@ function registerPairLinkHandler(ctx, runtime = {}) {
       }
       return Promise.resolve().then(callback)
     })
+  const wait =
+    runtime.wait ||
+    ((seconds) => {
+      if (typeof task !== 'undefined' && task && typeof task.wait === 'function') {
+        return task.wait(seconds)
+      }
+      return Promise.resolve(seconds)
+    })
 
-  function closeEmbed() {
-    const id = activeEmbed
-    activeEmbed = null
-    if (id) Embeds?.Close?.(id)
-    changed.Fire()
+  // Tracks sandbox servers opened by this window so closing the last tab removes the server entry.
+  const trackedServers = new Map()
+
+  function syncTrackedTabs() {
+    if (trackedServers.size === 0) return
+    const openTabs = Tabs?.List?.() || []
+    const openServers = new Set(openTabs.map((tab) => tab?.server).filter(Boolean))
+    const registry = Contracts?.Use?.(CONTRACT_ID)?.Get?.()
+
+    for (const [serverKey, info] of trackedServers.entries()) {
+      if (openServers.has(serverKey)) {
+        info.sawTab = true
+        continue
+      }
+      if (info.sawTab) {
+        trackedServers.delete(serverKey)
+        registry?.unregister?.(info.entryId)
+      }
+    }
   }
 
-  ctx.AddPanel({
-    id: 'pair-browser',
-    title: 'Pair Link',
-    description: 'Embedded OpenCode pairing link',
-    transient: true,
-    launcher: false,
-    wide: true,
-    render: (view) => {
-      const embed = activeEmbed
-      return view.Memo('pair-link', `${embed || 'empty'}:${changed.Version()}`, () => {
-        if (!embed) {
-          return ui.text('Open a pairing link to view it here.', { color: 'text-weak' })
-        }
-        return ui.embed({ embed, w: 'full', h: 'full', label: 'Pair link' })
-      })
-    },
-    onClose: closeEmbed,
-  })
+  Tabs?.Changed?.Connect?.(syncTrackedTabs)
+
+  async function waitForServerListed(serverKey) {
+    for (let attempt = 0; attempt < 40; attempt += 1) {
+      const list = Servers?.List?.() || []
+      if (list.some((item) => item && item.key === serverKey)) {
+        return true
+      }
+      await wait(0.05)
+    }
+    return false
+  }
 
   return ctx.AddLinkHandler({
     id: 'pair-link',
@@ -70,45 +177,120 @@ function registerPairLinkHandler(ctx, runtime = {}) {
     match: (link) => Boolean(link && isPairingUrl(link.href)),
     exists: (link) => Boolean(link && isPairingUrl(link.href)),
     open: (link) => {
-      const sessionId = link.sessionId || Sessions?.Routed?.()?.id || null
-      if (!sessionId) {
-        Toast?.Error?.('Pairing link not opened', 'There is no active session for the link.')
-        return
-      }
+      const parsed = parsePairingUrl(link?.href)
+      if (!parsed) return
       spawn(async () => {
-        if (!Embeds?.Available?.()) {
+        const registry = Contracts?.Use?.(CONTRACT_ID)?.Get?.()
+        if (!registry?.register) {
           Toast?.Error?.(
             'Pairing link not opened',
-            'The embedded browser is unavailable in this build or window.'
+            'The Org Pair Link server registry is not ready. Reload the plugin and try again.'
           )
           return
         }
+
+        let token = ''
         try {
-          const embedId = await Embeds.CreateAsync({ url: link.href, title: 'Pair Link' })
-          if (!embedId) {
+          const redeem = await Http.FetchAsync({
+            url: parsed.href,
+            method: 'GET',
+            headers: { accept: 'application/json' },
+            timeout: 10,
+          })
+          if (redeem.status === 401) {
             Toast?.Error?.(
-              'Pairing link not opened',
-              'OpenCode could not create an embedded browser panel for the pairing URL.'
+              'Pairing link expired',
+              'This pairing link expired or was already used. Ask abcagentmanager for a fresh link.'
             )
             return
           }
-          const previous = activeEmbed
-          activeEmbed = embedId
-          changed.Fire()
-          if (previous) Embeds?.Close?.(previous)
-          Layout?.OpenPanel?.('pair-browser', {
-            sessionId,
-            ...(link.background ? { background: true } : {}),
-          })
+          if (!redeem.ok) {
+            Toast?.Error?.(
+              'Pairing link failed',
+              redeem.error || `Sandbox returned HTTP ${redeem.status}.`
+            )
+            return
+          }
+          const payload = redeem.json || (redeem.text ? JSON.parse(redeem.text) : null)
+          token = typeof payload?.token === 'string' ? payload.token.trim() : ''
+          if (!token) {
+            Toast?.Error?.(
+              'Pairing link failed',
+              'Sandbox did not return a session token.'
+            )
+            return
+          }
         } catch (error) {
           Toast?.Error?.(
-            'Pairing link not opened',
+            'Pairing link failed',
             error?.message ? String(error.message) : String(error)
           )
+          return
+        }
+
+        let sessionId = null
+        let serverName = `Sandbox :${parsed.port}`
+        try {
+          const sessionsRes = await Http.FetchAsync({
+            url: `${parsed.baseUrl}/api/session`,
+            method: 'GET',
+            basicAuth: { user: 'opencode', password: token },
+            headers: { accept: 'application/json' },
+            timeout: 5,
+          })
+          if (sessionsRes.ok) {
+            const payload =
+              sessionsRes.json || (sessionsRes.text ? JSON.parse(sessionsRes.text) : null)
+            const latest = pickLatestSession(payload)
+            if (latest) {
+              sessionId = latest.id
+              if (latest.title) serverName = latest.title
+            }
+          }
+        } catch {
+          // Best-effort session lookup; we can still open the server without a session ID.
+        }
+
+        const serverKey = registry.register({
+          id: parsed.entryId,
+          name: serverName,
+          url: parsed.baseUrl,
+          password: token,
+        })
+
+        trackedServers.set(serverKey, { entryId: parsed.entryId, sawTab: false })
+
+        const listed = await waitForServerListed(serverKey)
+        if (!listed) {
+          Toast?.Error?.(
+            'Sandbox registered',
+            `Registered ${serverName}, but it did not appear in Servers in time. Open it from Settings → Servers.`
+          )
+          return
+        }
+
+        const tabId = Tabs?.Open?.({
+          server: serverKey,
+          ...(sessionId ? { sessionId } : {}),
+          focus: !link.background,
+        })
+        if (tabId) {
+          const entry = trackedServers.get(serverKey)
+          if (entry) entry.sawTab = true
+        } else {
+          Servers?.Connect?.(serverKey)
         }
       })
     },
   })
 }
 
-module.exports = { isPairingUrl, registerPairLinkHandler }
+module.exports = {
+  CONTRACT_ID,
+  PLUGIN_ID,
+  isPairingUrl,
+  parsePairingUrl,
+  pickLatestSession,
+  registerPairLinkApp,
+  registerPairLinkHandler,
+}
