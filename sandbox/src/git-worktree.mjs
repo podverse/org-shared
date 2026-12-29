@@ -217,3 +217,60 @@ export function getHostGitIdentity(worktreePath) {
   }
   return { name, email }
 }
+
+export function assessMergedWorktreeCleanup(worktreePath, { baseRef = 'origin/main' } = {}) {
+  if (!worktreePath || !fs.existsSync(worktreePath)) {
+    return { safe: false, reason: 'Worktree path does not exist on disk' }
+  }
+  const gitInfo = inspectWorktree(worktreePath)
+  if (gitInfo.isPrimary) {
+    return { safe: false, reason: 'Refusing to remove primary repository checkout' }
+  }
+  const statusOut = git(gitInfo.worktreePath, ['status', '--porcelain'])
+  if (statusOut.length > 0) {
+    return { safe: false, reason: 'Worktree has uncommitted or untracked changes' }
+  }
+  const ancestor = spawnSync(
+    'git',
+    ['-C', gitInfo.worktreePath, 'merge-base', '--is-ancestor', 'HEAD', baseRef],
+    {
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'pipe'],
+      env: hostGitEnv(),
+    }
+  )
+  if (ancestor.status !== 0) {
+    return { safe: false, reason: `Branch HEAD is not merged into ${baseRef}` }
+  }
+  return { safe: true, gitInfo }
+}
+
+export function removeSafeMergedWorktree(
+  worktreePath,
+  {
+    baseRef = 'origin/main',
+    removeScriptPath = path.resolve(
+      path.dirname(new URL(import.meta.url).pathname),
+      '../../llm/scripts/remove-worktree.sh'
+    ),
+  } = {}
+) {
+  const check = assessMergedWorktreeCleanup(worktreePath, { baseRef })
+  if (!check.safe) {
+    return { removed: false, reason: check.reason }
+  }
+  const result = spawnSync('bash', [removeScriptPath, '--delete-branch', check.gitInfo.worktreePath], {
+    encoding: 'utf8',
+    stdio: ['ignore', 'pipe', 'pipe'],
+    env: hostGitEnv(),
+  })
+  if (result.status !== 0) {
+    const detail = String(result.stderr || result.stdout || '').trim()
+    return { removed: false, reason: detail || 'remove-worktree.sh failed' }
+  }
+  return {
+    removed: true,
+    worktreePath: check.gitInfo.worktreePath,
+    branch: check.gitInfo.branch,
+  }
+}

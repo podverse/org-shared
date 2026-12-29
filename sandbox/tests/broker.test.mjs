@@ -333,3 +333,31 @@ test('createBrokerServer supports capacity, summary, pair, and down endpoints wi
     await new Promise((resolve) => server.close(resolve))
   }
 })
+
+test('createBrokerServer routes POST /sandboxes/:id/cleanup with auth', async () => {
+  const token = 'c'.repeat(64)
+  const cleaned = []
+  const server = createBrokerServer({
+    token,
+    listSandboxes: async () => [],
+    spawnSandbox: async () => ({}),
+    cleanupSandbox: async (id) => {
+      cleaned.push(id)
+      return { cleaned: true, id }
+    },
+  })
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve))
+  const { port } = server.address()
+  try {
+    const res = await fetch(`http://127.0.0.1:${port}/sandboxes/org-shared-s2-abc/cleanup`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}` },
+    })
+    assert.equal(res.status, 200)
+    const body = await res.json()
+    assert.deepEqual(body, { cleaned: true, id: 'org-shared-s2-abc' })
+    assert.deepEqual(cleaned, ['org-shared-s2-abc'])
+  } finally {
+    await new Promise((resolve) => server.close(resolve))
+  }
+})

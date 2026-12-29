@@ -138,10 +138,12 @@ snapshot from `GET /sandboxes`. For each non-overseer sandbox, call
   summary, is `starting`/`failed`/`incompatible`, or is stale but one of the safe criteria
   cannot be verified. List the sandbox id, repo, branch, status, session summary evidence, and
   exactly what is uncertain. Do not call `/down` for these; wait for the operator.
-- **Leave host worktrees alone:** `/down` leaves the git worktree on disk. Do not run host
-  worktree-removal commands; if a stopped sandbox's worktree also looks stale, report the
-  worktree path and mention that the operator can remove it with
-  `remove-worktree.sh` when ready. Never close PRs automatically in this cleanup pass.
+- **Safe merged worktree cleanup:** `/down` stops the container and leaves the worktree on disk.
+  When a completed sandbox's PR is verified `MERGED`, you may call
+  `POST $ORG_SANDBOX_BROKER_URL/sandboxes/<id>/cleanup` right after `/down`. The broker only
+  removes a linked worktree when its container is stopped, `git status --porcelain` is clean, and
+  `HEAD` is merged into `origin/<trunk>` (otherwise it returns `409` and leaves the worktree for
+  the operator). Never close PRs automatically in this cleanup pass.
 
 In the reply, show a concise **Stale sandbox cleanup** block after Active sandboxes with any
 auto-stopped sandboxes and any **Needs your call** stale sandboxes.

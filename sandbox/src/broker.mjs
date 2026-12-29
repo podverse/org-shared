@@ -166,6 +166,7 @@ export function createBrokerServer({
   getSandboxSummary = null,
   pairSandbox = null,
   stopSandbox = null,
+  cleanupSandbox = null,
 }) {
   if (!token) throw new Error('Broker token is required')
   if (typeof listSandboxes !== 'function') {
@@ -222,7 +223,7 @@ export function createBrokerServer({
       return
     }
 
-    const sessionActionMatch = url.pathname.match(/^\/sandboxes\/([^/]+)\/(summary|pair|down)$/)
+    const sessionActionMatch = url.pathname.match(/^\/sandboxes\/([^/]+)\/(summary|pair|down|cleanup)$/)
     if (sessionActionMatch) {
       const sessionId = decodeURIComponent(sessionActionMatch[1])
       const action = sessionActionMatch[2]
@@ -272,6 +273,21 @@ export function createBrokerServer({
         } catch (err) {
           const status = err instanceof BrokerHttpError ? err.statusCode : 500
           sendJson(res, status, { error: err?.message || 'Failed to stop sandbox' })
+        }
+        return
+      }
+
+      if (action === 'cleanup' && req.method === 'POST') {
+        if (typeof cleanupSandbox !== 'function') {
+          sendJson(res, 404, { error: 'Not found' })
+          return
+        }
+        try {
+          const cleaned = await cleanupSandbox(sessionId)
+          sendJson(res, 200, cleaned)
+        } catch (err) {
+          const status = err instanceof BrokerHttpError ? err.statusCode : 500
+          sendJson(res, status, { error: err?.message || 'Failed to clean up sandbox worktree' })
         }
         return
       }
