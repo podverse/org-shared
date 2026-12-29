@@ -8,10 +8,14 @@ PATs/credentials for coding-agent Git or GitHub CLI operations.
 
 - **Inside `org-sandbox`:** `gh` and `git` use the host-injected 1-hour `podverse-agent-<handle>`
   installation token in `/run/secrets/gh-token`.
-- **On the host (outside a sandbox):** wrap `git push`, `gh pr`, `gh issue`, and other GitHub
-  commands with `python3 llm/scripts/github-app-command.py --repo <owner>/<repo> -- <command>`
-  (or `org-shared/llm/scripts/github-app-command.py` from a consumer repo) using
-  `AGENT_GITHUB_APP_PATH`.
+- **On the host (outside a sandbox):** remotes are HTTPS and deliberately have no stored Git
+  credential. Wrap every GitHub network operation — `git clone`, `git fetch`, `git pull`,
+  `git ls-remote`, `git push`, `gh pr`, `gh issue`, and other GitHub commands — with
+  `python3 llm/scripts/github-app-command.py --repo <owner>/<repo> -- <command>` (or
+  `org-shared/llm/scripts/github-app-command.py` from a consumer repo) using
+  `AGENT_GITHUB_APP_PATH`. Never switch a remote to SSH or enter a GitHub username. A
+  `Username for 'https://github.com':` prompt means the command bypassed the helper; cancel it
+  and rerun wrapped. The Fish `orgpull` helper is only a `git pull --ff-only` convenience.
 - **If OpenBao is not logged in:** stop and ask the operator to run:
   `bao login -no-print -method=userpass username=operator`
   (and inside an already-running sandbox, `./sandbox/bin/org-sandbox refresh-token --worktree <path>`

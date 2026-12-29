@@ -24,11 +24,15 @@ Commits must keep the operator's configured Git identity. Never override it (`-c
 `user.email`, `--author`, `GIT_AUTHOR_*`, `GIT_COMMITTER_*`) or use an agent/tool name or
 placeholder email. Stop if identity is missing.
 
-GitHub operations (`git push`, `gh issue`, `gh pr`, etc.) must use the per-operator
-`podverse-agent-<handle>` GitHub App identity, never `gh auth login` or human GitHub credentials.
-Inside `org-sandbox`, `gh` and `git` read the injected `/run/secrets/gh-token`; on the host, wrap
-commands with `python3 llm/scripts/github-app-command.py --repo <owner>/<repo> -- <command>`
-(using `AGENT_GITHUB_APP_PATH`). If OpenBao is logged out, ask the operator to run
+GitHub operations — including host-side network Git commands (`git clone`, `git fetch`,
+`git pull`, `git ls-remote`, `git push`) and `gh issue`/`gh pr` — must use the per-operator
+`podverse-agent-<handle>` GitHub App identity via OpenBao, never `gh auth login`, SSH keys, or
+human GitHub credentials. Remotes stay HTTPS; a `Username for 'https://github.com':` prompt means
+the command bypassed the helper — cancel it with Ctrl-C and rerun wrapped. Inside `org-sandbox`,
+`gh` and `git` read the injected `/run/secrets/gh-token`; on the host, wrap commands with
+`python3 llm/scripts/github-app-command.py --repo <owner>/<repo> -- <command>` (using
+`AGENT_GITHUB_APP_PATH`). A local `git worktree add` needs no wrapper after the remote branch is
+fetched through the helper. If OpenBao is logged out, ask the operator to run
 `bao login -no-print -method=userpass username=operator` — never tell them to run `gh auth login`.
 See **agent-github-identity**.
 
