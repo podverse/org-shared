@@ -36,6 +36,11 @@ if [ -n "${PLATFORM}" ]; then
   build_args+=(--platform "${PLATFORM}")
 fi
 
+ORG_SHARED_ROOT="$(cd -P "${SCRIPT_DIR}/../.." && pwd)"
+CORE_RULES_STAGE="${SCRIPT_DIR}/core-AGENTS.md"
+trap 'rm -f "${CORE_RULES_STAGE}"' EXIT
+bash "${ORG_SHARED_ROOT}/llm/build-global-core-rules.sh" --out "${CORE_RULES_STAGE}"
+
 echo "Building org-sandbox image (version=${VERSION}, uid=${AGENT_UID}, gid=${AGENT_GID})..."
 docker build "${build_args[@]}" "${SCRIPT_DIR}"
 echo "Built: ${LOCAL_TAG} and ${IMAGE_REPO}:${VERSION}"
