@@ -10,32 +10,30 @@ const { isPairingUrl, registerPairLinkHandler } = require(path.join(pluginDir, '
 
 function makeContext({
   available = true,
-  openResult = { id: 'tab-1' },
+  embedId = null,
+  createError = null,
   routedId = 'ses_routed',
-  browserContract = null,
 } = {}) {
   const calls = []
+  let embedCounter = 0
+  let signalVersion = 0
   const services = {
-    Browser: {
+    Embeds: {
       Available() {
         return available
       },
-      Prepare(seconds) {
-        calls.push(['prepare', seconds])
+      async CreateAsync(options) {
+        calls.push(['create', options])
+        if (createError) throw createError
+        return embedId ?? `embed-${++embedCounter}`
       },
-      async OpenAsync(spec) {
-        calls.push(['open', spec])
-        return openResult
+      Close(id) {
+        calls.push(['close', id])
       },
     },
-    Contracts: {
-      Use(id) {
-        calls.push(['contractUse', id])
-        return {
-          Get() {
-            return browserContract
-          },
-        }
+    Layout: {
+      OpenPanel(panelId, options) {
+        calls.push(['openPanel', panelId, options])
       },
     },
     Sessions: {
@@ -50,16 +48,65 @@ function makeContext({
     },
   }
   let linkHandler = null
+  const panels = []
   const ctx = {
     GetService(name) {
       return services[name]
+    },
+    CreateSignal() {
+      return {
+        Version() {
+          return signalVersion
+        },
+        Fire() {
+          signalVersion += 1
+          calls.push(['fire'])
+        },
+      }
+    },
+    AddPanel(spec) {
+      panels.push(spec)
+      return { id: spec.id }
     },
     AddLinkHandler(spec) {
       linkHandler = spec
       return { id: spec.id }
     },
   }
-  return { ctx, calls, getLinkHandler: () => linkHandler }
+  const ui = {
+    text(text, props) {
+      return { kind: 'text', text, props }
+    },
+    embed(props) {
+      return { kind: 'embed', props }
+    },
+  }
+  return { ctx, calls, panels, ui, getLinkHandler: () => linkHandler }
+}
+
+function setup(options = {}) {
+  const context = makeContext(options)
+  const jobs = []
+  registerPairLinkHandler(context.ctx, {
+    ui: context.ui,
+    spawn(callback) {
+      jobs.push(callback())
+    },
+  })
+  return {
+    ...context,
+    handler: context.getLinkHandler(),
+    panel: context.panels[0],
+    async flush() {
+      await Promise.all(jobs)
+    },
+  }
+}
+
+const renderView = {
+  Memo(_key, _version, build) {
+    return build()
+  },
 }
 
 test('recognizes local OpenCode pairing links only', () => {
@@ -84,130 +131,127 @@ test('recognizes local OpenCode pairing links only', () => {
   }
 })
 
-test('opens matching links in the embedded browser for the link session', async () => {
-  const { ctx, calls, getLinkHandler } = makeContext()
-  const jobs = []
-  registerPairLinkHandler(ctx, {
-    spawn(callback) {
-      jobs.push(callback())
-    },
-  })
-
-  const handler = getLinkHandler()
+test('opens matching links in an embedded panel for the link session', async () => {
+  const { handler, panel, calls, flush } = setup()
   const url = 'http://127.0.0.1:48000/auth/connect/H4gMCQyNNlxKEVY09B6Jxw'
+
   assert.equal(handler.id, 'pair-link')
+  assert.equal(handler.priority, 100)
   assert.equal(handler.match({ href: url }), true)
   assert.equal(handler.exists({ href: url }), true)
   assert.equal(handler.match({ href: 'https://opencode.ai/docs/' }), false)
+  assert.equal(panel.id, 'pair-browser')
+  assert.equal(panel.transient, true)
+  assert.equal(panel.launcher, false)
 
   handler.open({ href: url, sessionId: 'ses_link' })
-  await Promise.all(jobs)
+  await flush()
 
   assert.deepEqual(calls, [
-    ['contractUse', 'browser'],
-    ['prepare', 5],
-    ['open', { url, sessionId: 'ses_link' }],
+    ['create', { url, title: 'Pair Link' }],
+    ['fire'],
+    ['openPanel', 'pair-browser', { sessionId: 'ses_link' }],
   ])
+  assert.deepEqual(panel.render(renderView), {
+    kind: 'embed',
+    props: { embed: 'embed-1', w: 'full', h: 'full', label: 'Pair link' },
+  })
 })
 
-test('uses the browser contract for remote sandbox sessions before Browser.OpenAsync', async () => {
-  const contractCalls = []
-  const browserContract = {
-    canOpen(sessionId, url) {
-      contractCalls.push(['canOpen', sessionId, url])
-      return true
-    },
-    open(sessionId, url) {
-      contractCalls.push(['contractOpen', sessionId, url])
-    },
-  }
-  const { ctx, calls, getLinkHandler } = makeContext({ browserContract })
-  const jobs = []
-  registerPairLinkHandler(ctx, {
-    spawn(callback) {
-      jobs.push(callback())
-    },
-  })
+test('replaces the previous embed when another pairing link is opened', async () => {
+  const { handler, calls, flush } = setup()
+  const first = 'http://127.0.0.1:48000/auth/connect/first'
+  const second = 'http://127.0.0.1:48001/auth/connect/second'
 
-  const url = 'http://127.0.0.1:48000/auth/connect/H4gMCQyNNlxKEVY09B6Jxw'
-  getLinkHandler().open({ href: url, sessionId: 'ses_link' })
-  await Promise.all(jobs)
+  handler.open({ href: first, sessionId: 'ses_first' })
+  await flush()
+  handler.open({ href: second, sessionId: 'ses_second' })
+  await flush()
 
-  assert.deepEqual(contractCalls, [
-    ['canOpen', 'ses_link', url],
-    ['contractOpen', 'ses_link', url],
-  ])
   assert.deepEqual(
     calls.map((call) => call[0]),
-    ['contractUse', 'prepare']
+    ['create', 'fire', 'openPanel', 'create', 'fire', 'close', 'openPanel']
   )
+  assert.deepEqual(calls[5], ['close', 'embed-1'])
+  assert.deepEqual(calls[6], ['openPanel', 'pair-browser', { sessionId: 'ses_second' }])
 })
 
 test('falls back to the routed session when the link has no session id', async () => {
-  const { ctx, calls, getLinkHandler } = makeContext({ routedId: 'ses_routed' })
-  const jobs = []
-  registerPairLinkHandler(ctx, {
-    spawn(callback) {
-      jobs.push(callback())
-    },
-  })
+  const { handler, calls, flush } = setup({ routedId: 'ses_routed' })
 
-  getLinkHandler().open({ href: 'http://127.0.0.1:4096/auth/connect/abc123' })
-  await Promise.all(jobs)
+  handler.open({ href: 'http://127.0.0.1:4096/auth/connect/abc123' })
+  await flush()
 
   assert.deepEqual(calls, [
-    ['contractUse', 'browser'],
-    ['prepare', 5],
-    ['open', { url: 'http://127.0.0.1:4096/auth/connect/abc123', sessionId: 'ses_routed' }],
+    ['create', { url: 'http://127.0.0.1:4096/auth/connect/abc123', title: 'Pair Link' }],
+    ['fire'],
+    ['openPanel', 'pair-browser', { sessionId: 'ses_routed' }],
   ])
 })
 
-test('shows an error toast when the embedded browser is unavailable', async () => {
-  const { ctx, calls, getLinkHandler } = makeContext({ available: false })
-  const jobs = []
-  registerPairLinkHandler(ctx, {
-    spawn(callback) {
-      jobs.push(callback())
-    },
-  })
+test('does not open a link without an active session', async () => {
+  const { handler, calls, flush } = setup({ routedId: null })
 
-  getLinkHandler().open({
+  handler.open({ href: 'http://127.0.0.1:48000/auth/connect/abc123' })
+  await flush()
+
+  assert.equal(calls.length, 1)
+  assert.equal(calls[0][0], 'toast')
+})
+
+test('shows an error toast when the embed engine is unavailable', async () => {
+  const { handler, calls, flush } = setup({ available: false })
+
+  handler.open({
     href: 'http://127.0.0.1:48000/auth/connect/abc123',
     sessionId: 'ses_link',
   })
-  await Promise.all(jobs)
+  await flush()
+
+  assert.equal(calls.length, 1)
+  assert.equal(calls[0][0], 'toast')
+})
+
+test('shows an error toast when embed creation fails', async () => {
+  const { handler, calls, flush } = setup({ createError: new Error('engine failed') })
+
+  handler.open({
+    href: 'http://127.0.0.1:48000/auth/connect/abc123',
+    sessionId: 'ses_link',
+  })
+  await flush()
 
   assert.deepEqual(
     calls.map((call) => call[0]),
-    ['contractUse', 'toast']
+    ['create', 'toast']
   )
 })
 
-test('shows an error toast when the browser pane declines to open', async () => {
-  const { ctx, calls, getLinkHandler } = makeContext({ openResult: null })
-  const jobs = []
-  registerPairLinkHandler(ctx, {
-    spawn(callback) {
-      jobs.push(callback())
-    },
-  })
+test('closes the embed and clears the panel when the tab closes', async () => {
+  const { handler, panel, calls, flush } = setup()
+  const url = 'http://127.0.0.1:48000/auth/connect/abc123'
+  handler.open({ href: url, sessionId: 'ses_link' })
+  await flush()
 
-  getLinkHandler().open({
-    href: 'http://127.0.0.1:48000/auth/connect/abc123',
-    sessionId: 'ses_link',
-  })
-  await Promise.all(jobs)
+  calls.length = 0
+  panel.onClose()
 
   assert.deepEqual(
     calls.map((call) => call[0]),
-    ['contractUse', 'prepare', 'open', 'toast']
+    ['close', 'fire']
   )
+  assert.deepEqual(panel.render(renderView), {
+    kind: 'text',
+    text: 'Open a pairing link to view it here.',
+    props: { color: 'text-weak' },
+  })
 })
 
 test('init.js registers the window plugin through the host plugin API', () => {
   const initPath = path.join(pluginDir, 'init.js')
   const originalLoad = Module._load
   let setup = null
+  const uiStub = { embed() {}, text() {} }
   try {
     Module._load = function load(request, parent, isMain) {
       if (request === '@opencode/plugin') {
@@ -218,12 +262,18 @@ test('init.js registers the window plugin through the host plugin API', () => {
           },
         }
       }
+      if (request === '@opencode/ui') return uiStub
       return originalLoad.call(this, request, parent, isMain)
     }
     delete require.cache[require.resolve(initPath)]
     const half = require(initPath)
     assert.equal(half.half, 'window')
     assert.equal(typeof setup, 'function')
+
+    const context = makeContext()
+    setup(context.ctx)
+    assert.equal(context.panels.length, 1)
+    assert.equal(context.getLinkHandler().id, 'pair-link')
   } finally {
     Module._load = originalLoad
     delete require.cache[require.resolve(initPath)]
