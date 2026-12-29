@@ -8,6 +8,7 @@ import {
   buildContainerRunPlan,
   containerNameForSession,
   makeSessionId,
+  opencodeDataVolumeName,
   proxyNameForSession,
 } from '../src/container-plan.mjs'
 import { getSandboxProfile } from '../src/profiles.mjs'
@@ -56,7 +57,7 @@ test('plan mounts only the worktree and narrowly scoped linked-worktree git meta
   assert.equal(mountArgs.length, 4)
   assert.equal(
     mountArgs[0],
-    'type=volume,source=org-sandbox-opencode-data-podverse,target=/home/agent/.local/share/opencode'
+    'type=volume,source=org-sandbox-opencode-data-podverse-s1,target=/home/agent/.local/share/opencode'
   )
   assert.equal(mountArgs[1], `type=bind,source=${WORKTREE},target=/workspace`)
   assert.equal(mountArgs[2], `type=bind,source=${GIT_COMMON_DIR},target=/run/git/common`)
@@ -376,4 +377,18 @@ test('session ids are deterministic and container/proxy names are scoped', () =>
   assert.equal(id, makeSessionId({ repo: 'podverse', slot: 2, worktreePath: '/tmp/a' }))
   assert.equal(containerNameForSession(id), `org-sandbox-${id}`)
   assert.equal(proxyNameForSession(id), `org-sandbox-egress-${id}`)
+})
+
+test('opencodeDataVolumeName isolates worktree slots while preserving slot 0 compatibility', () => {
+  assert.equal(opencodeDataVolumeName('podverse', 0), 'org-sandbox-opencode-data-podverse')
+  assert.equal(opencodeDataVolumeName('podverse', 1), 'org-sandbox-opencode-data-podverse-s1')
+  assert.notEqual(
+    opencodeDataVolumeName('org-shared', 1),
+    opencodeDataVolumeName('org-shared', 2)
+  )
+  assert.notEqual(
+    opencodeDataVolumeName('org-shared', 0),
+    opencodeDataVolumeName('org-shared', 1)
+  )
+  assert.throws(() => opencodeDataVolumeName('podverse', -1), /Invalid sandbox slot/)
 })
