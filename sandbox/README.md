@@ -14,6 +14,8 @@ unrestricted outbound internet access.
 | `sandbox/ingress-proxy/` | Minimal Alpine/`socat` localhost-only TCP ingress relay for OpenCode GUI sessions (`Dockerfile`, `entrypoint.sh`, `ingress-proxy.sh`) |
 | `sandbox/bin/org-sandbox` | Host launcher CLI entrypoint (`sandbox/bin/org-sandbox.mjs`) |
 | `sandbox/src/` | Host launcher modules for profiles, env materialization, secrets/tokens, container planning, serve/pairing readiness, Docker, and state |
+| `sandbox/desktop-plugins/` | OpenCode Desktop GUI plugins hosted by org-shared |
+| `sandbox/link-global-desktop-plugins.sh` | Links the desktop GUI plugins into the host OpenCode config directory |
 | `sandbox/openbao/policies/dev-sandbox.hcl` | Read-only OpenBao policy template for safe dev-tier sandbox secrets |
 | `.devcontainer/devcontainer.json` | Optional Dev Container template sharing the same OCI image |
 | `sandbox/tests/smoke-test.sh` | Automated Docker smoke test covering Plan 01 security and proxy invariants |
@@ -51,6 +53,13 @@ Bundled TUI plugins live in `sandbox/image/plugins/` and are copied to
 links them into the writable `~/.config/opencode/plugins` directory (the config directory is a
 tmpfs mount). `org-archive-tab-close` closes a session's tab when `session.archived` fires,
 including after `@abcarchive`.
+
+OpenCode Desktop GUI plugins live in `sandbox/desktop-plugins/`. Run
+`./sandbox/link-global-desktop-plugins.sh` once per host from the org-shared checkout to link
+them into `~/.config/opencode/plugins`, then enable them under **Settings > Extensions >
+Plugins**. `org-pair-link` uses the `embeds` capability to open local pairing links
+(`http://127.0.0.1:<port>/auth/connect/<code>`) in the current session's embedded browser pane
+when clicked in chat.
 
 ## Building Locally
 
