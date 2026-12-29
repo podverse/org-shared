@@ -137,6 +137,9 @@ function registerPairLinkHandler(ctx, runtime = {}) {
       return Promise.resolve(seconds)
     })
 
+  const now = runtime.now || (() => Date.now())
+  const closeGraceMs = typeof runtime.closeGraceMs === 'number' ? runtime.closeGraceMs : 1500
+
   // Tracks sandbox servers opened by this window so closing the last tab removes the server entry.
   const trackedServers = new Map()
 
@@ -151,7 +154,7 @@ function registerPairLinkHandler(ctx, runtime = {}) {
         info.sawTab = true
         continue
       }
-      if (info.sawTab) {
+      if (info.sawTab && now() - info.openedAt >= closeGraceMs) {
         trackedServers.delete(serverKey)
         registry?.unregister?.(info.entryId)
       }
@@ -258,7 +261,11 @@ function registerPairLinkHandler(ctx, runtime = {}) {
           password: token,
         })
 
-        trackedServers.set(serverKey, { entryId: parsed.entryId, sawTab: false })
+        trackedServers.set(serverKey, {
+          entryId: parsed.entryId,
+          sawTab: false,
+          openedAt: now(),
+        })
 
         const listed = await waitForServerListed(serverKey)
         if (!listed) {
@@ -274,10 +281,7 @@ function registerPairLinkHandler(ctx, runtime = {}) {
           ...(sessionId ? { sessionId } : {}),
           focus: !link.background,
         })
-        if (tabId) {
-          const entry = trackedServers.get(serverKey)
-          if (entry) entry.sawTab = true
-        } else {
+        if (!tabId) {
           Servers?.Connect?.(serverKey)
         }
       })
