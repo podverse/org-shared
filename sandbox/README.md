@@ -102,7 +102,7 @@ match the branch's recorded commit. `broker` reuses a valid existing token file 
 a running overseer sandbox stays connected.
 `export-opencode-auth` exports `opencode auth export opencode` from a running authenticated
 sandbox to `~/.config/podverse-org/sandbox/opencode-auth.json` (`0600`). `up` and `serve` import
-that host file into the sandbox's `org-sandbox-opencode-data-<repo>` volume and remove the
+that host file into the sandbox's slot-specific OpenCode data volume and remove the
 temporary copy from `/run/secrets`, so every repo sandbox gets the OpenCode Go provider credential.
 `refresh-token` mints a fresh 1-hour GitHub App token using the current host OpenBao session and
 writes it into `/run/secrets/gh-token` inside the running container without restarting it.
@@ -110,9 +110,10 @@ The detached host refresher drops inherited `BAO_TOKEN`/`VAULT_TOKEN`/`OPENBAO_T
 refresh reads the host's current OpenBao token store; after a new `bao login`, the retry loop
 recovers automatically or `refresh-token` forces it immediately. It runs only on the host and
 takes no agent turn time.
-OpenCode session data (`/home/agent/.local/share/opencode`) is backed by a per-repo Docker named
-volume (`org-sandbox-opencode-data-<repo>`) so sessions survive `org-sandbox down`/`up` and image
-rebuilds.
+OpenCode session data (`/home/agent/.local/share/opencode`) is backed by a per-slot Docker named
+volume so sessions survive `org-sandbox down`/`up` and image rebuilds without concurrent sandboxes
+sharing one SQLite database. Slot 0 keeps `org-sandbox-opencode-data-<repo>` for compatibility;
+slots 1 and above use `org-sandbox-opencode-data-<repo>-s<slot>`.
 
 `up` also accepts repeatable `--allow-domain <host>` (validated by the Plan 01 domain validator and
 applied only to that session's ephemeral proxy container) and `--with-dev-secrets` (host-side

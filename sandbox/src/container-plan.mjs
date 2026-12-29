@@ -123,9 +123,14 @@ export function buildIngressProxyArgs({
   return args
 }
 
-export function opencodeDataVolumeName(repo) {
+export function opencodeDataVolumeName(repo, slot = 0) {
   const safeRepo = String(repo).replace(/[^a-z0-9-]/gi, '-').toLowerCase()
-  return `org-sandbox-opencode-data-${safeRepo}`
+  const base = `org-sandbox-opencode-data-${safeRepo}`
+  const slotNumber = Number(slot)
+  if (!Number.isInteger(slotNumber) || slotNumber < 0) {
+    throw new Error(`Invalid sandbox slot for OpenCode data volume: ${slot}`)
+  }
+  return slotNumber === 0 ? base : `${base}-s${slotNumber}`
 }
 
 export function assertSafeMountSource(
@@ -447,7 +452,7 @@ export function buildContainerRunPlan({
     '--tmpfs',
     `/home/agent/.local:rw,nosuid,nodev,exec,size=256m,uid=${uid},gid=${gid}`,
     '--mount',
-    `type=volume,source=${opencodeDataVolumeName(profile.repo)},target=/home/agent/.local/share/opencode`,
+    `type=volume,source=${opencodeDataVolumeName(profile.repo, slot)},target=/home/agent/.local/share/opencode`,
     '--tmpfs',
     `/home/agent/.npm:rw,nosuid,nodev,exec,size=512m,uid=${uid},gid=${gid}`,
     '--label',
