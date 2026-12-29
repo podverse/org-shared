@@ -101,6 +101,15 @@ Update `docs/k8s/OPENBAO.md` (and any directly conflicting wording in
   `bao kv get secret/infra/github/alpha-deploy`, another handle's path, and `bao policy list`
   fail; `github-app-command.py` works with the daily login.
 
+## Operator instructions
+
+When writing host commands for the operator, never put plain `git fetch`, `git pull`, `git clone`,
+or `git push` for this repo in the output: host checkouts use HTTPS with no stored credential and
+would prompt for a GitHub username. Use the `github-app-command.py` helper form (or tell the
+operator to use the Fish `orgpull` helper for a current-branch pull). Operator blocks must be
+Fish-safe, use concrete values (no angle-bracket placeholders or unnecessary variables), and
+include the `cd` to the `k.podcastdj.com` checkout when needed.
+
 ## Verification
 
 - `bash -n scripts/openbao/workstation-user.sh scripts/openbao/configure.sh scripts/openbao/verify.sh`
