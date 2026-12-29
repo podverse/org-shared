@@ -34,7 +34,7 @@ org-shared:
 - `podverse/podverse-feed-examples`
 - `podverse/metaboost`
 - `v4v-io/metaboost-registry`
-- `v4v-io/metaboost.cc`
+- `podverse/metaboost.cc`
 
 Skip a repository that is archived, missing from the local workspace, or has no `.llm/`
 tree. Skip split-era v5 repositories that the monorepo replaced.

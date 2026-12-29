@@ -246,7 +246,7 @@ test('CLI parser handles up, exec, refresh-env, and down command forms', () => {
 })
 
 test('v4v-io repositories map to the v4v-io GitHub organization', () => {
-  assert.equal(getSandboxProfile('metaboost.cc').githubRepo, 'v4v-io/metaboost.cc')
+  assert.equal(getSandboxProfile('metaboost.cc').githubRepo, 'podverse/metaboost.cc')
   assert.equal(getSandboxProfile('metaboost-registry').githubRepo, 'v4v-io/metaboost-registry')
   assert.equal(getSandboxProfile('org-shared').githubRepo, 'podverse/org-shared')
 })

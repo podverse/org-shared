@@ -60,7 +60,7 @@ prepare-notes are allowlisted. Other agent commands must treat branch protection
 not something to override.
 
 The `podverse-alpha-deploy` App is installed only on `podverse/podverse`,
-`podverse/metaboost`, `podverse/k.podcastdj.com`, and `v4v-io/metaboost.cc`. It is a Ruleset
+`podverse/metaboost`, `podverse/k.podcastdj.com`, and `podverse/metaboost.cc`. It is a Ruleset
 bypass actor only on `podverse/podverse` and `podverse/metaboost`; do not add it to the
 partytime or org-shared rulesets, and do not install it on `podverse/org-shared` or
 `podverse/partytime`. The private GitOps repos have no GitHub Ruleset on GitHub Free; they rely
@@ -147,7 +147,7 @@ its PR output fail-closed until then.
 | `podverse/k.podcastdj.com`  | `main`                    |
 | `podverse/pv-nixos-flake`   | `main`                    |
 | `v4v-io/doks-argocd`        | `main`                    |
-| `v4v-io/metaboost.cc`       | `main`                    |
+| `podverse/metaboost.cc`       | `main`                    |
 | `v4v-io/v4v.io`             | `main`                    |
 
 ## Verify a branch
