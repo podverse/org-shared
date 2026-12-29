@@ -85,12 +85,21 @@ container; the container never receives the OpenBao token or the App private key
    `~/.config/*` out of the container. The launcher never mounts them; `~` and `~/.config/*`
    mounts are rejected. Agents use only the injected per-operator App token for GitHub.
 
-`--openbao-path` overrides `AGENT_GITHUB_APP_PATH` for host-side helper commands. For host-side
-one-command tooling (outside a container), use:
+`--openbao-path` overrides `AGENT_GITHUB_APP_PATH` for host-side helper commands. Host-side
+one-command tooling (outside a container) is operator-only and must never be run by an agent with
+host shell access:
 
 ```bash
 python3 llm/scripts/github-app-command.py --repo <owner>/<repo> -- <command> [args...]
 ```
+
+Agents inside `org-sandbox` must never run `bao login`, `github-app-command.py`,
+`github-app-token.py`, `org-sandbox refresh-token`, or the Fish `orgpull` helper on the host.
+Those commands use your host OpenBao access and can read the App private key. Inside a container
+the agent has only the injected 1-hour installation token in `/run/secrets/gh-token`, used by the
+`gh` and git wrappers. That token is readable by the sandbox `agent` user by design; treat it as
+a short-lived secret and never print it, copy it into repo files/chat/PRs, or use it outside the
+sandbox.
 
 ### Keep the personal `gh` auth and Keychain out
 

@@ -35,7 +35,11 @@ standard: [docs/AGENT-SANDBOX.md](../../docs/AGENT-SANDBOX.md). Implementation a
    `secret/infra/github/agents/<handle>` from OpenBao and injects only a 1-hour `ghs_` token into
    the container's RAM-only `/run/secrets/gh-token`. Never use the operator's human `gh` login,
    SSH key, git credential helper, Keychain, or OpenBao admin/operator token for agent work.
-   `podverse-alpha-deploy` and its bypass stay host/CI-only and outside coding containers.
+   Host OpenBao/token helpers (`bao login`, `github-app-command.py`, `github-app-token.py`,
+   `org-sandbox refresh-token`, and `orgpull`) are operator-only; agents never run them on the
+   host. Inside the container `/run/secrets/gh-token` is readable by the sandbox `agent` user by
+   design; never print or copy it. `podverse-alpha-deploy` and its bypass stay host/CI-only and
+   outside coding containers.
 5. **Backing services use slot DNS names.** Containers join the repo's shared backing network
    (`podverse_local_network` or `metaboost_local_network`) on the worktree's managed slot. Use
    container-side service hostnames (`podverse_local_db`, `podverse_local_keyvaldb`,
