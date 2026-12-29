@@ -1,0 +1,20 @@
+---
+description: Agents use the per-operator podverse-agent GitHub App via OpenBao, never gh auth login.
+alwaysApply: true
+---
+
+Never run or suggest `gh auth login`, human `GH_TOKEN`/`GITHUB_TOKEN` exports, or human GitHub
+PATs/credentials for coding-agent Git or GitHub CLI operations.
+
+- **Inside `org-sandbox`:** `gh` and `git` use the host-injected 1-hour `podverse-agent-<handle>`
+  installation token in `/run/secrets/gh-token`.
+- **On the host (outside a sandbox):** wrap `git push`, `gh pr`, `gh issue`, and other GitHub
+  commands with `python3 llm/scripts/github-app-command.py --repo <owner>/<repo> -- <command>`
+  (or `org-shared/llm/scripts/github-app-command.py` from a consumer repo) using
+  `AGENT_GITHUB_APP_PATH`.
+- **If OpenBao is not logged in:** stop and ask the operator to run:
+  `bao login -no-print -method=userpass username=operator`
+  (and inside an already-running sandbox, `./sandbox/bin/org-sandbox refresh-token --worktree <path>`
+  if an immediate refresh is needed).
+
+See the `agent-github-identity` skill for full details.

@@ -6,6 +6,7 @@ import { spawn, spawnSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import {
   EGRESS_PROXY_NETWORK,
+  INGRESS_PROXY_NETWORK,
   INTERNAL_SANDBOX_NETWORK,
   acquireWorktreeSlot,
   getSandboxProfile,
@@ -25,8 +26,11 @@ import {
 } from '../src/github-token.mjs'
 import {
   buildContainerRunPlan,
+  buildIngressProxyArgs,
   containerNameForSession,
+  getIngressProxyImageName,
   getSandboxImageName,
+  ingressProxyNameForSession,
   makeSessionId,
   proxyNameForSession,
   validateServePort,
@@ -38,17 +42,29 @@ import {
 } from '../src/broker.mjs'
 import {
   dockerConnectNetwork,
+  dockerContainerPort,
   dockerContainerRunning,
   dockerContainerStatus,
   dockerExecInteractive,
   dockerImageExists,
   dockerNetworkExists,
+  dockerReadFile,
   dockerRemoveForce,
   dockerWriteFile,
   getImageUserIds,
   runDocker,
   runSandboxScript,
 } from '../src/docker.mjs'
+import {
+  OPENCODE_SERVE_LOG_PATH,
+  OPENCODE_SERVE_PASSWORD_PATH,
+  assertLocalPortAvailable,
+  findConflictingSessionForPort,
+  generateServePassword,
+  probeOpenCodeApi,
+  requestPairingCode,
+  waitForOpenCodeServerReady,
+} from '../src/serve.mjs'
 import {
   deleteSessionState,
   findSessionByWorktree,
@@ -61,6 +77,7 @@ import { getHostGitIdentity, inspectWorktree } from '../src/git-worktree.mjs'
 
 const SANDBOX_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const EGRESS_PROXY_SCRIPT = path.join(SANDBOX_DIR, 'egress-proxy', 'egress-proxy.sh')
+const INGRESS_PROXY_SCRIPT = path.join(SANDBOX_DIR, 'ingress-proxy', 'ingress-proxy.sh')
 const VALIDATE_DOMAIN_SCRIPT = path.join(
   SANDBOX_DIR,
   'egress-proxy',
@@ -128,7 +145,7 @@ Commands:
       Mint and inject a fresh 1-hour GitHub App token into a running container.
 
   down --worktree <path>
-      Stop/remove the sandbox container and its per-session egress proxy.
+      Stop/remove the sandbox container, per-session egress proxy, and any GUI ingress proxy.
 
   status [--json]
       List org-sandbox sessions with container status, slot, and mode.
@@ -500,6 +517,61 @@ async function initializeContainer({
   }
 }
 
+function stopIngressProxy(name, { quiet = false } = {}) {
+  if (!name) return
+  try {
+    runSandboxScript(INGRESS_PROXY_SCRIPT, ['down', '--name', name])
+  } catch (error) {
+    dockerRemoveForce(name)
+    if (!quiet) process.stderr.write(`org-sandbox: ${error.message}\n`)
+  }
+}
+
+function assertNoSessionPortConflict(port, excludeSessionIds = []) {
+  const excluded = new Set(excludeSessionIds.filter(Boolean))
+  const conflict = findConflictingSessionForPort(listSessionStates(process.env), port, {
+    isSessionActive: (session) => {
+      if (excluded.has(session.id)) return false
+      return (
+        dockerContainerRunning(session.containerName) ||
+        Boolean(session.ingressProxyName && dockerContainerRunning(session.ingressProxyName))
+      )
+    },
+  })
+  if (conflict) {
+    throw new Error(
+      `Port 127.0.0.1:${port} is already assigned to running org-sandbox session ${conflict.id} (${conflict.worktreePath}); choose a different port or stop that session first`
+    )
+  }
+}
+
+async function ensureIngressProxy({
+  sessionId,
+  containerName,
+  port,
+  ingressProxyName,
+  ingressImage = getIngressProxyImageName(process.env),
+}) {
+  if (!dockerImageExists(ingressImage)) {
+    throw new Error(
+      `Ingress proxy image ${ingressImage} is missing; build it first with ./sandbox/ingress-proxy/ingress-proxy.sh build`
+    )
+  }
+  assertNoSessionPortConflict(port, [sessionId])
+  stopIngressProxy(ingressProxyName, { quiet: true })
+  await assertLocalPortAvailable(port)
+  const ingressArgs = buildIngressProxyArgs({
+    ingressProxyName,
+    targetContainerName: containerName,
+    port,
+    sessionId,
+    image: ingressImage,
+    internalNetwork: INTERNAL_SANDBOX_NETWORK,
+    ingressNetwork: INGRESS_PROXY_NETWORK,
+  })
+  runSandboxScript(INGRESS_PROXY_SCRIPT, ingressArgs)
+}
+
 async function stopSession(state, { quiet = false } = {}) {
   if (!state) return
   if (Number.isInteger(state.refresherPid) && state.refresherPid > 0) {
@@ -508,6 +580,12 @@ async function stopSession(state, { quiet = false } = {}) {
     } catch {
       // Refresher may already have exited.
     }
+  }
+  const ingressNames = new Set()
+  if (state.ingressProxyName) ingressNames.add(state.ingressProxyName)
+  if (state.id) ingressNames.add(ingressProxyNameForSession(state.id))
+  for (const ingressName of ingressNames) {
+    stopIngressProxy(ingressName, { quiet })
   }
   if (state.containerName) dockerRemoveForce(state.containerName)
   if (state.proxyName) {
@@ -543,6 +621,12 @@ async function cmdUp(opts) {
   if (!dockerImageExists(proxyImage)) {
     throw new Error(
       `Egress proxy image ${proxyImage} is missing; build it first with ./sandbox/egress-proxy/egress-proxy.sh build`
+    )
+  }
+  const ingressImage = getIngressProxyImageName(process.env)
+  if (opts.servePort && !dockerImageExists(ingressImage)) {
+    throw new Error(
+      `Ingress proxy image ${ingressImage} is missing; build it first with ./sandbox/ingress-proxy/ingress-proxy.sh build`
     )
   }
   if (profile.backingNetwork && !dockerNetworkExists(profile.backingNetwork)) {
@@ -588,14 +672,25 @@ async function cmdUp(opts) {
   const sessionId = makeSessionId({ repo: profile.repo, slot, worktreePath })
   const containerName = containerNameForSession(sessionId)
   const proxyName = proxyNameForSession(sessionId)
+  const ingressProxyName = opts.servePort ? ingressProxyNameForSession(sessionId) : null
 
   const existing =
     loadSessionState(sessionId, process.env) ||
     findSessionByWorktree(worktreePath, process.env)
+
+  if (opts.servePort) {
+    assertNoSessionPortConflict(opts.servePort, [sessionId, existing?.id])
+  }
+
   if (existing) await stopSession(existing, { quiet: true })
+
+  if (opts.servePort) {
+    await assertLocalPortAvailable(opts.servePort)
+  }
 
   let proxyStarted = false
   let containerStarted = false
+  let ingressProxyStarted = false
   try {
     const proxyArgs = [
       'up',
@@ -656,12 +751,27 @@ async function cmdUp(opts) {
       }
     }
 
+    if (opts.servePort && ingressProxyName) {
+      const ingressArgs = buildIngressProxyArgs({
+        ingressProxyName,
+        targetContainerName: containerName,
+        port: opts.servePort,
+        sessionId,
+        image: ingressImage,
+        internalNetwork: INTERNAL_SANDBOX_NETWORK,
+        ingressNetwork: INGRESS_PROXY_NETWORK,
+      })
+      runSandboxScript(INGRESS_PROXY_SCRIPT, ingressArgs)
+      ingressProxyStarted = true
+    }
+
     const now = new Date().toISOString()
     const state = {
       version: 1,
       id: sessionId,
       containerName,
       proxyName,
+      ingressProxyName,
       repo: profile.repo,
       slot,
       mode: 'local',
@@ -689,18 +799,23 @@ async function cmdUp(opts) {
     }
     saveSessionState(state, process.env)
 
-    process.stdout.write(
-      [
-        `Started org-sandbox session ${sessionId}`,
-        `  container: ${containerName}`,
-        `  repo: ${profile.repo} (slot ${slot}, mode local)`,
-        `  worktree: ${worktreePath}`,
-        `  materialized env files: ${envResult.written.length}`,
-        `  dev secrets injected: ${devSecretKeys.length}`,
-        `  GitHub App token: ${githubToken ? 'injected (1h, refresh hook active)' : 'disabled'}`,
-      ].join('\n') + '\n'
-    )
+    const outputLines = [
+      `Started org-sandbox session ${sessionId}`,
+      `  container: ${containerName}`,
+      `  repo: ${profile.repo} (slot ${slot}, mode local)`,
+      `  worktree: ${worktreePath}`,
+      `  materialized env files: ${envResult.written.length}`,
+      `  dev secrets injected: ${devSecretKeys.length}`,
+      `  GitHub App token: ${githubToken ? 'injected (1h, refresh hook active)' : 'disabled'}`,
+    ]
+    if (opts.servePort && ingressProxyName) {
+      outputLines.push(`  GUI ingress: http://127.0.0.1:${opts.servePort} (via ${ingressProxyName})`)
+    }
+    process.stdout.write(`${outputLines.join('\n')}\n`)
   } catch (error) {
+    if (ingressProxyStarted && ingressProxyName) {
+      stopIngressProxy(ingressProxyName, { quiet: true })
+    }
     if (containerStarted) dockerRemoveForce(containerName)
     if (proxyStarted) {
       try {
@@ -819,6 +934,8 @@ async function cmdStatus(opts) {
     id: state.id,
     containerName: state.containerName,
     proxyName: state.proxyName,
+    ingressProxyName: state.ingressProxyName || null,
+    ingressStatus: state.ingressProxyName ? dockerContainerStatus(state.ingressProxyName) : null,
     repo: state.repo,
     slot: state.slot,
     mode: state.mode || 'local',
@@ -872,30 +989,100 @@ async function cmdServe(opts) {
   const port = opts.port || state.servePort
   if (!port) {
     throw new Error(
-      'No serve port configured for this sandbox; recreate with org-sandbox up --serve-port <port>'
+      'No serve port configured for this sandbox; pass --port <port> or recreate with org-sandbox up --serve-port <port>'
     )
   }
+
+  const ingressProxyName = state.ingressProxyName || ingressProxyNameForSession(state.id)
+  const expectedBinding = `127.0.0.1:${port}`
+  const ingressHealthy =
+    dockerContainerRunning(ingressProxyName) &&
+    Number(state.servePort) === Number(port) &&
+    dockerContainerPort(ingressProxyName, port)
+      .split(/\r?\n/)
+      .map((line) => line.trim())
+      .includes(expectedBinding)
+
+  if (!ingressHealthy) {
+    if (state.ingressProxyName && state.ingressProxyName !== ingressProxyName) {
+      stopIngressProxy(state.ingressProxyName, { quiet: true })
+    }
+    await ensureIngressProxy({
+      sessionId: state.id,
+      containerName: state.containerName,
+      port,
+      ingressProxyName,
+    })
+    saveSessionState(
+      {
+        ...state,
+        servePort: port,
+        ingressProxyName,
+      },
+      process.env
+    )
+  }
+
+  let password = (dockerReadFile(state.containerName, OPENCODE_SERVE_PASSWORD_PATH) || '').trim()
+  let alreadyReady = false
+  if (password) {
+    const existingProbe = await probeOpenCodeApi({ port, password })
+    alreadyReady = existingProbe.ok
+  }
+
+  if (!alreadyReady) {
+    // Stop any stale opencode serve bound to this port inside the sandbox container
+    // before launching a clean instance with freshly generated credentials.
+    runDocker(
+      [
+        'exec',
+        state.containerName,
+        'sh',
+        '-c',
+        `pkill -f "opencode serve .*--port ${port}( |$)" >/dev/null 2>&1 || true`,
+      ],
+      { allowFailure: true }
+    )
+
+    password = generateServePassword()
+    dockerWriteFile(state.containerName, OPENCODE_SERVE_PASSWORD_PATH, `${password}\n`, '0600')
+
+    const startScript =
+      'OPENCODE_SERVER_PASSWORD="$(cat "$1")" exec opencode serve --hostname 0.0.0.0 --port "$2" >"$3" 2>&1'
+    runDocker([
+      'exec',
+      '-d',
+      state.containerName,
+      'sh',
+      '-eu',
+      '-c',
+      startScript,
+      'sh',
+      OPENCODE_SERVE_PASSWORD_PATH,
+      String(port),
+      OPENCODE_SERVE_LOG_PATH,
+    ])
+
+    await waitForOpenCodeServerReady({
+      port,
+      password,
+      containerName: state.containerName,
+      ingressProxyName,
+      isContainerRunning: () => dockerContainerRunning(state.containerName),
+      isIngressRunning: () => dockerContainerRunning(ingressProxyName),
+      getFailureLogs: () => dockerReadFile(state.containerName, OPENCODE_SERVE_LOG_PATH) || '',
+    })
+  }
+
+  const pairing = await requestPairingCode({ port, password })
   const serveUrl = `http://127.0.0.1:${port}`
-  runDocker([
-    'exec',
-    '-d',
-    state.containerName,
-    'opencode',
-    'serve',
-    '--hostname',
-    '0.0.0.0',
-    '--port',
-    String(port),
-  ])
-  process.stdout.write(`OpenCode server started in ${state.containerName} at ${serveUrl}\n`)
-  process.stdout.write(`Generating GUI pairing link:\n`)
-  const code = dockerExecInteractive(state.containerName, [
-    'opencode',
-    'pair',
-    '--url',
-    serveUrl,
-  ])
-  if (code !== 0) process.exitCode = code
+  process.stdout.write(
+    [
+      `OpenCode server ready in ${state.containerName} at ${serveUrl} (via ${ingressProxyName})`,
+      `One-time GUI pairing link (expires in ${pairing.expiresIn}s):`,
+      `  ${pairing.pairUrl}`,
+    ].join('\n') + '\n'
+  )
 }
 
 function defaultBaseRefForRepo(repo) {
@@ -976,6 +1163,7 @@ async function cmdSpawn(opts) {
   return {
     sessionId: state?.id || null,
     containerName: state?.containerName || null,
+    ingressProxyName: state?.ingressProxyName || null,
     repo,
     branch: opts.branch,
     worktreePath,

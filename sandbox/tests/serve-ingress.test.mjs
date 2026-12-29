@@ -1,0 +1,267 @@
+import assert from 'node:assert/strict'
+import net from 'node:net'
+import test from 'node:test'
+import {
+  buildIngressProxyArgs,
+  ingressProxyNameForSession,
+} from '../src/container-plan.mjs'
+import {
+  INGRESS_PROXY_NETWORK,
+  INTERNAL_SANDBOX_NETWORK,
+} from '../src/profiles.mjs'
+import {
+  assertLocalPortAvailable,
+  basicAuthHeader,
+  findConflictingSessionForPort,
+  generateServePassword,
+  probeOpenCodeApi,
+  requestPairingCode,
+  sanitizeServerLogs,
+  waitForOpenCodeServerReady,
+} from '../src/serve.mjs'
+
+test('ingressProxyNameForSession and buildIngressProxyArgs scope relay to one container and port', () => {
+  const name = ingressProxyNameForSession('org-shared-s0-961a0a602a')
+  assert.equal(name, 'org-sandbox-ingress-org-shared-s0-961a0a602a')
+
+  const args = buildIngressProxyArgs({
+    ingressProxyName: name,
+    targetContainerName: 'org-sandbox-org-shared-s0-961a0a602a',
+    port: 4096,
+    sessionId: 'org-shared-s0-961a0a602a',
+  })
+
+  assert.equal(args[0], 'up')
+  assert.equal(args[args.indexOf('--name') + 1], name)
+  assert.equal(args[args.indexOf('--target-host') + 1], 'org-sandbox-org-shared-s0-961a0a602a')
+  assert.equal(args[args.indexOf('--target-port') + 1], '4096')
+  assert.equal(args[args.indexOf('--listen-port') + 1], '4096')
+  assert.equal(args[args.indexOf('--internal-network') + 1], INTERNAL_SANDBOX_NETWORK)
+  assert.equal(args[args.indexOf('--ingress-network') + 1], INGRESS_PROXY_NETWORK)
+  assert.equal(args[args.indexOf('--session-id') + 1], 'org-shared-s0-961a0a602a')
+
+  assert.throws(
+    () =>
+      buildIngressProxyArgs({
+        ingressProxyName: name,
+        targetContainerName: 'org-sandbox-org-shared-s0-961a0a602a',
+        port: 80,
+      }),
+    /1024 and 65535/
+  )
+})
+
+test('findConflictingSessionForPort detects active collisions and ignores same or stopped sessions', () => {
+  const sessions = [
+    { id: 's1', servePort: 4096, worktreePath: '/tmp/wt1', active: true },
+    { id: 's2', servePort: 4097, worktreePath: '/tmp/wt2', active: false },
+  ]
+
+  assert.equal(
+    findConflictingSessionForPort(sessions, 4096, {
+      excludeSessionId: 's1',
+      isSessionActive: (s) => s.active,
+    }),
+    null
+  )
+  assert.equal(
+    findConflictingSessionForPort(sessions, 4096, {
+      excludeSessionId: 's3',
+      isSessionActive: (s) => s.active,
+    })?.id,
+    's1'
+  )
+  assert.equal(
+    findConflictingSessionForPort(sessions, 4097, {
+      excludeSessionId: 's3',
+      isSessionActive: (s) => s.active,
+    }),
+    null
+  )
+})
+
+test('assertLocalPortAvailable detects occupied localhost ports cleanly', async () => {
+  const server = net.createServer()
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve))
+  const { port } = server.address()
+  try {
+    await assert.rejects(
+      () => assertLocalPortAvailable(port),
+      new RegExp(`127\\.0\\.0\\.1:${port} is already in use`)
+    )
+  } finally {
+    await new Promise((resolve) => server.close(resolve))
+  }
+  await assert.doesNotReject(() => assertLocalPortAvailable(port))
+})
+
+test('probeOpenCodeApi verifies JSON API auth and rejects HTML or unauthorized responses', async () => {
+  const pw = generateServePassword()
+  const expectedAuth = basicAuthHeader(pw)
+
+  const ok = await probeOpenCodeApi({
+    port: 4096,
+    password: pw,
+    fetchImpl: async (url, init) => {
+      assert.equal(url, 'http://127.0.0.1:4096/api/config')
+      assert.equal(init.headers.authorization, expectedAuth)
+      return new Response(JSON.stringify([{ type: 'directory', path: '/home/agent/.config/opencode' }]), {
+        status: 200,
+        headers: { 'content-type': 'application/json' },
+      })
+    },
+  })
+  assert.equal(ok.ok, true)
+
+  const htmlFallback = await probeOpenCodeApi({
+    port: 4096,
+    password: pw,
+    fetchImpl: async () =>
+      new Response('<!doctype html><html><body>OpenCode</body></html>', {
+        status: 200,
+        headers: { 'content-type': 'text/html' },
+      }),
+  })
+  assert.equal(htmlFallback.ok, false)
+  assert.match(htmlFallback.reason, /expected JSON/)
+
+  const mismatch = await probeOpenCodeApi({
+    port: 4096,
+    password: pw,
+    fetchImpl: async () =>
+      new Response(JSON.stringify({ _tag: 'UnauthorizedError' }), {
+        status: 401,
+        headers: { 'content-type': 'application/json' },
+      }),
+  })
+  assert.equal(mismatch.ok, false)
+  assert.equal(mismatch.unauthorized, true)
+  assert.doesNotMatch(mismatch.reason, new RegExp(pw))
+})
+
+test('waitForOpenCodeServerReady retries until ready and fails fast on stopped containers or timeout', async () => {
+  const pw = generateServePassword()
+  let attempts = 0
+
+  await waitForOpenCodeServerReady({
+    port: 4096,
+    password: pw,
+    containerName: 'org-sandbox-demo',
+    ingressProxyName: 'org-sandbox-ingress-demo',
+    isContainerRunning: () => true,
+    isIngressRunning: () => true,
+    timeoutMs: 2000,
+    pollIntervalMs: 10,
+    fetchImpl: async () => {
+      attempts += 1
+      if (attempts < 3) throw new Error('ECONNREFUSED')
+      return new Response(JSON.stringify([]), {
+        status: 200,
+        headers: { 'content-type': 'application/json' },
+      })
+    },
+  })
+  assert.equal(attempts, 3)
+
+  await assert.rejects(
+    () =>
+      waitForOpenCodeServerReady({
+        port: 4096,
+        password: pw,
+        containerName: 'org-sandbox-demo',
+        ingressProxyName: 'org-sandbox-ingress-demo',
+        isContainerRunning: () => false,
+        isIngressRunning: () => true,
+        timeoutMs: 1000,
+        pollIntervalMs: 10,
+      }),
+    /Sandbox container org-sandbox-demo stopped/
+  )
+
+  await assert.rejects(
+    () =>
+      waitForOpenCodeServerReady({
+        port: 4096,
+        password: pw,
+        containerName: 'org-sandbox-demo',
+        ingressProxyName: 'org-sandbox-ingress-demo',
+        isContainerRunning: () => true,
+        isIngressRunning: () => false,
+        timeoutMs: 1000,
+        pollIntervalMs: 10,
+      }),
+    /Ingress proxy org-sandbox-ingress-demo stopped/
+  )
+
+  await assert.rejects(
+    () =>
+      waitForOpenCodeServerReady({
+        port: 4096,
+        password: pw,
+        containerName: 'org-sandbox-demo',
+        ingressProxyName: 'org-sandbox-ingress-demo',
+        isContainerRunning: () => true,
+        isIngressRunning: () => true,
+        timeoutMs: 40,
+        pollIntervalMs: 10,
+        fetchImpl: async () => {
+          throw new Error('ECONNREFUSED')
+        },
+        getFailureLogs: () =>
+          'server listening on http://0.0.0.0:4096\nserver password SUPERSECRET\nfatal startup error',
+      }),
+    (err) => {
+      assert.match(err.message, /did not become ready/)
+      assert.match(err.message, /fatal startup error/)
+      assert.doesNotMatch(err.message, /SUPERSECRET/)
+      return true
+    }
+  )
+})
+
+test('requestPairingCode mints one-time link from the target server and rejects bad responses', async () => {
+  const pw = generateServePassword()
+  const result = await requestPairingCode({
+    port: 4097,
+    password: pw,
+    fetchImpl: async (url, init) => {
+      assert.equal(url, 'http://127.0.0.1:4097/api/pair')
+      assert.equal(init.method, 'POST')
+      assert.equal(init.headers.authorization, basicAuthHeader(pw))
+      return new Response(JSON.stringify({ code: 'abc123XYZ', expires_in: 300 }), {
+        status: 200,
+        headers: { 'content-type': 'application/json' },
+      })
+    },
+  })
+  assert.equal(result.code, 'abc123XYZ')
+  assert.equal(result.expiresIn, 300)
+  assert.equal(result.pairUrl, 'http://127.0.0.1:4097/auth/connect/abc123XYZ')
+
+  await assert.rejects(
+    () =>
+      requestPairingCode({
+        port: 4097,
+        password: pw,
+        fetchImpl: async () => new Response('{}', { status: 401 }),
+      }),
+    /rejected pairing request with HTTP 401/
+  )
+})
+
+test('sanitizeServerLogs redacts passwords, tokens, and pairing URLs', () => {
+  const cleaned = sanitizeServerLogs(
+    [
+      'server listening on http://0.0.0.0:4096',
+      'server password abcdef123456',
+      'Authorization: Basic dXNlcjpwYXNz',
+      'http://127.0.0.1:4096/auth/connect/secretcode',
+      'ghs_secret_github_token',
+      'bind failed: address already in use',
+    ].join('\n')
+  )
+  assert.equal(
+    cleaned,
+    'server listening on http://0.0.0.0:4096\nbind failed: address already in use'
+  )
+})
