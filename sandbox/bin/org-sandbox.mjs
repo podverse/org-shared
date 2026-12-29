@@ -24,6 +24,7 @@ import {
 } from '../src/secrets.mjs'
 import {
   TOKEN_REFRESH_AFTER_MS,
+  buildGithubGitEnv,
   mintGithubToken,
   withoutOpenBaoTokenEnv,
 } from '../src/github-token.mjs'
@@ -1216,7 +1217,7 @@ function resolvePrimaryRepoDir(repo) {
 
 async function cmdSpawn(opts, { autoAllocateServePort = false } = {}) {
   const repo = normalizeRepoName(opts.repo)
-  getSandboxProfile(repo)
+  const profile = getSandboxProfile(repo)
   const slug = opts.branch.replace(/[^a-zA-Z0-9._-]+/g, '_')
   let worktreePath = opts.worktree ? path.resolve(opts.worktree) : null
 
@@ -1225,17 +1226,43 @@ async function cmdSpawn(opts, { autoAllocateServePort = false } = {}) {
     worktreePath = path.join(path.dirname(primaryDir), `${repo}_${slug}`)
     if (!fs.existsSync(worktreePath)) {
       const baseRef = opts.base || defaultBaseRefForRepo(repo)
-      const fetchResult = spawnSync('git', ['-C', primaryDir, 'fetch', 'origin'], {
-        encoding: 'utf8',
+      const rawGithubAppPath = String(process.env.AGENT_GITHUB_APP_PATH || '').trim()
+      const githubAppPath = validateAgentAppPath(rawGithubAppPath)
+      const minted = mintGithubToken({
+        repo: profile.githubRepo,
+        openbaoPath: githubAppPath,
       })
+      const fetchResult = spawnSync(
+        'git',
+        [
+          '-C',
+          primaryDir,
+          'fetch',
+          `https://github.com/${profile.githubRepo}.git`,
+          '+refs/heads/*:refs/remotes/origin/*',
+          '+refs/tags/*:refs/tags/*',
+        ],
+        {
+          encoding: 'utf8',
+          timeout: 60000,
+          stdio: ['ignore', 'pipe', 'pipe'],
+          env: buildGithubGitEnv(minted.token, process.env),
+        }
+      )
+      if (fetchResult.error) {
+        throw new Error(`git fetch origin failed: ${fetchResult.error.message}`)
+      }
       if (fetchResult.status !== 0) {
         throw new Error(`git fetch origin failed: ${fetchResult.stderr || fetchResult.stdout}`)
       }
       const addResult = spawnSync(
         'git',
         ['-C', primaryDir, 'worktree', 'add', '-b', opts.branch, worktreePath, baseRef],
-        { encoding: 'utf8' }
+        { encoding: 'utf8', timeout: 60000, stdio: ['ignore', 'pipe', 'pipe'] }
       )
+      if (addResult.error) {
+        throw new Error(`git worktree add failed: ${addResult.error.message}`)
+      }
       if (addResult.status !== 0) {
         throw new Error(
           `git worktree add failed: ${addResult.stderr || addResult.stdout}`

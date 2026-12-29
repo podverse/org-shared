@@ -9,6 +9,7 @@ import {
   validateDevSecretPath,
 } from '../src/secrets.mjs'
 import {
+  buildGithubGitEnv,
   computeRefreshDelayMs,
   mintGithubToken,
   withoutOpenBaoTokenEnv,
@@ -191,6 +192,28 @@ test('mintGithubToken reuses the Python helper and validates a ghs_ token', () =
     mintedAtMs: 1000,
   })
   assert.equal(computeRefreshDelayMs({ mintedAtMs: 1000, nowMs: 1000 }), 50 * 60 * 1000)
+})
+
+test('buildGithubGitEnv supplies the App token through env without argv or prompts', () => {
+  const token = 'ghs_' + 'b'.repeat(24)
+  const env = buildGithubGitEnv(token, {
+    PATH: '/usr/bin',
+    GITHUB_TOKEN: 'human-token',
+    HOME: '/tmp/home',
+  })
+  assert.equal(env.GH_TOKEN, token)
+  assert.equal(env.GITHUB_TOKEN, undefined)
+  assert.equal(env.GH_PROMPT_DISABLED, '1')
+  assert.equal(env.GIT_TERMINAL_PROMPT, '0')
+  assert.equal(env.GIT_CONFIG_COUNT, '1')
+  assert.equal(env.GIT_CONFIG_KEY_0, 'http.extraHeader')
+  assert.match(env.GIT_CONFIG_VALUE_0, /^Authorization: Basic [A-Za-z0-9+/=]+$/)
+  assert.equal(
+    Buffer.from(env.GIT_CONFIG_VALUE_0.replace(/^Authorization: Basic /, ''), 'base64').toString(),
+    `x-access-token:${token}`
+  )
+  assert.equal(env.HOME, '/tmp/home')
+  assert.throws(() => buildGithubGitEnv('ghs_bad token', {}), SecretsError)
 })
 
 test('mintGithubToken falls back to the host token store when ambient OpenBao env is stale', () => {

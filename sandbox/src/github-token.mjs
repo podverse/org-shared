@@ -19,6 +19,30 @@ export function withoutOpenBaoTokenEnv(env = process.env) {
   return sanitized
 }
 
+export function buildGithubGitEnv(token, baseEnv = process.env) {
+  if (
+    typeof token !== 'string' ||
+    !TOKEN_RE.test(token) ||
+    anyWhitespace(token)
+  ) {
+    throw new SecretsError('GitHub App token helper did not return a ghs_ installation token')
+  }
+  const env = { ...baseEnv }
+  delete env.GITHUB_TOKEN
+  env.GH_TOKEN = token
+  env.GH_PROMPT_DISABLED = '1'
+  env.GIT_TERMINAL_PROMPT = '0'
+  env.GIT_CONFIG_COUNT = '1'
+  env.GIT_CONFIG_KEY_0 = 'http.extraHeader'
+  const credentials = Buffer.from(`x-access-token:${token}`, 'ascii').toString('base64')
+  env.GIT_CONFIG_VALUE_0 = `Authorization: Basic ${credentials}`
+  return env
+}
+
+function anyWhitespace(value) {
+  return /\s/.test(value)
+}
+
 function hasOpenBaoTokenEnv(env) {
   return OPENBAO_TOKEN_ENV_KEYS.some((key) => typeof env[key] === 'string' && env[key] !== '')
 }
