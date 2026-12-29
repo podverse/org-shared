@@ -12,6 +12,8 @@ TARGET_HOST=""
 TARGET_PORT=""
 LISTEN_PORT=""
 SESSION_ID=""
+PUBLISH_HOST_PORT=true
+ADD_HOST=""
 
 usage() {
   cat <<'EOF'
@@ -105,6 +107,14 @@ cmd_up() {
         IMAGE_NAME="$2"
         shift 2
         ;;
+      --no-publish)
+        PUBLISH_HOST_PORT=false
+        shift
+        ;;
+      --add-host)
+        ADD_HOST="$2"
+        shift 2
+        ;;
       -h|--help)
         usage
         exit 0
@@ -147,7 +157,6 @@ cmd_up() {
     run -d
     --name "${CONTAINER_NAME}"
     --network "${INGRESS_NETWORK}"
-    --publish "127.0.0.1:${LISTEN_PORT}:${LISTEN_PORT}"
     --cap-drop=ALL
     --security-opt=no-new-privileges:true
     --read-only
@@ -160,6 +169,18 @@ cmd_up() {
     -e "TARGET_HOST=${TARGET_HOST}"
     -e "TARGET_PORT=${TARGET_PORT}"
   )
+
+  if [ "${PUBLISH_HOST_PORT}" = "true" ]; then
+    run_args+=(--publish "127.0.0.1:${LISTEN_PORT}:${LISTEN_PORT}")
+  fi
+
+  if [ -n "${ADD_HOST}" ]; then
+    if [ "${ADD_HOST}" != "host.docker.internal:host-gateway" ]; then
+      echo "Error: --add-host only supports host.docker.internal:host-gateway" >&2
+      exit 1
+    fi
+    run_args+=(--add-host "${ADD_HOST}")
+  fi
 
   if [ -n "${SESSION_ID}" ]; then
     run_args+=(--label "org.podverse.sandbox.session=${SESSION_ID}")
@@ -178,7 +199,7 @@ cmd_up() {
     exit 1
   fi
 
-  # Verify the relay stays running and Docker actually activated the 127.0.0.1 mapping.
+  # Verify the relay stays running and (when publishing) Docker activated 127.0.0.1:<port>.
   local i
   local published=""
   for i in $(seq 1 20); do
@@ -188,6 +209,9 @@ cmd_up() {
       docker rm -f "${CONTAINER_NAME}" >/dev/null 2>&1 || true
       exit 1
     fi
+    if [ "${PUBLISH_HOST_PORT}" != "true" ]; then
+      break
+    fi
     published="$(docker port "${CONTAINER_NAME}" "${LISTEN_PORT}/tcp" 2>/dev/null || true)"
     if printf '%s\n' "${published}" | grep -qx "127.0.0.1:${LISTEN_PORT}"; then
       break
@@ -195,14 +219,18 @@ cmd_up() {
     sleep 0.25
   done
 
-  if ! printf '%s\n' "${published}" | grep -qx "127.0.0.1:${LISTEN_PORT}"; then
+  if [ "${PUBLISH_HOST_PORT}" = "true" ] && ! printf '%s\n' "${published}" | grep -qx "127.0.0.1:${LISTEN_PORT}"; then
     echo "Ingress proxy '${CONTAINER_NAME}' did not activate 127.0.0.1:${LISTEN_PORT} port publishing." >&2
     docker logs "${CONTAINER_NAME}" >&2 || true
     docker rm -f "${CONTAINER_NAME}" >/dev/null 2>&1 || true
     exit 1
   fi
 
-  echo "Ingress proxy '${CONTAINER_NAME}' is forwarding 127.0.0.1:${LISTEN_PORT} -> ${TARGET_HOST}:${TARGET_PORT}"
+  if [ "${PUBLISH_HOST_PORT}" = "true" ]; then
+    echo "Ingress proxy '${CONTAINER_NAME}' is forwarding 127.0.0.1:${LISTEN_PORT} -> ${TARGET_HOST}:${TARGET_PORT}"
+  else
+    echo "Relay '${CONTAINER_NAME}' is forwarding ${INTERNAL_NETWORK}:${LISTEN_PORT} -> ${TARGET_HOST}:${TARGET_PORT}"
+  fi
 }
 
 cmd_down() {

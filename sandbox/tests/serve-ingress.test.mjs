@@ -10,13 +10,17 @@ import {
   INTERNAL_SANDBOX_NETWORK,
 } from '../src/profiles.mjs'
 import {
+  allocateServePort,
   assertLocalPortAvailable,
   basicAuthHeader,
+  createOpenCodeSession,
+  fetchSandboxSessionSummary,
   findConflictingSessionForPort,
   generateServePassword,
   probeOpenCodeApi,
   requestPairingCode,
   sanitizeServerLogs,
+  sendOpenCodePrompt,
   waitForOpenCodeServerReady,
 } from '../src/serve.mjs'
 
@@ -264,4 +268,111 @@ test('sanitizeServerLogs redacts passwords, tokens, and pairing URLs', () => {
     cleaned,
     'server listening on http://0.0.0.0:4096\nbind failed: address already in use'
   )
+})
+
+test('allocateServePort picks first free port in 48000-48199 and skips active or occupied ports', async () => {
+  const port = await allocateServePort({
+    sessions: [
+      { id: 's1', servePort: 48000, active: true },
+      { id: 's2', servePort: 48001, active: false },
+    ],
+    isSessionActive: (s) => s.active,
+    checkPortAvailable: async (candidate) => {
+      if (candidate === 48001) throw new Error('EADDRINUSE')
+    },
+    rangeStart: 48000,
+    rangeEnd: 48005,
+  })
+  assert.equal(port, 48002)
+
+  await assert.rejects(
+    () =>
+      allocateServePort({
+        sessions: [{ id: 's1', servePort: 48000, active: true }],
+        isSessionActive: (s) => s.active,
+        checkPortAvailable: async () => {
+          throw new Error('EADDRINUSE')
+        },
+        rangeStart: 48000,
+        rangeEnd: 48001,
+      }),
+    /No free GUI serve ports available/
+  )
+})
+
+test('createOpenCodeSession, sendOpenCodePrompt, and fetchSandboxSessionSummary work with OpenCode v2 API', async () => {
+  const pw = generateServePassword()
+  const calls = []
+  const fetchImpl = async (url, init) => {
+    calls.push({ url, method: init.method, body: init.body })
+    assert.equal(init.headers.authorization, basicAuthHeader(pw))
+    if (url.endsWith('/api/session') && init.method === 'POST') {
+      return new Response(JSON.stringify({ data: { id: 'ses_demo123' } }), {
+        status: 200,
+        headers: { 'content-type': 'application/json' },
+      })
+    }
+    if (url.endsWith('/api/session/ses_demo123/prompt') && init.method === 'POST') {
+      return new Response(JSON.stringify({ data: { id: 'msg_1' } }), {
+        status: 200,
+        headers: { 'content-type': 'application/json' },
+      })
+    }
+    if (url.endsWith('/api/session') && init.method === 'GET') {
+      return new Response(
+        JSON.stringify({
+          data: [{ id: 'ses_demo123', title: 'podverse: feat/demo', time: { updated: 1700000000000 } }],
+        }),
+        { status: 200, headers: { 'content-type': 'application/json' } }
+      )
+    }
+    if (url.endsWith('/api/session/active')) {
+      return new Response(JSON.stringify({ data: { ses_demo123: { busy: true } } }), {
+        status: 200,
+        headers: { 'content-type': 'application/json' },
+      })
+    }
+    if (url.endsWith('/api/session/ses_demo123/message')) {
+      return new Response(
+        JSON.stringify({
+          data: [
+            { type: 'assistant', text: 'PR opened\nserver password SECRET_SHOULD_STRIP' },
+            { type: 'user', text: 'Make a harmless test change' },
+          ],
+        }),
+        { status: 200, headers: { 'content-type': 'application/json' } }
+      )
+    }
+    return new Response('not found', { status: 404 })
+  }
+
+  const created = await createOpenCodeSession({
+    port: 48000,
+    password: pw,
+    title: 'podverse: feat/demo',
+    fetchImpl,
+  })
+  assert.equal(created.sessionId, 'ses_demo123')
+
+  const sent = await sendOpenCodePrompt({
+    port: 48000,
+    password: pw,
+    sessionId: created.sessionId,
+    text: 'Make a harmless test change',
+    fetchImpl,
+  })
+  assert.equal(sent.messageId, 'msg_1')
+
+  const summary = await fetchSandboxSessionSummary({
+    port: 48000,
+    password: pw,
+    includeMessages: true,
+    fetchImpl,
+  })
+  assert.equal(summary.reachable, true)
+  assert.equal(summary.busy, true)
+  assert.equal(summary.sessionCount, 1)
+  assert.equal(summary.latestSession.title, 'podverse: feat/demo')
+  assert.equal(summary.latestSession.lastUserText, 'Make a harmless test change')
+  assert.equal(summary.latestSession.lastAssistantText, 'PR opened')
 })

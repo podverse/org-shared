@@ -6,7 +6,7 @@ This guide walks from a clean workstation (without OpenCode installed) to a runn
 
 - **Coding agents run inside `org-sandbox` containers:** each worktree gets its own hardened Linux OCI container (non-root `agent`, read-only rootfs, per-session egress proxy, 1-hour GitHub App token, no `~/.ssh` / `~/.config` / Docker socket).
 - **OpenCode GUI connects as a thin client:** each sandbox runs `opencode serve` inside its `--internal` container, reachable on the host strictly via a hardened per-session localhost TCP ingress proxy (`127.0.0.1:<port>` -> `org-sandbox-ingress-<session>` -> `org-sandbox-<session>:<port>`). `org-sandbox serve` verifies host-side API readiness and mints a one-time pairing URL directly from that server (`POST /api/pair`) — no host credentials are ever needed in the GUI.
-- **`abcagentmanager` acts as a read-only overseer:** a loopback-only host broker (`org-sandbox broker`) lets `abcagentmanager` list running sandboxes (`GET /sandboxes`) and request new isolated worktree sandboxes (`POST /sandboxes/spawn`) without giving any container Docker or host access.
+- **`abcagentmanager` acts as a read-only overseer:** a loopback-only host broker (`org-sandbox broker`) is bridged into the `--internal` overseer container via a dedicated single-port TCP relay (`org-sandbox-broker-<session>`). This lets `abcagentmanager` list running sandboxes and slot capacity (`GET /sandboxes`), read truncated session summaries (`GET /sandboxes/:id/summary`), spawn isolated worktree sandboxes with auto-assigned GUI ports (`48000–48199`) and clickable pairing links (`POST /sandboxes/spawn`), refresh expired pairing links (`POST /sandboxes/:id/pair`), and tear down finished sandboxes on your explicit request (`POST /sandboxes/:id/down`) — without giving any container Docker or host access.
 
 ---
 
@@ -95,7 +95,7 @@ Below is a full walkthrough with two isolated worktrees running side by side:
 
 ### Option A: Spawn via `abcagentmanager` (overseer)
 
-Ask `abcagentmanager` to spin up both tasks. Using `ORG_SANDBOX_BROKER_URL` and `/run/secrets/broker-token`, it calls `POST /sandboxes/spawn` on the host broker, which creates each sibling worktree, boots its `org-sandbox` container, starts `opencode serve`, and returns each `serveUrl`.
+Ask `abcagentmanager` to spin up both tasks. Using `ORG_SANDBOX_BROKER_URL` and `/run/secrets/broker-token`, it checks slot capacity via `GET /sandboxes`, calls `POST /sandboxes/spawn` on the host broker (auto-assigning collision-free GUI ports from `48000–48199`), seeds each prompt directly into that sandbox's `opencode serve` session, and prints clickable one-time `pairUrl` links for you to open in OpenCode Desktop. When a session is done, ask `abcagentmanager` to tear down the sandbox (`POST /sandboxes/:id/down`) or run `org-sandbox down --worktree <path>` on the host.
 
 ### Option B: Spawn directly from your host terminal
 

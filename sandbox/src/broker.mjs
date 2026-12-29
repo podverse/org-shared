@@ -8,6 +8,7 @@ const PROTECTED_BRANCHES = new Set(['main', 'master', 'develop', 'staging'])
 const SAFE_REPO_RE = /^[a-z0-9][a-z0-9._-]{0,63}$/
 const SAFE_BRANCH_RE = /^[a-z0-9][a-z0-9/_-]{1,80}$/
 const SAFE_BASE_RE = /^[a-zA-Z0-9._/-]{1,80}$/
+const SAFE_SESSION_ID_RE = /^[a-z0-9][a-z0-9-]{1,100}$/
 const MAX_PROMPT_LENGTH = 16000
 const MAX_BODY_BYTES = 64 * 1024
 
@@ -134,7 +135,22 @@ function sendJson(res, statusCode, payload) {
   res.end(body)
 }
 
-export function createBrokerServer({ token, listSandboxes, spawnSandbox }) {
+export class BrokerHttpError extends Error {
+  constructor(statusCode, message) {
+    super(message)
+    this.name = 'BrokerHttpError'
+    this.statusCode = statusCode
+  }
+}
+
+export function createBrokerServer({
+  token,
+  listSandboxes,
+  spawnSandbox,
+  getSandboxSummary = null,
+  pairSandbox = null,
+  stopSandbox = null,
+}) {
   if (!token) throw new Error('Broker token is required')
   if (typeof listSandboxes !== 'function') {
     throw new Error('listSandboxes handler is required')
@@ -158,10 +174,15 @@ export function createBrokerServer({ token, listSandboxes, spawnSandbox }) {
 
     if (req.method === 'GET' && url.pathname === '/sandboxes') {
       try {
-        const sandboxes = await listSandboxes()
-        sendJson(res, 200, { sandboxes })
+        const result = await listSandboxes()
+        if (Array.isArray(result)) {
+          sendJson(res, 200, { sandboxes: result })
+        } else {
+          sendJson(res, 200, result)
+        }
       } catch (err) {
-        sendJson(res, 500, { error: err?.message || 'Failed to list sandboxes' })
+        const status = err instanceof BrokerHttpError ? err.statusCode : 500
+        sendJson(res, status, { error: err?.message || 'Failed to list sandboxes' })
       }
       return
     }
@@ -179,9 +200,65 @@ export function createBrokerServer({ token, listSandboxes, spawnSandbox }) {
         const result = await spawnSandbox(validated)
         sendJson(res, 201, result)
       } catch (err) {
-        sendJson(res, 500, { error: err?.message || 'Failed to spawn sandbox' })
+        const status = err instanceof BrokerHttpError ? err.statusCode : 500
+        sendJson(res, status, { error: err?.message || 'Failed to spawn sandbox' })
       }
       return
+    }
+
+    const sessionActionMatch = url.pathname.match(/^\/sandboxes\/([^/]+)\/(summary|pair|down)$/)
+    if (sessionActionMatch) {
+      const sessionId = decodeURIComponent(sessionActionMatch[1])
+      const action = sessionActionMatch[2]
+      if (!SAFE_SESSION_ID_RE.test(sessionId)) {
+        sendJson(res, 400, { error: 'Invalid sandbox session ID' })
+        return
+      }
+
+      if (action === 'summary' && req.method === 'GET') {
+        if (typeof getSandboxSummary !== 'function') {
+          sendJson(res, 404, { error: 'Not found' })
+          return
+        }
+        try {
+          const summary = await getSandboxSummary(sessionId)
+          sendJson(res, 200, summary)
+        } catch (err) {
+          const status = err instanceof BrokerHttpError ? err.statusCode : 500
+          sendJson(res, status, { error: err?.message || 'Failed to read sandbox summary' })
+        }
+        return
+      }
+
+      if (action === 'pair' && req.method === 'POST') {
+        if (typeof pairSandbox !== 'function') {
+          sendJson(res, 404, { error: 'Not found' })
+          return
+        }
+        try {
+          const pairing = await pairSandbox(sessionId)
+          sendJson(res, 200, pairing)
+        } catch (err) {
+          const status = err instanceof BrokerHttpError ? err.statusCode : 500
+          sendJson(res, status, { error: err?.message || 'Failed to generate pairing link' })
+        }
+        return
+      }
+
+      if (action === 'down' && req.method === 'POST') {
+        if (typeof stopSandbox !== 'function') {
+          sendJson(res, 404, { error: 'Not found' })
+          return
+        }
+        try {
+          const stopped = await stopSandbox(sessionId)
+          sendJson(res, 200, stopped)
+        } catch (err) {
+          const status = err instanceof BrokerHttpError ? err.statusCode : 500
+          sendJson(res, status, { error: err?.message || 'Failed to stop sandbox' })
+        }
+        return
+      }
     }
 
     sendJson(res, 404, { error: 'Not found' })
