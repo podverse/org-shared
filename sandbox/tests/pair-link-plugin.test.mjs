@@ -151,6 +151,7 @@ function makeHarness({
   }
 
   const jobs = []
+  let clockMs = 1000
   registerPairLinkHandler(windowCtx, {
     spawn(callback) {
       jobs.push(callback())
@@ -158,6 +159,8 @@ function makeHarness({
     async wait() {
       return 0
     },
+    now: () => clockMs,
+    closeGraceMs: 1500,
   })
 
   return {
@@ -165,6 +168,9 @@ function makeHarness({
     handler: linkHandler,
     serverSourceSpec,
     getPublishedEntries: () => publishedEntries,
+    advanceClock(ms) {
+      clockMs += ms
+    },
     setOpenTabs(tabs) {
       openTabs = tabs
       for (const listener of tabChangedListeners) listener()
@@ -218,7 +224,7 @@ test('pickLatestSession selects newest non-archived session', () => {
 })
 
 test('redeems pairing link, registers native server, opens top-level tab, and cleans up on tab close', async () => {
-  const { handler, calls, getPublishedEntries, setOpenTabs, flush } = makeHarness()
+  const { handler, calls, getPublishedEntries, advanceClock, setOpenTabs, flush } = makeHarness()
   const url = 'http://127.0.0.1:48000/auth/connect/H4gMCQyNNlxKEVY09B6Jxw'
 
   assert.equal(handler.id, 'pair-link')
@@ -250,7 +256,15 @@ test('redeems pairing link, registers native server, opens top-level tab, and cl
     )
   )
 
-  // Closing the last tab for that server automatically removes the server entry.
+  // Tabs.Changed firing before the tab appears in Tabs.List() must not unregister the server.
+  setOpenTabs([])
+  assert.equal(getPublishedEntries().length, 1)
+
+  // Once the tab is observed in Tabs.List() and then closed after the grace period, clean up.
+  setOpenTabs([{ id: 'tab-1', server: 'org-pair-link:port-48000', sessionId: 'ses_latest' }])
+  assert.equal(getPublishedEntries().length, 1)
+
+  advanceClock(2000)
   setOpenTabs([])
   assert.deepEqual(getPublishedEntries(), [])
 })
