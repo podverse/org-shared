@@ -152,6 +152,14 @@ minutes. The App private key and OpenBao operator token never enter the containe
 `~/.config/gh` is never mounted. `podverse-alpha-deploy` is explicitly rejected by the launcher
 and token wrapper and stays host/CI-only.
 
+Host-side OpenBao and token-minting commands (`bao login`, `github-app-command.py`,
+`github-app-token.py`, `org-sandbox refresh-token`, and the Fish `orgpull` wrapper) are
+operator-only. Never run them from an agent shell or expose host OpenBao access to agents.
+`/run/secrets/gh-token` inside the container is readable by the sandbox `agent` user so the `gh`
+and git wrappers can use it; it is a 1-hour installation token scoped to installed repositories,
+not the App private key or OpenBao token. Never print it or copy it into repo files, chat, or
+PRs.
+
 If `AGENT_GITHUB_APP_PATH` is unset, `up` starts the container without GitHub token injection and
 prints a warning, so local/offline work remains usable. Set it and log in with the operator's
 userpass account (hidden password prompt; the CLI stores the short-lived token):

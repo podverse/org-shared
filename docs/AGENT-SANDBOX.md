@@ -90,6 +90,14 @@ never SSH to the bot host and never receive its SSH keys, tokens, or shell acces
    token, and `podverse-alpha-deploy` (including its bypass) never enter coding containers. See
    [agent-github-identity](../llm/skills/agent-github-identity/SKILL.md).
 
+   Host-side OpenBao and token-minting helpers (`bao login`, `github-app-command.py`,
+   `github-app-token.py`, `org-sandbox refresh-token`, and the Fish `orgpull` wrapper) are
+   operator-only. Agents must never run them on the host or receive host OpenBao credentials.
+   Inside a container agents use only `/run/secrets/gh-token` through the `gh` and git wrappers.
+   That file is readable by the sandbox `agent` user by design; it is a 1-hour installation token
+   scoped to the App's installed repositories, never the App private key or OpenBao token. Never
+   print it, copy it into repo files/chat/PRs, or use it to escape the sandbox.
+
 4. **Secrets and `.env` boundary.** Host `~/.config/<repo>/local-env-overrides/` holds only
    non-secret personal defaults. The launcher materializes real (non-symlink) `.env` files into
    the worktree; sensitive filenames and private-key/token content are skipped. Real external
