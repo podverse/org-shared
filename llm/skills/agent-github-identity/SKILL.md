@@ -46,11 +46,16 @@ container; the container never receives the OpenBao token or the App private key
    bao login -no-print -method=userpass username=operator
    ```
 
-3. Configure the per-operator App path on the host, using the same `<handle>` that owns the App:
+3. Configure the per-operator App path on the host, using the exact `<handle>` listed by
+   `bao kv list secret/infra/github/agents`:
 
    ```bash
-   export AGENT_GITHUB_APP_PATH=secret/infra/github/agents/<handle>
+   # Fish (persists across all terminals without committing to a shared flake):
+   set -Ux AGENT_GITHUB_APP_PATH secret/infra/github/agents/<handle>
    ```
+
+   Do not hardcode a personal handle in a shared Nix flake; keep it in your Fish universal
+   variables or personal shell/Home Manager config.
 
    The host launcher reads the App credentials from OpenBao, discovers the installation for
    `--repo`, mints a short-lived (1-hour) `ghs_` installation token, and writes only that

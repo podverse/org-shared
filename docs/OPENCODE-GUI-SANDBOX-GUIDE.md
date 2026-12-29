@@ -40,10 +40,11 @@ Log in to OpenBao first (run this command by itself so it can prompt for your pa
 bao login -no-print -method=userpass username=operator
 ```
 
-Then export your per-operator GitHub App path:
+Then verify your handle and persist `AGENT_GITHUB_APP_PATH` once in Fish (do not hardcode a personal handle in a shared Nix flake):
 
 ```bash
-set -gx AGENT_GITHUB_APP_PATH secret/infra/github/agents/<your-handle>
+bao kv list secret/infra/github/agents
+set -Ux AGENT_GITHUB_APP_PATH secret/infra/github/agents/<your-handle>
 ```
 
 ---
