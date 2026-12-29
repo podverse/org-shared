@@ -1,4 +1,5 @@
 import crypto from 'node:crypto'
+import fs from 'node:fs'
 import http from 'node:http'
 import { getSandboxProfile, normalizeRepoName } from './profiles.mjs'
 import { validateServePort } from './container-plan.mjs'
@@ -14,6 +15,21 @@ const MAX_BODY_BYTES = 64 * 1024
 
 export function generateBrokerToken() {
   return crypto.randomBytes(32).toString('hex')
+}
+
+export function loadOrCreateBrokerToken(tokenPath) {
+  try {
+    const existing = fs.readFileSync(tokenPath, 'utf8').trim()
+    if (/^[a-f0-9]{64}$/.test(existing)) {
+      fs.chmodSync(tokenPath, 0o600)
+      return existing
+    }
+  } catch (error) {
+    if (!error || error.code !== 'ENOENT') throw error
+  }
+  const token = generateBrokerToken()
+  fs.writeFileSync(tokenPath, `${token}\n`, { mode: 0o600 })
+  return token
 }
 
 export function isAuthorized(req, expectedToken) {

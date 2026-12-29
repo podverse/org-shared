@@ -96,6 +96,9 @@ Run the launcher from the `org-shared` checkout (Node 26 via the repo flake):
 ./sandbox/bin/org-sandbox status
 ```
 
+`spawn` syncs submodules after creating the sibling worktree so consumer `org-shared` checkouts
+match the branch's recorded commit. `broker` reuses a valid existing token file across restarts so
+a running overseer sandbox stays connected.
 `refresh-token` mints a fresh 1-hour GitHub App token using the current host OpenBao session and
 writes it into `/run/secrets/gh-token` inside the running container without restarting it.
 The detached host refresher drops inherited `BAO_TOKEN`/`VAULT_TOKEN`/`OPENBAO_TOKEN` env so each
