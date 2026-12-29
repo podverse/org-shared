@@ -64,7 +64,7 @@ In a dedicated host terminal tab, start the loopback-only broker from `org-share
 ./sandbox/bin/org-sandbox broker --port 48210
 ```
 
-This listens strictly on `http://127.0.0.1:48210` and writes a random 32-byte bearer token to `~/.config/podverse-org/sandbox/broker.token` (`0600`). Keep this tab running while you work.
+This listens strictly on `http://127.0.0.1:48210` and writes a random 32-byte bearer token to `~/.config/podverse-org/sandbox/broker.token` (`0600`). Keep this tab running while you work. To restart the broker after updating `org-shared`, stop it with `Ctrl-C` and rerun the same command; a valid existing token is reused so the running overseer sandbox stays connected.
 
 ---
 

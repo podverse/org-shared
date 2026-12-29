@@ -1,9 +1,13 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import fs from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
 import {
   BrokerHttpError,
   createBrokerServer,
   generateBrokerToken,
+  loadOrCreateBrokerToken,
   validateSpawnRequest,
 } from '../src/broker.mjs'
 import {
@@ -16,6 +20,24 @@ import {
 } from '../src/container-plan.mjs'
 import { getSandboxProfile } from '../src/profiles.mjs'
 import { parseCliArgs } from '../bin/org-sandbox.mjs'
+
+test('loadOrCreateBrokerToken reuses a valid token across restarts and replaces invalid ones', () => {
+  const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'org-sandbox-broker-token-'))
+  try {
+    const tokenPath = path.join(temp, 'broker.token')
+    const first = loadOrCreateBrokerToken(tokenPath)
+    assert.match(first, /^[a-f0-9]{64}$/)
+    assert.equal(loadOrCreateBrokerToken(tokenPath), first)
+
+    fs.writeFileSync(tokenPath, 'not-a-valid-token\n', { mode: 0o600 })
+    const replaced = loadOrCreateBrokerToken(tokenPath)
+    assert.match(replaced, /^[a-f0-9]{64}$/)
+    assert.notEqual(replaced, first)
+    assert.equal(fs.readFileSync(tokenPath, 'utf8').trim(), replaced)
+  } finally {
+    fs.rmSync(temp, { recursive: true, force: true })
+  }
+})
 
 test('validateServePort accepts valid unprivileged ports and rejects invalid values', () => {
   assert.equal(validateServePort(null), null)

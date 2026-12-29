@@ -44,7 +44,7 @@ import {
   BrokerHttpError,
   DEFAULT_BROKER_PORT,
   createBrokerServer,
-  generateBrokerToken,
+  loadOrCreateBrokerToken,
 } from '../src/broker.mjs'
 import {
   dockerConnectNetwork,
@@ -83,7 +83,7 @@ import {
   loadSessionState,
   saveSessionState,
 } from '../src/session-store.mjs'
-import { getHostGitIdentity, inspectWorktree } from '../src/git-worktree.mjs'
+import { getHostGitIdentity, inspectWorktree, syncWorktreeSubmodules } from '../src/git-worktree.mjs'
 
 const SANDBOX_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const EGRESS_PROXY_SCRIPT = path.join(SANDBOX_DIR, 'egress-proxy', 'egress-proxy.sh')
@@ -138,7 +138,7 @@ Commands:
       Start opencode serve inside the running sandbox and print a GUI pairing link.
 
   spawn --repo <name> --branch <type/slug> [--base <ref>] [--worktree <path>] [--serve-port <port>] [--allow-domain <host>]... [--with-dev-secrets] [--prompt <text>]
-      Create a sibling worktree, start its org-sandbox container, and optionally
+      Create a sibling worktree with submodules synced, start its org-sandbox container, and optionally
       start opencode serve and an initial OpenCode session.
 
   broker [--port <port>]
@@ -1176,6 +1176,7 @@ async function cmdSpawn(opts, { autoAllocateServePort = false } = {}) {
           `git worktree add failed: ${addResult.stderr || addResult.stdout}`
         )
       }
+      syncWorktreeSubmodules(worktreePath)
     }
   }
 
@@ -1309,9 +1310,8 @@ async function cmdBroker(opts) {
   const port = opts.port || DEFAULT_BROKER_PORT
   const stateDir = getSandboxStateDir(process.env)
   fs.mkdirSync(stateDir, { recursive: true, mode: 0o700 })
-  const token = generateBrokerToken()
   const tokenPath = path.join(stateDir, 'broker.token')
-  fs.writeFileSync(tokenPath, `${token}\n`, { mode: 0o600 })
+  const token = loadOrCreateBrokerToken(tokenPath)
 
   const server = createBrokerServer({
     token,

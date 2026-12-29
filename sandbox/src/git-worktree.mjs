@@ -60,6 +60,11 @@ export function inspectWorktree(worktreePath) {
   }
 }
 
+export function syncWorktreeSubmodules(worktreePath) {
+  git(worktreePath, ['submodule', 'sync', '--recursive'])
+  git(worktreePath, ['submodule', 'update', '--init', '--recursive'])
+}
+
 export function getHostGitIdentity(worktreePath) {
   let name = ''
   let email = ''
