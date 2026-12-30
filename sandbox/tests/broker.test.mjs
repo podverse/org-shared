@@ -19,7 +19,14 @@ import {
   validateServePort,
 } from '../src/container-plan.mjs'
 import { getSandboxProfile } from '../src/profiles.mjs'
-import { parseCliArgs } from '../bin/org-sandbox.mjs'
+import {
+  MAX_REFRESH_ERROR_LENGTH,
+  applyRefreshFailure,
+  applyRefreshSuccess,
+  parseCliArgs,
+  sanitizeRefreshError,
+  sessionObservabilityFields,
+} from '../bin/org-sandbox.mjs'
 
 test('loadOrCreateBrokerToken reuses a valid token across restarts and replaces invalid ones', () => {
   const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'org-sandbox-broker-token-'))
@@ -329,6 +336,80 @@ test('createBrokerServer supports capacity, summary, pair, and down endpoints wi
     })
     assert.equal(downRes.status, 200)
     assert.deepEqual(stopped, ['podverse-s1-abc'])
+  } finally {
+    await new Promise((resolve) => server.close(resolve))
+  }
+})
+
+test('refresh state helpers sanitize errors, clear them on success, and expose observability fields', () => {
+  const original = {
+    id: 'org-shared-s1-abc',
+    githubTokenInjected: true,
+    githubTokenExpiresAt: '2026-12-30T00:00:00.000Z',
+    githubTokenRefreshedAt: '2026-12-29T23:00:00.000Z',
+  }
+  const error = new Error(
+    `refresh failed\ntoken ghs_${'a'.repeat(24)} ` + 'detail '.repeat(100)
+  )
+  const failed = applyRefreshFailure(original, error, new Date('2026-12-30T00:50:00.000Z'))
+  assert.equal(failed.lastRefreshErrorAt, '2026-12-30T00:50:00.000Z')
+  assert.equal(failed.lastRefreshError.includes('\n'), false)
+  assert.equal(failed.lastRefreshError.includes('ghs_'), false)
+  assert.ok(failed.lastRefreshError.length <= MAX_REFRESH_ERROR_LENGTH)
+  assert.equal(original.lastRefreshError, undefined)
+  assert.equal(sanitizeRefreshError('one\ntwo', 3), 'one')
+  assert.equal(sanitizeRefreshError('', 100), 'Token refresh failed')
+
+  const refreshed = applyRefreshSuccess(failed, {
+    expiresAtMs: Date.parse('2026-12-30T01:50:00.000Z'),
+    mintedAtMs: Date.parse('2026-12-30T00:50:00.000Z'),
+  })
+  assert.equal(refreshed.lastRefreshError, null)
+  assert.equal(refreshed.lastRefreshErrorAt, null)
+  assert.equal(refreshed.githubTokenExpiresAt, '2026-12-30T01:50:00.000Z')
+  assert.equal(refreshed.githubTokenRefreshedAt, '2026-12-30T00:50:00.000Z')
+  assert.deepEqual(sessionObservabilityFields(refreshed), {
+    githubTokenInjected: true,
+    githubTokenExpiresAt: '2026-12-30T01:50:00.000Z',
+    githubTokenRefreshedAt: '2026-12-30T00:50:00.000Z',
+    lastRefreshError: null,
+    lastRefreshErrorAt: null,
+  })
+})
+
+test('broker GET /sandboxes returns token expiry and last refresh error fields', async () => {
+  const token = generateBrokerToken()
+  const server = createBrokerServer({
+    token,
+    listSandboxes: async () => [
+      {
+        id: 'org-shared-s1-abc',
+        repo: 'org-shared',
+        status: 'running',
+        ...sessionObservabilityFields({
+          githubTokenInjected: true,
+          githubTokenExpiresAt: '2026-12-30T01:50:00.000Z',
+          githubTokenRefreshedAt: '2026-12-30T00:50:00.000Z',
+          lastRefreshError: 'OpenBao AppRole login failed for alice',
+          lastRefreshErrorAt: '2026-12-30T00:50:00.000Z',
+        }),
+      },
+    ],
+    spawnSandbox: async (req) => ({ sessionId: 'org-shared-s2-def', ...req }),
+  })
+
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve))
+  const { port } = server.address()
+  try {
+    const response = await fetch(`http://127.0.0.1:${port}/sandboxes`, {
+      headers: { Authorization: `Bearer ${token}` },
+    })
+    assert.equal(response.status, 200)
+    const body = await response.json()
+    assert.equal(body.sandboxes.length, 1)
+    assert.equal(body.sandboxes[0].githubTokenExpiresAt, '2026-12-30T01:50:00.000Z')
+    assert.equal(body.sandboxes[0].lastRefreshError, 'OpenBao AppRole login failed for alice')
+    assert.equal(body.sandboxes[0].lastRefreshErrorAt, '2026-12-30T00:50:00.000Z')
   } finally {
     await new Promise((resolve) => server.close(resolve))
   }

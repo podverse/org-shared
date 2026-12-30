@@ -108,6 +108,21 @@ never SSH to the bot host and never receive its SSH keys, tokens, or shell acces
    and `podverse-alpha-deploy` (including its bypass) never enter coding containers. See
    [agent-github-identity](../llm/skills/agent-github-identity/SKILL.md).
 
+   For unattended refreshes, the host launcher and detached token refresher read the
+   least-privilege `org-sandbox-broker-<handle>` AppRole `role_id` and `secret_id` from macOS
+   Keychain (`org-sandbox-openbao-approle.role-id` and `.secret-id`, account `<handle>`), log in
+   with JSON on stdin to `bao write -format=json auth/approle/login -`, and keep the short-lived
+   AppRole token in memory only for the child `bao kv get` process. Only the resulting 1-hour
+   `ghs_` token enters `/run/secrets/gh-token`; AppRole credentials, AppRole tokens, the App
+   private key, and host OpenBao tokens never enter a container or get written to
+   `~/.vault-token`. If Keychain entries are absent, the host falls back to the existing
+   `workstation-<handle>` host `bao` token store. Provision and rotate the AppRole in
+   `podverse/k.podcastdj.com` with `scripts/openbao/broker-approle.sh` as documented in
+   [docs/k8s/OPENBAO.md](https://github.com/podverse/k.podcastdj.com/blob/main/docs/k8s/OPENBAO.md).
+   `org-sandbox status --json` and broker `GET /sandboxes` surface `githubTokenExpiresAt` and
+   `lastRefreshError` (plus refresh timestamps) so expiring or failed unattended refreshes are
+   visible.
+
    Host-side OpenBao and token-minting helpers (`bao login`, `github-app-command.py`,
    `github-app-token.py`, `org-sandbox refresh-token`, and the Fish `orgpull` wrapper) are
    human-only; agents must never run them on the host or receive host OpenBao credentials. Routine

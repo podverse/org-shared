@@ -176,6 +176,9 @@ Environment:
   AGENT_GITHUB_APP_PATH      Host OpenBao path secret/infra/github/agents/<handle>
                              for 1-hour GitHub App token injection (read with the
                              daily workstation-<handle> OpenBao login).
+  ORG_SANDBOX_APPROLE_HANDLE Optional GitHub handle for macOS Keychain AppRole
+                             credentials; defaults to the handle in
+                             AGENT_GITHUB_APP_PATH when those entries exist.
   ORG_SANDBOX_IMAGE          Sandbox image tag (default: org-sandbox:local).
   ORG_SANDBOX_STATE_DIR      Session state directory (default:
                              ~/.config/podverse-org/sandbox).
@@ -436,6 +439,54 @@ function waitForContainerRunning(container, timeoutMs = 5000) {
   throw new Error(`Sandbox container ${container} did not start`)
 }
 
+export const MAX_REFRESH_ERROR_LENGTH = 300
+
+export function sanitizeRefreshError(error, maxLength = MAX_REFRESH_ERROR_LENGTH) {
+  const raw =
+    typeof error === 'string'
+      ? error
+      : error && error.message
+        ? String(error.message)
+        : 'Token refresh failed'
+  const singleLine = raw.replace(/[\r\n\t]+/g, ' ').replace(/\s+/g, ' ').trim()
+  const redacted = singleLine
+    .replace(/ghs_[A-Za-z0-9._-]+/g, '[redacted]')
+    .replace(/hvs\.[A-Za-z0-9._-]+/g, '[redacted]')
+    .replace(/\bs\.[A-Za-z0-9._-]{8,}/g, '[redacted]')
+    .replace(/Bearer\s+\S+/gi, 'Bearer [redacted]')
+  return (redacted || 'Token refresh failed').slice(0, Math.max(1, maxLength))
+}
+
+export function applyRefreshSuccess(state, minted) {
+  return {
+    ...state,
+    githubTokenInjected: true,
+    githubTokenExpiresAt: new Date(minted.expiresAtMs).toISOString(),
+    githubTokenRefreshedAt: new Date(minted.mintedAtMs).toISOString(),
+    lastRefreshError: null,
+    lastRefreshErrorAt: null,
+  }
+}
+
+export function applyRefreshFailure(state, error, now = new Date()) {
+  const at = now instanceof Date ? now : new Date(now)
+  return {
+    ...state,
+    lastRefreshError: sanitizeRefreshError(error),
+    lastRefreshErrorAt: at.toISOString(),
+  }
+}
+
+export function sessionObservabilityFields(state) {
+  return {
+    githubTokenInjected: Boolean(state.githubTokenInjected),
+    githubTokenExpiresAt: state.githubTokenExpiresAt || null,
+    githubTokenRefreshedAt: state.githubTokenRefreshedAt || null,
+    lastRefreshError: state.lastRefreshError || null,
+    lastRefreshErrorAt: state.lastRefreshErrorAt || null,
+  }
+}
+
 function appendRefreshLog(sessionId, message) {
   try {
     const dir = getSandboxStateDir(process.env)
@@ -463,19 +514,13 @@ async function runTokenRefresherLoop(opts) {
       })
       dockerWriteFile(opts.container, '/run/secrets/gh-token', minted.token, '0600')
       const state = loadSessionState(opts.sessionId, process.env)
-      if (state) {
-        saveSessionState(
-          {
-            ...state,
-            githubTokenExpiresAt: new Date(minted.expiresAtMs).toISOString(),
-            githubTokenRefreshedAt: new Date(minted.mintedAtMs).toISOString(),
-          },
-          process.env
-        )
-      }
+      if (state) saveSessionState(applyRefreshSuccess(state, minted), process.env)
       nextAt = minted.mintedAtMs + TOKEN_REFRESH_AFTER_MS
     } catch (error) {
-      appendRefreshLog(opts.sessionId, `token refresh failed: ${error.message}`)
+      const message = sanitizeRefreshError(error)
+      appendRefreshLog(opts.sessionId, `token refresh failed: ${message}`)
+      const state = loadSessionState(opts.sessionId, process.env)
+      if (state) saveSessionState(applyRefreshFailure(state, error), process.env)
       nextAt = Date.now() + 60 * 1000
     }
   }
@@ -837,10 +882,15 @@ async function cmdUp(opts) {
       allowDomains,
       materializedEnvFiles: envResult.written.length,
       devSecretsInjected: devSecretKeys.length,
-      githubTokenInjected: Boolean(githubToken),
-      githubTokenExpiresAt: githubToken
-        ? new Date(githubToken.expiresAtMs).toISOString()
-        : null,
+      ...sessionObservabilityFields({
+        githubTokenInjected: Boolean(githubToken),
+        githubTokenExpiresAt: githubToken
+          ? new Date(githubToken.expiresAtMs).toISOString()
+          : null,
+        githubTokenRefreshedAt: githubToken
+          ? new Date(githubToken.mintedAtMs).toISOString()
+          : null,
+      }),
       refresherPid: githubToken
         ? startTokenRefresher({
             sessionId,
@@ -999,20 +1049,18 @@ async function cmdRefreshToken(opts) {
   const profile = getSandboxProfile(repo)
   const rawGithubAppPath = String(process.env.AGENT_GITHUB_APP_PATH || '').trim()
   const githubAppPath = validateAgentAppPath(rawGithubAppPath)
-  const minted = mintGithubToken({
-    repo: profile.githubRepo,
-    openbaoPath: githubAppPath,
-  })
+  let minted
+  try {
+    minted = mintGithubToken({
+      repo: profile.githubRepo,
+      openbaoPath: githubAppPath,
+    })
+  } catch (error) {
+    saveSessionState(applyRefreshFailure(state, error), process.env)
+    throw error
+  }
   dockerWriteFile(state.containerName, '/run/secrets/gh-token', minted.token, '0600')
-  saveSessionState(
-    {
-      ...state,
-      githubTokenInjected: true,
-      githubTokenExpiresAt: new Date(minted.expiresAtMs).toISOString(),
-      githubTokenRefreshedAt: new Date(minted.mintedAtMs).toISOString(),
-    },
-    process.env
-  )
+  saveSessionState(applyRefreshSuccess(state, minted), process.env)
   process.stdout.write(
     `Refreshed GitHub App token in ${state.containerName} (expires ${new Date(minted.expiresAtMs).toISOString()})\n`
   )
@@ -1048,7 +1096,7 @@ async function cmdStatus(opts) {
     branch: state.branch || '',
     serveUrl: state.servePort ? `http://127.0.0.1:${state.servePort}` : null,
     status: dockerContainerStatus(state.containerName),
-    githubTokenInjected: Boolean(state.githubTokenInjected),
+    ...sessionObservabilityFields(state),
   }))
   if (opts.json) {
     process.stdout.write(`${JSON.stringify({ sessions }, null, 2)}\n`)
@@ -1058,13 +1106,24 @@ async function cmdStatus(opts) {
     process.stdout.write('No org-sandbox sessions.\n')
     return
   }
-  const header = ['CONTAINER', 'REPO', 'SLOT', 'MODE', 'STATUS', 'WORKTREE']
+  const header = [
+    'CONTAINER',
+    'REPO',
+    'SLOT',
+    'MODE',
+    'STATUS',
+    'TOKEN EXPIRES',
+    'REFRESH ERROR',
+    'WORKTREE',
+  ]
   const rows = sessions.map((session) => [
     session.containerName,
     session.repo,
     String(session.slot),
     session.mode,
     session.status,
+    session.githubTokenExpiresAt || '-',
+    session.lastRefreshError || '-',
     session.worktreePath,
   ])
   const widths = header.map((col, index) =>
@@ -1430,6 +1489,7 @@ async function cmdBroker(opts) {
             servePort: state.servePort || null,
             serveUrl: state.servePort ? `http://127.0.0.1:${state.servePort}` : null,
             isOverseer: Boolean(state.brokerPort),
+            ...sessionObservabilityFields(state),
             status: runtime.status,
             busy: runtime.busy,
             activeCount: runtime.activeCount,
@@ -1455,6 +1515,7 @@ async function cmdBroker(opts) {
         branch: state.branch || '',
         worktreePath: state.worktreePath,
         serveUrl: state.servePort ? `http://127.0.0.1:${state.servePort}` : null,
+        ...sessionObservabilityFields(state),
         ...runtime,
       }
     },

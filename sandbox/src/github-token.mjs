@@ -1,6 +1,7 @@
 import { spawnSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import { SecretsError, validateAgentAppPath } from './secrets.mjs'
+import { loadApproleToken } from './openbao-approle.mjs'
 
 export const TOKEN_REFRESH_AFTER_MS = 50 * 60 * 1000
 export const TOKEN_LIFETIME_SECONDS = 60 * 60
@@ -55,24 +56,40 @@ export function mintGithubToken({
   pythonBin = 'python3',
   scriptPath = DEFAULT_WRAPPER,
   spawnSyncImpl = spawnSync,
+  approleSpawnSyncImpl = spawnSync,
   now = Date.now,
 }) {
   if (typeof repo !== 'string' || !REPO_RE.test(repo)) {
     throw new SecretsError('GitHub App token target repository must be owner/name')
   }
   const appPath = validateAgentAppPath(openbaoPath)
+  const approle = loadApproleToken({
+    openbaoPath: appPath,
+    env,
+    spawnSyncImpl: approleSpawnSyncImpl,
+  })
   const args = [scriptPath, '--repo', repo, '--openbao-path', appPath]
   if (apiUrl) args.push('--api-url', apiUrl)
-  const run = (runEnv) =>
+  if (approle?.token) args.push('--approle-token-stdin')
+  const run = (runEnv, input) =>
     spawnSyncImpl(pythonBin, args, {
       encoding: 'utf8',
       timeout: 30000,
       env: runEnv,
+      ...(input === undefined ? {} : { input }),
     })
-  let result = run(env)
-  if (result.status !== 0 && hasOpenBaoTokenEnv(env)) {
-    const fallback = run(withoutOpenBaoTokenEnv(env))
-    if (fallback.status === 0) result = fallback
+  let result
+  if (approle?.token) {
+    result = run(
+      withoutOpenBaoTokenEnv(env),
+      JSON.stringify({ openbao_token: approle.token })
+    )
+  } else {
+    result = run(env)
+    if (result.status !== 0 && hasOpenBaoTokenEnv(env)) {
+      const fallback = run(withoutOpenBaoTokenEnv(env))
+      if (fallback.status === 0) result = fallback
+    }
   }
   if (result.error) {
     if (result.error.code === 'ENOENT') {
