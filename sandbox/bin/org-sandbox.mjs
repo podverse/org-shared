@@ -34,7 +34,9 @@ import {
   buildBrokerBridgeArgs,
   buildContainerRunPlan,
   buildIngressProxyArgs,
+  buildMultiIngressProxyArgs,
   containerNameForSession,
+  devIngressProxyNameForSession,
   getIngressProxyImageName,
   getSandboxImageName,
   ingressProxyNameForSession,
@@ -42,6 +44,24 @@ import {
   proxyNameForSession,
   validateServePort,
 } from '../src/container-plan.mjs'
+import { computeSlotEnv } from '../../worktree-env/src/ports.mjs'
+import {
+  buildDevEnvBridgeScript,
+  buildDevLogPath,
+  buildDevPidPath,
+  buildDevStartShellCommand,
+  buildDevStopShellCommand,
+  buildNodeModulesMounts,
+  buildNodeModulesSpecs,
+  containerDepsInstallCommand,
+  formatPublishedPorts,
+  nodeModulesInstalledShellCheck,
+  normalizeDevProfile,
+  resolveDevEnvHost,
+  resolveDevEnvPort,
+  resolveDevProfileCommand,
+  selectPublishedPorts,
+} from '../src/dev-flow.mjs'
 import {
   BrokerHttpError,
   DEFAULT_BROKER_PORT,
@@ -53,11 +73,16 @@ import {
   dockerContainerPort,
   dockerContainerRunning,
   dockerContainerStatus,
+  dockerCreateNetworkIfMissing,
+  dockerExecDetached,
   dockerExecInteractive,
   dockerImageExists,
+  dockerListVolumesByLabels,
   dockerNetworkExists,
   dockerReadFile,
   dockerRemoveForce,
+  dockerRemoveVolume,
+  dockerVolumeCreate,
   dockerWriteFile,
   getImageUserIds,
   runDocker,
@@ -173,8 +198,21 @@ Commands:
   down --worktree <path>
       Stop/remove the sandbox container, per-session egress proxy, and any GUI ingress proxy.
 
+  dev up --repo <name> --worktree <path> [--profile <all|main|management|workers|web|storybook|mcp>] [--detach] [--command <cmd>]
+      Provision/reuse the worktree container with container-owned Linux node_modules
+      volumes, publish its slot ports on 127.0.0.1, and start the repo dev/watch stack.
+
+  dev logs|status|ports|down --worktree <path>
+      Inspect logs, status, or host-browser URLs for the long-running dev stack, or
+      stop the dev process and unpublish its ports (container stays up).
+
+  deps --worktree <path> [--repo <name>] [--refresh]
+      Provision/refresh container-owned Linux node_modules inside the container without
+      touching any host node_modules tree.
+
   status [--json]
-      List org-sandbox sessions with container status, slot, and mode.
+      List org-sandbox sessions with container status, slot, mode, published dev URLs,
+      and node_modules volume ownership.
 
 Environment:
   AGENT_GITHUB_APP_PATH      Host OpenBao path secret/infra/github/agents/<handle>
@@ -239,6 +277,129 @@ export function parseCliArgs(argv) {
     }
     if (!opts.repo) throw new Error('up requires --repo <name>')
     if (!opts.worktree) throw new Error('up requires --worktree <path>')
+    return opts
+  }
+
+  if (command === 'dev') {
+    const devCommand = rest[0]
+    if (!devCommand || devCommand === '-h' || devCommand === '--help') {
+      return { command: 'help' }
+    }
+    if (!['up', 'logs', 'status', 'ports', 'down'].includes(devCommand)) {
+      throw new Error(`Unknown dev subcommand: ${devCommand}`)
+    }
+    const devOpts = {
+      command: 'dev',
+      devCommand,
+      allowDomains: [],
+      withDevSecrets: false,
+      json: false,
+    }
+    if (devCommand === 'up') {
+      devOpts.profile = 'all'
+      devOpts.detach = false
+      for (let i = 1; i < rest.length; i += 1) {
+        const arg = rest[i]
+        if (arg === '--repo') {
+          devOpts.repo = takeValue(rest, i, arg)
+          i += 1
+        } else if (arg === '--worktree') {
+          devOpts.worktree = takeValue(rest, i, arg)
+          i += 1
+        } else if (arg === '--profile') {
+          devOpts.profile = normalizeDevProfile(takeValue(rest, i, arg))
+          i += 1
+        } else if (arg === '--command') {
+          devOpts.devCommandOverride = takeValue(rest, i, arg)
+          i += 1
+        } else if (arg === '--allow-domain') {
+          devOpts.allowDomains.push(takeValue(rest, i, arg))
+          i += 1
+        } else if (arg === '--with-dev-secrets') {
+          devOpts.withDevSecrets = true
+        } else if (arg === '--detach') {
+          devOpts.detach = true
+        } else if (arg === '-h' || arg === '--help') {
+          return { command: 'help' }
+        } else {
+          throw new Error(`Unknown option for dev up: ${arg}`)
+        }
+      }
+      if (!devOpts.repo) throw new Error('dev up requires --repo <name>')
+      if (!devOpts.worktree) throw new Error('dev up requires --worktree <path>')
+      return devOpts
+    }
+    for (let i = 1; i < rest.length; i += 1) {
+      const arg = rest[i]
+      if (arg === '--worktree') {
+        devOpts.worktree = takeValue(rest, i, arg)
+        i += 1
+      } else if (arg === '--lines' && devCommand === 'logs') {
+        const raw = takeValue(rest, i, arg)
+        const lines = Number.parseInt(raw, 10)
+        if (!Number.isInteger(lines) || lines <= 0) {
+          throw new Error(`--lines must be a positive integer (got ${raw})`)
+        }
+        devOpts.lines = lines
+        i += 1
+      } else if (arg === '-h' || arg === '--help') {
+        return { command: 'help' }
+      } else {
+        throw new Error(`Unknown option for dev ${devCommand}: ${arg}`)
+      }
+    }
+    if (!devOpts.worktree) throw new Error(`dev ${devCommand} requires --worktree <path>`)
+    if (devCommand === 'logs' && devOpts.lines === undefined) devOpts.lines = 200
+    return devOpts
+  }
+
+  if (command === 'deps') {
+    const opts = {
+      command: 'deps',
+      allowDomains: [],
+      withDevSecrets: false,
+      json: false,
+      refresh: false,
+    }
+    for (let i = 0; i < rest.length; i += 1) {
+      const arg = rest[i]
+      if (arg === '--worktree') {
+        opts.worktree = takeValue(rest, i, arg)
+        i += 1
+      } else if (arg === '--repo') {
+        opts.repo = takeValue(rest, i, arg)
+        i += 1
+      } else if (arg === '--refresh' || arg === '--force') {
+        opts.refresh = true
+      } else if (arg === '-h' || arg === '--help') {
+        return { command: 'help' }
+      } else {
+        throw new Error(`Unknown option for deps: ${arg}`)
+      }
+    }
+    if (!opts.worktree) throw new Error('deps requires --worktree <path>')
+    return opts
+  }
+
+  if (command === '__cleanup-worktree') {
+    const opts = {
+      command: '__cleanup-worktree',
+      allowDomains: [],
+      withDevSecrets: false,
+      json: false,
+    }
+    for (let i = 0; i < rest.length; i += 1) {
+      const arg = rest[i]
+      if (arg === '--worktree') {
+        opts.worktree = takeValue(rest, i, arg)
+        i += 1
+      } else if (arg === '-h' || arg === '--help') {
+        return { command: 'help' }
+      } else {
+        throw new Error(`Unknown option for __cleanup-worktree: ${arg}`)
+      }
+    }
+    if (!opts.worktree) throw new Error('__cleanup-worktree requires --worktree <path>')
     return opts
   }
 
@@ -604,6 +765,79 @@ function stopIngressProxy(name, { quiet = false } = {}) {
   }
 }
 
+async function ensureDevEnvBridge(containerName, { repo }) {
+  if (!['podverse', 'metaboost'].includes(repo)) return null
+  const port = resolveDevEnvPort(process.env)
+  const host = resolveDevEnvHost(process.env)
+  const scriptPath = '/tmp/org-sandbox-bin/dev-env-bridge.mjs'
+  await dockerWriteFile(containerName, scriptPath, buildDevEnvBridgeScript(), '0700')
+  const probe = runDocker(
+    [
+      'exec',
+      containerName,
+      'sh',
+      '-eu',
+      '-c',
+      `pgrep -f "dev-env-bridge.mjs ${port} " >/dev/null 2>&1`,
+    ],
+    { allowFailure: true }
+  )
+  if (probe.status === 0) return { port, host }
+  runDocker(
+    [
+      'exec',
+      containerName,
+      'sh',
+      '-eu',
+      '-c',
+      "pkill -f 'dev-env-bridge.mjs' >/dev/null 2>&1 || true",
+    ],
+    { allowFailure: true }
+  )
+  dockerExecDetached(containerName, [
+    'node',
+    scriptPath,
+    String(port),
+    host,
+    String(port),
+  ])
+  return { port, host }
+}
+
+function cleanupEmptyNodeModulesDirs(entries) {
+  if (!Array.isArray(entries)) return
+  for (const entry of entries) {
+    const hostPath = entry?.hostPath
+    if (!hostPath) continue
+    try {
+      if (fs.statSync(hostPath).isDirectory()) fs.rmdirSync(hostPath)
+    } catch {
+      // Keep non-empty directories (for example macOS-native mobile deps).
+    }
+  }
+}
+
+function devStackStopShell() {
+  return buildDevStopShellCommand({ pidPath: buildDevPidPath() })
+}
+
+async function stopDevProcess(containerName) {
+  if (!containerName) return
+  if (!dockerContainerRunning(containerName)) return
+  runDocker(
+    ['exec', containerName, 'sh', '-lc', devStackStopShell()],
+    { allowFailure: true }
+  )
+}
+
+function stopDevIngressRelays(state, { quiet = true } = {}) {
+  if (!state) return
+  const names = new Set()
+  if (state.devIngressProxyName) names.add(state.devIngressProxyName)
+  if (state.id) names.add(devIngressProxyNameForSession(state.id))
+  for (const name of names) stopIngressProxy(name, { quiet })
+}
+
 function assertNoSessionPortConflict(port, excludeSessionIds = []) {
   const excluded = new Set(excludeSessionIds.filter(Boolean))
   const conflict = findConflictingSessionForPort(listSessionStates(process.env), port, {
@@ -661,14 +895,17 @@ async function stopSession(state, { quiet = false, env = process.env } = {}) {
   const relayNames = new Set()
   if (state.ingressProxyName) relayNames.add(state.ingressProxyName)
   if (state.brokerBridgeName) relayNames.add(state.brokerBridgeName)
+  if (state.devIngressProxyName) relayNames.add(state.devIngressProxyName)
   if (state.id) {
     relayNames.add(ingressProxyNameForSession(state.id))
     relayNames.add(brokerBridgeNameForSession(state.id))
+    relayNames.add(devIngressProxyNameForSession(state.id))
   }
   for (const relayName of relayNames) {
     stopIngressProxy(relayName, { quiet })
   }
   if (state.containerName) dockerRemoveForce(state.containerName)
+  cleanupEmptyNodeModulesDirs(state.nodeModules)
   if (state.proxyName) {
     try {
       runSandboxScript(EGRESS_PROXY_SCRIPT, ['down', '--name', state.proxyName])
@@ -685,7 +922,7 @@ async function stopSession(state, { quiet = false, env = process.env } = {}) {
   }
 }
 
-async function cmdUp(opts) {
+async function cmdUp(opts, internal = {}) {
   const repo = normalizeRepoName(opts.repo)
   const profile = getSandboxProfile(repo)
   const gitInfo = inspectWorktree(opts.worktree)
@@ -714,23 +951,36 @@ async function cmdUp(opts) {
     )
   }
   if (profile.backingNetwork && !dockerNetworkExists(profile.backingNetwork)) {
-    throw new Error(
-      `Shared backing Docker network ${profile.backingNetwork} is missing; start the ${repo} local infra stack first`
-    )
+    if (internal.ensureBackingNetwork) {
+      dockerCreateNetworkIfMissing(profile.backingNetwork)
+    } else {
+      throw new Error(
+        `Shared backing Docker network ${profile.backingNetwork} is missing; start the ${repo} local infra stack first`
+      )
+    }
   }
 
   const gitIdentity = getHostGitIdentity(worktreePath)
+  const acquired = acquireWorktreeSlot({ worktreePath, repo: profile.repo, env: process.env })
+  const slot = acquired.slot
+  const slotEnv = acquired.env
   const envResult = materializeWorktreeEnv({
     worktreePath,
     repo: profile.repo,
     profile,
     homeDir: hostHomeDir(),
+    slotEnv,
     logger: (message) => process.stderr.write(`org-sandbox: ${message}\n`),
   })
   const { uid, gid } = getImageUserIds(image)
-  const acquired = acquireWorktreeSlot({ worktreePath, repo: profile.repo, env: process.env })
-  const slot = acquired.slot
-  const slotEnv = acquired.env
+  const devEnvPort = internal.devEnvPort ?? resolveDevEnvPort(process.env)
+  const nodeModuleSpecs = internal.devVolumes
+    ? buildNodeModulesSpecs({ repo: profile.repo, worktreePath })
+    : []
+  for (const spec of nodeModuleSpecs) {
+    dockerVolumeCreate(spec.volumeName, spec.labels)
+  }
+  const nodeModulesMounts = buildNodeModulesMounts(nodeModuleSpecs)
 
   let devSecrets = {}
   let devSecretKeys = []
@@ -822,6 +1072,8 @@ async function cmdUp(opts) {
       servePort: opts.servePort ?? null,
       brokerPort: opts.brokerPort ?? null,
       brokerBridgeName,
+      nodeModulesMounts,
+      devEnvPort,
       homeDir: hostHomeDir(),
     })
 
@@ -840,6 +1092,7 @@ async function cmdUp(opts) {
       repo: profile.repo,
       githubToken,
     })
+    await ensureDevEnvBridge(containerName, { repo: profile.repo })
 
     if (!(await importOpenCodeAuthToContainer(containerName))) {
       process.stderr.write(
@@ -889,6 +1142,18 @@ async function cmdUp(opts) {
       allowDomains,
       materializedEnvFiles: envResult.written.length,
       devSecretsInjected: devSecretKeys.length,
+      nodeModules:
+        nodeModuleSpecs.length > 0
+          ? nodeModuleSpecs.map((spec) => ({
+              relativePath: spec.relativePath,
+              volumeName: spec.volumeName,
+              targetPath: spec.targetPath,
+              hostPath: spec.hostPath,
+              ownedBy: 'container',
+            }))
+          : null,
+      dev: null,
+      devIngressProxyName: null,
       ...sessionObservabilityFields({
         githubTokenInjected: Boolean(githubToken),
         githubTokenExpiresAt: githubToken
@@ -922,6 +1187,11 @@ async function cmdUp(opts) {
       `  dev secrets injected: ${devSecretKeys.length}`,
       `  GitHub App token: ${githubToken ? 'injected (1h, refresh hook active)' : 'disabled'}`,
     ]
+    if (nodeModuleSpecs.length > 0) {
+      outputLines.push(
+        `  node_modules: ${nodeModuleSpecs.length} container-owned Linux volume(s)`
+      )
+    }
     if (opts.servePort && ingressProxyName) {
       outputLines.push(`  GUI ingress: http://127.0.0.1:${opts.servePort} (via ${ingressProxyName})`)
     }
@@ -949,6 +1219,398 @@ async function cmdUp(opts) {
   }
 }
 
+
+async function ensureDevContainer({ repo, worktreePath, opts = {} }) {
+  const gitInfo = inspectWorktree(worktreePath)
+  const existing = findSessionByWorktree(gitInfo.worktreePath, process.env)
+  const resolvedRepo = normalizeRepoName(repo || existing?.repo || gitInfo.repoName)
+  if (
+    existing &&
+    existing.repo === resolvedRepo &&
+    dockerContainerRunning(existing.containerName) &&
+    Array.isArray(existing.nodeModules) &&
+    existing.nodeModules.length > 0
+  ) {
+    await ensureDevEnvBridge(existing.containerName, { repo: resolvedRepo })
+    return { state: existing, gitInfo, repo: resolvedRepo }
+  }
+  await cmdUp(
+    {
+      repo: resolvedRepo,
+      worktree: gitInfo.worktreePath,
+      allowDomains: opts.allowDomains || [],
+      withDevSecrets: Boolean(opts.withDevSecrets),
+    },
+    { devVolumes: true, ensureBackingNetwork: true }
+  )
+  const state = findSessionByWorktree(gitInfo.worktreePath, process.env)
+  if (!state) {
+    throw new Error(`Failed to start org-sandbox session for ${gitInfo.worktreePath}`)
+  }
+  return { state, gitInfo, repo: resolvedRepo }
+}
+
+async function runDepsEnsure(state, { worktreePath, refresh = false } = {}) {
+  if (!dockerContainerRunning(state.containerName)) {
+    throw new Error(`Sandbox container ${state.containerName} is not running`)
+  }
+  if (!refresh) {
+    const checkCommand = nodeModulesInstalledShellCheck({ worktreePath })
+    const check = runDocker(
+      ['exec', state.containerName, 'sh', '-lc', `cd /workspace && ${checkCommand}`],
+      { allowFailure: true }
+    )
+    if (check.status === 0) {
+      const latest = loadSessionState(state.id, process.env) || state
+      if (latest.nodeModules && latest.nodeModules.length > 0) {
+        process.stdout.write(
+          `Linux node_modules are current in ${state.containerName} (${latest.nodeModules.length} container-owned volume(s))\n`
+        )
+      }
+      return false
+    }
+  }
+  const installCommand = containerDepsInstallCommand({ worktreePath })
+  process.stdout.write(
+    `Installing Linux node_modules inside ${state.containerName}: ${installCommand}\n`
+  )
+  const code = dockerExecInteractive(state.containerName, [
+    'sh',
+    '-lc',
+    `cd /workspace && ${installCommand}`,
+  ])
+  if (code !== 0) {
+    throw new Error(`Container dependency install failed with exit code ${code}`)
+  }
+  const latest = loadSessionState(state.id, process.env) || state
+  saveSessionState(
+    {
+      ...latest,
+      nodeModulesInstalledAt: new Date().toISOString(),
+    },
+    process.env
+  )
+  return true
+}
+
+async function cmdDeps(opts) {
+  const gitInfo = inspectWorktree(opts.worktree)
+  const { state, repo } = await ensureDevContainer({
+    repo: opts.repo,
+    worktreePath: gitInfo.worktreePath,
+  })
+  await runDepsEnsure(state, {
+    worktreePath: gitInfo.worktreePath,
+    refresh: Boolean(opts.refresh),
+  })
+  const latest = loadSessionState(state.id, process.env) || state
+  const count = Array.isArray(latest.nodeModules) ? latest.nodeModules.length : 0
+  process.stdout.write(
+    `Node modules are container-owned in ${state.containerName} (${count} Linux volume(s)); host worktree node_modules is not populated.\n`
+  )
+}
+
+async function ensureDevIngressRelays({ state, ports }) {
+  const ingressImage = getIngressProxyImageName(process.env)
+  if (!dockerImageExists(ingressImage)) {
+    throw new Error(
+      `Ingress proxy image ${ingressImage} is missing; build it first with ./sandbox/ingress-proxy/ingress-proxy.sh build`
+    )
+  }
+  const devProxyName = devIngressProxyNameForSession(state.id)
+  if (state.devIngressProxyName) {
+    stopIngressProxy(state.devIngressProxyName, { quiet: true })
+  }
+  stopIngressProxy(devProxyName, { quiet: true })
+  if (!ports || ports.length === 0) return null
+  for (const port of ports) {
+    await assertLocalPortAvailable(port.port)
+  }
+  const args = buildMultiIngressProxyArgs({
+    ingressProxyName: devProxyName,
+    targetContainerName: state.containerName,
+    forwards: ports.map((port) => ({
+      listenPort: port.port,
+      targetPort: port.targetPort,
+    })),
+    sessionId: state.id,
+    image: ingressImage,
+    internalNetwork: INTERNAL_SANDBOX_NETWORK,
+    ingressNetwork: INGRESS_PROXY_NETWORK,
+  })
+  runSandboxScript(INGRESS_PROXY_SCRIPT, args)
+  return devProxyName
+}
+
+function isDevProcessAlive(containerName) {
+  if (!dockerContainerRunning(containerName)) return false
+  const pid = shellQuoteSafe(buildDevPidPath())
+  const result = runDocker(
+    [
+      'exec',
+      containerName,
+      'sh',
+      '-eu',
+      '-c',
+      `p=$(cat ${pid} 2>/dev/null || true); test -n "$p" && kill -0 "$p" 2>/dev/null`,
+    ],
+    { allowFailure: true }
+  )
+  return result.status === 0
+}
+
+function shellQuoteSafe(value) {
+  return `'${String(value).replaceAll("'", "'\\''")}'`
+}
+
+async function cmdDevUp(opts) {
+  const gitInfo = inspectWorktree(opts.worktree)
+  const repo = normalizeRepoName(opts.repo)
+  const profileName = normalizeDevProfile(opts.profile || 'all')
+  const profile = getSandboxProfile(repo)
+  const commandInfo = resolveDevProfileCommand(repo, profileName, {
+    commandOverride: opts.devCommandOverride,
+  })
+  const { state } = await ensureDevContainer({
+    repo,
+    worktreePath: gitInfo.worktreePath,
+    opts: {
+      allowDomains: opts.allowDomains,
+      withDevSecrets: opts.withDevSecrets,
+    },
+  })
+  await runDepsEnsure(state, {
+    worktreePath: gitInfo.worktreePath,
+    refresh: false,
+  })
+  await ensureDevEnvBridge(state.containerName, { repo })
+  const slotEnv = computeSlotEnv(repo, state.slot)
+  const ports = selectPublishedPorts(profile, slotEnv)
+  await stopDevProcess(state.containerName)
+  const devProxyName = await ensureDevIngressRelays({ state, ports })
+  const logPath = buildDevLogPath()
+  const pidPath = buildDevPidPath()
+  const startedAt = new Date().toISOString()
+
+  const persistDevState = (extra = {}) => {
+    const latest = loadSessionState(state.id, process.env) || state
+    return saveSessionState(
+      {
+        ...latest,
+        devIngressProxyName: devProxyName,
+        dev: {
+          profile: profileName,
+          command: commandInfo.command,
+          description: commandInfo.description,
+          running: true,
+          detached: Boolean(opts.detach),
+          logPath,
+          pidPath,
+          ports,
+          urls: ports.map((port) => port.url),
+          startedAt,
+          ...extra,
+        },
+      },
+      process.env
+    )
+  }
+
+  if (opts.detach) {
+    persistDevState()
+    dockerExecDetached(state.containerName, [
+      'sh',
+      '-lc',
+      buildDevStartShellCommand({
+        command: commandInfo.command,
+        logPath,
+        pidPath,
+      }),
+    ])
+    await sleep(500)
+    if (!isDevProcessAlive(state.containerName)) {
+      const logTail = getDevLogTail(state.containerName, 40)
+      throw new Error(
+        `Dev command exited immediately in ${state.containerName}: ${commandInfo.command}\n${logTail}`
+      )
+    }
+    const latest = loadSessionState(state.id, process.env) || state
+    saveSessionState(
+      {
+        ...latest,
+        dev: { ...latest.dev, running: true },
+      },
+      process.env
+    )
+    process.stdout.write(
+      [
+        `Started dev stack (${profileName}) in ${state.containerName}`,
+        `  repo: ${repo} (slot ${state.slot})`,
+        `  worktree: ${gitInfo.worktreePath}`,
+        `  command: ${commandInfo.command}`,
+        `  logs: org-sandbox dev logs --worktree ${gitInfo.worktreePath}`,
+        formatPublishedPorts(ports).trimEnd(),
+      ].join('\n') + '\n'
+    )
+    return
+  }
+
+  persistDevState()
+  process.stdout.write(
+    [
+      `Running dev stack (${profileName}) in ${state.containerName}`,
+      `  command: ${commandInfo.command}`,
+      formatPublishedPorts(ports).trimEnd(),
+    ].join('\n') + '\n'
+  )
+  const script =
+    'set -o pipefail; cd /workspace && eval "$1" 2>&1 | tee "$2"'
+  try {
+    dockerExecInteractive(state.containerName, [
+      'bash',
+      '-lc',
+      script,
+      'sh',
+      commandInfo.command,
+      logPath,
+    ])
+  } finally {
+    await stopDevProcess(state.containerName)
+    stopDevIngressRelays(state, { quiet: true })
+    const latest = loadSessionState(state.id, process.env)
+    if (latest) {
+      saveSessionState(
+        {
+          ...latest,
+          dev: null,
+          devIngressProxyName: null,
+        },
+        process.env
+      )
+    }
+  }
+}
+
+function getDevLogTail(containerName, lines = 200) {
+  const logPath = shellQuoteSafe(buildDevLogPath())
+  const result = runDocker(
+    [
+      'exec',
+      containerName,
+      'sh',
+      '-lc',
+      `if [ -f ${logPath} ]; then tail -n ${Number(lines) || 200} ${logPath}; else echo "No dev log at ${buildDevLogPath()}"; fi`,
+    ],
+    { allowFailure: true }
+  )
+  return String(result.stdout || result.stderr || '').trimEnd()
+}
+
+async function cmdDevLogs(opts) {
+  const gitInfo = inspectWorktree(opts.worktree)
+  const state = findSessionByWorktree(gitInfo.worktreePath, process.env)
+  if (!state) {
+    throw new Error(`No org-sandbox session found for ${gitInfo.worktreePath}`)
+  }
+  if (!dockerContainerRunning(state.containerName)) {
+    throw new Error(`Sandbox container ${state.containerName} is not running`)
+  }
+  const lines = opts.lines || 200
+  const output = getDevLogTail(state.containerName, lines)
+  process.stdout.write(output ? `${output}\n` : '')
+}
+
+function devStatusText(state) {
+  const dev = state.dev || null
+  const containerRunning = dockerContainerRunning(state.containerName)
+  const alive = containerRunning && isDevProcessAlive(state.containerName)
+  const ports = Array.isArray(dev?.ports) ? dev.ports : []
+  const lines = [
+    `Dev stack for ${state.repo} (slot ${state.slot})`,
+    `  container: ${state.containerName} (${dockerContainerStatus(state.containerName)})`,
+    `  worktree: ${state.worktreePath}`,
+    `  profile: ${dev?.profile || '-'}`,
+    `  command: ${dev?.command || '-'}`,
+    `  status: ${alive ? 'running' : containerRunning ? 'stopped' : 'container missing'}`,
+    `  logs: ${dev?.logPath || buildDevLogPath()}`,
+  ]
+  if (dev?.startedAt) lines.push(`  started: ${dev.startedAt}`)
+  if (ports.length > 0) {
+    lines.push(formatPublishedPorts(ports).trimEnd())
+  } else {
+    lines.push('  published ports: none')
+  }
+  return `${lines.join('\n')}\n`
+}
+
+async function cmdDevStatus(opts) {
+  const gitInfo = inspectWorktree(opts.worktree)
+  const state = findSessionByWorktree(gitInfo.worktreePath, process.env)
+  if (!state) {
+    process.stdout.write(`No org-sandbox session found for ${gitInfo.worktreePath}\n`)
+    return
+  }
+  process.stdout.write(devStatusText(state))
+}
+
+async function cmdDevPorts(opts) {
+  const gitInfo = inspectWorktree(opts.worktree)
+  const state = findSessionByWorktree(gitInfo.worktreePath, process.env)
+  if (!state) {
+    throw new Error(`No org-sandbox session found for ${gitInfo.worktreePath}`)
+  }
+  const ports = Array.isArray(state.dev?.ports) ? state.dev.ports : []
+  process.stdout.write(formatPublishedPorts(ports, { json: opts.json }))
+}
+
+async function cmdDevDown(opts) {
+  const gitInfo = inspectWorktree(opts.worktree)
+  const state = findSessionByWorktree(gitInfo.worktreePath, process.env)
+  if (!state) {
+    process.stdout.write(`No org-sandbox session found for ${gitInfo.worktreePath}\n`)
+    return
+  }
+  await stopDevProcess(state.containerName)
+  stopDevIngressRelays(state, { quiet: true })
+  const latest = loadSessionState(state.id, process.env) || state
+  saveSessionState(
+    {
+      ...latest,
+      dev: null,
+      devIngressProxyName: null,
+    },
+    process.env
+  )
+  process.stdout.write(
+    `Stopped dev stack for ${state.repo} (${state.containerName}); container remains running\n`
+  )
+}
+
+async function cmdCleanupWorktree(opts) {
+  let target = path.resolve(opts.worktree)
+  try {
+    target = fs.realpathSync(target)
+  } catch {
+    // Worktree may already be removed; the label stores its canonical path.
+  }
+  const volumes = dockerListVolumesByLabels({
+    'org.podverse.sandbox.node_modules': '1',
+    'org.podverse.sandbox.worktree': target,
+  })
+  let removed = 0
+  for (const volume of volumes) {
+    if (dockerRemoveVolume(volume)) {
+      removed += 1
+    } else {
+      process.stderr.write(`org-sandbox: warning: could not remove volume ${volume}\n`)
+    }
+  }
+  if (removed > 0) {
+    process.stdout.write(`Removed ${removed} container node_modules volume(s)\n`)
+  } else {
+    process.stdout.write('No container node_modules volumes to remove\n')
+  }
+}
 async function cmdExec(opts) {
   const gitInfo = inspectWorktree(opts.worktree)
   const state = findSessionByWorktree(gitInfo.worktreePath, process.env)
@@ -967,16 +1629,30 @@ async function cmdExec(opts) {
 async function cmdRefreshEnv(opts) {
   const gitInfo = inspectWorktree(opts.worktree)
   const state = findSessionByWorktree(gitInfo.worktreePath, process.env)
-  const repo = opts.repo || state?.repo || gitInfo.repoName
+  const repo = normalizeRepoName(opts.repo || state?.repo || gitInfo.repoName)
   const profile = getSandboxProfile(repo)
+  let slotEnv
+  if (state && Number.isInteger(state.slot)) {
+    slotEnv = computeSlotEnv(repo, state.slot)
+  } else {
+    slotEnv = acquireWorktreeSlot({
+      worktreePath: gitInfo.worktreePath,
+      repo: profile.repo,
+      env: process.env,
+    }).env
+  }
   const result = materializeWorktreeEnv({
     worktreePath: gitInfo.worktreePath,
     repo: profile.repo,
     profile,
     homeDir: hostHomeDir(),
+    slotEnv,
     logger: (message) => process.stderr.write(`org-sandbox: ${message}\n`),
   })
   if (state) {
+    if (dockerContainerRunning(state.containerName)) {
+      await ensureDevEnvBridge(state.containerName, { repo: profile.repo })
+    }
     saveSessionState(
       {
         ...state,
@@ -996,7 +1672,6 @@ async function cmdRefreshEnv(opts) {
     `Materialized ${result.written.length} .env file(s) into ${result.overridesTargetDir}\n`
   )
 }
-
 async function importOpenCodeAuthToContainer(containerName) {
   const auth = readOpenCodeAuthFile(process.env)
   if (!auth) return false
@@ -1105,6 +1780,23 @@ async function cmdStatus(opts) {
     branch: state.branch || '',
     serveUrl: state.servePort ? `http://127.0.0.1:${state.servePort}` : null,
     status: dockerContainerStatus(state.containerName),
+    devProfile: state.dev?.profile || null,
+    devCommand: state.dev?.command || null,
+    devRunning: Boolean(state.dev?.running),
+    publishedPorts: (state.dev?.ports || []).map((port) => ({
+      key: port.key,
+      label: port.label,
+      port: port.port,
+      url: port.url,
+    })),
+    publishedUrls: (state.dev?.ports || []).map((port) => port.url),
+    nodeModules: state.nodeModules
+      ? {
+          ownedBy: 'container',
+          volumeCount: state.nodeModules.length,
+          volumes: state.nodeModules,
+        }
+      : null,
     ...sessionObservabilityFields(state),
   }))
   if (opts.json) {
@@ -1123,6 +1815,9 @@ async function cmdStatus(opts) {
     'STATUS',
     'TOKEN EXPIRES',
     'REFRESH ERROR',
+    'DEV',
+    'URLS',
+    'NODE_MODULES',
     'WORKTREE',
   ]
   const rows = sessions.map((session) => [
@@ -1133,6 +1828,9 @@ async function cmdStatus(opts) {
     session.status,
     session.githubTokenExpiresAt || '-',
     session.lastRefreshError || '-',
+    session.devProfile || '-',
+    session.publishedUrls.length > 0 ? session.publishedUrls.join(',') : '-',
+    session.nodeModules ? `container(${session.nodeModules.volumeCount})` : '-',
     session.worktreePath,
   ])
   const widths = header.map((col, index) =>
@@ -1792,6 +2490,23 @@ export async function runCli(argv) {
     }
     if (opts.command === 'broker') {
       await cmdBroker(opts)
+      return 0
+    }
+    if (opts.command === 'dev') {
+      if (opts.devCommand === 'up') await cmdDevUp(opts)
+      else if (opts.devCommand === 'logs') await cmdDevLogs(opts)
+      else if (opts.devCommand === 'status') await cmdDevStatus(opts)
+      else if (opts.devCommand === 'ports') await cmdDevPorts(opts)
+      else if (opts.devCommand === 'down') await cmdDevDown(opts)
+      else throw new Error(`Unknown dev subcommand: ${opts.devCommand}`)
+      return 0
+    }
+    if (opts.command === 'deps') {
+      await cmdDeps(opts)
+      return 0
+    }
+    if (opts.command === '__cleanup-worktree') {
+      await cmdCleanupWorktree(opts)
       return 0
     }
     if (opts.command === 'exec') {

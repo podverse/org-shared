@@ -54,7 +54,7 @@ infrastructure stack** and isolates each worktree **logically** via a managed **
 | MQ queue prefix (Podverse) | *(none)* | `s<N>-` |
 | Meilisearch index prefix (Podverse) | *(none)* | `s<N>_` |
 | Podverse port block | Legacy defaults (`3000..3102`, `4030..4230`, `2111`) | `13000 + N*100` (`13100..13199`, `13200..13299`, ...) |
-| MetaBoost port block | Legacy defaults (`4000..4102`, `4010..4120`) | `14000 + N*100` (`14100..14199`, `14200..14299`, ...) |
+| MetaBoost port block | Legacy defaults (`4000..4102`, `4010..4120`, Storybook `6006`) | `14000 + N*100` (`14100..14199`, `14200..14299`, ...) |
 | Future next-gen repos | Repo defaults | Reserve `15000+` (`15000`, `16000`, ...) in `worktree-env/src/config.mjs` |
 
 4. **Slot port offsets (`base = slotBasePort + N * 100`):**
@@ -77,6 +77,7 @@ infrastructure stack** and isolates each worktree **logically** via a managed **
    - `+60`: Test assets server (Podverse)
    - `+70`: Vitest API integration port
    - `+71`: Vitest management-API integration port
+   - `+80`: Storybook (MetaBoost `packages/ui`)
 
 ## Workstation Resource Limits
 
@@ -126,6 +127,13 @@ keeps the same managed slot model:
   defaults; linked worktrees use the slot-specific names, ports, and Vault/Valkey DB indices.
 - Consumer repos provide `make sandbox_up`, `make sandbox_exec CMD="..."`,
   `make sandbox_refresh_env`, and `make sandbox_down` wrappers around the shared launcher.
+- Normal human dev flow uses `org-sandbox dev up --repo <repo> --worktree <path> --profile <...>`
+  (slot-isolated host loopback port publishing, container-wide dev process, `/workspace`
+  node_modules volumes owned by the container), `org-sandbox dev status|logs|ports|down`, and
+  `org-sandbox deps` for lockfile-strict Linux `node_modules` without populating host
+  `node_modules`. Slot ports are published only on `127.0.0.1`; backing services stay on the
+  shared Docker network via service DNS names while browser-facing URLs use
+  `http://localhost:<slot-port>`.
 
 ## Day-to-Day Commands
 

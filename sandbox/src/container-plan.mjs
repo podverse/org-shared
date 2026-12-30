@@ -123,6 +123,65 @@ export function buildIngressProxyArgs({
   return args
 }
 
+export function buildMultiIngressProxyArgs({
+  ingressProxyName,
+  targetContainerName,
+  forwards,
+  sessionId = '',
+  image = DEFAULT_INGRESS_PROXY_IMAGE,
+  internalNetwork = INTERNAL_SANDBOX_NETWORK,
+  ingressNetwork = INGRESS_PROXY_NETWORK,
+}) {
+  if (!ingressProxyName) throw new Error('ingressProxyName is required')
+  if (!targetContainerName) throw new Error('targetContainerName is required')
+  if (!Array.isArray(forwards) || forwards.length === 0) {
+    throw new Error('forwards are required for multi-port ingress proxy')
+  }
+  const args = [
+    'up',
+    '--name',
+    ingressProxyName,
+    '--target-host',
+    targetContainerName,
+    '--internal-network',
+    internalNetwork,
+    '--ingress-network',
+    ingressNetwork,
+    '--image',
+    image,
+  ]
+  for (const forward of forwards) {
+    const listenPort = validateServePort(forward.listenPort ?? forward.port)
+    const targetPort = validateServePort(forward.targetPort ?? forward.port)
+    if (!listenPort || !targetPort) {
+      throw new Error('each ingress forward requires listenPort and targetPort')
+    }
+    args.push('--forward', `${listenPort}:${targetPort}`)
+  }
+  if (sessionId) {
+    args.push('--session-id', sessionId)
+  }
+  return args
+}
+
+export function devIngressProxyNameForSession(sessionId) {
+  if (!sessionId) throw new Error('sessionId is required for dev ingress proxy')
+  return `org-sandbox-dev-ingress-${sessionId}`
+}
+
+function translateSlotEnvForContainer(slotEnv, profile) {
+  const out = { ...(slotEnv || {}) }
+  const portMap = profile.hostPortMap || {}
+  for (const key of profile.portEnvKeys || []) {
+    if (out[key] === undefined) continue
+    const target = portMap[String(out[key])]
+    if (!target) continue
+    const idx = target.lastIndexOf(':')
+    out[key] = idx === -1 ? target : target.slice(idx + 1)
+  }
+  return out
+}
+
 export function opencodeDataVolumeName(repo, slot = 0) {
   const safeRepo = String(repo).replace(/[^a-z0-9-]/gi, '-').toLowerCase()
   const base = `org-sandbox-opencode-data-${safeRepo}`
@@ -329,6 +388,8 @@ export function buildContainerRunPlan({
   servePort = null,
   brokerPort = null,
   brokerBridgeName = null,
+  nodeModulesMounts = [],
+  devEnvPort = null,
   homeDir = os.homedir(),
 }) {
   if (!containerName) throw new Error('containerName is required')
@@ -341,6 +402,20 @@ export function buildContainerRunPlan({
   const validatedBrokerPort = validateServePort(brokerPort)
 
   const mounts = buildBindMounts({ worktreePath, gitInfo, homeDir })
+  for (const mount of nodeModulesMounts) {
+    if (!mount || mount.type !== 'volume' || !mount.source || !mount.target) {
+      throw new Error('nodeModulesMounts entries require type=volume, source, and target')
+    }
+    if (!mount.target.startsWith('/workspace/')) {
+      throw new Error(`Refusing to mount node_modules outside /workspace: ${mount.target}`)
+    }
+    mounts.push({
+      type: 'volume',
+      source: mount.source,
+      target: mount.target,
+      readonly: false,
+    })
+  }
   const brokerHost = brokerBridgeName || 'host.docker.internal'
   const noProxy = [
     'localhost',
@@ -384,11 +459,14 @@ export function buildContainerRunPlan({
     TERM: 'xterm-256color',
     LANG: 'C.UTF-8',
     WORKTREE_STATE_DIR: '/run/secrets/worktree-env',
-    ...(slotEnv || {}),
+    ...(profile.hostEnvKeys || {}),
+    ...translateSlotEnvForContainer(slotEnv, profile),
+    ...(profile.containerEnv || {}),
     WORKTREE_REPO: profile.repo,
     WORKTREE_SLOT: String(slot),
     ORG_SANDBOX_REPO: profile.repo,
     ORG_SANDBOX_WORKTREE: '/workspace',
+    ORG_SANDBOX_CONTAINER: '1',
     HTTP_PROXY: proxyUrl,
     HTTPS_PROXY: proxyUrl,
     http_proxy: proxyUrl,
@@ -415,6 +493,10 @@ export function buildContainerRunPlan({
   }
   if (validatedBrokerPort) {
     env.ORG_SANDBOX_BROKER_URL = `http://${brokerHost}:${validatedBrokerPort}`
+  }
+  if (devEnvPort !== null && devEnvPort !== undefined) {
+    env.DEV_ENV_PORT = String(devEnvPort)
+    env.ORG_SANDBOX_DEV_ENV_PORT = String(devEnvPort)
   }
 
   for (const key of devSecretKeys) {
@@ -484,6 +566,7 @@ export function buildContainerRunPlan({
     args,
     env,
     mounts,
+    nodeModulesMounts: nodeModulesMounts.map((mount) => ({ ...mount })),
     secretEnvKeys: [...devSecretKeys].sort(),
   }
 }

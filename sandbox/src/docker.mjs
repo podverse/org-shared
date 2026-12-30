@@ -73,6 +73,47 @@ export function dockerConnectNetwork(container, network) {
   runDocker(['network', 'connect', network, container])
 }
 
+export function dockerCreateNetworkIfMissing(network) {
+  if (dockerNetworkExists(network)) return false
+  runDocker(['network', 'create', network])
+  return true
+}
+
+export function dockerVolumeExists(volume) {
+  return dockerRunSync(['volume', 'inspect', volume]).status === 0
+}
+
+export function dockerVolumeCreate(volume, labels = {}) {
+  if (dockerVolumeExists(volume)) return false
+  const args = ['volume', 'create']
+  for (const [key, value] of Object.entries(labels)) {
+    args.push('--label', `${key}=${value}`)
+  }
+  args.push(volume)
+  runDocker(args)
+  return true
+}
+
+export function dockerListVolumesByLabels(filters = {}) {
+  const args = ['volume', 'ls', '-q']
+  for (const [key, value] of Object.entries(filters)) {
+    args.push('--filter', `label=${key}${value === undefined ? '' : `=${value}`}`)
+  }
+  const result = runDocker(args)
+  return String(result.stdout || '')
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter(Boolean)
+}
+
+export function dockerRemoveVolume(volume) {
+  return dockerRunSync(['volume', 'rm', volume]).status === 0
+}
+
+export function dockerExecDetached(container, command) {
+  runDocker(['exec', '-d', '-e', `PATH=${SANDBOX_DEFAULT_PATH}`, container, ...command])
+}
+
 export function dockerContainerExists(container) {
   return dockerRunSync(['inspect', container]).status === 0
 }

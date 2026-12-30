@@ -14,6 +14,19 @@ LISTEN_PORT=""
 SESSION_ID=""
 PUBLISH_HOST_PORT=true
 ADD_HOST=""
+FORWARDS=()
+MULTI_FORWARD_SCRIPT=$(cat <<'MULTI_EOF'
+pids=""
+trap 'kill $pids 2>/dev/null || true' TERM INT EXIT
+for spec in $INGRESS_FORWARDS; do
+  listen="${spec%%:*}"
+  target="${spec#*:}"
+  socat "TCP-LISTEN:${listen},bind=0.0.0.0,reuseaddr,fork" "TCP:${INGRESS_TARGET_HOST}:${target},keepalive" &
+  pids="$pids $!"
+done
+wait
+MULTI_EOF
+)
 
 usage() {
   cat <<'EOF'
@@ -30,6 +43,8 @@ Options for 'up':
   --target-host <container>           Target sandbox container hostname on internal network (required)
   --target-port <port>                Target OpenCode port inside the sandbox container (required)
   --listen-port <port>                Localhost port to publish on 127.0.0.1 (default: --target-port)
+  --forward <listen>:<target>         Repeatable multi-port forward (same target host); publishes
+                                      each listen port on 127.0.0.1
   --session-id <id>                   Optional session ID label
   --internal-network <name>           Internal (--internal) Docker network name
                                       (default: podverse_sandbox_internal)
@@ -91,6 +106,10 @@ cmd_up() {
         LISTEN_PORT="$2"
         shift 2
         ;;
+      --forward)
+        FORWARDS+=("$2")
+        shift 2
+        ;;
       --session-id)
         SESSION_ID="$2"
         shift 2
@@ -135,18 +154,40 @@ cmd_up() {
     echo "Error: --target-host is required" >&2
     exit 1
   fi
-  if [ -z "${TARGET_PORT}" ]; then
-    echo "Error: --target-port is required" >&2
-    exit 1
-  fi
-  if [ -z "${LISTEN_PORT}" ]; then
-    LISTEN_PORT="${TARGET_PORT}"
-  fi
-
   validate_hostname "--name" "${CONTAINER_NAME}"
   validate_hostname "--target-host" "${TARGET_HOST}"
-  validate_port "--target-port" "${TARGET_PORT}"
-  validate_port "--listen-port" "${LISTEN_PORT}"
+
+  local multi=0
+  local expected_ports=()
+  local forward_env=""
+  if [ "${#FORWARDS[@]}" -gt 0 ]; then
+    multi=1
+    local spec listen target
+    for spec in "${FORWARDS[@]}"; do
+      if [[ "${spec}" != *:* ]]; then
+        echo "Error: --forward must be <listen>:<target> (got '${spec}')" >&2
+        exit 1
+      fi
+      listen="${spec%%:*}"
+      target="${spec#*:}"
+      validate_port "--forward listen" "${listen}"
+      validate_port "--forward target" "${target}"
+      expected_ports+=("${listen}")
+      forward_env="${forward_env} ${listen}:${target}"
+    done
+    forward_env="${forward_env# }"
+  else
+    if [ -z "${TARGET_PORT}" ]; then
+      echo "Error: --target-port is required" >&2
+      exit 1
+    fi
+    if [ -z "${LISTEN_PORT}" ]; then
+      LISTEN_PORT="${TARGET_PORT}"
+    fi
+    validate_port "--target-port" "${TARGET_PORT}"
+    validate_port "--listen-port" "${LISTEN_PORT}"
+    expected_ports+=("${LISTEN_PORT}")
+  fi
 
   ensure_networks
 
@@ -161,17 +202,38 @@ cmd_up() {
     --security-opt=no-new-privileges:true
     --read-only
     --memory="${MEMORY_LIMIT}"
-    --pids-limit=64
+  )
+  if [ "${multi}" = "1" ]; then
+    run_args+=(--memory=128m --pids-limit=256 --entrypoint /bin/sh)
+  else
+    run_args+=(--pids-limit=64)
+  fi
+  run_args+=(
     --label "org.podverse.sandbox.ingress=1"
     --label "org.podverse.sandbox.target=${TARGET_HOST}"
-    --label "org.podverse.sandbox.port=${LISTEN_PORT}"
-    -e "LISTEN_PORT=${LISTEN_PORT}"
-    -e "TARGET_HOST=${TARGET_HOST}"
-    -e "TARGET_PORT=${TARGET_PORT}"
   )
+  local port
+  for port in "${expected_ports[@]}"; do
+    run_args+=(--label "org.podverse.sandbox.port=${port}")
+  done
+
+  if [ "${multi}" = "1" ]; then
+    run_args+=(
+      -e "INGRESS_TARGET_HOST=${TARGET_HOST}"
+      -e "INGRESS_FORWARDS=${forward_env}"
+    )
+  else
+    run_args+=(
+      -e "LISTEN_PORT=${LISTEN_PORT}"
+      -e "TARGET_HOST=${TARGET_HOST}"
+      -e "TARGET_PORT=${TARGET_PORT}"
+    )
+  fi
 
   if [ "${PUBLISH_HOST_PORT}" = "true" ]; then
-    run_args+=(--publish "127.0.0.1:${LISTEN_PORT}:${LISTEN_PORT}")
+    for port in "${expected_ports[@]}"; do
+      run_args+=(--publish "127.0.0.1:${port}:${port}")
+    done
   fi
 
   if [ -n "${ADD_HOST}" ]; then
@@ -186,21 +248,29 @@ cmd_up() {
     run_args+=(--label "org.podverse.sandbox.session=${SESSION_ID}")
   fi
 
-  if ! docker "${run_args[@]}" "${IMAGE_NAME}" >/dev/null; then
+  local image_args=()
+  if [ "${multi}" = "1" ]; then
+    image_args=("${IMAGE_NAME}" -c "${MULTI_FORWARD_SCRIPT}")
+  else
+    image_args=("${IMAGE_NAME}")
+  fi
+
+  if ! docker "${run_args[@]}" "${image_args[@]}" >/dev/null; then
     docker rm -f "${CONTAINER_NAME}" >/dev/null 2>&1 || true
     exit 1
   fi
 
   # Attach to the --internal sandbox network so the relay can reach only the
-  # target sandbox container while Docker publishes the localhost port via the
+  # target sandbox container while Docker publishes the localhost ports via the
   # dedicated ingress bridge network.
   if ! docker network connect "${INTERNAL_NETWORK}" "${CONTAINER_NAME}"; then
     docker rm -f "${CONTAINER_NAME}" >/dev/null 2>&1 || true
     exit 1
   fi
 
-  # Verify the relay stays running and (when publishing) Docker activated 127.0.0.1:<port>.
+  # Verify the relay stays running and (when publishing) Docker activated every 127.0.0.1:<port>.
   local i
+  local all_published=0
   local published=""
   for i in $(seq 1 20); do
     if ! docker inspect -f '{{.State.Running}}' "${CONTAINER_NAME}" 2>/dev/null | grep -qx true; then
@@ -210,29 +280,38 @@ cmd_up() {
       exit 1
     fi
     if [ "${PUBLISH_HOST_PORT}" != "true" ]; then
+      all_published=1
       break
     fi
-    published="$(docker port "${CONTAINER_NAME}" "${LISTEN_PORT}/tcp" 2>/dev/null || true)"
-    if printf '%s\n' "${published}" | grep -qx "127.0.0.1:${LISTEN_PORT}"; then
+    all_published=1
+    for port in "${expected_ports[@]}"; do
+      published="$(docker port "${CONTAINER_NAME}" "${port}/tcp" 2>/dev/null || true)"
+      if ! printf '%s\n' "${published}" | grep -qx "127.0.0.1:${port}"; then
+        all_published=0
+        break
+      fi
+    done
+    if [ "${all_published}" = "1" ]; then
       break
     fi
     sleep 0.25
   done
 
-  if [ "${PUBLISH_HOST_PORT}" = "true" ] && ! printf '%s\n' "${published}" | grep -qx "127.0.0.1:${LISTEN_PORT}"; then
-    echo "Ingress proxy '${CONTAINER_NAME}' did not activate 127.0.0.1:${LISTEN_PORT} port publishing." >&2
+  if [ "${PUBLISH_HOST_PORT}" = "true" ] && [ "${all_published}" != "1" ]; then
+    echo "Ingress proxy '${CONTAINER_NAME}' did not activate all requested 127.0.0.1 port mappings." >&2
     docker logs "${CONTAINER_NAME}" >&2 || true
     docker rm -f "${CONTAINER_NAME}" >/dev/null 2>&1 || true
     exit 1
   fi
 
-  if [ "${PUBLISH_HOST_PORT}" = "true" ]; then
+  if [ "${multi}" = "1" ]; then
+    echo "Ingress proxy '${CONTAINER_NAME}' is forwarding ${#expected_ports[@]} localhost ports -> ${TARGET_HOST}"
+  elif [ "${PUBLISH_HOST_PORT}" = "true" ]; then
     echo "Ingress proxy '${CONTAINER_NAME}' is forwarding 127.0.0.1:${LISTEN_PORT} -> ${TARGET_HOST}:${TARGET_PORT}"
   else
     echo "Relay '${CONTAINER_NAME}' is forwarding ${INTERNAL_NETWORK}:${LISTEN_PORT} -> ${TARGET_HOST}:${TARGET_PORT}"
   fi
 }
-
 cmd_down() {
   while [ "$#" -gt 0 ]; do
     case "$1" in

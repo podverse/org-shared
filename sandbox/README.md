@@ -97,6 +97,14 @@ Run the launcher from the `org-shared` checkout (Node 26 via the repo flake):
 ./sandbox/bin/org-sandbox export-opencode-auth --worktree /path/to/org-shared
 ./sandbox/bin/org-sandbox down --worktree ../worktrees/podverse_feat_example
 ./sandbox/bin/org-sandbox status
+
+# Human dev flow: container-owned Linux node_modules + slot loopback ports + dev/watch stack
+./sandbox/bin/org-sandbox deps --worktree ../worktrees/podverse_feat_example
+./sandbox/bin/org-sandbox dev up --repo podverse --worktree ../worktrees/podverse_feat_example --profile all --detach
+./sandbox/bin/org-sandbox dev ports --worktree ../worktrees/podverse_feat_example
+./sandbox/bin/org-sandbox dev logs --worktree ../worktrees/podverse_feat_example
+./sandbox/bin/org-sandbox dev status --worktree ../worktrees/podverse_feat_example
+./sandbox/bin/org-sandbox dev down --worktree ../worktrees/podverse_feat_example
 ```
 
 `spawn` syncs submodules after creating the worktree under `worktrees/` so consumer `org-shared` checkouts
@@ -157,6 +165,70 @@ Every `up` enforces the single-worktree boundary:
   never mounted.
 - Host `git config user.name` and `user.email` are passed as `GIT_AUTHOR_*` and `GIT_COMMITTER_*`
   environment variables without mounting host git config.
+
+## Human Dev Flow (`dev`, `deps`, Slot Ports & Container `node_modules`)
+
+`org-sandbox dev` adds the persistent human-development lifecycle while preserving
+`up`/`exec`/`refresh-env`/`down`/`status`:
+
+- `dev up --repo <podverse|metaboost> --worktree <path> [--profile <all|main|management|workers|web|storybook|mcp>] [--detach]`
+  ensures the worktree container has container-owned Linux `node_modules` volumes, materializes
+  host overrides, starts a loopback-only multi-port ingress relay for the worktree slot, and
+  starts the repo's normal dev/watch command inside the container (`npm run dev:all:watch` for
+  both repos by default; MetaBoost `--profile storybook` uses its slot-isolated Storybook port).
+  `--command <cmd>` overrides the repo command; `--detach` returns after starting and logs to
+  `/tmp/org-sandbox-dev.log` in the container.
+- `dev logs|status|ports|down --worktree <path>` tails the dev log, prints status, prints
+  host-browser loopback URLs, or stops the dev process and unpublishes its ports without
+  removing the container.
+- `deps --worktree <path> [--repo <name>] [--refresh]` provisions or refreshes container-owned
+  Linux `node_modules` inside the container only. It uses the repo's
+  `scripts/dev/deps-init.sh --ci --skip-clean` when present (otherwise `npm ci`) so the committed
+  Linux lockfiles are respected and no host `node_modules` tree is populated.
+
+### Slot-isolated loopback ports
+
+Every published port comes from the worktree's `worktree-env` slot (`REPO_PROFILES` slot `0`
+legacy defaults; linked slot `N` uses `slotBasePort + N*100 + offset`). Each port keeps the exact
+same number inside the container and is published only on host `127.0.0.1` through a hardened
+multi-port ingress relay container (same image/hardening as the GUI ingress proxy). Podverse
+includes `test-assets` (`+60`), MCP (`+20`), all API/web/management/sidecar/E2E/Vitest ports;
+MetaBoost includes Storybook (`slot 0` `6006`, linked `+80`). Container dev servers bind
+`0.0.0.0` inside the container; host exposure stays loopback-only. Backing services are never
+published by sandbox dev flow; they stay on the shared backing network via Docker DNS names.
+
+### Container-owned Linux `node_modules`
+
+`dev up` and `deps` create one Docker named volume per root/workspace/mobile `node_modules` path
+(including Podverse standalone `apps/mobile/node_modules`) and mount those volumes over the
+worktree paths only inside the container. Volumes are labeled with the repo and canonical
+worktree path; `status` reports container ownership. `org-sandbox down` stops the container but
+keeps the volumes so a recreate reuses the Linux install; `remove-worktree.sh` removes the
+worktree's node_modules volumes by default (pass `--keep-sandbox-volumes` to keep them). Empty
+mount-point directories left on the host are removed on `down`; non-empty standalone mobile
+dependencies on the macOS host (the native mobile exception) are left untouched. There is no
+host root `node_modules` install path.
+
+### Host-browser `.env` and `org-dev-env` bridging
+
+Container-mode materialization rewrites backing services to Docker DNS names
+(`podverse_local_db`, `podverse_local_keyvaldb`, `podverse_local_mq`,
+`podverse_local_directory_filter`, `podverse_e2e_mailpit`, `metaboost_local_postgres`,
+`metaboost_local_valkey`, `metaboost_e2e_mailpit`) and translates backing host ports to the
+in-network port. The container environment also injects backing host/port overrides so generated
+app `.env` files using `localhost` cannot override them at runtime. Browser-facing values keep
+the host-reachable `http://localhost:<slot-port>` origin: API/web/management URLs, CORS
+allowlists, cookie domains (`COOKIE_DOMAIN`/`API_COOKIE_DOMAIN=localhost`), OAuth/terms/asset URLs,
+`RUNTIME_CONFIG_URL`, Next `NEXT_PUBLIC_*` host/port values, MCP API base URL, and test-assets
+URLs. Legacy slot-0 app ports in host overrides are rewritten to the current slot port for linked
+worktrees.
+
+Every `podverse`/`metaboost` container also starts a tiny Node loopback bridge inside the
+container: `http://localhost:<DEV_ENV_PORT>` (default `4300`) forwards to the shared
+`org-dev-env` container (`org-dev-env:<DEV_ENV_PORT>`) over the repo's backing network. The host
+browser reaches the same server at `http://127.0.0.1:<DEV_ENV_PORT>` via the published container
+port. `DEV_ENV_PORT` is honored when creating or refreshing a container; `refresh-env` restarts
+the bridge if the configured port changed.
 
 ## Materialized `.env` Files & Slot Wiring
 

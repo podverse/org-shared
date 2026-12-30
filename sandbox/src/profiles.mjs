@@ -55,6 +55,21 @@ const PODVERSE_PROFILE = {
     'podverse_local_directory_filter',
     'podverse_e2e_mailpit',
   ],
+  appServiceNames: {
+    podverse_local_api: 'API_PORT',
+    podverse_local_management_api: 'MANAGEMENT_API_PORT',
+    podverse_local_web_runtime_config: 'WEB_SIDECAR_PORT',
+    podverse_local_management_web_runtime_config: 'MANAGEMENT_WEB_SIDECAR_PORT',
+    podverse_local_web: 'WEB_PORT',
+    podverse_local_management_web: 'MANAGEMENT_WEB_PORT',
+    podverse_local_mcp: 'MCP_HTTP_PORT',
+  },
+  containerEnv: {
+    HOST: '0.0.0.0',
+    HOSTNAME: '0.0.0.0',
+    COOKIE_DOMAIN: 'localhost',
+    API_COOKIE_DOMAIN: 'localhost',
+  },
   devSecretPaths: ['secret/dev/sandbox/podverse'],
 }
 
@@ -93,6 +108,22 @@ const METABOOST_PROFILE = {
     'metaboost_local_valkey',
     'metaboost_e2e_mailpit',
   ],
+  appServiceNames: {
+    metaboost_local_api: 'API_PORT',
+    metaboost_local_management_api: 'MANAGEMENT_API_PORT',
+    metaboost_local_web_sidecar: 'WEB_SIDECAR_PORT',
+    metaboost_local_web_runtime_config: 'WEB_SIDECAR_PORT',
+    metaboost_local_management_web_sidecar: 'MANAGEMENT_WEB_SIDECAR_PORT',
+    metaboost_local_management_web_runtime_config: 'MANAGEMENT_WEB_SIDECAR_PORT',
+    metaboost_local_web: 'WEB_PORT',
+    metaboost_local_management_web: 'MANAGEMENT_WEB_PORT',
+  },
+  containerEnv: {
+    HOST: '0.0.0.0',
+    HOSTNAME: '0.0.0.0',
+    COOKIE_DOMAIN: 'localhost',
+    API_COOKIE_DOMAIN: 'localhost',
+  },
   devSecretPaths: ['secret/dev/sandbox/metaboost'],
 }
 
@@ -108,6 +139,8 @@ const KNOWN_PROFILES = {
     hostEnvKeys: {},
     portEnvKeys: new Set(),
     backingHostnames: [],
+    appServiceNames: {},
+    containerEnv: {},
     devSecretPaths: ['secret/dev/sandbox/org-shared'],
   },
   'metaboost-registry': {
@@ -119,6 +152,8 @@ const KNOWN_PROFILES = {
     hostEnvKeys: {},
     portEnvKeys: new Set(),
     backingHostnames: [],
+    appServiceNames: {},
+    containerEnv: {},
     devSecretPaths: ['secret/dev/sandbox/metaboost-registry'],
   },
 }
@@ -145,6 +180,8 @@ export function getSandboxProfile(rawRepo) {
     hostEnvKeys: {},
     portEnvKeys: new Set(),
     backingHostnames: [],
+    appServiceNames: {},
+    containerEnv: {},
     devSecretPaths: [`secret/dev/sandbox/${repo}`],
   }
 }

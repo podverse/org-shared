@@ -19,12 +19,16 @@
 # --delete-branch
 #   After a successful remove, delete the local branch with `git branch -d`.
 #   A branch that is not in the current tip is left in place.
+# --keep-sandbox-volumes
+#   Keep the container-owned Linux node_modules Docker volumes for the
+#   removed worktree. By default they are removed (rebuild with org-sandbox deps).
 #   Exit status is 1 when any removal fails or any requested branch stays.
 
 set -euo pipefail
 
 force=0
 delete_branch=0
+keep_sandbox_volumes=0
 paths=()
 
 usage() {
@@ -40,6 +44,9 @@ after this script checks the tree. The primary checkout is left in place.
 --delete-branch
     Delete the local branch that was checked out, with git branch -d.
     A branch that is not merged into the current tip is left in place.
+--keep-sandbox-volumes
+    Keep the container-owned Linux node_modules Docker volumes for the removed
+    worktree (default: remove them; rebuild with org-sandbox deps).
 EOF
 }
 
@@ -51,6 +58,10 @@ while [[ $# -gt 0 ]]; do
       ;;
     --delete-branch)
       delete_branch=1
+      shift
+      ;;
+    --keep-sandbox-volumes)
+      keep_sandbox_volumes=1
       shift
       ;;
     -h | --help)
@@ -237,6 +248,32 @@ dirt_of() {
   printf '%s' "$inner"
 }
 
+cleanup_worktree_volumes() {
+  local wt="$1" sandbox_cli script_dir volumes volume
+  if [[ "${keep_sandbox_volumes}" -eq 1 ]]; then
+    printf 'Keeping container node_modules volumes for %s\n' "$wt"
+    return 0
+  fi
+  script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
+  sandbox_cli="$script_dir/../../sandbox/bin/org-sandbox.mjs"
+  if [[ -f "$sandbox_cli" ]] && command -v node >/dev/null 2>&1; then
+    if ! node "$sandbox_cli" __cleanup-worktree --worktree "$wt"; then
+      printf 'Warning: container node_modules volume cleanup failed for %s (stop its org-sandbox container with org-sandbox down first, or keep volumes with --keep-sandbox-volumes)\n' "$wt" >&2
+    fi
+    return 0
+  fi
+  if command -v docker >/dev/null 2>&1; then
+    volumes="$(docker volume ls -q \
+      --filter "label=org.podverse.sandbox.node_modules=1" \
+      --filter "label=org.podverse.sandbox.worktree=${wt}" 2>/dev/null || true)"
+    for volume in ${volumes}; do
+      docker volume rm "$volume" >/dev/null 2>&1 || \
+        printf 'Warning: could not remove container node_modules volume %s\n' "$volume" >&2
+    done
+  fi
+  return 0
+}
+
 remove_one() {
   local raw="$1"
   local wt main head refs dirt blocked wt_git_dir
@@ -341,6 +378,7 @@ remove_one() {
   fi
   owner_git worktree prune
   printf 'Removed %s\n' "$wt"
+  cleanup_worktree_volumes "$wt"
 
   if [[ "$delete_branch" -eq 1 ]]; then
     if [[ -z "$WT_BRANCH" ]]; then
