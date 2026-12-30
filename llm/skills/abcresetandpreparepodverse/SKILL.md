@@ -37,11 +37,12 @@ Do not skip ahead.
 4. `make up`. This links the dev-env overrides, prepares env, starts infra, and inits
    databases in both repos.
 5. When Podverse `apps/workers/dist/index.js` is missing, or MetaBoost
-   `tools/generate-data/dist/cli.js` is missing, install and build that repo inside its
-   Linux `org-sandbox` container (for example
-   `../sandbox/bin/org-sandbox exec --worktree <path> -- npm run deps:init`, then the
-   repo's build commands). Never run the legacy host `make install` target or host product
-   `npm`. Leave the worktree dependencies in place when those two files exist.
+   `tools/generate-data/dist/cli.js` is missing, provision and build that repo inside its
+   Linux `org-sandbox` container (`make sandbox_deps` in the worktree, or
+   `../sandbox/bin/org-sandbox deps --repo <podverse|metaboost> --worktree <path>`, then the
+   repo's build commands via `make sandbox_exec CMD="..."`/`org-sandbox exec`). Never run the
+   legacy host `make install` target or host product `npm`. Leave the worktree dependencies in
+   place when those two files exist.
 6. `make seed`. That regenerates the corpus, seeds MetaBoost from the manifest, and runs
    the Podverse parse and local user-content seed. The seed starts the server on port 4300
    when nothing healthy is already there, and stops a server it started when the seed
@@ -85,13 +86,13 @@ worktree (the standalone org-shared checkout is beside it at `../org-shared`):
 **Podverse Dev** (leave running):
 
 ```bash
-../org-shared/sandbox/bin/org-sandbox exec --worktree . -- npm run dev:all:watch
+make sandbox_dev_up
 ```
 
 **Metaboost Dev** (leave running):
 
 ```bash
-../org-shared/sandbox/bin/org-sandbox exec --worktree . -- npm run dev:all:watch
+make sandbox_dev_up
 ```
 
 **Podverse Mobile Metro** (leave running in the Podverse container; local API on published
@@ -109,5 +110,6 @@ stays quoted:
 npm run mobile:ios -- --device "iPhone 17 Pro"
 ```
 
-Use `npm run dev:all:watch` for MetaBoost inside its container. `npm run dev:all` is the
-narrower server and is not this command's handoff.
+`make sandbox_dev_up` starts `npm run dev:all:watch` inside the worktree's container and
+prints the host-browser URLs with `make sandbox_dev_ports`. `npm run dev:all` is the narrower
+MetaBoost server (`SANDBOX_PROFILE=main`) and is not this command's handoff.

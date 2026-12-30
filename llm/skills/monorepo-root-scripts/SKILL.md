@@ -22,6 +22,8 @@ A script that exists for one product stays in that repo.
 
 `deps:init` reinstalls workspace dependencies and builds packages. `deps:init:ci` uses `npm ci`. Podverse's `deps:init` also installs the standalone mobile app.
 
+Root workspace installs run inside the Linux `org-sandbox` container, normally via `make sandbox_deps` (which invokes `scripts/dev/deps-init.sh --ci --skip-clean` in container-owned Linux volumes). Never run root workspace `npm install`/`npm ci` on the macOS host. On macOS, `deps:init` manages only standalone `apps/mobile` dependencies for Podverse's native mobile exception.
+
 ## Product scripts
 
 - Podverse: `mobile:*`, `workers:*`, `openapi:check`, `format:shell`, `build:tools`, `build:packages:prod`

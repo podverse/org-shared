@@ -39,8 +39,10 @@ area prompt includes "Do not file a GitHub issue." The implementation run does n
 issue before the product edit, and does not recommend a comment or a close.
 
 The worktree is `../worktrees/metaboost_<branch_slug>` from the primary checkout. Block 2 is
-`git submodule update --init --recursive`, then `make local_env_setup`, then
-`./scripts/nix/with-env npm run deps:init`. There is no `make local_env_worktree_setup`.
+`git submodule update --init --recursive`, then host `make local_env_setup`, then provisioning
+container-owned Linux `node_modules` inside the worktree's `org-sandbox` container
+(`make sandbox_deps` or `../org-shared/sandbox/bin/org-sandbox deps --repo metaboost --worktree .`).
+Never install root workspace `node_modules` on the macOS host.
 
 Parallel worktrees share the test infrastructure; see **git-worktree-sibling** § Across
 parallel worktrees.

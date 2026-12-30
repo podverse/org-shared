@@ -1,6 +1,5 @@
 # `abcmcfix`
 
-
 ## Pull request URL
 
 There is no repo word. Do not ask which repo. The operator gives the keyword and the
@@ -102,19 +101,17 @@ then `_`, then the branch name with each `/` and each `-` replaced by `_`.
 git worktree add --track -b <head> ../worktrees/<checkout>_<slug> origin/<head>
 ```
 
-   When the local branch exists and is not checked out, add a worktree for that
-   branch, then fast-forward it the same way.
-   When the primary checkout has the head branch checked out, stop and ask the operator
-   to move it; do not switch or edit the primary checkout.
-5. When the checkout has `.gitmodules`, run `git submodule update --init --recursive`
-   from the worktree root. When that checkout uses `org-shared`, `org-shared/llm/MARKER`
-   must be readable before edits.
-6. Do not run `deps:init` or the test suite. When a lockfile has to be regenerated, use
-   the repository's Linux-canonical path (in the worktree's Linux `org-sandbox` container,
-   or the repo's Linux lockfile script or release path outside it); do not run a macOS
-   host lockfile step.
-7. When this chat's workspace is still the primary checkout, edit with absolute paths
-   under the worktree.
+When the local branch exists and is not checked out, add a worktree for that
+branch, then fast-forward it the same way.
+When the primary checkout has the head branch checked out, stop and ask the operator
+to move it; do not switch or edit the primary checkout. 5. When the checkout has `.gitmodules`, run `git submodule update --init --recursive`
+from the worktree root. When that checkout uses `org-shared`, `org-shared/llm/MARKER`
+must be readable before edits. 6. Do not run `deps:init` or the test suite. When a lockfile has to be regenerated, do it
+inside the worktree's Linux `org-sandbox` container with the repository's normal Linux
+install so the committed lockfile stays Linux-canonical. Do not run a macOS host lockfile
+step and do not use `update-lockfile-linux.sh` for normal dependency changes; release/bump
+scripts call that helper internally. 7. When this chat's workspace is still the primary checkout, edit with absolute paths
+under the worktree.
 
 ## Merge
 
@@ -137,11 +134,11 @@ Resolve without asking when both sides can stay, or the conflict is mechanical:
 imports, formatting, or two additions that do not change the same behavior.
 
 A generated lockfile is regenerated before the merge commit. Do not hand-merge its
-hunks. Resolve `package.json` first when that file conflicts too. Regenerate it with the
-repository's Linux-canonical path. In a Linux dev container, run the normal workspace
-install there; outside a container, when `./scripts/development/update-lockfile-linux.sh`
-exists, use it, otherwise use the repository's release-script or CI-canonical method.
-Do not commit a lockfile generated only on macOS.
+hunks. Resolve `package.json` first when that file conflicts too. Regenerate it inside the
+worktree's Linux `org-sandbox` container with the repository's normal Linux workspace install
+(for example `npm install --include=optional`). Do not commit a lockfile generated only on
+macOS. `scripts/development/update-lockfile-linux.sh` is retained for release/sync/bump scripts
+that call it internally, not as a normal developer dependency-change path.
 
 When a `release-notes/scratchpad/<branch>.md` conflicts because `develop` deleted it
 (after **abcreleasenotes**) and the branch still has text, keep the branch file when that

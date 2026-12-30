@@ -93,15 +93,14 @@ are silent. Then:
    and the audit result that repository already uses.
 2. On a scratch copy of the manifests, remove that one override and its companion pin
    when the companion has no other consumer.
-3. Refresh the lockfile with the repository's Linux-canonical path. Inside the worktree's
-   Linux `org-sandbox` container, the workspace install itself is Linux, so refresh with
-   the repository's normal install command (for example `npm install --include=optional`)
-   and keep no separate Mac host lockfile step. Outside a Linux container, when
-   `./scripts/development/update-lockfile-linux.sh` exists, use it; never commit a lockfile
-   generated only on macOS. Release scripts that refresh lockfiles (for example
-   `scripts/publish/bump-version.sh`) still use that Linux-canonical path. For Podverse
-   mobile, refresh `apps/mobile/package-lock.json` with `npm run mobile:install` from the
-   Podverse root inside the Linux container.
+3. Refresh the lockfile inside the worktree's Linux `org-sandbox` container with the
+   repository's normal install command (for example `npm install --include=optional`). Keep no
+   separate macOS host lockfile step and never commit a lockfile generated only on macOS.
+   `./scripts/development/update-lockfile-linux.sh` is reserved for release/sync/bump scripts
+   that call it internally (for example `scripts/publish/bump-version.sh`), not for normal
+   dependency changes. For Podverse mobile, refresh `apps/mobile/package-lock.json` with
+   `npm run mobile:install` from the Podverse root inside the Linux container; the standalone
+   `apps/mobile` install remains the macOS-host native exception.
 4. Install, then check the same `npm ls` paths, the audit, and that modules still load.
 
 Run those install, lockfile, audit, and load-check commands inside the target worktree's

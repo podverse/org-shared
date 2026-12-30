@@ -49,11 +49,11 @@ gap and close it later. OpenCode permission patterns cannot see the current bran
 in OpenCode. The git hook still refuses that push. That is an adapter limit, not a second
 policy.
 
-| Role              | File                                                   | Who loads it                                                                                                                                |
-| ----------------- | ------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------- |
-| Always-on core    | Root `AGENTS.md`                                       | Both, every turn                                                                                                                            |
-| On demand         | `.agents/skills/<name>/SKILL.md`                       | Both load the description every turn. The body loads when the skill is read                                                                 |
-| Cursor path scope | `.cursor/rules/*.mdc` with a glob                      | Cursor, after a matching file is read. OpenCode does not see it                                                                             |
+| Role              | File                                                   | Who loads it                                                                                                                                                                              |
+| ----------------- | ------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Always-on core    | Root `AGENTS.md`                                       | Both, every turn                                                                                                                                                                          |
+| On demand         | `.agents/skills/<name>/SKILL.md`                       | Both load the description every turn. The body loads when the skill is read                                                                                                               |
+| Cursor path scope | `.cursor/rules/*.mdc` with a glob                      | Cursor, after a matching file is read. OpenCode does not see it                                                                                                                           |
 | Explicit command  | One skill in `.agents/skills`, description is one line | OpenCode hides it with `metadata.opencode/autoinvoke: false` and loads only exact `@<skill-id>`; Cursor hides it with `disable-model-invocation: true` and loads only exact `/<skill-id>` |
 
 A skill is not also linked into `.cursor/skills` or `.opencode/skills`.
@@ -205,6 +205,7 @@ Podverse:
 - `large-file-reading.mdc`
 - `legacy-app-reference.mdc`
 - `linear-baseline-0004.mdc`
+- `linux-sandbox-node-deps.mdc`
 - `llm-safe-plan-vocabulary.mdc`
 - `maestro-adb-port-reservation.mdc`
 - `management-web-form-eyebrow.mdc`
@@ -250,7 +251,6 @@ Podverse:
 - `playback-timestamp-format.mdc`
 - `podcast-namespace-proposals.mdc`
 - `popularity-listener-id-separation.mdc`
-- `reinstall-node-modules-after-linux-npm.mdc`
 - `taste-profile-shared-influence.mdc`
 - `typescript-express.mdc`
 - `ui-change-e2e-screenshot-report.mdc`
@@ -273,8 +273,8 @@ MetaBoost:
 - `i18n-locale-language.mdc`
 - `input-rate-control.mdc`
 - `llm-safe-plan-vocabulary.mdc`
+- `linux-sandbox-node-deps.mdc`
 - `path-casing-imports.mdc`
-- `reinstall-node-modules-after-linux-npm.mdc`
 - `single-readme.mdc`
 - `ui-response-screenshot.mdc`
 
