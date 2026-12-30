@@ -55,7 +55,12 @@ async function withTempStateEnvAsync(fn) {
   }
 }
 
-function createLinkedWorktree({ temp, branch = 'feat/merged', unmerged = false } = {}) {
+function createLinkedWorktree({
+  temp,
+  branch = 'feat/merged',
+  unmerged = false,
+  originBranch = false,
+} = {}) {
   const primary = path.join(temp, 'repo')
   fs.mkdirSync(primary)
   runGit(primary, ['init', '-b', 'main'])
@@ -68,10 +73,13 @@ function createLinkedWorktree({ temp, branch = 'feat/merged', unmerged = false }
 
   const worktree = path.join(temp, 'repo_merged_worktree')
   runGit(primary, ['worktree', 'add', '-b', branch, worktree, 'main'])
-  if (unmerged) {
-    fs.writeFileSync(path.join(worktree, 'change.txt'), 'not merged\n')
+  if (unmerged || originBranch) {
+    fs.writeFileSync(path.join(worktree, 'change.txt'), originBranch ? 'on origin\n' : 'not merged\n')
     runGit(worktree, ['add', 'change.txt'])
-    runGit(worktree, ['commit', '-m', 'unmerged change'])
+    runGit(worktree, ['commit', '-m', originBranch ? 'origin branch change' : 'unmerged change'])
+  }
+  if (originBranch) {
+    runGit(primary, ['update-ref', `refs/remotes/origin/${branch}`, branch])
   }
   return {
     primary: fs.realpathSync(primary),
@@ -170,7 +178,75 @@ test('broker /down followed by /cleanup removes a stopped clean merged linked wo
   })
 })
 
-test('broker /cleanup after /down still returns 409 for an unmerged linked worktree', async () => {
+test('broker /down followed by /cleanup removes a clean worktree pushed to an origin branch', async () => {
+  await withTempStateEnvAsync(async ({ temp, stateDir, sandboxStateDir }) => {
+    const branch = 'feat/remote-only'
+    const { worktree } = createLinkedWorktree({ temp, branch, originBranch: true })
+    const env = baseEnv({ stateDir, sandboxStateDir })
+    const acquired = acquireSlot({
+      cwd: worktree,
+      repoName: 'org-shared',
+      isPrimary: false,
+      branch,
+      env,
+    })
+    const sessionId = makeSessionId({
+      repo: 'org-shared',
+      slot: acquired.slot,
+      worktreePath: worktree,
+    })
+    saveSessionState(
+      {
+        version: 1,
+        id: sessionId,
+        containerName: containerNameForSession(sessionId),
+        repo: 'org-shared',
+        slot: acquired.slot,
+        branch,
+        worktreePath: worktree,
+        servePort: null,
+        brokerPort: null,
+      },
+      env
+    )
+
+    const handlers = createBrokerHandlers({
+      env,
+      isContainerRunning: () => false,
+      spawnImpl: async () => {
+        throw new Error('spawn should not be called during cleanup')
+      },
+    })
+    const broker = await startBroker(handlers)
+    try {
+      const down = await fetch(`${broker.baseUrl}/sandboxes/${sessionId}/down`, {
+        method: 'POST',
+        headers: broker.headers,
+      })
+      assert.equal(down.status, 200)
+
+      const cleanup = await fetch(`${broker.baseUrl}/sandboxes/${sessionId}/cleanup`, {
+        method: 'POST',
+        headers: broker.headers,
+      })
+      assert.equal(cleanup.status, 200)
+      const body = await cleanup.json()
+      assert.equal(body.cleaned, true)
+      assert.equal(body.id, sessionId)
+      assert.equal(body.worktreePath, worktree)
+      assert.equal(fs.existsSync(worktree), false)
+      assert.equal(loadStoppedSessionState(sessionId, env), null)
+      assert.deepEqual(
+        Object.keys(listSlotStatus({ repoName: 'org-shared', env }).repos['org-shared'] || {}),
+        []
+      )
+    } finally {
+      await broker.close()
+    }
+  })
+})
+
+test('broker /cleanup after /down still returns 409 for a worktree with an unpushed local commit', async () => {
   await withTempStateEnvAsync(async ({ temp, stateDir, sandboxStateDir }) => {
     const { worktree } = createLinkedWorktree({ temp, unmerged: true })
     const env = baseEnv({ stateDir, sandboxStateDir })
@@ -221,7 +297,7 @@ test('broker /cleanup after /down still returns 409 for an unmerged linked workt
         headers: broker.headers,
       })
       assert.equal(cleanup.status, 409)
-      assert.match((await cleanup.json()).error, /not merged/i)
+      assert.match((await cleanup.json()).error, /unpushed/i)
       assert.equal(fs.existsSync(worktree), true)
       assert.notEqual(loadStoppedSessionState(sessionId, env), null)
     } finally {

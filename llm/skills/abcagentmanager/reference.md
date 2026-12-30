@@ -173,14 +173,17 @@ snapshot from `GET /sandboxes`. For each non-overseer sandbox, call
   When a repo's worktree slots are full, `POST $ORG_SANDBOX_BROKER_URL/sandboxes/spawn` also
   auto-reclaims stopped, clean, merged linked worktrees from the slot registry before spawning.
   The broker only removes a linked worktree when its container is stopped,
-  `git status --porcelain` is clean, and `HEAD` is merged into `origin/<trunk>` (otherwise it
-  returns `409` and leaves the worktree for the operator). For archived-only evidence, verify
+  `git status --porcelain` is clean, and either `HEAD` is merged into `origin/<trunk>` or
+  `HEAD` has zero unpushed commits (it is reachable from a remote-tracking ref under
+  `refs/remotes/origin/*`); otherwise it returns `409` and leaves the worktree for the
+  operator. For archived-only evidence, verify
   any branch or PR named by `latestArchivedSession` is merged or closed before `/cleanup`. It
   never removes the primary checkout or the overseer worktree. Never close PRs automatically in
   this cleanup pass.
 
-In the reply, show a concise **Stale sandbox cleanup** block after Active sandboxes with any
-auto-stopped sandboxes and any **Needs your call** stale sandboxes.
+In the reply, show a concise **Stale sandbox cleanup** block before the created-session
+prompts and **Active sandboxes** per § Reply, with any auto-stopped sandboxes and any
+**Needs your call** stale sandboxes.
 
 ## Repository scope
 
@@ -780,17 +783,69 @@ Review external pull request https://github.com/OWNER/REPO/pull/N in OWNER/REPO 
 
 ## Reply
 
-- Lead with one line: how many open PRs are in scope; then counts for available prompts,
-  creative discovery / open questions, needs your decision, operator action needed,
-  draft close-outs, waiting, and in progress.
-- If there are no open PRs in scope, say `No open pull requests in scope.`
+Order the reply chronologically as follows, using `---` horizontal dividers between
+sections:
+
+1. Lead with one line: how many open PRs are in scope; then counts for available prompts,
+   creative discovery / open questions, needs your decision, operator action needed,
+   draft close-outs, waiting, and in progress. If there are no open PRs in scope, say
+   `No open pull requests in scope.`
+2. Put a horizontal rule (`---`).
+3. Add the **Stale sandbox cleanup** block when there is anything to report: list sandboxes
+   stopped automatically under § Stale sandbox cleanup pass, and list any stale/uncertain
+   sandboxes under **Needs your call — stale sandbox cleanup** with the evidence and what
+   to check. Omit this block when empty, keeping a single divider between the lead and the
+   next non-empty section.
+4. Put a horizontal rule (`---`).
+5. Add the created-session prompts header: use
+   `**Sessions created — prompts below are already running:**` when you created sessions
+   per § Auto-creating sessions, or
+   `**Run each prompt below in its own new agent session now:**` when you did not. The
+   prompts are the main output. Format each prompt as its own section separated from the
+   others by a horizontal rule (`---`): start with the repository, linked PR number, title,
+   and a short reason (conflict, failing check names, draft plan, open questions /
+   discovery, decision, operator step, Renovate, or review), then the prompt in a `text`
+   fence. Create sessions for clear prompts per § Auto-creating sessions before replying,
+   and mark each created prompt section with its session ID, directory, model, and CLI
+   resume command. For a prompt you did not create because it needs confirmation, say what
+   needs confirming and ask the operator. When a discovery prompt is needed, include the
+   bold header `**Creative unblocking — open questions to move draft work forward:**`,
+   followed by the candidate directions, the open questions with options and your
+   recommendation, and the discovery prompt in a `text` fence.
+6. Put a horizontal rule (`---`).
+7. Add the bold header **Active sandboxes** with the full broker snapshot: each sandbox's
+   `id`, `repo`, `branch`, `status`, `busy`/`idle`, `sessionCount`, `archivedCount`,
+   `latestSession`, `latestArchivedSession`, and `serveUrl`, plus
+   `capacity.repos.<repo>.availableSlots`. This naturally includes the sessions just
+   created.
+8. Put a horizontal rule (`---`).
+9. Add the remaining non-empty sections in this order, each with its bold header and
+   separated by `---` horizontal dividers:
+   - `**Needs your decision — start these abconeatatime prompts:**` when decisions exist.
+     Format each decision section like a prompt section and identify the decision topic.
+   - `**Operator action needed — do these first:**` when operator-only steps exist. For
+     each item list the concise concrete steps (or a summary and link to the PR/plan) and,
+     when useful, give its `abconeatatime` walkthrough prompt in a `text` fence.
+   - `**Draft PRs to close out — completed, superseded, or obsolete:**` when such drafts
+     exist. For each, name the disposition (completed, superseded by ..., obsolete because
+     ...) with evidence, and give its close-out prompt in a `text` fence or, when closing
+     needs an operator choice first, a decision or operator-action entry.
+   - `**Do not start another session for these — already in progress:**` followed by the
+     in-progress PRs/plans, with the running or still-working session title.
+   - `**Waiting — blocked on an unmerged dependency or unresolved fact:**` followed by
+     waiting PRs/plans and the exact blocker.
+   - `**Needs your call — decide before running anything:**` for external PRs, with the
+     warning, summary, and question. Do not give a prompt there until the operator says
+     yes.
+
+Content rules for every reply:
+
 - Any open draft PR or plan means there is a next step: implement or fix it, wait on a
   named blocker, resolve an operator decision or action, or close out a completed,
-  superseded, or obsolete draft. Regardless of how blocked the items look, never
-  reply that there is no available work, that nothing is left to do, or that the operator
-  should not start a session. Never use "no available work", "no more available work", or
-  "do not start a new agent session" wording while an open draft PR or plan remains in
-  scope.
+  superseded, or obsolete draft. Regardless of how blocked the items look, never reply
+  that there is no available work, that nothing is left to do, or that the operator should
+  not start a session. Never use "no available work", "no more available work", or "do not
+  start a new agent session" wording while an open draft PR or plan remains in scope.
 - If a scan appears to yield no prompt, decision, or operator action, re-read each draft's
   Handoff and classify every remaining item: a ready slice (available prompt), an operator
   choice (decision prompt), an operator-only step (operator action), a missing or stale
@@ -800,57 +855,16 @@ Review external pull request https://github.com/OWNER/REPO/pull/N in OWNER/REPO 
   candidate directions and slices, then ask the operator open questions with concrete
   options and a recommendation until the next prompt or decision is clear. Offer at least
   one concrete next action or discovery prompt in every reply.
-- When a discovery prompt is needed, put a horizontal rule (`---`) after the lead line and
-  the bold header `**Creative unblocking — open questions to move draft work forward:**`,
-  followed by the candidate directions, the open questions with options and your
-  recommendation, and the discovery prompt in a `text` fence.
-- Create sessions for clear prompts per § Auto-creating sessions before replying. Mark each
-  created prompt section with its session ID, directory, model, and CLI resume command. For
-  a prompt you did not create because it needs confirmation, say what needs confirming and
-  ask the operator.
-- When available prompts exist, put a horizontal rule (`---`) after the lead line, then
-  the bold header `**Sessions created — prompts below are already running:**` when you
-  created sessions per § Auto-creating sessions, or
-  `**Run each prompt below in its own new agent session now:**` when you did not. The
-  prompts are the main output.
-- After available prompts, put a horizontal rule and the bold header
-  `**Needs your decision — start these abconeatatime prompts:**` when decisions exist.
-  Format each decision section like a prompt section and identify the decision topic.
-- Then put a horizontal rule and the bold header
-  `**Operator action needed — do these first:**` when operator-only steps exist. For
-  each item list the concise concrete steps (or a summary and link to the PR/plan) and,
-  when useful, give its `abconeatatime` walkthrough prompt in a `text` fence.
-- Then put a horizontal rule and the bold header
-  `**Draft PRs to close out — completed, superseded, or obsolete:**` when such
-  drafts exist. For each, name the disposition (completed, superseded by ..., obsolete
-  because ...) with evidence, and give its close-out prompt in a `text` fence or,
-  when closing needs an operator choice first, a decision or operator-action entry.
 - Show at most 5 prompts per reply across available, discovery, decision,
   operator-walkthrough, and close-out sections. Say how many remain so the operator can say
   `more`. List operator actions and close-out items without prompts beyond that limit
   rather than hiding them.
-- Format each prompt as its own section separated from the others by a horizontal rule
-  (`---`): start with the repository, linked PR number, title, and a short reason
-  (conflict, failing check names, draft plan, open questions / discovery, decision,
-  operator step, Renovate, or review), then the prompt in a `text` fence.
-- After the prompt, operator-action, and close-out sections, put another horizontal rule
-  and the bold header `**Do not start another session for these — already in progress:**`
-  followed by the in-progress PRs/plans, with the running or still-working session title.
-  Omit this section when empty.
-- Then put the bold header `**Waiting — blocked on an unmerged dependency or unresolved
-  fact:**` followed by waiting PRs/plans and the exact blocker. Omit this section when
-  empty.
+- Omit a section when it is empty.
 - Do not list a plan or phase that is already implemented by a merged or open PR as
   available or waiting. If an open draft PR's work is fully implemented, superseded, or
   obsolete, put it under draft close-outs with evidence and a close-out prompt or concrete
   operator recommendation; never silently omit it or leave it lingering.
-- Put external PRs under the bold header `**Needs your call — decide before running anything:**`, separated by a horizontal rule, with the warning, summary, and question. Do not give a prompt there until the operator says yes.
-- Include the **Stale sandbox cleanup** block after Active sandboxes: list sandboxes stopped
-  automatically under § Stale sandbox cleanup pass, and list any stale/uncertain sandboxes
-  under **Needs your call — stale sandbox cleanup** with the evidence and what to check. If
-  there are none, omit the block.
-- Use linked Markdown PR references in prose (`[PR #123](https://...)`), not bare
-  `#123`.
+- Use linked Markdown PR references in prose (`[PR #123](https://...)`), not bare `#123`.
 - Do not repeat PRs already offered in this chat unless their prompt is now wrong.
 
 ## Continuing

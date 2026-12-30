@@ -218,6 +218,27 @@ export function getHostGitIdentity(worktreePath) {
   return { name, email }
 }
 
+function isHeadReachableFromOriginRemote(worktreePath) {
+  const result = spawnSync(
+    'git',
+    [
+      '-C',
+      worktreePath,
+      'for-each-ref',
+      '--contains',
+      'HEAD',
+      '--format=%(refname)',
+      'refs/remotes/origin/',
+    ],
+    {
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'pipe'],
+      env: hostGitEnv(),
+    }
+  )
+  return result.status === 0 && String(result.stdout || '').trim().length > 0
+}
+
 export function assessMergedWorktreeCleanup(worktreePath, { baseRef = 'origin/main' } = {}) {
   if (!worktreePath || !fs.existsSync(worktreePath)) {
     return { safe: false, reason: 'Worktree path does not exist on disk' }
@@ -239,8 +260,11 @@ export function assessMergedWorktreeCleanup(worktreePath, { baseRef = 'origin/ma
       env: hostGitEnv(),
     }
   )
-  if (ancestor.status !== 0) {
-    return { safe: false, reason: `Branch HEAD is not merged into ${baseRef}` }
+  if (ancestor.status !== 0 && !isHeadReachableFromOriginRemote(gitInfo.worktreePath)) {
+    return {
+      safe: false,
+      reason: `Branch HEAD is not merged into ${baseRef} and has unpushed commits`,
+    }
   }
   return { safe: true, gitInfo }
 }
@@ -266,6 +290,16 @@ export function removeSafeMergedWorktree(
   })
   if (result.status !== 0) {
     const detail = String(result.stderr || result.stdout || '').trim()
+    // remove-worktree.sh exits nonzero when the worktree is removed but the
+    // zero-unpushed local branch is left in place because it is not merged into
+    // the primary checkout tip. The worktree cleanup itself succeeded.
+    if (!fs.existsSync(check.gitInfo.worktreePath)) {
+      return {
+        removed: true,
+        worktreePath: check.gitInfo.worktreePath,
+        branch: check.gitInfo.branch,
+      }
+    }
     return { removed: false, reason: detail || 'remove-worktree.sh failed' }
   }
   return {
