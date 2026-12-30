@@ -381,10 +381,207 @@ test('createOpenCodeSession, sendOpenCodePrompt, and fetchSandboxSessionSummary 
   })
   assert.equal(summary.reachable, true)
   assert.equal(summary.busy, true)
+  assert.equal(summary.activeCount, 1)
   assert.equal(summary.sessionCount, 1)
   assert.equal(summary.latestSession.title, 'podverse: feat/demo')
   assert.equal(summary.latestSession.lastUserText, 'Make a harmless test change')
   assert.equal(summary.latestSession.lastAssistantText, 'PR opened')
+  assert.equal(summary.archivedCount, 0)
+  assert.equal(summary.latestArchivedSession, null)
+})
+
+test('fetchSandboxSessionSummary exposes archived-only session evidence with message tails', async () => {
+  const pw = generateServePassword()
+  const fetchImpl = async (url, init) => {
+    assert.equal(init.headers.authorization, basicAuthHeader(pw))
+    if (url.endsWith('/api/session?archived=false')) {
+      return new Response(JSON.stringify({ data: [] }), {
+        status: 200,
+        headers: { 'content-type': 'application/json' },
+      })
+    }
+    if (url.endsWith('/api/session?archived=true')) {
+      return new Response(
+        JSON.stringify({
+          data: [
+            {
+              id: 'ses_archived_demo',
+              title: 'podverse: fix/archived-task',
+              time: { updated: 1700000000000, archived: 1700000005000 },
+            },
+          ],
+        }),
+        { status: 200, headers: { 'content-type': 'application/json' } }
+      )
+    }
+    if (url.endsWith('/api/session/active')) {
+      return new Response(JSON.stringify({ data: {} }), {
+        status: 200,
+        headers: { 'content-type': 'application/json' },
+      })
+    }
+    if (url.endsWith('/api/session/ses_archived_demo/message')) {
+      return new Response(
+        JSON.stringify({
+          data: [
+            { type: 'assistant', text: 'Completed work and PR merged\nserver password SECRET_SHOULD_STRIP' },
+            { type: 'user', text: 'Finish the archived task' },
+          ],
+        }),
+        { status: 200, headers: { 'content-type': 'application/json' } }
+      )
+    }
+    return new Response('not found', { status: 404 })
+  }
+
+  const summary = await fetchSandboxSessionSummary({
+    port: 48000,
+    password: pw,
+    includeMessages: true,
+    fetchImpl,
+  })
+  assert.equal(summary.reachable, true)
+  assert.equal(summary.busy, false)
+  assert.equal(summary.activeCount, 0)
+  assert.equal(summary.sessionCount, 0)
+  assert.equal(summary.latestSession, null)
+  assert.equal(summary.archivedCount, 1)
+  assert.equal(summary.latestArchivedSession.id, 'ses_archived_demo')
+  assert.equal(summary.latestArchivedSession.title, 'podverse: fix/archived-task')
+  assert.equal(
+    summary.latestArchivedSession.updatedAt,
+    new Date(1700000000000).toISOString()
+  )
+  assert.equal(
+    summary.latestArchivedSession.archivedAt,
+    new Date(1700000005000).toISOString()
+  )
+  assert.equal(
+    summary.latestArchivedSession.lastAssistantText,
+    'Completed work and PR merged'
+  )
+  assert.equal(summary.latestArchivedSession.lastUserText, 'Finish the archived task')
+})
+
+test('fetchSandboxSessionSummary degrades gracefully when the archived sessions endpoint fails', async () => {
+  const pw = generateServePassword()
+  const liveSession = {
+    id: 'ses_live',
+    title: 'podverse: feat/live',
+    time: { updated: 1700000000000 },
+  }
+  const createFetchImpl = (archivedResponse) => async (url, init) => {
+    assert.equal(init.headers.authorization, basicAuthHeader(pw))
+    if (url.endsWith('/api/session?archived=false')) {
+      return new Response(JSON.stringify({ data: [liveSession] }), {
+        status: 200,
+        headers: { 'content-type': 'application/json' },
+      })
+    }
+    if (url.endsWith('/api/session?archived=true')) {
+      if (archivedResponse === 'throw') throw new Error('archived endpoint unavailable')
+      return new Response('server error', { status: 500 })
+    }
+    if (url.endsWith('/api/session/active')) {
+      return new Response(JSON.stringify({ data: {} }), {
+        status: 200,
+        headers: { 'content-type': 'application/json' },
+      })
+    }
+    return new Response('not found', { status: 404 })
+  }
+
+  for (const failureMode of ['throw', 'status']) {
+    const summary = await fetchSandboxSessionSummary({
+      port: 48000,
+      password: pw,
+      fetchImpl: createFetchImpl(failureMode),
+    })
+    assert.equal(summary.reachable, true)
+    assert.equal(summary.busy, false)
+    assert.equal(summary.activeCount, 0)
+    assert.equal(summary.sessionCount, 1)
+    assert.equal(summary.latestSession.id, 'ses_live')
+    assert.equal(summary.latestSession.title, 'podverse: feat/live')
+    assert.equal(summary.latestSession.busy, false)
+    assert.equal(summary.archivedCount, 0)
+    assert.equal(summary.latestArchivedSession, null)
+  }
+})
+
+test('fetchSandboxSessionSummary keeps non-archived fields separate from archived evidence', async () => {
+  const pw = generateServePassword()
+  const fetchImpl = async (url, init) => {
+    assert.equal(init.headers.authorization, basicAuthHeader(pw))
+    if (url.endsWith('/api/session?archived=false')) {
+      return new Response(
+        JSON.stringify({
+          data: [
+            { id: 'ses_live_new', title: 'new live', time: { updated: 1700000000000 } },
+            { id: 'ses_live_old', title: 'old live', time: { updated: 1600000000000 } },
+          ],
+        }),
+        { status: 200, headers: { 'content-type': 'application/json' } }
+      )
+    }
+    if (url.endsWith('/api/session?archived=true')) {
+      return new Response(
+        JSON.stringify({
+          data: [
+            {
+              id: 'ses_archived_old',
+              title: 'old archived',
+              time: { updated: 1500000000000, archived: 1500000001000 },
+            },
+            {
+              id: 'ses_archived_new',
+              title: 'new archived',
+              time: { updated: 1650000000000, archived: 1650000000500 },
+            },
+          ],
+        }),
+        { status: 200, headers: { 'content-type': 'application/json' } }
+      )
+    }
+    if (url.endsWith('/api/session/active')) {
+      return new Response(JSON.stringify({ data: { ses_live_new: { busy: true } } }), {
+        status: 200,
+        headers: { 'content-type': 'application/json' },
+      })
+    }
+    return new Response('not found', { status: 404 })
+  }
+
+  const summary = await fetchSandboxSessionSummary({
+    port: 48000,
+    password: pw,
+    fetchImpl,
+  })
+  assert.equal(summary.reachable, true)
+  assert.equal(summary.busy, true)
+  assert.equal(summary.activeCount, 1)
+  assert.equal(summary.sessionCount, 2)
+  assert.equal(summary.latestSession.id, 'ses_live_new')
+  assert.equal(summary.latestSession.busy, true)
+  assert.equal(summary.archivedCount, 2)
+  assert.equal(summary.latestArchivedSession.id, 'ses_archived_new')
+  assert.equal(
+    summary.latestArchivedSession.archivedAt,
+    new Date(1650000000500).toISOString()
+  )
+})
+
+test('fetchSandboxSessionSummary unreachable default shape includes archived evidence fields', async () => {
+  const summary = await fetchSandboxSessionSummary({ port: null, password: null })
+  assert.deepEqual(summary, {
+    reachable: false,
+    busy: false,
+    activeCount: 0,
+    sessionCount: 0,
+    latestSession: null,
+    archivedCount: 0,
+    latestArchivedSession: null,
+  })
 })
 
 test('archiveIdleOpenCodeSessions archives idle sessions and skips active, archived, and excluded ones', async () => {

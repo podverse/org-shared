@@ -1427,6 +1427,8 @@ async function readSandboxRuntimeSummary(state, { includeMessages = false } = {}
       activeCount: 0,
       sessionCount: 0,
       latestSession: null,
+      archivedCount: 0,
+      latestArchivedSession: null,
     }
   }
   const password = (dockerReadFile(state.containerName, OPENCODE_SERVE_PASSWORD_PATH) || '').trim()
@@ -1613,6 +1615,8 @@ export function createBrokerHandlers({
             activeCount: runtime.activeCount,
             sessionCount: runtime.sessionCount,
             latestSession: runtime.latestSession,
+            archivedCount: runtime.archivedCount,
+            latestArchivedSession: runtime.latestArchivedSession,
           }
         })
       )

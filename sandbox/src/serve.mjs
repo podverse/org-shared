@@ -496,6 +496,53 @@ export async function archiveIdleOpenCodeSessions({
   }
 }
 
+function timestampToIso(value) {
+  if (value === null || value === undefined || value === false || value === '' || typeof value === 'boolean') {
+    return null
+  }
+  const date = new Date(value)
+  return Number.isNaN(date.getTime()) ? null : date.toISOString()
+}
+
+function timestampToMs(value) {
+  if (value === null || value === undefined || value === false || value === '' || typeof value === 'boolean') {
+    return 0
+  }
+  if (typeof value === 'number') return Number.isFinite(value) ? value : 0
+  const parsed = Date.parse(value)
+  return Number.isNaN(parsed) ? 0 : parsed
+}
+
+function archivedTimestampOf(session) {
+  const timeArchived = session?.time?.archived
+  if (timeArchived !== undefined && timeArchived !== null && timeArchived !== false) {
+    return timeArchived
+  }
+  if (session?.archivedAt !== undefined && session?.archivedAt !== null) {
+    return session.archivedAt
+  }
+  if (typeof session?.archived === 'number' || typeof session?.archived === 'string') {
+    return session.archived
+  }
+  return null
+}
+
+async function fetchArchivedSessionList({ port, headers, fetchImpl, timeoutMs }) {
+  try {
+    const response = await fetchWithTimeout(
+      fetchImpl,
+      `http://127.0.0.1:${port}/api/session?archived=true`,
+      { method: 'GET', headers },
+      timeoutMs
+    )
+    if (response.status !== 200) return []
+    const body = await response.json().catch(() => ({}))
+    return Array.isArray(body?.data) ? body.data : []
+  } catch {
+    return []
+  }
+}
+
 export async function fetchSandboxSessionSummary({
   port,
   password,
@@ -503,14 +550,17 @@ export async function fetchSandboxSessionSummary({
   fetchImpl = fetch,
   timeoutMs = 3000,
 }) {
+  const emptySummary = {
+    reachable: false,
+    busy: false,
+    activeCount: 0,
+    sessionCount: 0,
+    latestSession: null,
+    archivedCount: 0,
+    latestArchivedSession: null,
+  }
   if (!port || !password) {
-    return {
-      reachable: false,
-      busy: false,
-      activeCount: 0,
-      sessionCount: 0,
-      latestSession: null,
-    }
+    return emptySummary
   }
   const headers = {
     authorization: basicAuthHeader(password),
@@ -518,7 +568,7 @@ export async function fetchSandboxSessionSummary({
   }
 
   try {
-    const [sessionsRes, activeRes] = await Promise.all([
+    const [sessionsRes, activeRes, archivedList] = await Promise.all([
       fetchWithTimeout(
         fetchImpl,
         `http://127.0.0.1:${port}/api/session?archived=false`,
@@ -526,16 +576,11 @@ export async function fetchSandboxSessionSummary({
         timeoutMs
       ),
       fetchWithTimeout(fetchImpl, `http://127.0.0.1:${port}/api/session/active`, { method: 'GET', headers }, timeoutMs),
+      fetchArchivedSessionList({ port, headers, fetchImpl, timeoutMs }),
     ])
 
     if (sessionsRes.status !== 200) {
-      return {
-        reachable: false,
-        busy: false,
-        activeCount: 0,
-        sessionCount: 0,
-        latestSession: null,
-      }
+      return emptySummary
     }
 
     const sessionsBody = await sessionsRes.json().catch(() => ({}))
@@ -547,6 +592,24 @@ export async function fetchSandboxSessionSummary({
         ? activeBody.data
         : {}
     const activeIds = new Set(Object.keys(activeMap))
+
+    const loadMessageFields = async (sessionId) => {
+      const msgRes = await fetchWithTimeout(
+        fetchImpl,
+        `http://127.0.0.1:${port}/api/session/${encodeURIComponent(sessionId)}/message`,
+        { method: 'GET', headers },
+        timeoutMs
+      )
+      if (msgRes.status !== 200) return null
+      const msgBody = await msgRes.json().catch(() => ({}))
+      const messages = Array.isArray(msgBody?.data) ? msgBody.data : []
+      const newestUser = messages.find((m) => m?.type === 'user' && extractMessageText(m))
+      const newestAssistant = messages.find((m) => m?.type === 'assistant' && extractMessageText(m))
+      return {
+        lastUserText: newestUser ? truncateSanitized(extractMessageText(newestUser)) : null,
+        lastAssistantText: newestAssistant ? truncateSanitized(extractMessageText(newestAssistant)) : null,
+      }
+    }
 
     const sorted = [...list].sort(
       (a, b) => Number(b?.time?.updated || b?.time?.created || 0) - Number(a?.time?.updated || a?.time?.created || 0)
@@ -563,23 +626,39 @@ export async function fetchSandboxSessionSummary({
       }
 
       if (includeMessages) {
-        const msgRes = await fetchWithTimeout(
-          fetchImpl,
-          `http://127.0.0.1:${port}/api/session/${encodeURIComponent(latest.id)}/message`,
-          { method: 'GET', headers },
-          timeoutMs
-        )
-        if (msgRes.status === 200) {
-          const msgBody = await msgRes.json().catch(() => ({}))
-          const messages = Array.isArray(msgBody?.data) ? msgBody.data : []
-          const newestUser = messages.find((m) => m?.type === 'user' && extractMessageText(m))
-          const newestAssistant = messages.find((m) => m?.type === 'assistant' && extractMessageText(m))
-          latestSession.lastUserText = newestUser
-            ? truncateSanitized(extractMessageText(newestUser))
-            : null
-          latestSession.lastAssistantText = newestAssistant
-            ? truncateSanitized(extractMessageText(newestAssistant))
-            : null
+        const messageFields = await loadMessageFields(latest.id)
+        if (messageFields) Object.assign(latestSession, messageFields)
+      }
+    }
+
+    const sortedArchived = [...archivedList].sort((a, b) => {
+      const aArchived = archivedTimestampOf(a)
+      const bArchived = archivedTimestampOf(b)
+      const aTime = aArchived
+        ? timestampToMs(aArchived)
+        : Number(a?.time?.updated || a?.time?.created || 0)
+      const bTime = bArchived
+        ? timestampToMs(bArchived)
+        : Number(b?.time?.updated || b?.time?.created || 0)
+      return bTime - aTime
+    })
+    const latestArchived = sortedArchived[0] || null
+
+    let latestArchivedSession = null
+    if (latestArchived && latestArchived.id) {
+      latestArchivedSession = {
+        id: latestArchived.id,
+        title: typeof latestArchived.title === 'string' ? latestArchived.title : '(untitled)',
+        updatedAt: timestampToIso(latestArchived.time?.updated),
+        archivedAt: timestampToIso(archivedTimestampOf(latestArchived)),
+      }
+
+      if (includeMessages) {
+        try {
+          const messageFields = await loadMessageFields(latestArchived.id)
+          if (messageFields) Object.assign(latestArchivedSession, messageFields)
+        } catch {
+          // Best-effort message tails; archived session evidence must remain available.
         }
       }
     }
@@ -590,14 +669,10 @@ export async function fetchSandboxSessionSummary({
       activeCount: activeIds.size,
       sessionCount: list.length,
       latestSession,
+      archivedCount: archivedList.length,
+      latestArchivedSession,
     }
   } catch {
-    return {
-      reachable: false,
-      busy: false,
-      activeCount: 0,
-      sessionCount: 0,
-      latestSession: null,
-    }
+    return emptySummary
   }
 }

@@ -116,6 +116,15 @@ It runs only on the host and takes no agent turn time. `status --json` and broke
 include `githubTokenExpiresAt`, `githubTokenRefreshedAt`, `lastRefreshError`, and
 `lastRefreshErrorAt`; the refresher stores a sanitized, truncated error on failure and clears it
 on the next successful refresh.
+Broker `GET /sandboxes` and `GET /sandboxes/<id>/summary` include runtime summary fields `status`,
+`busy`, `activeCount`, `sessionCount`, `latestSession`, `archivedCount`, and
+`latestArchivedSession`. The summary reads non-archived sessions from
+`/api/session?archived=false` and archived sessions from `/api/session?archived=true`; an
+archived-endpoint failure degrades to `archivedCount: 0` and `latestArchivedSession: null` without
+making the summary unreachable. `latestArchivedSession` includes `id`, `title`, `updatedAt`,
+`archivedAt` when available, and (for `/sandboxes/<id>/summary`) sanitized `lastUserText` and
+`lastAssistantText` tails. An archived-only sandbox can therefore report `sessionCount: 0` with
+archived-session evidence for stale-sandbox cleanup.
 OpenCode session data (`/home/agent/.local/share/opencode`) is backed by a per-slot Docker named
 volume so sessions survive `org-sandbox down`/`up` and image rebuilds without concurrent sandboxes
 sharing one SQLite database. Slot 0 keeps `org-sandbox-opencode-data-<repo>` for compatibility;
