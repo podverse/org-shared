@@ -10,6 +10,27 @@ containerized human dev flow plan (Plan 06).
 Implementation and flags live in [sandbox/README.md](../sandbox/README.md); consumer adoption and
 slot isolation are in [WORKTREE-ISOLATION.md](WORKTREE-ISOLATION.md).
 
+## Minimum-permissions standard
+
+Prefer the least privilege that works across the sandbox stack: the main container, helper
+containers or processes, and host-side implementation choices. Never add permissions, mounts,
+capabilities, or network access without a concrete need.
+
+Never run the main long-lived agent/sandbox container as root or use root `docker exec` inside it.
+It stays non-root (`agent`) with dropped capabilities, `no-new-privileges`, and a read-only rootfs.
+
+If a narrowly scoped helper truly needs elevated privileges to initialize a resource, isolate it to
+an ephemeral minimal helper with only the required target resources:
+
+- no worktree or host home mounts and no Docker socket;
+- no network unless required;
+- a read-only rootfs;
+- `--cap-drop=ALL` plus only the specific capabilities it needs; and
+- `no-new-privileges:true`.
+
+The main long-lived agent container must stay non-root with dropped capabilities. Avoid
+over-engineering when no real security risk exists, but never silently broaden the sandbox.
+
 ## OpenCode GUI + containerized server standard
 
 All coding agents run inside `org-sandbox` containers using OpenCode (`opencode`). Connect the

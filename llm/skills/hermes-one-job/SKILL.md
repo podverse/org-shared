@@ -62,6 +62,14 @@ bot host:
   read-only rootfs with tmpfs scratch. Give each profile its own dedicated data
   volume, `--internal` Docker network, and egress allowlist proxy. Never share a
   container, volume, network, or proxy between profiles.
+- Follow the org minimum-permissions standard for the bot container and any helper
+  containers/processes: never run the long-lived container as root or use root
+  `docker exec`, and isolate any genuinely privileged one-off helper to an ephemeral
+  minimal helper with only the required target resources, read-only rootfs,
+  `--cap-drop=ALL` plus only needed capabilities, and `no-new-privileges`. Avoid
+  over-engineering when no real security risk exists, but never silently broaden the
+  sandbox. See
+  [docs/AGENT-SANDBOX.md](/docs/AGENT-SANDBOX.md#minimum-permissions-standard).
 - Never mount host home directories, `~/.ssh`, `~/.config/*`, macOS Keychain, or
   `/var/run/docker.sock`. A bot container cannot read another bot's volume,
   directory, or `private-findings.md`.
