@@ -576,8 +576,9 @@ Run the Docker integration tests (use isolated temporary state/worktree director
 
 The live GitHub App token check is gated on host OpenBao setup. After an administrator applies the
 canonical `dev-sandbox` policy from `k.podcastdj.com` with that repo's `configure.sh`, creates the
-scoped dev-sandbox user/role, completes the `podverse-agent-<handle>` App setup from #176/#177,
-and you log in with the daily workstation user
+per-person `workstation-<handle>` user (with the optional `dev-sandbox` policy) or the
+`org-sandbox-broker-<handle>` AppRole, completes the `podverse-agent-<handle>` App setup from
+#176/#177, and you log in with the daily workstation user
 (`bao login -no-print -method=userpass username=workstation-<handle>`), run:
 
 ```bash
