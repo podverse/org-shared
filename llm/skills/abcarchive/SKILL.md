@@ -13,7 +13,9 @@ losing critical work? Answer it from this conversation and the files, branches, 
 and pull requests the session owns.
 
 Do not start new implementation work. This skill is read-only for repo and product work; its
-only mutation is archiving this session when it is ready.
+only mutation is archiving this session when it is ready. If a fixable required check is
+failing or a required guidance check was not run, the outcome is **Not ready to be archived**
+and the reply names the fix; do not edit or fix it here.
 
 ## When this runs
 
@@ -39,7 +41,8 @@ Collect what is true now, not what an earlier step planned:
   consistent with what has since merged or is still blocked?
 - Each worktree and branch this session touched: `git status --short`, unpushed commits
   (`git log @{u}..HEAD`), and open PRs (`gh pr list --head <branch> --state open` or
-  `gh pr view`) with draft state, failing checks, and whether it can merge. Check that the
+  `gh pr view`) with draft state, failing checks, and whether it is ready for the operator to
+  merge. Check that the
   branch belongs to the PR/plan that records its work; list any worktree retained for the
   operator to remove.
 - Decisions or remaining work that exist only in this chat, not in plan files, code, commit
@@ -57,8 +60,9 @@ Pick exactly one outcome:
 2. **Not ready to be archived.** Work remains that can be done now, or critical work from
    this session is uncommitted, untracked, unpushed, or unrecorded, including remaining
    steps, operator decisions, or operator actions that exist only in this chat or a draft
-   PR/plan whose handoff is missing or stale, or a completed plan is still in `active/`.
-   Name exactly what must happen first.
+   PR/plan whose handoff is missing or stale, a completed plan still in `active/`, a
+   fixable failing required PR check, or an unrun required guidance check after a guidance
+   edit. Name exactly what must happen first.
 3. **Unsure if ready to be archived.** The state cannot be determined from this
    conversation, the files, worktrees, plans, and PRs: for example a worktree, branch, or PR
    is missing, checks are pending with unclear effect, a goal conflicts with the recorded
@@ -72,15 +76,25 @@ Do not invent another verdict. If unsure, do not archive.
 Only when the outcome is **Ready to be archived**:
 
 1. **OpenCode.** If `OPENCODE_SESSION_ID` is set in the shell environment, archive this
-   session yourself:
+   session yourself. Inside `org-sandbox` (when `ORG_SANDBOX_SERVE_PORT` is set), target the
+   sandbox's `opencode serve` instance with `--server` so `session.archived` is emitted on the
+   server OpenCode Desktop is connected to rather than the local `--service` background server:
 
    ```bash
-   opencode api patch "/api/session/$OPENCODE_SESSION_ID" --data '{"archived":true}'
+   if [ -n "${ORG_SANDBOX_SERVE_PORT:-}" ]; then
+     opencode api --server "http://127.0.0.1:$ORG_SANDBOX_SERVE_PORT" patch "/api/session/$OPENCODE_SESSION_ID" --data '{"archived":true}'
+   else
+     opencode api patch "/api/session/$OPENCODE_SESSION_ID" --data '{"archived":true}'
+   fi
    ```
 
    If the shell asks for permission, ask the operator once and retry. Do not say the session
    was archived unless the command succeeds (exit code 0). A command that fails leaves the
-   session unarchived; report the exact error and the command the operator can run.
+   session unarchived; report the exact error and the command the operator can run. In the
+   OpenCode CLI TUI, the bundled `org.archive-tab-close` TUI plugin closes the archived session's
+   tab automatically after the archive succeeds. In OpenCode Desktop, the host
+   `org-archive-tab-close` GUI plugin closes the archived session's tab automatically after the
+   archive succeeds when it is enabled.
 2. **Cursor or another harness without an archive API for the agent.** Do not edit Cursor's
    local database, send OS keyboard shortcuts, or claim you archived the session. Cursor has
    no documented agent CLI/API for archiving the current chat. Tell the operator to archive

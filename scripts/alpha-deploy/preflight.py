@@ -12,9 +12,11 @@ from typing import Dict, List, Optional, Set, Tuple
 from checks import (
     classify_change_set,
     compute_pending_migrations,
+    format_pod_waiting_failure,
     is_nonshipping_path,
     is_placeholder_tag,
     parse_refs_from_git_grep,
+    pod_waiting_failure,
 )
 from command import CommandError, Runner
 from config import (
@@ -284,6 +286,11 @@ def _partytime_blockers(runner, product: Product) -> Tuple[List[str], List[str]]
         blockers.append("Cannot read partytime worktree status.")
     elif status.stdout.strip():
         blockers.append("Partytime worktree is dirty: %s" % status.stdout.strip().replace("\n", ", "))
+    fetch = runner.run(
+        ["git", "-C", str(partytime), "fetch", "origin", "--tags"], check=False
+    )
+    if not fetch.ok:
+        warnings.append("Could not fetch partytime tags from origin; using local refs.")
     diverged = runner.run(
         ["git", "-C", str(partytime), "rev-list", "--left-right", "--count", "HEAD...origin/develop"],
         check=False,
@@ -310,9 +317,14 @@ def _partytime_blockers(runner, product: Product) -> Tuple[List[str], List[str]]
         if any(version != latest and _range_accepts(declared or "", latest) for version in locks.values()):
             blockers.append(
                 "Podverse needs a podverse-partytime lock bump (%s -> %s; declared %s). "
-                "Operator runs standalone-package-release for partytime and bumps the Podverse locks; "
-                "this command does not update consumer lockfiles."
-                % (", ".join(sorted(set(locks.values()))), latest, declared or "unpinned")
+                "Published npm latest is %s; operator updates the Podverse lockfiles "
+                "(this command does not edit consumer lockfiles)."
+                % (
+                    ", ".join(sorted(set(locks.values()))),
+                    latest,
+                    declared or "unpinned",
+                    latest,
+                )
             )
         elif any(version != latest for version in locks.values()):
             warnings.append(
@@ -326,7 +338,21 @@ def _partytime_blockers(runner, product: Product) -> Tuple[List[str], List[str]]
     ).stdout.splitlines()
     stable = None
     for tag in tags:
-        if re.match(r"^v\d+\.\d+\.\d+$", tag):
+        if not re.match(r"^v\d+\.\d+\.\d+$", tag):
+            continue
+        on_main = runner.run(
+            [
+                "git",
+                "-C",
+                str(partytime),
+                "merge-base",
+                "--is-ancestor",
+                tag,
+                "origin/main",
+            ],
+            check=False,
+        )
+        if on_main.ok:
             stable = tag
             break
     if stable:
@@ -338,9 +364,9 @@ def _partytime_blockers(runner, product: Product) -> Tuple[List[str], List[str]]
         ]
         if unpublished:
             blockers.append(
-                "Partytime origin/develop has unpublished stable changes since %s; "
-                "operator must run standalone-package-release before Podverse alpha deploy resumes."
-                % stable
+                "Partytime origin/develop has unreleased stable changes since %s: %s. "
+                "Operator must run standalone-package-release before Podverse alpha deploy resumes."
+                % (stable, ", ".join(unpublished))
             )
     return blockers, warnings
 
@@ -604,6 +630,31 @@ def _kubectl_context(runner) -> Dict[str, object]:
     }
 
 
+def _pod_waiting_blockers(runner, product: Product) -> List[str]:
+    result = runner.run(
+        ["kubectl", "-n", product.namespace, "get", "pods", "-o", "json"],
+        check=False,
+    )
+    if not result.ok:
+        return []
+    try:
+        items = json.loads(result.stdout).get("items", [])
+    except ValueError:
+        return []
+    blockers: List[str] = []
+    seen = set()
+    for pod in items:
+        failure = pod_waiting_failure(pod)
+        if not failure:
+            continue
+        key = (failure.get("pod"), failure.get("reason"))
+        if key in seen:
+            continue
+        seen.add(key)
+        blockers.append(format_pod_waiting_failure(product.namespace, failure))
+    return blockers
+
+
 def run_preflight(
     products,
     runner: Optional[Runner] = None,
@@ -653,7 +704,7 @@ def run_preflight(
         "podverse/podverse",
         "podverse/metaboost",
         "podverse/k.podcastdj.com",
-        "v4v-io/metaboost.cc",
+        "podverse/metaboost.cc",
     ):
         try:
             app_client.token(repo)
@@ -806,6 +857,8 @@ def run_preflight(
                         "kubectl context %s cannot see namespace %s."
                         % (kubectl.get("context"), product.namespace)
                     )
+                if ns_ok:
+                    blockers.extend(_pod_waiting_blockers(runner, product))
             migrations = _migration_state(runner, product, bool(kubectl["ok"]), ns_ok)
             entry["migrations"] = migrations
             blockers.extend(migrations.get("blockers", []))

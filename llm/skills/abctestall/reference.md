@@ -1,5 +1,16 @@
 # `abctestall`
 
+## Container test execution
+
+Run narrow API integration and headless web/management-web Playwright E2E yourself inside
+`org-sandbox` whenever the container test stack supports it, using the repo make targets; do not
+defer to the operator by default. The image bakes Playwright Chromium and a pinned `playwright`
+CLI at `/opt/ms-playwright` (`PLAYWRIGHT_BROWSERS_PATH`) with no host Playwright or Docker socket.
+Hand off only genuinely operator-only checks: host devices/Maestro, BrowserStack/cloud,
+secrets/credentials, or an environment gap outside the container. Report the exact missing
+capability instead of claiming operator-only; a missing sandbox or consumer container test-stack
+capability is a setup gap to fix/report, not an automatic operator handoff.
+
 ## Checkout
 
 There is no repo word. Use the checkout that has the work. Ask when more than one checkout
@@ -10,17 +21,19 @@ fits, or none does. `abctestdeferred` follows [reference-deferred.md](reference-
 When the checkout is MetaBoost, follow this section. Do not follow ## podverse. MetaBoost has
 `./scripts/abctest/run.sh`. This repo has no mobile app and no Maestro.
 
-For the fast tiers plus only the home startup specs, the operator runs
-`./scripts/abctest/run.sh smoke`. Those steps follow § Runner steps. There is no separate smoke
-skill.
+For the fast tiers plus only the home startup specs, run
+`./scripts/abctest/run.sh smoke` inside `org-sandbox` (or let the operator invoke it). Those steps
+follow § Runner steps. There is no separate smoke skill.
 
 A failing Playwright spec is reread from the make command that ran it. Step screenshots land
 under `.artifacts/e2e-reports/`.
 
 ### When the operator invokes it
 
-Do not run tests in that chat. The sweep runs under plan-runner: one fresh agent per step, one
-step at a time, each on the model and reasoning its template line names, with Fast off. In Cursor that defaults to Cursor Grok 4.7; an OpenCode run uses DeepSeek V4.1 Flash 1214.
+Do not run the sweep in that chat; a narrow check on your own change runs the supported repo make
+target inside `org-sandbox` yourself. The sweep runs under plan-runner: one fresh agent per step,
+one step at a time, each on the model and reasoning its template line names, with Fast off. In
+Cursor that defaults to Cursor Grok 4.7; an OpenCode run uses DeepSeek V4.1 Flash 1214.
 Reply with the command, labeled **Root**:
 
 ```bash
@@ -29,9 +42,10 @@ Reply with the command, labeled **Root**:
 
 Tell the operator, briefly:
 
-- In Cursor, first time on a computer: `npm --prefix ../org-shared/agent-tools/plan-runner install`,
-  then `node ../org-shared/agent-tools/plan-runner/run-plan-set.mjs --login`. In OpenCode, ensure
-  `opencode` is on PATH and authenticated; pass `--harness opencode`.
+- In Cursor, first time on a computer: `npm --prefix ../../org-shared/agent-tools/plan-runner install`,
+  then `node ../../org-shared/agent-tools/plan-runner/run-plan-set.mjs --login`. From a primary
+  checkout use `../org-shared` instead. In OpenCode, ensure `opencode` is on PATH and
+  authenticated; pass `--harness opencode`.
 - When the run pauses, fix the cause and continue the same agent:
   `./scripts/abctest/run.sh all --resume 'What you changed.'`
 - Progress prints in the terminal. Each step's final message is saved in
@@ -42,17 +56,17 @@ The steps are in [all-COPY-PASTA.md](/.cursor/prompts/abctest/all-COPY-PASTA.md)
 that template into a fresh set under `.llm/plans/active/` in this checkout and continues an open
 run instead of starting a second one.
 
-This sweep runs in the selected sibling worktree on its branch. If this chat's checkout is the
-primary checkout, create a sibling worktree from `origin/develop` (or the committed branch
-that has the work) per **git-worktree-sibling** and run there. Do not run the sweep in the
-primary checkout, do not switch its branch, and do not move the plan set.
+This sweep runs in the selected linked worktree under `worktrees/` on its branch. If this
+chat's checkout is the primary checkout, create a linked worktree under `worktrees/` from
+`origin/develop` (or the committed branch that has the work) and run there. Do not run the
+sweep in the primary checkout, do not switch its branch, and do not move the plan set.
 
 The rest of this section is what each runner step follows.
 
 ### Runner steps
 
 A step runs only the tier its prompt names, from the monorepo root. This step overrides the usual
-"do not run tests during agent work" rule for those commands.
+narrow-check rule for those commands.
 
 - Stay in the selected worktree on its branch. Do not switch branches or create another
   worktree. Do not run `git add`, `git commit`, or `git push`. Leave every product and test
@@ -62,9 +76,14 @@ A step runs only the tier its prompt names, from the monorepo root. This step ov
 - A test failure never blocks the run. Fix what is clear, defer the rest as § metaboost, Failures,
   and finish with `RUNNER-STATUS: DONE`. This replaces the runner's "stop after two failed
   rounds" instruction for this run.
-- Report `RUNNER-STATUS: BLOCKED` only when the tier cannot run at all and only the operator can
-  fix it: Docker is not running, or Postgres or Valkey will not listen on the test ports. Say
-  exactly what the operator must do.
+- Report `RUNNER-STATUS: BLOCKED` only when the tier cannot run at all because of a genuine
+  environment block outside the container (for example the host Docker daemon or shared backing
+  Postgres/Valkey is unavailable). Run supported API integration and Playwright tiers inside
+  `org-sandbox` with the repo make targets and no host Playwright or Docker socket. If the
+  sandbox image or consumer container test stack lacks a browser, service, or port capability,
+  report the exact missing capability as a setup gap to fix/report, not operator-only; never
+  claim API integration or web/management-web Playwright is operator-only when the container
+  stack supports it. Say exactly what is missing.
 - End with notes for later steps: services you started and their ports, fixes that touched shared
   code, and entries you deferred.
 
@@ -88,10 +107,12 @@ Rerun one failing spec with `make e2e_test_web_report_spec SPEC=<path>` or
 
 ### Services
 
-The operator may have nothing running. `make test_deps` and the `make e2e_*` targets start what
-the tier needs. Inspect listeners before starting anything yourself. Do not kill an unidentified
-or operator-owned process. Do not create a second Postgres or Valkey when the test ports are
-already healthy.
+The container may have nothing running. `make test_deps` and the `make e2e_*` targets inside
+`org-sandbox` start what the tier needs without host Playwright or a Docker socket. Inspect
+listeners before starting anything yourself. Do not kill an unidentified or operator-owned
+process. Do not create a second Postgres or Valkey when the test ports are already healthy. If a
+make target needs host Playwright or a Docker socket, report that as a consumer container
+test-stack gap instead of switching to host execution.
 
 ### Failures
 
@@ -122,13 +143,16 @@ after a passing rerun, and deletes the file when none remain.
 
 When the checkout is Podverse, follow the rest of this skill.
 
-For the fast tiers plus only a web and iOS startup-and-player check, the operator runs
-`./scripts/abctest/run.sh smoke`. Those steps follow § Runner steps.
+For the fast tiers plus only a web and iOS startup-and-player check, run
+`./scripts/abctest/run.sh smoke` inside `org-sandbox` for the web/API part; the iOS
+startup-and-player check remains lane B on the macOS host. Those steps follow § Runner steps.
 
 ## When the operator invokes it
 
-Do not run tests in that chat. The sweep runs under plan-runner: one fresh agent per step, one
-step at a time, each on the model and reasoning its template line names, with Fast off. In Cursor that defaults to Cursor Grok 4.7; an OpenCode run uses DeepSeek V4.1 Flash 1214.
+Do not run the sweep in that chat; a narrow check on your own change runs the supported repo make
+target inside `org-sandbox` yourself. The sweep runs under plan-runner: one fresh agent per step,
+one step at a time, each on the model and reasoning its template line names, with Fast off. In
+Cursor that defaults to Cursor Grok 4.7; an OpenCode run uses DeepSeek V4.1 Flash 1214.
 Reply with the command, labeled **Root**:
 
 ```bash
@@ -137,9 +161,10 @@ Reply with the command, labeled **Root**:
 
 Tell the operator, briefly:
 
-- In Cursor, first time on a computer: `npm --prefix ../org-shared/agent-tools/plan-runner install`,
-  then `node ../org-shared/agent-tools/plan-runner/run-plan-set.mjs --login`. In OpenCode, ensure
-  `opencode` is on PATH and authenticated; pass `--harness opencode`.
+- In Cursor, first time on a computer: `npm --prefix ../../org-shared/agent-tools/plan-runner install`,
+  then `node ../../org-shared/agent-tools/plan-runner/run-plan-set.mjs --login`. From a primary
+  checkout use `../org-shared` instead. In OpenCode, ensure `opencode` is on PATH and
+  authenticated; pass `--harness opencode`.
 - In **Mobile E2E Metro**, leave `npm run mobile:dev:e2e` running before the command. The command
   exits until port 8081 is that E2E bundle. It does not reach a later step while Metro is down.
 - When the run pauses, fix the cause and continue the same agent:
@@ -151,17 +176,17 @@ The steps are in [all-COPY-PASTA.md](/.cursor/prompts/abctest/all-COPY-PASTA.md)
 that template into a fresh set under `.llm/plans/active/` in this checkout and continues an open
 run instead of starting a second one.
 
-This sweep runs in the selected sibling worktree on its branch. If this chat's checkout is the
-primary checkout, create a sibling worktree from `origin/develop` (or the committed branch
-that has the work) per **git-worktree-sibling** and run there. Do not run the sweep in the
-primary checkout, do not switch its branch, and do not move the plan set.
+This sweep runs in the selected linked worktree under `worktrees/` on its branch. If this
+chat's checkout is the primary checkout, create a linked worktree under `worktrees/` from
+`origin/develop` (or the committed branch that has the work) and run there. Do not run the
+sweep in the primary checkout, do not switch its branch, and do not move the plan set.
 
 The rest of this skill is what each runner step follows.
 
 ## Runner steps
 
 A step runs only the tier or areas its prompt names, from the monorepo root. This step overrides
-the usual "do not run tests during agent work" rule for those commands.
+the usual narrow-check rule for those commands.
 
 - Stay in the selected worktree on its branch. Do not switch branches or create another
   worktree. Do not run `git add`, `git commit`, or `git push`. Leave every product and test
@@ -171,9 +196,15 @@ the usual "do not run tests during agent work" rule for those commands.
 - A test failure never blocks the run. Fix what is clear, defer the rest as § Failures describes,
   and finish with `RUNNER-STATUS: DONE`. This replaces the runner's "stop after two failed
   rounds" instruction for this run.
-- Report `RUNNER-STATUS: BLOCKED` only when the tier cannot run at all and only the operator can
-  fix it: Docker is not running, Mobile E2E Metro is missing or is not the E2E bundle, a Maestro
-  exit **78**. Say exactly what the operator must do.
+- Report `RUNNER-STATUS: BLOCKED` only when the tier cannot run at all because of a genuine
+  environment block outside the container: host Docker/backing services down, Mobile E2E Metro
+  missing or not the E2E bundle, or a Maestro exit **78**. Run supported API integration and
+  headless web/management-web Playwright tiers inside `org-sandbox` with the repo make targets
+  and no host Playwright or Docker socket; iOS Maestro stays lane B on the macOS host. If the
+  sandbox image or consumer container test stack lacks a browser, service, or port capability,
+  report the exact missing capability as a setup gap to fix/report, not operator-only; never
+  claim API integration or Playwright is operator-only when the container stack supports it. Say
+  exactly what is missing.
 - End with notes for later steps: services you started and their ports, fixes that touched shared
   code, and entries you deferred.
 
@@ -248,10 +279,12 @@ tablet device or binary is missing, defer that one flow and do not block on it.
 
 ## Services
 
-The operator may have nothing running. Inspect listeners before starting anything. Start only
+The container may have nothing running. Inspect listeners before starting anything. Start only
 what the tier needs, in a background shell, and do not kill an unidentified or operator-owned
 process. Do not create a second Metro, API, or test-assets process when the right one is already
-healthy.
+healthy. Run container-supported API integration and Playwright make targets inside `org-sandbox`
+without host Playwright or a Docker socket; report a host-Playwright or Docker-socket dependency
+in a make target as a consumer container test-stack gap.
 
 ## Failures
 

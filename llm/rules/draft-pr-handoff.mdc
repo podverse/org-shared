@@ -5,6 +5,27 @@ alwaysApply: false
 
 # Draft PR and plan handoff
 
+## Completion health checks
+
+At safe, reliable completion points—immediately after editing always-on guidance, skills,
+rules, `AGENTS.md`, or OpenCode instructions; after every push, open, or update of a PR before
+reporting complete or handing off; and before marking a PR ready—check repo and PR health
+yourself and fix agent-fixable failures while context is loaded. This is normal safe agent
+work, not automatic invocation of `@abcrunbyagent`. `abcarchive` stays read-only.
+
+- **Guidance changes:** run `node agent-tools/guidance-inventory/check.mjs --name org-shared`
+  in org-shared, or `node org-shared/agent-tools/guidance-inventory/check.mjs --name <repo>`
+  in a consumer after submodule init (use the repo-local path if different). Fix
+  byte-budget/check failures in the same change and update docs/reference splits as needed.
+- **PR updates:** after pushing or updating a PR, inspect checks with `gh pr checks` or
+  `gh pr view --json statusCheckRollup`. Fix failing agent-fixable checks (guidance, lint,
+  type, test, labels where relevant) before reporting done or marking ready. Never report
+  done while a fixable required check is failing or a required guidance check is unrun.
+  If truly blocked on pending CI or an operator action, record the pending/failing check
+  names and exact follow-up in the PR `## Handoff` and top `> **Blocked:**` line.
+- **Final state:** verify a clean worktree, pushed commits, current `## Handoff`, and any
+  open questions or operator steps before declaring complete.
+
 ## Blocked draft PRs
 
 When a draft PR cannot move to its next concrete step because of a specific external
@@ -20,7 +41,11 @@ Keep the blocker line short, specific, and current. Do not apply the `blocked` l
 ordinary draft that still has ready agent work. When the blocker is resolved or stops
 blocking the next step (the dependency merged, the operator answered or acted, the fact was
 settled, or the verification completed), remove the `blocked` label and delete the top
-`> **Blocked:**` line, then update the `## Handoff` and classification. If the blocker
+`> **Blocked:**` line, then update the `## Handoff` and classification. Do not block a draft
+only because narrow API integration or web/management-web Playwright was deferred to the operator
+under old guidance: agents run those inside `org-sandbox` using the repo make targets when the
+container test stack supports them, and a missing sandbox or consumer container test-stack
+capability is a setup gap to fix/report, not an operator action. If the blocker
 changes, update both the label and the top line instead of leaving stale text. Keep each
 blocked draft PR to one current blocker line; do not add it to plan files or PRs that are
 not blocked.
@@ -48,7 +73,8 @@ An OpenBao-live or similar completion gate only blocks plan completion. If part 
 can be implemented before that gate, keep that slice in **Next agent work** and say exactly
 where the session must stop.
 
-Never merge a PR or ask the operator to merge one. Mark a safe implementation PR ready
+Never merge a PR or ask the operator to merge one. Only the explicit
+`abcpodversemetaboostalphadeploy` flow may merge. Mark a safe implementation PR ready
 yourself (`gh pr ready`) once its remaining work is done; never ask the operator to mark it
 ready. Plan-only draft PRs stay draft and are never marked ready or merged; when plan content
 is needed in another draft PR, move the plans into that PR instead of merging the plan draft.

@@ -6,9 +6,10 @@ its fence. It stops at the first blocker, and nothing after that prompt starts u
 it.
 
 It works in any repo that keeps plan sets in `.llm/plans/active/<set>/` with a `COPY-PASTA.md`
-(podverse, metaboost). It lives in the sibling org-shared checkout, at
+(podverse, metaboost). It lives in the primary org-shared checkout, at
 `agent-tools/plan-runner/`. Run it from the root of the repo that owns the set. The commands
-below assume that layout and paste into fish.
+below assume a primary checkout at the repos root (`../org-shared`); from a linked worktree
+under `worktrees/`, use `../../org-shared` instead. They paste into fish.
 
 Pick the backend with `--harness cursor` or `--harness opencode`. Without it the runner reads
 the harness from the set's model lines, existing state, or `OPENCODE`, then defaults to Cursor.
@@ -119,9 +120,10 @@ A blocked lane does not cancel the other lanes in the heading. The next heading 
 while any lane is blocked. Use separate worktrees only for work that is truly independent and
 can merge separately.
 
-The worktree directory is a sibling of the launch repo: `<repoBasename>_<branch>` with `/` and
-`-` turned into `_`. From MetaBoost, `chore/refresh-nix-flake` is
-`../metaboost_chore_refresh_nix_flake`. The runner uses a local branch when it exists, otherwise
+The worktree directory lives under the repos root at `worktrees/<repoBasename>_<branch>` with
+`/` and `-` turned into `_`. From MetaBoost at `pv/metaboost`,
+`chore/refresh-nix-flake` is `../worktrees/metaboost_chore_refresh_nix_flake`. The runner uses a
+local branch when it exists, otherwise
 checks out `origin/<branch>` with tracking when that remote ref exists, otherwise creates the
 branch from `develop`. An existing clean worktree is fast-forwarded; a dirty one stops the run.
 A moved submodule pointer does not count as dirty.

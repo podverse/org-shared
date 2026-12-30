@@ -1,9 +1,10 @@
-# syntax=docker/dockerfile:1.7
+# syntax=docker/dockerfile:1.29
 FROM node:26-bookworm-slim
 
 ARG AGENT_UID=1000
 ARG AGENT_GID=1000
 ARG OPENCODE_VERSION=latest
+ARG PLAYWRIGHT_VERSION=1.66.1
 ARG INSTALL_CURSOR_CLI=false
 ARG CURSOR_CLI_INSTALL_CMD=""
 ARG SANDBOX_VERSION=0.1.0
@@ -72,10 +73,19 @@ RUN apt-get update \
     && apt-get install -y --no-install-recommends gh \
     && rm -rf /var/lib/apt/lists/*
 
-# Install OpenCode CLI globally (primary coding agent).
-RUN npm install -g "opencode-ai@${OPENCODE_VERSION}" \
+# Install OpenCode CLI (v2 @opencode/cli) globally (primary coding agent).
+RUN npm install -g "@opencode/cli@${OPENCODE_VERSION}" \
     && npm cache clean --force \
     && opencode --version
+
+# Install Playwright Chromium matched to the Podverse/MetaBoost lockfile.
+# Keep browsers under /opt so writable cache tmpfs mounts never hide them.
+ENV PLAYWRIGHT_BROWSERS_PATH=/opt/ms-playwright
+RUN npm install -g "playwright@${PLAYWRIGHT_VERSION}" \
+    && playwright install chromium \
+    && chmod -R a+rX /opt/ms-playwright \
+    && npm cache clean --force \
+    && [ "$(playwright --version)" = "Version ${PLAYWRIGHT_VERSION}" ]
 
 # Optional Cursor CLI install hook (opt-in via build args).
 RUN if [ "${INSTALL_CURSOR_CLI}" = "true" ]; then \
@@ -108,16 +118,21 @@ RUN if id -u node >/dev/null 2>&1; then userdel -r node; fi \
       /home/agent/.local/share/opencode \
       /home/agent/.npm \
     && chmod 0700 /run/secrets \
+    && printf '%s\n' 'export PATH="/tmp/org-sandbox-bin:$PATH"' > /home/agent/.bash_profile \
+    && cp /home/agent/.bash_profile /home/agent/.profile \
     && chown -R "${AGENT_UID}:${AGENT_GID}" /workspace /run/secrets /home/agent
 
 COPY --chmod=0755 entrypoint.sh /usr/local/bin/sandbox-entrypoint.sh
+COPY plugins /usr/local/share/org-sandbox/opencode/plugins
+COPY core-AGENTS.md /usr/local/share/org-sandbox/opencode/AGENTS.md
+
+ENV PATH=/tmp/org-sandbox-bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
 
 ENV HOME=/home/agent \
     XDG_CACHE_HOME=/home/agent/.cache \
     XDG_CONFIG_HOME=/home/agent/.config \
     XDG_DATA_HOME=/home/agent/.local/share \
-    npm_config_cache=/home/agent/.npm \
-    PLAYWRIGHT_BROWSERS_PATH=/home/agent/.cache/ms-playwright
+    npm_config_cache=/home/agent/.npm
 
 USER agent
 WORKDIR /workspace

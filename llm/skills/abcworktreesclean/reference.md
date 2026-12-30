@@ -23,22 +23,33 @@ the documentation.
 
 Do not scan the whole filesystem.
 
-1. Start from the workspace roots and the parent directory of each root. A checkout is a
-   child of that parent, one level only, whose `.git` is a file or a directory.
+1. Start from the workspace roots and the parent directory of each root. A primary
+   checkout is a child of that parent, one level only, whose `.git` is a directory.
+   The parent also holds `worktrees/` and `workspaces/`; never treat those directories as
+   primary checkouts.
 2. A checkout matches when `origin` or `upstream` is that owner on `github.com`. Compare
    the owner case-insensitively. Accept `git@github.com:<owner>/<repo>.git`,
    `ssh://git@github.com/<owner>/<repo>.git`, and `https://github.com/<owner>/<repo>`
    with an optional `.git`. Skip any other remote and any other owner.
-3. From each match, run `git worktree list --porcelain`. The first `worktree` line is
-   the primary checkout. Every later path is a linked worktree. Deduplicate by primary
-   path so a sibling is handled once.
+3. From each matching primary checkout, collect every worktree owner: the primary checkout
+   itself and each submodule git directory under its common git dir, recursively
+   (`<common>/modules/<name>`, and `<common>/worktrees/<admin>/modules/<name>`). Check a
+   submodule git directory's own `origin`/`upstream` against the owner before including it.
+4. For a primary owner, run `git worktree list --porcelain` in the checkout. For a
+   submodule owner, run
+   `git --git-dir <git-dir> --work-tree <git-dir> worktree list --porcelain`. The first
+   `worktree` line is the owner's main checkout or git dir; every later path is a linked
+   worktree under `worktrees/`. Do not treat a submodule git dir path itself as a linked
+   worktree. Deduplicate by owner git dir so a linked worktree is handled once.
 
-Skip a path that is not a registered worktree. Leave every primary checkout in place, and
-do not list primaries in the reply.
+Skip a path that is not a registered worktree. Leave every primary checkout and owner git
+dir in place, and do not list them in the reply.
 
 ## Trunk
 
-Fetch `origin`. Fetch `upstream` when that remote exists. Do not prune.
+For each worktree owner, fetch `origin`. Fetch `upstream` when that remote exists. Do not
+prune. Use the primary checkout for a primary owner, or
+`git --git-dir <git-dir> --work-tree <git-dir>` for a submodule owner.
 
 The trunk remote is `upstream` when it exists, and `origin` otherwise. The trunk branch
 is `develop` when that remote has it, and `main` otherwise. Call that ref the trunk.
@@ -50,7 +61,7 @@ catch one more directory.
 
 - The directory exists.
 - It is not the checkout this chat is running in.
-- `git worktree list --porcelain` has no `locked` line for it.
+- The worktree owner's `git worktree list --porcelain` has no `locked` line for it.
 - It is clean. `git status --porcelain --untracked-files=all` is empty in the worktree
   and in each checked-out submodule. Ignored files do not count. Do not pass `--ignored`.
 - It is not detached, or the detached HEAD is an ancestor of the trunk.
@@ -60,6 +71,8 @@ catch one more directory.
 A squash or rebase merge is not an ancestor of the trunk. When the ancestry check fails
 and the worktree has a branch:
 
+- Resolve `<owner>/<repo>` from the worktree owner's own remote URL. A submodule owner
+  can point at the same GitHub repository as another owner.
 - Look up that branch with `gh pr list --repo <owner>/<repo> --head <branch> --state all`
   in the trunk repository and, when it differs, in the origin repository. Read both
   lists. Fields: `state`, `headRefOid`, `number`, and `url`.
@@ -87,8 +100,11 @@ worktree can be gone while that branch remains. The branch sweep below retries t
 branch. Report a branch the sweep also leaves.
 
 ```bash
-../org-shared/llm/scripts/remove-worktree.sh --delete-branch ../podverse_feature_example
+../org-shared/llm/scripts/remove-worktree.sh --delete-branch ../worktrees/podverse_feature_example
 ```
+
+The script also recognizes linked worktrees owned by submodule git dirs; pass their paths
+the same way.
 
 Do not pass `--force`. Do not run `git worktree remove` or `git worktree prune`. Do not
 delete a remote branch or push here; that is the Remote branches section.
@@ -124,10 +140,12 @@ long-lived, do not delete it. List it under Do not delete, or under Cannot remov
 ## Branches with no worktree
 
 After the worktree pass, sweep local branches that no worktree has checked out. Run this
-from each primary, including a primary that had no linked worktrees.
+for each worktree owner, including an owner that had no linked worktrees. Use the primary
+checkout for a primary owner, or `git --git-dir <git-dir> --work-tree <git-dir>` for a
+submodule owner.
 
 List them with `git branch --format='%(refname:short)'`. Skip a keeper. Skip a branch
-named on a `branch refs/heads/<name>` line in `git worktree list --porcelain`.
+named on a `branch refs/heads/<name>` line in that owner's `git worktree list --porcelain`.
 
 A remaining branch is safe to delete only when every point below is true. Use the branch
 tip where the worktree checks use `HEAD`. Do not loosen a point.
@@ -143,11 +161,14 @@ tip where the worktree checks use `HEAD`. Do not loosen a point.
 A `CLOSED` result that was not merged stays, and so does a branch with no pull request,
 unless the ancestor check passed.
 
-Delete a safe branch from the primary:
+Delete a safe branch from its owner:
 
 ```bash
 git branch -d feature/example
 ```
+
+For a submodule owner, run
+`git --git-dir <git-dir> --work-tree <git-dir> branch -d feature/example` instead.
 
 When `git branch -d` refuses and the trunk check above passed, the commits are already
 on the trunk and the primary checkout is not. Delete that ref with `git branch -D` for
@@ -160,9 +181,10 @@ When `-d` or that `-D` refuses, leave the branch.
 ## Remote branches
 
 After the local sweep, classify remote heads on each remote whose owner is the owner
-argument. Confirm the head still exists with one `git ls-remote --heads <remote>` per
-remote. Skip a remote-tracking ref the remote no longer has. Skip a keeper, and do not
-mention those names in the reply.
+argument. Deduplicate remotes by repository URL so a submodule owner that shares a remote
+with its primary is not swept twice. Confirm the head still exists with one
+`git ls-remote --heads <remote>` per unique remote. Skip a remote-tracking ref the remote
+no longer has. Skip a keeper, and do not mention those names in the reply.
 
 Before deleting any remote branch in a repository, run the protected-branch check. The
 remove script runs it again and refuses every deletion in that repository when it fails:
@@ -225,8 +247,8 @@ that pass the protected-branch check. Then list the results.
 Name each worktree you removed. When its branch was removed with it, say so. Worktrees
 you kept go in two groups:
 
-1. **Not merged.** Path, branch, and why. An open pull request gets its URL. Uncommitted
-   files and commits that are not on the trunk belong here.
+1. **Not merged.** Path under `worktrees/`, branch, and why. An open pull request gets its
+   URL. Uncommitted files and commits that are not on the trunk belong here.
 2. **Unsure.** Path, branch, and what you could not confirm. Do not delete these.
 
 Local branches that have no worktree go in two groups. Leave keepers out.

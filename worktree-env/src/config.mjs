@@ -82,6 +82,7 @@ export const REPO_PROFILES = {
       e2eManagementRegistry: 4120,
       vitestApi: 3999,
       vitestManagementApi: 4199,
+      storybook: 6006,
     },
   },
 }

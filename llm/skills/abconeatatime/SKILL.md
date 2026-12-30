@@ -31,8 +31,11 @@ Collect everything still undecided or unfinished in the scope:
 - Operator decisions the PR body or plan leaves to the operator, with options and a
   recommended option
 - Operator-only steps that block remaining work, such as credentials, vendor-UI actions,
-  service init/unseal, applying secrets, or running a first live job; include the exact
-  command or UI path and how to verify it
+  service init/unseal, applying secrets, host devices/Maestro, BrowserStack/cloud, or running
+  a first live job; include the exact command or UI path and how to verify it. Do not list
+  API integration or web/management-web Playwright E2E as operator-only when the container
+  test stack supports them; a missing sandbox capability is a setup gap to fix/report, not an
+  operator step.
 - Blocked runs (plan-runner `RUNNER-STATUS: BLOCKED`), deferred entries, and unfinished
   todos
 - Conflicts or known gaps that someone has to settle before the work can finish
@@ -52,8 +55,12 @@ For each item:
 
 1. Say in a sentence or two what is undecided and what each answer changes. For an
    operator step, say the exact step, the command or vendor-UI path, and how the result is
-   verified. When the step includes commands whose output only partly comes back to you,
-   split them into separate labelled blocks per **fish-operator-commands**: one labelled
+   verified. When a step prompts for a credential or OpenBao login, name the exact OpenBao
+   user and policy (for example the daily `workstation-<handle>` user with its workstation policy
+   and `dev-sandbox`, or an admin `operator` login with `openbao-operator` for admin/break-glass
+   actions) and distinguish it from other logged-in users; never say only "enter the password".
+   When the step includes commands whose output only partly comes back to you, split them into
+   separate labelled blocks per **fish-operator-commands**: one labelled
    "Run these and copy the output back" for sanitized, bounded output you need, and a separate
    one labelled "Run these and do not copy the output back" for secret-bearing, sensitive, or
    oversized output. Never put both kinds in one block.
@@ -80,8 +87,10 @@ When every item is resolved:
    implementation PR ready yourself (`gh pr ready`) once its remaining work is done.
 3. Ask whether to proceed, and wait. Do the work only after the operator says yes.
 
-Then finish the work, following the repo's usual rules: no tests run by the agent, a
-verification block at the end, and commit, push, merge, and publish commands left to the
-operator. `gh pr ready` for a safe implementation PR is expected agent work, not an operator
-step. Update the PR body or plan handoff with the decisions and remaining steps so a later
-session can continue.
+Then finish the work, following the repo's usual rules: run the applicable narrow checks
+yourself inside `org-sandbox` (lint, type-check, unit, and supported API integration and
+Playwright E2E), end with a verification block only for genuinely operator-only or unsupported
+checks with the exact missing capability when the container test stack lacks support, and leave
+commit, push, merge, and publish commands to the operator. `gh pr ready` for a safe
+implementation PR is expected agent work, not an operator step. Update the PR body or plan
+handoff with the decisions and remaining steps so a later session can continue.

@@ -11,6 +11,7 @@ Licensed under the GNU Affero General Public License v3.0. See [LICENSE](LICENSE
 - Cursor rules for naming, operator commands, secrets, and the `next` shorthand
 - Both plan sets under `.llm/plans/`
 - Org label list (`labels/`, [docs/LABELS.md](docs/LABELS.md))
+- [GitHub token policy](docs/GITHUB-TOKEN-POLICY.md) (GitHub Apps/fine-grained by default; private GHCR classic-PAT exception)
 - Shared terminal tabs and the workspace file
 - [`@podverse/org-tokens`](packages/tokens/README.md) under `packages/`
 - [`@podverse/org-react-web`](packages/react-web/PACKAGES-REACT-WEB.md) under `packages/`
@@ -18,6 +19,7 @@ Licensed under the GNU Affero General Public License v3.0. See [LICENSE](LICENSE
 - [Testing policy, reporting, and per-monorepo adoption guide](docs/testing/ADOPTION.md) under `docs/testing/`
 - [LLM guidance](llm/README.md) under `llm/`
 - [Agent tools](agent-tools/README.md) under `agent-tools/`
+- [Repository, worktree, and workspace layout](docs/REPOSITORY-LAYOUT.md)
 - [Worktree isolation](docs/WORKTREE-ISOLATION.md) & [`worktree-env`](worktree-env/README.md) (parallel worktree slots, ports, and E2E concurrency limits)
 - [Containerized agent sandbox](sandbox/README.md) under `sandbox/` (hardened OCI image, `.devcontainer/devcontainer.json`, and egress allowlist proxy)
 - [Local dev stack](dev-env/README.md) under `dev-env/` (shared Podverse and MetaBoost corpus)

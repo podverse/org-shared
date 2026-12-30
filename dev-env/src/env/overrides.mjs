@@ -1,8 +1,9 @@
 #!/usr/bin/env node
 /**
- * Writes `dev-env.env` into the Podverse and MetaBoost home override directories. Each repo's
- * `make local_env_link` links that file and `make local_env_setup` applies it. org-dev-env owns
- * only this file, so the operator's other override files (and their real keys) stay untouched.
+ * Writes `dev-env.env` into the Podverse and MetaBoost home override directories. The dev-env
+ * Makefile materializes it into each worktree container via org-sandbox and the container
+ * `make local_env_setup` applies it. org-dev-env owns only this file, so the operator's other
+ * override files (and their real keys) stay untouched.
  */
 import fs from 'node:fs';
 import os from 'node:os';
@@ -29,7 +30,7 @@ function targets(enabled) {
       dir: homeOverridesDir('PODVERSE_HOME_OVERRIDES_DIR', 'podverse'),
       header: [
         '# Written by org-dev-env (`make link` / `make unlink`). Edit there, not here.',
-        '# Applied by `make local_env_setup` to the API and workers env files.',
+        '# Materialized into worktree containers and applied by container `make local_env_setup`.',
       ],
       values: { ORG_DEV_ENV_DIRECTORY_URL: enabled ? `${baseUrl}${DIRECTORY_PREFIX}` : '' },
     },
@@ -38,7 +39,7 @@ function targets(enabled) {
       dir: homeOverridesDir('METABOOST_HOME_OVERRIDES_DIR', 'metaboost'),
       header: [
         '# Written by org-dev-env (`make link` / `make unlink`). Edit there, not here.',
-        '# Applied by `make local_env_setup` to apps/api/.env (local dev only).',
+        '# Materialized into the worktree container and applied by container `make local_env_setup`.',
       ],
       values: { API_RSS_ALLOW_LOOPBACK: enabled ? 'true' : '' },
     },

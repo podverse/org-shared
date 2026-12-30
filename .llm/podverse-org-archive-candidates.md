@@ -76,7 +76,6 @@ Still pushed, or idle for too short a time to treat as unused.
 | [k.podcastdj.com](https://github.com/podverse/k.podcastdj.com) | 2026-12-02 | GitOps. |
 | [pv-nixos-flake](https://github.com/podverse/pv-nixos-flake) | 2026-11-14 | Host config, still pushed. |
 | [metaboost-registry](https://github.com/podverse/metaboost-registry) | 2026-04-17 | Registry repo, still checked out locally. |
-| [podverse-feed-examples](https://github.com/podverse/podverse-feed-examples) | 2025-11-13 | Sample Podcasting 2.0 feeds. Last addition is November 2025. |
 
 ## Already archived
 

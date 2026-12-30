@@ -48,6 +48,9 @@ export function computeSlotEnv(repoName, slot, { basePort } = {}) {
           : {}),
         vitestApi: base + 70,
         vitestManagementApi: base + 71,
+        ...(profile.slot0Ports.storybook !== undefined
+          ? { storybook: base + 80 }
+          : {}),
       }
 
   const keyvaldbDb = slot * 2
@@ -114,6 +117,10 @@ export function computeSlotEnv(repoName, slot, { basePort } = {}) {
 
   if (ports.e2eManagementRegistry !== undefined) {
     env.E2E_MANAGEMENT_REGISTRY_PORT = String(ports.e2eManagementRegistry)
+  }
+
+  if (ports.storybook !== undefined) {
+    env.STORYBOOK_PORT = String(ports.storybook)
   }
 
   return env

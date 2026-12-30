@@ -1,0 +1,85 @@
+specification {
+  element actor {
+    notation "Person"
+    style {
+      shape person
+      color primary
+    }
+  }
+
+  element system {
+    notation "System"
+    style {
+      shape rectangle
+      color blue
+    }
+  }
+
+  element container {
+    notation "Container"
+    style {
+      shape rectangle
+      color indigo
+    }
+  }
+
+  element component {
+    notation "Component"
+    style {
+      shape component
+      color secondary
+    }
+  }
+
+  element datastore {
+    notation "Datastore"
+    style {
+      shape cylinder
+      color amber
+    }
+  }
+
+  element external {
+    notation "External system"
+    style {
+      shape rectangle
+      color gray
+    }
+  }
+
+  relationship sync {
+    technology "synchronous"
+    color slate
+    line solid
+  }
+
+  relationship identity {
+    technology "identity / credentials"
+    color secondary
+    line solid
+  }
+
+  relationship network {
+    technology "network / proxy"
+    color green
+    line dashed
+  }
+
+  relationship data {
+    technology "data / storage"
+    color amber
+    line dotted
+  }
+
+  relationship deploy {
+    technology "GitOps / operations"
+    color sky
+    line dashed
+  }
+
+  tag host-boundary
+  tag sandbox-boundary
+  tag network-boundary
+  tag secret-boundary
+  tag next-gen
+}

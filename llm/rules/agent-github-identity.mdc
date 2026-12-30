@@ -1,0 +1,15 @@
+---
+description: Use GitHub App auth via OpenBao; never gh auth login.
+alwaysApply: true
+---
+
+Never use `gh auth login`, human GitHub credentials, SSH, or a username prompt. In `org-sandbox`,
+`gh`/`git` use `/run/secrets/gh-token`. On the host, wrap every GitHub network command
+(`git clone/fetch/pull/ls-remote/push`, `gh`) with
+`python3 org-shared/llm/scripts/github-app-command.py --repo <owner>/<repo> -- <command>` (or
+`llm/scripts/...` in org-shared) using `AGENT_GITHUB_APP_PATH`; give the operator the full command.
+On a username prompt, Ctrl-C and rerun wrapped. Routine OpenBao login is `workstation-<handle>`;
+admin/break-glass is `operator`; agents never run `bao login`. In a running sandbox ask for
+`./sandbox/bin/org-sandbox refresh-token --worktree <path>`.
+
+See the `agent-github-identity` skill.

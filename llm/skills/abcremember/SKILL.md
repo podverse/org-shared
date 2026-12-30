@@ -27,14 +27,16 @@ Org-wide guidance lives under `org-shared/llm/` and is linked into each consumer
 
 Do not also link a skill under `.cursor/skills`. `.llm/` holds plans, not standing guidance.
 
-## Always-on budget
+## Always-on budget and guidance checks
 
 Always-on bytes are capped per repo in `org-shared/agent-tools/guidance-inventory/budgets.json`.
 Root `AGENTS.md` is the always-on file; `alwaysApply` rules and `opencode.json` `instructions`
 entries count too. Do not add another always-on layer to carry policy; keep shared policy in
 the root `AGENTS.md` and move detail to a skill or `reference.md`.
 
-Check the current size before editing always-on text:
+Run the guidance check immediately after editing any `AGENTS.md`, skill, rule, `opencode.json`
+instructions, or other always-on guidance, not only before editing the root file. Fix
+byte-budget and check failures in the same change, and update docs/reference splits as needed:
 
 - org-shared: `node agent-tools/guidance-inventory/check.mjs --name org-shared`
 - Podverse or MetaBoost: `node org-shared/agent-tools/guidance-inventory/check.mjs --name <repo>`
@@ -42,3 +44,5 @@ Check the current size before editing always-on text:
 Fit by tightening the always-on file or moving detail out of it. Do not drop safety rules or
 weaken behavior to make bytes fit. If fitting would cost quality, stop, explain the trade-off,
 and ask the operator before continuing. Do not raise a budget cap without the operator asking.
+Do not report a guidance change complete while its check fails or is unrun. This is normal
+safe agent work, not `@abcrunbyagent`.

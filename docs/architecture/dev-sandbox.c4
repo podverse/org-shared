@@ -1,0 +1,285 @@
+model {
+  extend localDevSandbox {
+    host = container "Host Workstation (operator session)" {
+      #host-boundary
+      technology "Operator login session"
+      description "Runs trusted host-only helpers. Host credentials, the GitHub App private key, and the host OpenBao token never enter the sandbox container."
+
+      kitty-shortcut = component "Kitty Org Shared Stack shortcut" {
+        #host-boundary
+        technology "Kitty terminal"
+        description "Host terminal shortcut for opening the org-shared stack workspace and invoking its sandbox tooling."
+      }
+
+      sandbox-cli = component "org-sandbox host launcher" {
+        #host-boundary
+        technology "org-sandbox CLI"
+        description "Starts, serves, refreshes, and stops sandbox containers; materializes safe env files and mounts only the canonical worktree plus narrow linked-worktree git metadata."
+      }
+
+      host-broker = component "Host Broker" {
+        #host-boundary
+        technology "Loopback HTTP API · 127.0.0.1:48210"
+        description "Loopback-only broker used by abcagentmanager for sandbox status, spawning, pairing-link refresh, and explicit teardown. Bearer token stays on the host with owner-only permissions."
+      }
+
+      opencode-desktop = component "OpenCode Desktop" {
+        #host-boundary
+        technology "Thin client + org-pair-link plugin"
+        description "Desktop GUI connected only to containerized `opencode serve` through loopback ingress. The `org-pair-link` plugin redeems one-time pairing links and opens native session tabs; no host repository or admin credentials are exposed."
+      }
+
+      github-app-helper = component "github-app-command.py" {
+        #host-boundary
+        #secret-boundary
+        technology "Host GitHub App helper"
+        description "Human-only host helper that reads the per-operator `podverse-agent-<handle>` App credential through OpenBao, mints 1-hour installation tokens, and wraps host `git`/`gh` operations. The App has no Administration, Workflows write, or Ruleset bypass."
+      }
+
+      token-refresher = component "Host token refresher" {
+        #host-boundary
+        #secret-boundary
+        technology "Detached host process · 50-minute interval"
+        description "Unattended host-side refresh that replaces `/run/secrets/gh-token` with a fresh 1-hour installation token without restarting the container or consuming an agent turn."
+      }
+
+      openbao-host-auth = component "OpenBao host auth (workstation-<handle> · AppRole · Keychain)" {
+        #host-boundary
+        #secret-boundary
+        technology "OpenBao CLI · host credential store"
+        description "Host-side OpenBao authentication for routine helper calls and dev-secret injection. Routine work uses the daily `workstation-<handle>` user; admin, rotation, policy, and break-glass work uses `operator` or an `openbao-operator` user. AppRole is used where configured; Keychain is host-only."
+      }
+
+      slot-registry = datastore "Host slot registry" {
+        #host-boundary
+        technology "Per-repo JSON registry · atomic directory lock"
+        description "Sticky worktree slots `0..N`: slot 0 preserves primary-checkout defaults; linked worktrees receive slot-specific names, ports, database names, Valkey indices, and queue/index prefixes."
+      }
+    }
+
+    org-sandbox = container "org-sandbox" {
+      #sandbox-boundary
+      technology "Hardened OCI container"
+      description "Runs as non-root `agent` with dropped capabilities, `no-new-privileges`, a read-only root filesystem, read-only host `.git/config`, an ephemeral writable container-local git config overlay, narrow worktree git metadata mounts, a per-slot OpenCode data volume, and RAM-only `/run/secrets`. No host home directory, host config, Docker socket, SSH keys, or host OpenBao token are mounted."
+
+      opencode-serve = component "opencode serve" {
+        #sandbox-boundary
+        technology "OpenCode v2 server"
+        description "Containerized server bound inside the sandbox and reached through the per-session ingress proxy. `org-sandbox serve` verifies readiness and mints one-time pairing links via `POST /api/pair`."
+      }
+
+      git-gh-wrappers = component "git / gh wrappers" {
+        #sandbox-boundary
+        #secret-boundary
+        technology "Credential wrapper"
+        description "Use only `/run/secrets/gh-token` for GitHub HTTPS operations. The token is never printed, copied into repository files, or sent anywhere except GitHub."
+      }
+
+      gh-token = datastore "/run/secrets/gh-token" {
+        #sandbox-boundary
+        #secret-boundary
+        technology "RAM-only tmpfs"
+        description "Short-lived 1-hour `podverse-agent-<handle>` installation token scoped to installed repositories. The App private key and host OpenBao token never enter the container."
+      }
+
+      opencode-data = datastore "Per-slot OpenCode data volume" {
+        #sandbox-boundary
+        technology "Docker named volume"
+        description "Slot-isolated session state so parallel sandboxes never share one SQLite database and sessions survive container restart or image rebuilds."
+      }
+
+      slot-env = datastore "/run/secrets/worktree-env" {
+        #sandbox-boundary
+        technology "RAM-only tmpfs"
+        description "Slot registry and slot-isolated environment values injected by the host launcher for container-side setup scripts."
+      }
+    }
+
+    egress-proxy = container "Per-session Egress Allowlist Proxy" {
+      #network-boundary
+      technology "Squid allowlist forward proxy"
+      description "Only container allowed on the outbound bridge. Permits exact approved FQDNs without wildcards; an operator-approved `--allow-domain` applies to one ephemeral session only and is never persisted."
+    }
+
+    ingress-proxy = container "Per-session Localhost Ingress Proxy" {
+      #network-boundary
+      technology "Minimal socat TCP relay"
+      description "Publishes only `127.0.0.1:<port>`, forwards to one fixed container and port, runs read-only as an unprivileged user with dropped capabilities, zero mounts, zero secrets, and no Docker socket access."
+    }
+
+    backing-services = container "Per-repo backing DBs / Valkey / MQ" {
+      #host-boundary
+      technology "Shared per-repo Docker backing stack"
+      description "One shared backing stack per monorepo, never duplicated per worktree. Worktree slots isolate database names, Valkey logical DB indices, and queue/index prefixes."
+
+      postgres = datastore "PostgreSQL" {
+        #host-boundary
+        technology "Per-slot dev/test databases"
+      }
+
+      valkey = datastore "Valkey" {
+        #host-boundary
+        technology "Logical DB index per slot"
+      }
+
+      mq = datastore "MQ" {
+        #host-boundary
+        technology "ActiveMQ Artemis queue prefix per slot (Podverse)"
+      }
+    }
+  }
+
+  localDevSandbox.host.kitty-shortcut -> localDevSandbox.host.sandbox-cli "runs the org-shared stack shortcut" {
+    technology "Kitty"
+  }
+
+  localDevSandbox.host.sandbox-cli -> localDevSandbox.host.host-broker "starts loopback broker" {
+    technology "127.0.0.1:48210"
+  }
+
+  localDevSandbox.host.host-broker -> localDevSandbox.host.sandbox-cli "delegates status, spawn, pair-refresh, and teardown requests"
+
+  localDevSandbox.host.sandbox-cli -[data]-> localDevSandbox.host.slot-registry "acquires or reuses sticky worktree slot"
+
+  localDevSandbox.host.sandbox-cli -> localDevSandbox.org-sandbox "starts container with canonical worktree and narrow linked git metadata" {
+    technology "Docker"
+  }
+
+  localDevSandbox.host.sandbox-cli -[data]-> localDevSandbox.org-sandbox.slot-env "writes slot-isolated state" {
+    technology "RAM-only tmpfs"
+  }
+
+  localDevSandbox.host.sandbox-cli -[data]-> localDevSandbox.org-sandbox.opencode-data "attaches per-slot OpenCode data volume" {
+    technology "Docker named volume"
+  }
+
+  localDevSandbox.host.sandbox-cli -> localDevSandbox.host.token-refresher "starts detached token refresher"
+
+  localDevSandbox.host.token-refresher -[identity]-> localDevSandbox.host.github-app-helper "triggers refresh every 50 minutes"
+
+  localDevSandbox.host.github-app-helper -> localDevSandbox.host.openbao-host-auth "uses host OpenBao session" {
+    technology "host-only"
+  }
+
+  localDevSandbox.host.openbao-host-auth -[identity]-> openbao "authenticates routine and admin operations" {
+    technology "workstation-<handle> · operator (admin/break-glass)"
+  }
+
+  localDevSandbox.host.github-app-helper -[identity]-> openbao "reads per-operator App credential through host login" {
+    technology "HTTPS"
+  }
+
+  localDevSandbox.host.github-app-helper -[identity]-> github "mints 1-hour installation token" {
+    technology "GitHub App API"
+  }
+
+  localDevSandbox.host.github-app-helper -[data]-> localDevSandbox.org-sandbox.gh-token "replaces token without container restart" {
+    technology "host-side injection"
+  }
+
+  localDevSandbox.host.sandbox-cli -> localDevSandbox.org-sandbox.opencode-serve "starts and verifies detached server"
+
+  localDevSandbox.host.sandbox-cli -[network]-> localDevSandbox.ingress-proxy "ensures loopback-only ingress for the session"
+
+  localDevSandbox.ingress-proxy -[network]-> localDevSandbox.org-sandbox.opencode-serve "forwards TCP to fixed target port" {
+    technology "TCP"
+  }
+
+  localDevSandbox.host.opencode-desktop -[network]-> localDevSandbox.ingress-proxy "pairs and streams session API over loopback" {
+    technology "HTTP over 127.0.0.1:<port>"
+  }
+
+  localDevSandbox.org-sandbox -[network]-> localDevSandbox.egress-proxy "routes outbound HTTP(S) through the session proxy" {
+    technology "HTTP proxy"
+  }
+
+  localDevSandbox.egress-proxy -[network]-> externalProviders "allows exact approved FQDNs only" {
+    technology "HTTPS"
+  }
+
+  localDevSandbox.org-sandbox -[data]-> localDevSandbox.backing-services "connects to slot-isolated backing services" {
+    technology "Docker DNS"
+  }
+
+  localDevSandbox.org-sandbox.git-gh-wrappers -[identity]-> localDevSandbox.org-sandbox.gh-token "reads token on demand"
+
+  localDevSandbox.org-sandbox.git-gh-wrappers -[identity]-> github "pushes feature branches and runs gh commands" {
+    technology "HTTPS + App token"
+  }
+
+  localDevSandbox.org-sandbox.opencode-serve -[data]-> localDevSandbox.org-sandbox.opencode-data "stores per-slot sessions"
+}
+
+views {
+  view level2-dev-sandbox of localDevSandbox {
+    title "Level 2 — Local Dev & Agent Sandbox (Containers and Processes)"
+    description "Host helpers, hardened org-sandbox container, per-session proxies, slot-isolated backing services, and external GitHub/OpenBao boundaries."
+    include *
+    include localDevSandbox.host.*
+    include localDevSandbox.org-sandbox.*
+    include localDevSandbox.backing-services.*
+    include openbao, github, externalProviders
+    autoLayout LeftRight 100 50
+  }
+
+  view level3-auth-network of localDevSandbox {
+    title "Level 3 — Dev/Sandbox Auth and Network Boundaries"
+    description "Identity, token, pairing, and egress/ingress paths. Host-only credentials stay on the host; only the short-lived installation token enters the container."
+    include localDevSandbox.host.openbao-host-auth
+    include localDevSandbox.host.github-app-helper
+    include localDevSandbox.host.token-refresher
+    include localDevSandbox.host.opencode-desktop
+    include localDevSandbox.host.host-broker
+    include localDevSandbox.host.sandbox-cli
+    include localDevSandbox.org-sandbox.opencode-serve
+    include localDevSandbox.org-sandbox.git-gh-wrappers
+    include localDevSandbox.org-sandbox.gh-token
+    include localDevSandbox.org-sandbox.slot-env
+    include localDevSandbox.ingress-proxy
+    include localDevSandbox.egress-proxy
+    include openbao, github, externalProviders
+    style localDevSandbox.host.openbao-host-auth { color red }
+    style localDevSandbox.host.github-app-helper { color secondary }
+    style localDevSandbox.org-sandbox.gh-token { color amber }
+    style localDevSandbox.ingress-proxy, localDevSandbox.egress-proxy { color green }
+    autoLayout LeftRight 100 50
+  }
+
+  dynamic view flow-token-refresh {
+    title "Flow — 50-minute unattended token refresh"
+    description "The host refreshes the sandbox GitHub installation token without restarting the container or taking an agent turn."
+    localDevSandbox.host.token-refresher -> localDevSandbox.host.github-app-helper "trigger refresh every 50 minutes"
+    localDevSandbox.host.github-app-helper -> openbao "read per-operator App credential through host login"
+    localDevSandbox.host.github-app-helper -> github "mint 1-hour installation token"
+    localDevSandbox.host.github-app-helper -> localDevSandbox.org-sandbox.gh-token "replace token in RAM-only file"
+    localDevSandbox.org-sandbox.git-gh-wrappers -> localDevSandbox.org-sandbox.gh-token "read token on demand"
+    localDevSandbox.org-sandbox.git-gh-wrappers -> github "push branch or open pull request"
+    include localDevSandbox.host.openbao-host-auth
+  }
+
+  dynamic view flow-pairing-link {
+    title "Flow — Pairing link redemption"
+    description "OpenCode Desktop pairs with containerized opencode serve through the loopback-only per-session ingress proxy; org-pair-link redeems the one-time link."
+    localDevSandbox.host.sandbox-cli -> localDevSandbox.ingress-proxy "ensure loopback ingress 127.0.0.1:<port>"
+    localDevSandbox.host.sandbox-cli -> localDevSandbox.org-sandbox.opencode-serve "start detached server with ephemeral password"
+    localDevSandbox.host.sandbox-cli <- localDevSandbox.org-sandbox.opencode-serve "one-time pairing URL from POST /api/pair"
+    localDevSandbox.host.sandbox-cli -> localDevSandbox.host.opencode-desktop "print pairing link"
+    localDevSandbox.host.opencode-desktop -> localDevSandbox.ingress-proxy "open pairing URL and redeem one-time code"
+    localDevSandbox.ingress-proxy -> localDevSandbox.org-sandbox.opencode-serve "forward to container port"
+    localDevSandbox.host.opencode-desktop <- localDevSandbox.org-sandbox.opencode-serve "session API and events"
+    include localDevSandbox.org-sandbox.opencode-data
+  }
+
+  dynamic view flow-worktree-slot-isolation {
+    title "Flow — Worktree and slot isolation"
+    description "A host shortcut launches the sandbox tooling; the host launcher assigns a sticky slot, mounts only the canonical worktree and narrow git metadata, and wires slot-isolated backing services."
+    localDevSandbox.host.kitty-shortcut -> localDevSandbox.host.sandbox-cli "run org-shared stack shortcut"
+    localDevSandbox.host.sandbox-cli -> localDevSandbox.host.slot-registry "acquire or reuse sticky worktree slot"
+    localDevSandbox.host.sandbox-cli -> localDevSandbox.org-sandbox.slot-env "start container with canonical worktree and write slot state"
+    localDevSandbox.host.sandbox-cli -> localDevSandbox.org-sandbox.opencode-data "attach per-slot OpenCode data volume"
+    localDevSandbox.org-sandbox.slot-env -> localDevSandbox.backing-services.postgres "connect with slot-isolated DB name"
+    localDevSandbox.org-sandbox.slot-env -> localDevSandbox.backing-services.valkey "select slot Valkey logical DB index"
+    localDevSandbox.org-sandbox.slot-env -> localDevSandbox.backing-services.mq "use slot-isolated queue prefix"
+    include localDevSandbox.org-sandbox.slot-env
+  }
+}

@@ -52,7 +52,7 @@ def main(argv=None):
     pre.add_argument("--no-preflight", action="store_true", help=argparse.SUPPRESS)
 
     notes = sub.add_parser(
-        "prepare-notes", help="create a sibling develop worktree for release notes"
+        "prepare-notes", help="create a develop worktree under worktrees/ for release notes"
     )
     notes.add_argument("--product", required=True, choices=list(PRODUCT_ORDER))
     notes.add_argument("--dry-run", action="store_true")
@@ -104,7 +104,8 @@ def main(argv=None):
         return 0
 
     if args.command == "ship":
-        log = RunLog(Path(args.log) if args.log else None)
+        log = RunLog(Path(args.log) if args.log else None, echo=True)
+        print("alpha-deploy ship log: %s" % log.path, file=sys.stderr, flush=True)
         products = parse_products(args.product)
         notes = parse_notes_worktrees(args.notes_worktree)
         result = run_ship(

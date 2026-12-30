@@ -109,13 +109,13 @@ small repos add no always-on file, so they add no copy. No `.cursorignore` chang
 ## Hooks
 
 Cursor: `beforeShellExecution` asks before a protected-branch push, a force push, a
-merge, a publish, or a tag. The script is `llm/hooks/shell_approval.py`. Each repo's
-`.cursor/hooks.json` points at it. The alpha deploy CLI (`scripts/alpha-deploy/cli.py`) is
-the one approval boundary: `preflight` and `prepare-notes` are allowed, and `ship` asks once
-early; the CLI performs its own writes with the `podverse-alpha-deploy` App token. When the
-conversation invoked `abcfixandmerge`, that script allows `gh pr merge`, including `--admin`,
-in the next-generation organization repositories. Other asks stay, including a `main` push,
-force-push, and `sync-staging-to-main.sh`. A missing transcript keeps the ask. The probe saw
+publish, or a tag, and denies a pull request merge. The script is `llm/hooks/shell_approval.py`.
+Each repo's `.cursor/hooks.json` points at it. The alpha deploy CLI
+(`scripts/alpha-deploy/cli.py`) is the one approval boundary: `preflight` and
+`prepare-notes` are allowed, and `ship` asks once early; the CLI performs its own writes
+with the `podverse-alpha-deploy` App token. There is no transcript-based merge exception:
+`gh pr merge` and GitHub API merge calls are denied; a `main` push, force-push, and
+`sync-staging-to-main.sh` ask. The probe saw
 `sessionStart`, `beforeSubmitPrompt`, and `beforeShellExecution` fire. OpenCode: the same
 commands are `permissions` rules set to `ask` in that repo's `opencode.json`, except that
 non-destructive `gh issue` and `gh pr` writes are explicitly allowed after the ask rules so

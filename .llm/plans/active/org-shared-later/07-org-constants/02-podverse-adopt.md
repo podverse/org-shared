@@ -13,14 +13,14 @@ From the directory that contains the Podverse checkout (`PV_ROOT`):
 
 ```bash
 git -C podverse fetch origin develop
-git -C podverse worktree add -b feature/org-constants ../podverse_feature_org_constants origin/develop
+git -C podverse worktree add -b feature/org-constants ../worktrees/podverse_feature_org_constants origin/develop
 ```
 
 `git -C podverse rev-parse HEAD:org-shared` and `git -C podverse/org-shared rev-parse HEAD`
 must match before the first edit. When the folder is behind the record, stop and tell
 the operator to run `git submodule update --init --recursive` from the worktree root.
 
-Work in `../podverse_feature_org_constants`. Allow direnv there before `npm` or `node`.
+Work in `../worktrees/podverse_feature_org_constants`. Allow direnv there before `npm` or `node`.
 
 ## Edits
 
@@ -49,11 +49,10 @@ No scratchpad entry. No GitHub issue. The exported value is unchanged.
 ## Git
 
 Commit on `feature/org-constants`. Push `git push -u origin feature/org-constants`.
-Open the pull request into `develop`. Merge with
-`gh pr merge --repo podverse/podverse --merge <number>`. No force push. No squash.
-When `validate` is absent, merge with `--admin`. When `validate` is failing, stop.
+Open the pull request into `develop`. Do not merge it; the operator merges with a merge
+commit. No force push. No squash.
 
-Do not run tests. After the merge, give the operator this from the **Root** tab:
+Do not run tests. After the operator merges, give the operator this from the **Root** tab:
 
 ```bash
 git checkout develop

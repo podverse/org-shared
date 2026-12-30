@@ -25,8 +25,8 @@ cookies, tokens, or long log dumps in the summary.
 ## Hermes digest
 
 Hermes consumes the summary artifact through the GitHub API and posts a concise digest to its
-Element room. Hermes cursor and state stay on the operator computer outside the repo. No raw
-logs or secrets go in the room.
+Element room. Hermes cursor and state stay on the bot host outside the repo. No raw logs or
+secrets go in the room.
 
 For Podverse, the triage identity is profile `podverse-ci-triage` with room title **CI -
 Triage**. Keep one profile and one room for the job. A MetaBoost profile and room follow only

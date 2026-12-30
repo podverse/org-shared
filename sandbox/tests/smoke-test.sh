@@ -8,6 +8,7 @@ PROXY_CTL="${SANDBOX_DIR}/egress-proxy/egress-proxy.sh"
 VALIDATE_SCRIPT="${SANDBOX_DIR}/egress-proxy/validate-domain.sh"
 
 SANDBOX_IMAGE="${SANDBOX_IMAGE:-org-sandbox:local}"
+PLAYWRIGHT_VERSION="${PLAYWRIGHT_VERSION:-1.66.1}"
 PROXY_IMAGE="${EGRESS_PROXY_IMAGE:-org-sandbox-egress-proxy:local}"
 FORCE_BUILD=false
 
@@ -80,6 +81,15 @@ echo "=== 3. Start base egress proxy on isolated --internal test network ==="
   --egress-network "${TEST_EGRESS_NET}" \
   --image "${PROXY_IMAGE}"
 
+PROXY_STATE="$(docker inspect -f '{{.State.Status}} {{.State.OOMKilled}} {{.State.ExitCode}}' "${BASE_PROXY}")"
+[ "${PROXY_STATE}" = "running false 0" ] || fail "Base egress proxy unhealthy under 128m (${PROXY_STATE})"
+docker exec "${BASE_PROXY}" sh -c '
+  grep -Eq "^[[:space:]]*max_filedescriptors[[:space:]]+1024$" /tmp/squid.conf &&
+  grep -Eq "^[[:space:]]*cache_mem[[:space:]]+16 MB$" /tmp/squid.conf &&
+  ! grep -Eq "^[[:space:]]*dns_v4_first" /tmp/squid.conf
+' || fail "Rendered Squid config missing bounded startup directives or contains obsolete dns_v4_first"
+pass "Base egress proxy stayed up under 128m with bounded descriptors/cache and no obsolete dns_v4_first"
+
 SANDBOX_UID="$(docker run --rm --entrypoint id "${SANDBOX_IMAGE}" -u)"
 SANDBOX_GID="$(docker run --rm --entrypoint id "${SANDBOX_IMAGE}" -g)"
 
@@ -100,6 +110,7 @@ run_in_sandbox() {
     -e "HTTP_PROXY=http://${proxy_host}:3128" \
     -e "HTTPS_PROXY=http://${proxy_host}:3128" \
     -e "NO_PROXY=localhost,127.0.0.1,.local" \
+    -e "EXPECTED_PLAYWRIGHT_VERSION=${PLAYWRIGHT_VERSION}" \
     "${SANDBOX_IMAGE}" \
     bash -euo pipefail -c "$*"
 }
@@ -132,8 +143,23 @@ run_in_sandbox "${BASE_PROXY}" '
   rg --version >/dev/null
   jq --version >/dev/null
   opencode --version >/dev/null
+  [ "$(playwright --version)" = "Version ${EXPECTED_PLAYWRIGHT_VERSION}" ] || {
+    echo "Unexpected Playwright version: $(playwright --version)"
+    exit 1
+  }
+  [ "${PLAYWRIGHT_BROWSERS_PATH:-}" = "/opt/ms-playwright" ] || {
+    echo "Unexpected PLAYWRIGHT_BROWSERS_PATH: ${PLAYWRIGHT_BROWSERS_PATH:-}"
+    exit 1
+  }
+  printf "%s\n" "<!doctype html><html><body><h1>playwright-smoke</h1></body></html>" > /tmp/playwright-smoke.html
+  playwright screenshot --browser chromium --wait-for-timeout=0 file:///tmp/playwright-smoke.html /tmp/playwright-smoke.png
+  [ -s /tmp/playwright-smoke.png ] || { echo "Headless Chromium screenshot failed"; exit 1; }
+  [ -r /home/agent/.config/opencode/plugins/org-archive-tab-close/tui.ts ] || {
+    echo "Bundled archive tab-close plugin missing!"
+    exit 1
+  }
 '
-pass "Non-root user, CapEff=0, read-only rootfs, writable tmpfs, no host/docker-sock mounts, CI toolchain present"
+pass "Non-root user, CapEff=0, read-only rootfs, writable tmpfs, no host/docker-sock mounts, CI toolchain present, Playwright Chromium launches headless, bundled plugin linked"
 
 echo "=== 5. Verify base egress proxy allowlist and --internal direct-egress block ==="
 

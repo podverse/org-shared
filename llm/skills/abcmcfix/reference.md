@@ -16,10 +16,10 @@ pull request.
 
 The URL path is `https://github.com/<owner>/<name>/pull/<number>`. That `owner/name` is
 the repository. Find the local checkout whose `origin` remote is that repository: look
-through the open workspace folders and their sibling checkouts, and compare
+through the open workspace folders and their primary checkouts, and compare
 `git remote get-url origin` (ignore a trailing `.git`, and treat `https://` and `git@`
-as the same host). Keep the primary checkout read-only; work happens in a sibling
-worktree. When none match, stop and name `owner/name`. Do not clone.
+as the same host). Keep the primary checkout read-only; work happens in a linked worktree
+under `worktrees/`. When none match, stop and name `owner/name`. Do not clone.
 
 ## What the operator is asking
 
@@ -41,8 +41,8 @@ Allowed, on that pull request's head branch only, after `git status` shows that
 branch and no other:
 
 - Fetch `origin` for the head branch and the base branch
-- Use or create a sibling worktree for the head branch (**git-worktree-sibling**). The
-  primary checkout stays read-only
+- Use or create a linked worktree under `worktrees/` for the head branch. The primary
+  checkout stays read-only
 - Fast-forward that local branch to `origin/<head>` when it is behind and the
   fast-forward is possible
 - `git merge --no-commit --no-ff origin/<base>`
@@ -84,9 +84,9 @@ name, and the pull request URL. Use those names exactly in the merge and the pus
 
 ## Worktree
 
-Do not switch the primary checkout. Follow **git-worktree-sibling** for the
-directory: the checkout's directory name, then `_`, then the branch name with each
-`/` and each `-` replaced by `_`. The directory is a sibling of the primary checkout.
+Do not switch the primary checkout. Create or reuse the linked worktree at
+`../worktrees/<checkout>_<slug>` from the primary checkout: the checkout's directory name,
+then `_`, then the branch name with each `/` and each `-` replaced by `_`.
 
 1. `git fetch origin <head> <base>` from the primary checkout.
 2. `git worktree list`.
@@ -94,12 +94,12 @@ directory: the checkout's directory name, then `_`, then the branch name with ea
    that is not an in-progress merge of this same base, stop. Do not stash. When it is
    clean and behind `origin/<head>`, `git merge --ff-only origin/<head>`. When that
    fast-forward fails, stop.
-4. When the branch is not checked out, add a worktree at the sibling path. When the
-   sibling directory exists and is not this branch, stop and name the collision.
+4. When the branch is not checked out, add a worktree under `worktrees/`. When that
+   worktree directory exists and is not this branch, stop and name the collision.
    When the local branch does not exist, track the remote tip:
 
 ```bash
-git worktree add --track -b <head> ../<checkout>_<slug> origin/<head>
+git worktree add --track -b <head> ../worktrees/<checkout>_<slug> origin/<head>
 ```
 
    When the local branch exists and is not checked out, add a worktree for that
@@ -187,5 +187,5 @@ worktree that has a submodule checked out. Do not paste `git worktree remove` or
 `git worktree prune`.
 
 ```bash
-../org-shared/llm/scripts/remove-worktree.sh ../podverse_feature_example
+../org-shared/llm/scripts/remove-worktree.sh ../worktrees/podverse_feature_example
 ```

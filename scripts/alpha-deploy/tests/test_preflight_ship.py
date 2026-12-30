@@ -16,7 +16,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import env_analysis  # noqa: E402
 import preflight  # noqa: E402
 import ship  # noqa: E402
-from command import Result  # noqa: E402
+from command import Result, Runner  # noqa: E402
 from config import PRODUCTS  # noqa: E402
 
 
@@ -56,7 +56,7 @@ class FakeRunner:
             if "k.podcastdj" in repo:
                 return Result(0, "git@github.com:podverse/k.podcastdj.com.git\n", "")
             if "metaboost.cc" in repo:
-                return Result(0, "git@github.com:v4v-io/metaboost.cc.git\n", "")
+                return Result(0, "git@github.com:podverse/metaboost.cc.git\n", "")
             if "podverse" in repo:
                 return Result(0, "git@github.com:podverse/podverse.git\n", "")
             return Result(0, "git@github.com:podverse/metaboost.git\n", "")
@@ -210,6 +210,96 @@ class PreflightTest(unittest.TestCase):
         self.assertIn("BLOCKER: needs lock bump", text)
 
 
+class PartytimeGateTest(unittest.TestCase):
+    def _blockers(
+        self,
+        *,
+        diff_paths=(),
+        lock_version="5.2.3",
+        latest="5.2.3",
+        on_main=("v5.2.3",),
+        tags=("v5.2.3", "v5.2.2"),
+    ):
+        class Runner:
+            base_env = {"PATH": "/usr/bin:/bin"}
+
+            def run(self, argv, **kwargs):
+                command = [str(part) for part in argv]
+                joined = " ".join(command)
+                if command[0] == "npm":
+                    return Result(0, latest + "\n", "")
+                if "status --porcelain" in joined:
+                    return Result(0, "", "")
+                if "fetch origin" in joined:
+                    return Result(0, "", "")
+                if "rev-list --left-right" in joined:
+                    return Result(0, "0\t0\n", "")
+                if "tag --list --sort=-version:refname" in joined:
+                    return Result(0, "\n".join(tags) + "\n", "")
+                if "merge-base --is-ancestor" in joined:
+                    tag = command[command.index("--is-ancestor") + 1]
+                    return Result(0 if tag in on_main else 1, "", "")
+                if " show origin/develop:" in joined:
+                    path = command[-1].split("origin/develop:", 1)[1]
+                    if path in ("package.json", "apps/mobile/package.json"):
+                        return Result(
+                            0,
+                            json.dumps({"dependencies": {"podverse-partytime": "^5.2.0"}}),
+                            "",
+                        )
+                    return Result(
+                        0,
+                        json.dumps(
+                            {
+                                "packages": {
+                                    "node_modules/podverse-partytime": {
+                                        "version": lock_version
+                                    }
+                                }
+                            }
+                        ),
+                        "",
+                    )
+                if "diff --name-only" in joined:
+                    return Result(
+                        0,
+                        "\n".join(diff_paths) + ("\n" if diff_paths else ""),
+                        "",
+                    )
+                return Result(0, "", "")
+
+        with mock.patch.object(Path, "is_dir", return_value=True):
+            return preflight._partytime_blockers(Runner(), PRODUCTS["podverse"])
+
+    def test_docs_only_develop_changes_do_not_block(self):
+        blockers, warnings = self._blockers(diff_paths=("AGENTS.md", "flake.nix"))
+        self.assertEqual(blockers, [])
+        self.assertEqual(warnings, [])
+
+    def test_release_path_change_on_develop_blocks(self):
+        blockers, warnings = self._blockers(diff_paths=("src/feed.ts", "AGENTS.md"))
+        self.assertEqual(len(blockers), 1)
+        self.assertIn("unreleased stable changes since v5.2.3", blockers[0])
+        self.assertIn("src/feed.ts", blockers[0])
+        self.assertNotIn("AGENTS.md", blockers[0])
+
+    def test_stable_tag_must_be_on_origin_main(self):
+        blockers, warnings = self._blockers(
+            diff_paths=("src/feed.ts",),
+            tags=("v5.2.4", "v5.2.3"),
+            on_main=("v5.2.3",),
+        )
+        self.assertEqual(len(blockers), 1)
+        self.assertIn("since v5.2.3", blockers[0])
+        self.assertNotIn("v5.2.4", blockers[0])
+
+    def test_stale_lock_message_says_package_already_published(self):
+        blockers, warnings = self._blockers(lock_version="5.2.2", latest="5.2.3")
+        self.assertEqual(len(blockers), 1)
+        self.assertIn("lock bump (5.2.2 -> 5.2.3", blockers[0])
+        self.assertIn("Published npm latest is 5.2.3", blockers[0])
+
+
 class EnvOverlayEditTest(unittest.TestCase):
     def test_apply_overlay_edits_replaces_existing_key(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -264,6 +354,122 @@ class ShipHelpersTest(unittest.TestCase):
             (root / "package.json").write_text(json.dumps({"version": "5.6.0"}))
             deployer = ship.Deployer(None, None, None)
             self.assertEqual(deployer._version_at(PRODUCTS["podverse"], root), "5.6.0")
+
+    def test_pod_waiting_blocker_detects_image_pull_failure(self):
+        class PodRunner(FakeRunner):
+            def run(self, argv, cwd=None, env=None, check=True, input_text=None, timeout=None, shell=False):
+                if "get pods" in " ".join(str(part) for part in argv):
+                    return Result(
+                        0,
+                        json.dumps(
+                            {
+                                "items": [
+                                    {
+                                        "metadata": {"name": "api-new"},
+                                        "status": {
+                                            "containerStatuses": [
+                                                {
+                                                    "name": "api",
+                                                    "image": "ghcr.io/example/api:tag",
+                                                    "state": {
+                                                        "waiting": {
+                                                            "reason": "ImagePullBackOff",
+                                                            "message": "403 Forbidden",
+                                                        }
+                                                    },
+                                                }
+                                            ]
+                                        },
+                                    }
+                                ]
+                            }
+                        ),
+                        "",
+                    )
+                return super().run(
+                    argv, cwd=cwd, env=env, check=check, input_text=input_text, timeout=timeout, shell=shell
+                )
+
+        deployer = ship.Deployer(PodRunner(), None, None)
+        blocker = deployer._pod_waiting_blocker(PRODUCTS["metaboost"])
+        self.assertIn("api-new", blocker)
+        self.assertIn("ImagePullBackOff", blocker)
+        self.assertIn("imagePullSecret", blocker)
+
+    def test_wait_argocd_fails_fast_on_pod_waiting_failure(self):
+        class PodRunner(FakeRunner):
+            def run(self, argv, cwd=None, env=None, check=True, input_text=None, timeout=None, shell=False):
+                joined = " ".join(str(part) for part in argv)
+                if "get pods" in joined:
+                    return Result(
+                        0,
+                        json.dumps(
+                            {
+                                "items": [
+                                    {
+                                        "metadata": {"name": "api-new"},
+                                        "status": {
+                                            "containerStatuses": [
+                                                {
+                                                    "name": "api",
+                                                    "image": "ghcr.io/example/api:tag",
+                                                    "state": {
+                                                        "waiting": {
+                                                            "reason": "ImagePullBackOff",
+                                                            "message": "403 Forbidden",
+                                                        }
+                                                    },
+                                                }
+                                            ]
+                                        },
+                                    }
+                                ]
+                            }
+                        ),
+                        "",
+                    )
+                return super().run(
+                    argv, cwd=cwd, env=env, check=check, input_text=input_text, timeout=timeout, shell=shell
+                )
+
+        deployer = ship.Deployer(PodRunner(), None, mock.Mock(), poll_interval=0.01)
+        with self.assertRaises(ship.ShipStop) as raised:
+            deployer._wait_argocd(
+                PRODUCTS["metaboost"], ["metaboost-alpha-api"], ".status.health.status", "Healthy"
+            )
+        self.assertIn("ImagePullBackOff", str(raised.exception))
+        self.assertIn("403 Forbidden", str(raised.exception))
+
+    def test_pin_gitops_uses_unique_branch(self):
+        log = mock.Mock()
+        deployer = ship.Deployer(Runner(), None, log, dry_run=True)
+        product = PRODUCTS["metaboost"]
+        deployer._pin_gitops(product, "0.1.16-staging.8", "0.1.16-staging.9", {})
+        payload = log.append.call_args.args[1]
+        self.assertNotEqual(payload["branch"], product.pin_branch)
+        self.assertTrue(payload["branch"].startswith(product.pin_branch + "-"))
+        self.assertIn("0.1.16-staging.9", payload["branch"])
+
+    def test_cleanup_removes_temp_branches(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            subprocess.run(["git", "init", "-q"], cwd=root, check=True)
+            subprocess.run(["git", "config", "user.email", "t@example.com"], cwd=root, check=True)
+            subprocess.run(["git", "config", "user.name", "T"], cwd=root, check=True)
+            (root / "a.txt").write_text("a\n")
+            subprocess.run(["git", "add", "."], cwd=root, check=True)
+            subprocess.run(["git", "commit", "-qm", "init"], cwd=root, check=True)
+            subprocess.run(["git", "branch", "chore/pin-test"], cwd=root, check=True)
+
+            deployer = ship.Deployer(Runner(), None, None)
+            deployer.temp_branches.append((root, "chore/pin-test"))
+            deployer.cleanup()
+            exists = subprocess.run(
+                ["git", "show-ref", "--verify", "--quiet", "refs/heads/chore/pin-test"],
+                cwd=root,
+            )
+            self.assertNotEqual(exists.returncode, 0)
+            self.assertEqual(deployer.temp_branches, [])
 
 
 if __name__ == "__main__":

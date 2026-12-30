@@ -19,12 +19,16 @@
 # --delete-branch
 #   After a successful remove, delete the local branch with `git branch -d`.
 #   A branch that is not in the current tip is left in place.
+# --keep-sandbox-volumes
+#   Keep the container-owned Linux node_modules Docker volumes for the
+#   removed worktree. By default they are removed (rebuild with org-sandbox deps).
 #   Exit status is 1 when any removal fails or any requested branch stays.
 
 set -euo pipefail
 
 force=0
 delete_branch=0
+keep_sandbox_volumes=0
 paths=()
 
 usage() {
@@ -40,6 +44,9 @@ after this script checks the tree. The primary checkout is left in place.
 --delete-branch
     Delete the local branch that was checked out, with git branch -d.
     A branch that is not merged into the current tip is left in place.
+--keep-sandbox-volumes
+    Keep the container-owned Linux node_modules Docker volumes for the removed
+    worktree (default: remove them; rebuild with org-sandbox deps).
 EOF
 }
 
@@ -51,6 +58,10 @@ while [[ $# -gt 0 ]]; do
       ;;
     --delete-branch)
       delete_branch=1
+      shift
+      ;;
+    --keep-sandbox-volumes)
+      keep_sandbox_volumes=1
       shift
       ;;
     -h | --help)
@@ -85,18 +96,41 @@ canon_dir() {
   (cd "$1" && pwd -P)
 }
 
-# Print the primary checkout that owns this linked worktree.
-primary_of() {
+OWNER_KIND=""
+OWNER_MAIN=""
+OWNER_COMMON=""
+
+# Resolve the repository that owns this linked worktree: a primary checkout or
+# a submodule git dir.
+resolve_owner() {
   local wt="$1"
-  local common main git_dir
+  local common candidate git_dir
   common="$(git -C "$wt" rev-parse --path-format=absolute --git-common-dir)"
-  main="$(canon_dir "$(dirname "$common")")"
-  git_dir="$(git -C "$main" rev-parse --path-format=absolute --git-dir)"
-  if [[ "$git_dir" != "$common" ]]; then
-    printf 'Cannot find the primary checkout for %s\n' "$wt" >&2
-    return 1
+  OWNER_COMMON="$common"
+  if [[ -d "$(dirname "$common")" ]]; then
+    candidate="$(canon_dir "$(dirname "$common")")"
+    git_dir="$(git -C "$candidate" rev-parse --path-format=absolute --git-dir 2>/dev/null || true)"
+    if [[ "$git_dir" == "$common" ]]; then
+      OWNER_KIND=primary
+      OWNER_MAIN="$candidate"
+      return 0
+    fi
   fi
-  printf '%s\n' "$main"
+  if git --git-dir="$common" --work-tree="$common" rev-parse --git-dir >/dev/null 2>&1; then
+    OWNER_KIND=submodule
+    OWNER_MAIN=""
+    return 0
+  fi
+  printf 'Cannot find the primary checkout or submodule git dir for %s\n' "$wt" >&2
+  return 1
+}
+
+owner_git() {
+  if [[ "$OWNER_KIND" == submodule ]]; then
+    git --git-dir="$OWNER_COMMON" --work-tree="$OWNER_COMMON" "$@"
+  else
+    git -C "$OWNER_MAIN" "$@"
+  fi
 }
 
 # Sets WT_LOCKED (0/1), WT_BRANCH (empty when detached), and returns 0 when
@@ -165,13 +199,15 @@ submodule_commits_surviving() {
     fi
     head="$(git -C "$wt/$sm_path" rev-parse HEAD)"
     surviving=0
-    primary_sm="$main/$sm_path"
-    if [[ -e "$primary_sm/.git" ]]; then
-      if git -C "$primary_sm" cat-file -e "${head}^{commit}" 2>/dev/null; then
-        if git -C "$primary_sm" for-each-ref --contains "$head" --format='%(refname)' | grep -q .; then
-          surviving=1
-        elif [[ "$(git -C "$primary_sm" rev-parse HEAD)" == "$head" ]]; then
-          surviving=1
+    if [[ -n "$main" ]]; then
+      primary_sm="$main/$sm_path"
+      if [[ -e "$primary_sm/.git" ]]; then
+        if git -C "$primary_sm" cat-file -e "${head}^{commit}" 2>/dev/null; then
+          if git -C "$primary_sm" for-each-ref --contains "$head" --format='%(refname)' | grep -q .; then
+            surviving=1
+          elif [[ "$(git -C "$primary_sm" rev-parse HEAD)" == "$head" ]]; then
+            surviving=1
+          fi
         fi
       fi
     fi
@@ -212,9 +248,35 @@ dirt_of() {
   printf '%s' "$inner"
 }
 
+cleanup_worktree_volumes() {
+  local wt="$1" sandbox_cli script_dir volumes volume
+  if [[ "${keep_sandbox_volumes}" -eq 1 ]]; then
+    printf 'Keeping container node_modules volumes for %s\n' "$wt"
+    return 0
+  fi
+  script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
+  sandbox_cli="$script_dir/../../sandbox/bin/org-sandbox.mjs"
+  if [[ -f "$sandbox_cli" ]] && command -v node >/dev/null 2>&1; then
+    if ! node "$sandbox_cli" __cleanup-worktree --worktree "$wt"; then
+      printf 'Warning: container node_modules volume cleanup failed for %s (stop its org-sandbox container with org-sandbox down first, or keep volumes with --keep-sandbox-volumes)\n' "$wt" >&2
+    fi
+    return 0
+  fi
+  if command -v docker >/dev/null 2>&1; then
+    volumes="$(docker volume ls -q \
+      --filter "label=org.podverse.sandbox.node_modules=1" \
+      --filter "label=org.podverse.sandbox.worktree=${wt}" 2>/dev/null || true)"
+    for volume in ${volumes}; do
+      docker volume rm "$volume" >/dev/null 2>&1 || \
+        printf 'Warning: could not remove container node_modules volume %s\n' "$volume" >&2
+    done
+  fi
+  return 0
+}
+
 remove_one() {
   local raw="$1"
-  local wt main head refs dirt blocked
+  local wt main head refs dirt blocked wt_git_dir
   if [[ ! -d "$raw" ]]; then
     printf 'Not a directory: %s\n' "$raw" >&2
     return 1
@@ -230,10 +292,20 @@ remove_one() {
     printf 'Pass the worktree root (%s), not %s\n' "$top" "$wt" >&2
     return 1
   fi
-  main="$(primary_of "$wt")"
-  if [[ "$wt" == "$main" ]]; then
+  if ! resolve_owner "$wt"; then
+    return 1
+  fi
+  main="$OWNER_MAIN"
+  if [[ "$OWNER_KIND" == primary && "$wt" == "$main" ]]; then
     printf 'Refusing to remove the primary checkout %s\n' "$main" >&2
     return 1
+  fi
+  if [[ "$OWNER_KIND" == submodule ]]; then
+    wt_git_dir="$(git -C "$wt" rev-parse --path-format=absolute --git-dir)"
+    if [[ "$wt_git_dir" == "$OWNER_COMMON" ]]; then
+      printf 'Refusing to remove the primary submodule checkout %s\n' "$wt" >&2
+      return 1
+    fi
   fi
   if ! read_worktree_record "$wt"; then
     printf 'Not a registered worktree: %s\n' "$wt" >&2
@@ -249,7 +321,7 @@ remove_one() {
   blocked=0
   if [[ -z "$WT_BRANCH" ]]; then
     head="$(git -C "$wt" rev-parse HEAD)"
-    refs="$(git -C "$main" for-each-ref --contains "$head" --format='%(refname)')"
+    refs="$(owner_git for-each-ref --contains "$head" --format='%(refname)')"
     if [[ -z "$refs" ]]; then
       printf 'Detached HEAD %s on %s is not on any branch.\n' "$head" "$wt" >&2
       blocked=1
@@ -285,7 +357,7 @@ remove_one() {
   cleanup_hook=""
   if [[ -x "$wt/scripts/local-env/cleanup-slot.sh" ]]; then
     cleanup_hook="$wt/scripts/local-env/cleanup-slot.sh"
-  elif [[ -x "$main/scripts/local-env/cleanup-slot.sh" ]]; then
+  elif [[ -n "$main" && -x "$main/scripts/local-env/cleanup-slot.sh" ]]; then
     cleanup_hook="$main/scripts/local-env/cleanup-slot.sh"
   fi
   if [[ -n "$cleanup_hook" ]]; then
@@ -300,19 +372,20 @@ remove_one() {
   if [[ "$WT_LOCKED" -eq 1 ]]; then
     remove_args+=(--force)
   fi
-  if ! git -C "$main" worktree remove "${remove_args[@]}" "$wt"; then
+  if ! owner_git worktree remove "${remove_args[@]}" "$wt"; then
     printf 'git worktree remove failed for %s\n' "$wt" >&2
     return 1
   fi
-  git -C "$main" worktree prune
+  owner_git worktree prune
   printf 'Removed %s\n' "$wt"
+  cleanup_worktree_volumes "$wt"
 
   if [[ "$delete_branch" -eq 1 ]]; then
     if [[ -z "$WT_BRANCH" ]]; then
       printf 'No local branch to delete for %s\n' "$wt" >&2
       return 0
     fi
-    if git -C "$main" -c advice.forceDeleteBranch=false branch -d "$WT_BRANCH" >/dev/null; then
+    if owner_git -c advice.forceDeleteBranch=false branch -d "$WT_BRANCH" >/dev/null; then
       printf 'Deleted local branch %s\n' "$WT_BRANCH"
     else
       printf 'Left local branch %s. It is not merged into the current tip, or it is still checked out.\n' "$WT_BRANCH" >&2

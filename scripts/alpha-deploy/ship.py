@@ -13,11 +13,13 @@ from typing import Dict, List, Optional, Sequence, Tuple
 from checks import (
     choose_staging_tag,
     extract_apply_lines,
+    format_pod_waiting_failure,
     is_placeholder_tag,
     parse_smoke_status,
+    pod_waiting_failure,
 )
 from command import CommandError, Runner
-from config import LOG_ROOT, PRODUCTS, REPOS_ROOT, Product
+from config import LOG_ROOT, PRODUCTS, REPOS_ROOT, WORKTREES_ROOT, Product
 from env_analysis import analyze_env, apply_overlay_edits
 from github_app import AppClient
 from preflight import run_preflight
@@ -53,6 +55,7 @@ class Deployer:
         self.workflow_timeout = workflow_timeout
         self.pr_timeout = pr_timeout
         self.temp_worktrees: List[Tuple[Path, Path]] = []
+        self.temp_branches: List[Tuple[Path, str]] = []
 
     def run(self, argv, cwd=None, env=None, check=True, timeout=None, label=None):
         if label:
@@ -99,19 +102,31 @@ class Deployer:
                 )
             except Exception:
                 pass
+        for repo, branch in list(self.temp_branches):
+            try:
+                self.runner.run(
+                    ["git", "-C", str(repo), "branch", "-D", branch],
+                    check=False,
+                )
+            except Exception:
+                pass
         self.temp_worktrees = []
+        self.temp_branches = []
 
     def add_worktree(self, repo: Path, path: Path, ref: str, branch: Optional[str] = None):
         self.git(repo, "fetch", "origin", "--tags")
         if path.exists():
             raise ShipStop("Temporary worktree path already exists: %s" % path)
+        path.parent.mkdir(parents=True, exist_ok=True)
         args = ["worktree", "add"]
         if branch:
             args.extend(["-b", branch, str(path), ref])
         else:
             args.extend(["--detach", str(path), ref])
-        self.git(repo, *args, label="Create sibling worktree")
+        self.git(repo, *args, label="Create worktree")
         self.temp_worktrees.append((repo, path))
+        if branch:
+            self.temp_branches.append((repo, branch))
         self.git(path, "submodule", "update", "--init", "--recursive")
         return path
 
@@ -134,7 +149,7 @@ class Deployer:
 
         release = _release_info(self.runner, product)
         stamp = datetime.now().strftime("%Y%m%d-%H%M%S")
-        path = REPOS_ROOT / ("%s_alpha_notes_%s" % (product.repo_dir, stamp))
+        path = WORKTREES_ROOT / ("%s_alpha_notes_%s" % (product.repo_dir, stamp))
         if self.dry_run:
             return {
                 "product": product.name,
@@ -575,13 +590,14 @@ class Deployer:
         env_result: Dict[str, object],
     ) -> Tuple[str, str]:
         stamp = datetime.now().strftime("%Y%m%d-%H%M%S")
-        path = REPOS_ROOT / (
+        path = WORKTREES_ROOT / (
             "%s_alpha_pin_%s_%s" % (product.gitops_dir, product.name, stamp)
         )
+        branch = "%s-%s-%s" % (product.pin_branch, new_tag, stamp)
         if self.dry_run:
             self.log.append(
                 "Would open and merge GitOps pin PR (dry run)",
-                {"product": product.name, "tag": new_tag, "branch": product.pin_branch},
+                {"product": product.name, "tag": new_tag, "branch": branch},
             )
             return "", ""
         if self.git(
@@ -589,14 +605,14 @@ class Deployer:
             "show-ref",
             "--verify",
             "--quiet",
-            "refs/heads/%s" % product.pin_branch,
+            "refs/heads/%s" % branch,
             check=False,
         ).returncode == 0:
             raise ShipStop(
                 "Local branch %s already exists; clean it up or choose a resumed run."
-                % product.pin_branch
+                % branch
             )
-        self.add_worktree(product.gitops_path, path, "origin/main", branch=product.pin_branch)
+        self.add_worktree(product.gitops_path, path, "origin/main", branch=branch)
         touched = self._replace_pin(path, product, old_pin, new_tag)
         self.log.append(
             "Updated pin sites",
@@ -653,7 +669,7 @@ class Deployer:
             "push",
             "-u",
             "origin",
-            product.pin_branch,
+            branch,
             env=self.app.env(product.gitops_repo),
             label="Push GitOps pin branch",
         )
@@ -664,7 +680,7 @@ class Deployer:
             "--base",
             "main",
             "--head",
-            product.pin_branch,
+            branch,
             "--title",
             "Pin %s-alpha to %s." % (product.name, new_tag),
             "--body",
@@ -689,21 +705,94 @@ class Deployer:
             ["kubectl", *args], check=check, label=label, timeout=timeout
         )
 
+    def _pod_waiting_blocker(self, product: Product) -> Optional[str]:
+        result = self.runner.run(
+            ["kubectl", "-n", product.namespace, "get", "pods", "-o", "json"],
+            check=False,
+            timeout=60,
+        )
+        if not result.ok:
+            return None
+        try:
+            items = json.loads(result.stdout).get("items", [])
+        except ValueError:
+            return None
+        for pod in items:
+            failure = pod_waiting_failure(pod)
+            if failure:
+                return format_pod_waiting_failure(product.namespace, failure)
+        return None
+
     def _wait_argocd(self, product: Product, apps: Sequence[str], field: str, value: str):
-        argv = [
-            "wait",
-            "-n",
-            "argocd",
-            *["application/%s" % app for app in apps],
-            "--for=jsonpath={%s}=%s" % (field, value),
-            "--timeout=20m",
-        ]
-        result = self._kubectl(*argv, check=False, label="Wait for Argo CD %s" % field)
-        if result.returncode != 0:
-            raise ShipStop(
-                "Argo CD wait failed for %s: %s"
-                % (", ".join(apps), _tail(result.stderr or result.stdout))
+        timeout = 20 * 60
+        started = time.time()
+        deadline = started + timeout
+        self.log.append(
+            "Wait for Argo CD %s" % field,
+            {"apps": list(apps), "target": value, "timeout_seconds": timeout},
+        )
+        last_state = None
+        last_progress = 0.0
+        while True:
+            result = self.runner.run(
+                ["kubectl", "-n", "argocd", "get", "application", *apps, "-o", "json"],
+                check=False,
+                timeout=60,
             )
+            statuses = {}
+            api_error = ""
+            if result.ok:
+                try:
+                    items = json.loads(result.stdout).get("items", [])
+                except ValueError:
+                    items = []
+                for item in items:
+                    name = str((item.get("metadata") or {}).get("name") or "")
+                    status = item.get("status") or {}
+                    if field == ".status.sync.revision":
+                        current = (status.get("sync") or {}).get("revision")
+                    elif field == ".status.health.status":
+                        current = (status.get("health") or {}).get("status")
+                    else:
+                        current = None
+                    statuses[name] = current
+            else:
+                api_error = _tail(result.stderr or result.stdout)
+            matched = (
+                len(statuses) == len(apps)
+                and all(statuses.get(app) == value for app in apps)
+            )
+            if matched:
+                self.log.append("Argo CD %s matched" % field, statuses)
+                return
+            blocker = self._pod_waiting_blocker(product)
+            if blocker:
+                raise ShipStop(blocker)
+            now = time.time()
+            state_key = json.dumps(statuses, sort_keys=True)
+            if state_key != last_state or now - last_progress >= 60:
+                detail = ", ".join(
+                    "%s=%s" % (app, statuses.get(app)) for app in apps
+                )
+                if not statuses and api_error:
+                    detail = api_error
+                self.log.line(
+                    "Waiting on Argo CD %s (%s; %ds elapsed): %s"
+                    % (field, value, int(now - started), detail or "no application status")
+                )
+                last_state = state_key
+                last_progress = now
+            if now >= deadline:
+                detail = ", ".join(
+                    "%s=%s" % (app, statuses.get(app)) for app in apps
+                )
+                if not statuses and api_error:
+                    detail = api_error
+                raise ShipStop(
+                    "Argo CD wait failed for %s: %s"
+                    % (", ".join(apps), detail or "no application status")
+                )
+            time.sleep(self.poll_interval)
 
     def _wait_argocd_sync_and_health(self, product: Product, apps: Sequence[str], revision: str):
         self._wait_argocd(product, apps, ".status.sync.revision", revision)
@@ -983,7 +1072,7 @@ class Deployer:
             stamp = datetime.now().strftime("%Y%m%d-%H%M%S")
             worktree = self.add_worktree(
                 product.repo_path,
-                REPOS_ROOT / ("%s_alpha_ship_%s" % (product.repo_dir, stamp)),
+                WORKTREES_ROOT / ("%s_alpha_ship_%s" % (product.repo_dir, stamp)),
                 "origin/develop",
             )
 

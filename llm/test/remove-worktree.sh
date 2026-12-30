@@ -143,7 +143,34 @@ refuses_primary_and_locked() {
   printf '%s\n' 'ok primary and locked worktree'
 }
 
+clean_submodule_owner() {
+  make_repo
+  local wt="$BASE/sub_wt"
+  local wt2="$BASE/sub_wt2"
+  git -C "$MAIN/vendor" worktree add -q -b feature/sub "$wt" HEAD
+  if "$script" "$MAIN/vendor" 2>"$BASE/err"; then
+    fail 'primary submodule checkout was removed'
+  fi
+  grep -q 'primary submodule checkout' "$BASE/err" || fail 'primary submodule refusal was not reported'
+  "$script" --delete-branch "$wt"
+  [[ ! -d "$wt" ]] || fail 'submodule-owned worktree still exists'
+  if git --git-dir="$MAIN/.git/modules/vendor" --work-tree="$MAIN/.git/modules/vendor" show-ref --verify --quiet refs/heads/feature/sub; then
+    fail 'submodule-owned merged branch was kept'
+  fi
+  assert_primary_intact
+
+  git -C "$MAIN/vendor" worktree add -q -b feature/sub2 "$wt2" HEAD
+  rm -rf "$MAIN/vendor"
+  "$script" --delete-branch "$wt2"
+  [[ ! -d "$wt2" ]] || fail 'submodule-owned worktree without primary checkout still exists'
+  if git --git-dir="$MAIN/.git/modules/vendor" --work-tree="$MAIN/.git/modules/vendor" show-ref --verify --quiet refs/heads/feature/sub2; then
+    fail 'submodule-owned branch without primary checkout was kept'
+  fi
+  printf '%s\n' 'ok clean submodule-owned worktree'
+}
+
 clean_merged
 dirty_and_unmerged
 refuses_primary_and_locked
+clean_submodule_owner
 printf '%s\n' 'remove-worktree.sh ok'
