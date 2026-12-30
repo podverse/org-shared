@@ -3,8 +3,10 @@
 Prompts 01–06 are already implemented, merged, or in open PRs; do not run them as fresh-branch
 prompts. Current status (2026-12-30):
 
-- Plan 04 is implemented in open draft PR `podverse/org-shared#221` (issue `#216`); it needs a
-  conflict refresh/review and operator live cloud rollout, not a fresh Prompt 04 branch.
+- Plan 04 is implemented in open draft PR `podverse/org-shared#221` (issue `#216`, head
+  `7ccc13e`, `MERGEABLE`, `check` passing); conflicts with current `main` are resolved and wording
+  is aligned to the per-person `workstation-<handle>` / `org-sandbox-broker-<handle>` flow. Only
+  operator live cloud rollout/smoke verification remains, not a fresh Prompt 04 branch.
 - Plan 05 implementation merged in `podverse/bots#57` and `podverse/org-shared#318`; the paused
   branches are gone and `podverse/bots#55` remains for MacBook Air operator verification.
 - Plan 06 Phase 1 core merged in `podverse/org-shared#315`; consumer PRs `podverse/podverse#1231`
@@ -72,9 +74,11 @@ plan-only draft PR (`llm/org-agent-sandbox`) draft and unmerged until all plans 
 ## Prompt 04 — Local-First Capacity Router & Cloud Burst (`org-shared`)
 
 > **Already implemented — do not run as a fresh branch.** Plan 04 is implemented in open draft PR
-> `podverse/org-shared#221` (issue `#216`, branch `feat/org-sandbox-cloud-burst`, head `2983fd9`).
-> Remaining work is refreshing/reviewing `#221` and the operator live cloud rollout/smoke test in
-> `sandbox/cloud/coder-aws/README.md`; see `00-INDEX.md` Handoff.
+> `podverse/org-shared#221` (issue `#216`, branch `feat/org-sandbox-cloud-burst`, head `7ccc13e`,
+> `MERGEABLE`, `check` passing). Conflicts with current `main` are resolved and wording is aligned
+> to the per-person `workstation-<handle>` / `org-sandbox-broker-<handle>` flow. Remaining work is
+> the operator live cloud rollout/smoke test in `sandbox/cloud/coder-aws/README.md`; see
+> `00-INDEX.md` Handoff.
 
 ---
 

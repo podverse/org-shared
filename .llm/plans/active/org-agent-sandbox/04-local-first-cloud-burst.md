@@ -1,9 +1,10 @@
 # Plan 04: Local-First Capacity Routing & Ephemeral Cloud Burst (Coder OSS + AWS)
 
 > **Status:** Implemented in open draft PR `podverse/org-shared#221` (issue `#216`, branch
-> `feat/org-sandbox-cloud-burst`, head `2983fd9`), not a fresh Prompt 04 branch. Unit tests and
-> OpenTofu validation passed; `#221` currently conflicts with `main` and awaits refresh/review,
-> while live cloud rollout/smoke verification remains operator-gated.
+> `feat/org-sandbox-cloud-burst`, head `7ccc13e`, `MERGEABLE`, `check` passing), not a fresh
+> Prompt 04 branch. Unit tests and OpenTofu validation passed; conflicts with current `main` are
+> resolved and wording is aligned to the per-person `workstation-<handle>` /
+> `org-sandbox-broker-<handle>` flow. Only operator cloud rollout/smoke verification remains.
 
 ## Goal
 

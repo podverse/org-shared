@@ -5,7 +5,9 @@
 > harness lockdown executed with sanitized evidence recorded in open issue
 > `podverse/org-shared#204`; the final gate remains open pending operator closure in `#204`.
 > OpenBao workstation-role alignment is tracked in `.llm/plans/active/openbao-workstation-roles/`
-> (draft PR `#268`).
+> (plan-only draft PR `#268`, head `bebc8d9af`, `check` passing); Plan 03 docs cleanup merged in
+> `#327` (`4c66220`), leaving only the operator retirement of the legacy shared `dev-sandbox`
+> userpass user and the `#204` closure.
 
 > Normal human app development inside `org-sandbox` containers (beyond agent coding) and the final
 > retirement of the Mac-host npm/lockfile workaround are defined in Plan 06.

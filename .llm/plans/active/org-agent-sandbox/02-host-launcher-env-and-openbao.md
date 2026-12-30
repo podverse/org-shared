@@ -7,7 +7,8 @@
 > `k.podcastdj.com/scripts/openbao/policies/dev-sandbox.hcl` (read-only on
 > `secret/data/dev/sandbox/*`); the legacy shared `dev-sandbox` userpass user is being retired
 > (keep the policy for per-person `--dev-secrets` users and broker AppRoles). Owner:
-> `.llm/plans/active/openbao-workstation-roles/` (draft PR `#268`).
+> `.llm/plans/active/openbao-workstation-roles/` (plan-only draft PR `#268`, head `bebc8d9af`,
+> `check` passing); only the operator retirement and `#204` closure remain.
 
 ## Goal
 
