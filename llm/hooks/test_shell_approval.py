@@ -368,18 +368,32 @@ class CommandTableTest(unittest.TestCase):
                 *shell_approval.WEB_TOOL_ALLOW_RULES,
             ],
         )
-        self.assertEqual(
+        self.assertIn(
+            "https://api.github.com/repos/podverse/*",
             [rule["resource"] for rule in shell_approval.WEB_TOOL_ALLOW_RULES],
-            [
-                "https://api.github.com/repos/podverse/*",
-                "https://api.github.com/orgs/podverse/*",
-                "https://api.github.com/users/podverse/*",
-            ],
+        )
+        self.assertIn(
+            "https://docs.docker.com/*",
+            [rule["resource"] for rule in shell_approval.WEB_TOOL_ALLOW_RULES],
         )
         self.assertNotIn(
             {"action": "webfetch", "resource": "https://api.github.com/*", "effect": "allow"},
             rules,
         )
+
+    def test_webfetch_allow_hosts_are_in_sandbox_egress_allowlist(self):
+        from urllib.parse import urlparse
+
+        root = Path(__file__).resolve().parents[2]
+        allowlist_path = root / "sandbox" / "egress-proxy" / "allowlist.base.txt"
+        allowed_hosts = {
+            line.strip()
+            for line in allowlist_path.read_text().splitlines()
+            if line.strip() and not line.strip().startswith("#")
+        }
+        for rule in shell_approval.WEB_TOOL_ALLOW_RULES:
+            host = urlparse(rule["resource"]).hostname
+            self.assertIn(host, allowed_hosts, rule["resource"])
 
     def test_checked_in_opencode_json_matches_renderer(self):
         rendered = shell_approval.render_opencode_config()

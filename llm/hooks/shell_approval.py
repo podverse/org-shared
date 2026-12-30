@@ -285,13 +285,14 @@ ASK_PATTERNS = (
 
 # OpenCode web tools ask by default. The sandbox egress proxy still enforces
 # its domain allowlist after approval. Scoped public Podverse GitHub API reads
-# are safe to allow after the ask rules; keep websearch and all other URLs
-# human-gated.
+# and curated official documentation for the org stack are safe to allow after
+# the ask rules; keep websearch and all other URLs human-gated.
 WEB_TOOL_ASK_RULES = (
     {"action": "websearch", "resource": "*", "effect": "ask"},
     {"action": "webfetch", "resource": "*", "effect": "ask"},
 )
 WEB_TOOL_ALLOW_RULES = (
+    # Podverse GitHub API (public org/repo metadata)
     {
         "action": "webfetch",
         "resource": "https://api.github.com/repos/podverse/*",
@@ -305,6 +306,99 @@ WEB_TOOL_ALLOW_RULES = (
     {
         "action": "webfetch",
         "resource": "https://api.github.com/users/podverse/*",
+        "effect": "allow",
+    },
+    # Core runtimes and languages
+    {
+        "action": "webfetch",
+        "resource": "https://nodejs.org/api/*",
+        "effect": "allow",
+    },
+    {
+        "action": "webfetch",
+        "resource": "https://nodejs.org/docs/*",
+        "effect": "allow",
+    },
+    {
+        "action": "webfetch",
+        "resource": "https://www.typescriptlang.org/docs/*",
+        "effect": "allow",
+    },
+    {
+        "action": "webfetch",
+        "resource": "https://docs.python.org/*",
+        "effect": "allow",
+    },
+    {
+        "action": "webfetch",
+        "resource": "https://developer.mozilla.org/en-US/docs/*",
+        "effect": "allow",
+    },
+    # Frontend, mobile, and testing
+    {
+        "action": "webfetch",
+        "resource": "https://nextjs.org/docs/*",
+        "effect": "allow",
+    },
+    {
+        "action": "webfetch",
+        "resource": "https://react.dev/reference/*",
+        "effect": "allow",
+    },
+    {
+        "action": "webfetch",
+        "resource": "https://react.dev/learn/*",
+        "effect": "allow",
+    },
+    {
+        "action": "webfetch",
+        "resource": "https://reactnative.dev/docs/*",
+        "effect": "allow",
+    },
+    {
+        "action": "webfetch",
+        "resource": "https://docs.expo.dev/*",
+        "effect": "allow",
+    },
+    {
+        "action": "webfetch",
+        "resource": "https://playwright.dev/docs/*",
+        "effect": "allow",
+    },
+    {
+        "action": "webfetch",
+        "resource": "https://vitest.dev/*",
+        "effect": "allow",
+    },
+    # Infrastructure, containers, GitOps, and data
+    {
+        "action": "webfetch",
+        "resource": "https://docs.docker.com/*",
+        "effect": "allow",
+    },
+    {
+        "action": "webfetch",
+        "resource": "https://kubernetes.io/docs/*",
+        "effect": "allow",
+    },
+    {
+        "action": "webfetch",
+        "resource": "https://argo-cd.readthedocs.io/*",
+        "effect": "allow",
+    },
+    {
+        "action": "webfetch",
+        "resource": "https://openbao.org/docs/*",
+        "effect": "allow",
+    },
+    {
+        "action": "webfetch",
+        "resource": "https://www.postgresql.org/docs/*",
+        "effect": "allow",
+    },
+    {
+        "action": "webfetch",
+        "resource": "https://docs.github.com/*",
         "effect": "allow",
     },
 )

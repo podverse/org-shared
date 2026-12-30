@@ -40,5 +40,23 @@ playwright.azureedge.net
 playwright-akamai.azureedge.net
 playwright-verizon.azureedge.net
 
+# --- Approved official documentation (paired with opencode.json webfetch rules) ---
+nodejs.org
+www.typescriptlang.org
+docs.python.org
+developer.mozilla.org
+nextjs.org
+react.dev
+reactnative.dev
+docs.expo.dev
+playwright.dev
+vitest.dev
+docs.docker.com
+kubernetes.io
+argo-cd.readthedocs.io
+openbao.org
+www.postgresql.org
+docs.github.com
+
 # --- Approved dev APIs (opt-in via --allow-domain when needed) ---
 # api.podcastindex.org
