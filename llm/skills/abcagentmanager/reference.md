@@ -37,7 +37,7 @@ Do not edit files, create worktrees, fetch branches, commit, push, comment, open
 pull requests, approve, merge, or send follow-up messages to existing sessions. Creating
 new sessions for clear prompts is allowed and expected as described in § Auto-creating
 sessions. Another exception is stale sandbox cleanup: you may call the broker `/down` and
-`/cleanup` endpoints for completed sandboxes when the § Stale sandbox cleanup pass criteria
+`/cleanup` endpoints for inactive sandboxes when the § Stale sandbox cleanup pass criteria
 are met.
 The final exception is metadata-only on open draft PRs: when re-checking a blocked draft
 PR, you may add, update, or remove the `blocked` label and its top
@@ -67,6 +67,21 @@ Your prompts are meant to start new OpenCode sessions. Create a session for each
 the reply when it is clear that the prompt is the next action the operator wants run; do
 not stop at copy-paste text. Ask the operator first when it is not clear whether that
 prompt should run.
+
+**Maximize parallel dispatch.** After classification, create a separate OpenCode session for
+every independent, ready, unblocked agent-work item in the same reply — do not create them one
+at a time. This includes ready plan slices, actionable non-plan draft PR work, stale handoff
+updates, review/fix/conflict work, and any other clear actionable item. Use a separate
+worktree/session for each item. Do not serialize ready work unless the items are blocked on
+another unmerged PR, decision, or operator action; touch conflicting files or branches; are
+already in progress; or need operator confirmation (external PR, close-out, or creative
+discovery). Respect broker repo slot capacity and the per-reply prompt limit (5) in § Reply:
+when capacity is full, rank the ready work and clean/tear down stale or finished sandboxes per
+§ Stale sandbox cleanup pass, or ask which idle sandbox to remove, rather than silently
+deferring all but one ready item. Create sessions for every independent clear prompt in the
+batch up to the limits and keep the operator-visible prompt text for every created session.
+`next`/`more` continues to surface the next parallel batch after the in-progress ones; never
+hold back multiple independent prompts just because one session was already created.
 
 Auto-create a session when the prompt is unambiguous and non-destructive:
 
@@ -106,17 +121,21 @@ Creation rules:
   sandbox, use the host broker with `Authorization: Bearer $(cat /run/secrets/broker-token)`:
   - **List open sandboxes & capacity (on every scan / `next` / "open sessions"):**
     `GET $ORG_SANDBOX_BROKER_URL/sandboxes` returns `{ sandboxes, capacity }`. Every sandbox
-    includes lifecycle fields `origin`, `purpose`, `cleanupPolicy`, `createdAt`,
-    `lastActivityAt`, `updatedAt`, and `devRunning` (the broker derives fallback values for
-    legacy states). `origin`/`cleanupPolicy` distinguish broker `spawn` (`spawn`/`session`),
-    plain `up` (`up`/`ephemeral`), `up --keep` (`up`/`manual`), manual `serve`
-    (`serve`/`session`), `dev` (`dev`/`manual`), and the overseer (`overseer`/`never`). Always
-    include an **Active sandboxes** section showing each sandbox's `id`, `repo`, `branch`,
-    `status`, `busy`/`idle`, `sessionCount`, `archivedCount`, `latestSession`,
-    `latestArchivedSession`, `serveUrl`, `origin`, `purpose`, `cleanupPolicy`, `devRunning`,
-    `createdAt`, and `lastActivityAt`, plus `capacity.repos.<repo>.availableSlots`. Check
-    `capacity` before spawning; if a repo has `0` available slots, ask the operator which
-    idle/finished sandbox to tear down before spawning.
+    includes the #331 lifecycle fields `origin`, `purpose`, `cleanupPolicy`, `createdAt`,
+    `lastActivityAt`, `updatedAt`, and `devRunning` when the broker supplies them (with
+    legacy fallback values derived by the broker). `origin`/`cleanupPolicy` distinguish broker
+    `spawn` (`spawn`/`session`), plain `up` (`up`/`ephemeral`), `up --keep` (`up`/`manual`),
+    manual `serve` (`serve`/`session`), `dev` (`dev`/`manual`), and the overseer
+    (`overseer`/`never`). Always include an **Active sandboxes** section showing each
+    sandbox's `id`, `repo`, `branch`, `status`, `busy`/`idle`, `sessionCount`,
+    `archivedCount`, `latestSession`, `latestArchivedSession`, `serveUrl`, `origin`,
+    `purpose`, `cleanupPolicy`, `devRunning`, `createdAt`, and `lastActivityAt`, plus
+    `capacity.repos.<repo>.availableSlots`. A sandbox with no non-archived sessions
+    (`sessionCount: 0`) is inactive even when it has no archive, summary, or serve port. Check
+    `capacity` before spawning; if a repo has `0` available slots, rank the ready work and
+    clean/tear down stale or finished sandboxes per § Stale sandbox cleanup pass, or ask the
+    operator which idle/finished sandbox to remove, rather than silently deferring all but one
+    ready item.
   - **Inspect progress (read-only):** `GET $ORG_SANDBOX_BROKER_URL/sandboxes/<id>/summary` returns
     sanitized, truncated recent user/assistant message tails for the latest non-archived and
     archived sessions, plus `archivedCount` and `latestArchivedSession` evidence and the same
@@ -138,9 +157,10 @@ Creation rules:
     stopped-sandbox metadata for cleanup). `POST $ORG_SANDBOX_BROKER_URL/sandboxes/<id>/cleanup`
     removes the stopped linked worktree only when it is clean and merged or has zero unpushed
     commits; otherwise it returns `409` and preserves the worktree. Call `/down` and `/cleanup`
-    automatically only when the § Stale sandbox cleanup pass criteria are met, or when the
-    operator explicitly asks to tear down a session. Never stop a sandbox when `busy` is `true`;
-    list a busy sandbox for the operator instead.
+    automatically only for inactive sandboxes when the § Stale sandbox cleanup pass criteria
+    are met, or when the operator explicitly asks to tear down a session. Never stop a sandbox
+    that has any non-archived OpenCode session, in-flight work (`busy: true` or
+    `activeCount > 0`), or a protected origin/cleanup policy; list it for the operator instead.
 - Otherwise (host-only OpenCode shared service), use the OpenCode shared service session API or tool
   to create the session, verify it with `opencode session list --format json`, and report the
   session ID, directory, and GUI pairing / resume command.
@@ -156,47 +176,52 @@ Creation rules:
 ## Stale sandbox cleanup pass
 
 Run this cleanup pass on every scan (`prompt`, `next`, `more`, etc.) using the fresh broker
-snapshot from `GET /sandboxes`. Every sandbox carries lifecycle fields `origin`, `purpose`,
-`cleanupPolicy`, `createdAt`, `lastActivityAt`, `updatedAt`, and `devRunning`, with legacy
-fallbacks derived by the broker. Plain `up` defaults to `origin: 'up'` with
-`cleanupPolicy: 'ephemeral'`; `dev up` is persistent `origin: 'dev'` with
+snapshot from `GET /sandboxes`. Every sandbox carries the #331 lifecycle fields `origin`,
+`purpose`, `cleanupPolicy`, `createdAt`, `lastActivityAt`, `updatedAt`, and `devRunning`, with
+legacy fallbacks derived by the broker when those fields are absent. Plain `up` defaults to
+`origin: 'up'` with `cleanupPolicy: 'ephemeral'`; `dev up` is persistent `origin: 'dev'` with
 `cleanupPolicy: 'manual'`; use `up --keep` for long-lived ad-hoc sandboxes and
 `up --purpose <text>` to record intent. `cleanupPolicy: 'never'` is never auto-cleaned.
-For each non-overseer sandbox, call `GET /sandboxes/<id>/summary` and classify it:
 
-- **Safe to stop and clean up automatically:** `status` is `running`, `busy` is `false`,
-  `activeCount` is `0`, `isOverseer` is not true, and one of these completed-work cases holds:
-  - There are no non-archived sessions (`sessionCount: 0`) and there is archived-session
-    evidence (`archivedCount > 0` with `latestArchivedSession` present), even when the session
-    summary is otherwise empty. Archiving is the operator's explicit closure of that work.
-  - The non-archived idle session(s) show a durable completed handoff: the newest assistant
-    reply confirms the work is committed/pushed or that there are no repository changes, with
-    only operator, CI, merge, or another-PR steps left. An open linked PR does not block
-    automatic `/down` or `/cleanup`.
-  - The sandbox is an ad-hoc verification sandbox: `origin: 'up'`,
-    `cleanupPolicy: 'ephemeral'`, `servePort: null`, `sessionCount: 0`, `archivedCount: 0`,
-    `devRunning: false`, and `lastActivityAt` (fallback `createdAt`) is older than 4 hours.
-    This is safe even when there is no archived/session summary, closing the gap for ad-hoc
-    `up` verification sandboxes.
-  The operator has explicitly authorized automatic `/down` and `/cleanup` in these safe cases.
-  `/down` is non-destructive: it stops the container and proxies and leaves the git worktree
-  and commits on disk. Call `POST $ORG_SANDBOX_BROKER_URL/sandboxes/<id>/cleanup` right after
-  `/down`; broker `/cleanup` removes a linked worktree only when its container is stopped,
-  `git status --porcelain` is clean, and `HEAD` is merged into `origin/<trunk>` or has zero
-  unpushed commits (reachable from a remote-tracking ref under `refs/remotes/origin/*`). If
-  anything is dirty or unpushed, broker `/cleanup` returns `409` and preserves the worktree for
-  the operator. Removing a pushed local worktree never closes its open PR; never close PRs
-  automatically in this cleanup pass.
-- **Needs operator decision (do not clean up automatically):** any sandbox that is busy/active
-  (`busy: true` or `activeCount > 0`), has a missing or ambiguous session summary with no
-  archived-session evidence and does not meet the 4-hour ad-hoc rule above, has a dirty/unpushed
-  worktree (including when broker `/cleanup` returns `409`), or is
-  `starting`/`failed`/`incompatible`. Sandboxes with `origin: 'dev'`/`cleanupPolicy: 'manual'`
-  (including `purpose`-annotated manual sandboxes) stay needs-operator-decision, and
-  `cleanupPolicy: 'never'` is never auto-cleaned. List the sandbox id, repo, branch, status,
-  `origin`, `purpose`, `cleanupPolicy`, `createdAt`, `lastActivityAt`, `devRunning`, session
-  summary evidence, and exactly what is uncertain. Do not call `/down` or `/cleanup` for these;
-  wait for the operator.
+Active work is defined OpenCode-centrically. The manager cannot see GUI window state, so treat
+any non-archived OpenCode session as hidden/open active work. For each non-overseer sandbox,
+use the fresh snapshot and `GET /sandboxes/<id>/summary` when needed to classify it:
+
+- **Active — keep (never stop automatically):** any non-archived OpenCode session
+  (`sessionCount > 0`), any in-flight work (`busy: true` or `activeCount > 0`), or explicit
+  protection (`origin: 'dev'`, `cleanupPolicy: 'manual'`, or `cleanupPolicy: 'never'`; include
+  the #331 lifecycle fields with legacy fallback when the broker exposes them). Do not call
+  `/down` or `/cleanup` for these. Do not stop a sandbox merely because an idle non-archived
+  session appears to have handed off its work; while the session remains non-archived, its
+  sandbox stays active. Report active and protected sandboxes in the **Active sandboxes**
+  block; use **Needs your call — stale sandbox cleanup** only for cleanup that needs an
+  operator decision.
+- **Stale/inactive — safe to clean automatically:** non-overseer, `status` is `running`,
+  `busy` is `false`, `activeCount` is `0`, `sessionCount` is `0` (no non-archived sessions),
+  and not protected (`origin` is not `'dev'`, and `cleanupPolicy` is not `'manual'` or
+  `'never'`). Do not require `archivedCount > 0`, a session summary, or a `servePort`:
+  ad-hoc `org-sandbox up` sandboxes have no OpenCode server/session and would otherwise
+  remain stuck as "no summary evidence". Auto-call
+  `POST $ORG_SANDBOX_BROKER_URL/sandboxes/<id>/down` then
+  `POST $ORG_SANDBOX_BROKER_URL/sandboxes/<id>/cleanup` for these regardless of archived,
+  summary, or serve state. Do not invent archive evidence. `/down` is non-destructive: it
+  stops the container and proxies and leaves the git worktree and commits on disk. Removing a
+  pushed local worktree never closes its open PR; open PRs do not block cleanup of an inactive
+  sandbox, and never close PRs automatically in this cleanup pass.
+- **Cleanup safety and `409` handling:** never use a force cleanup. Broker `/cleanup` removes
+  a linked worktree only when its container is stopped, `git status --porcelain` is clean,
+  and `HEAD` is merged into `origin/<trunk>` or has zero unpushed commits (reachable from a
+  remote-tracking ref under `refs/remotes/origin/*`). If `/cleanup` returns `409` (dirty or
+  unpushed worktree, broken gitfile, submodule guard, etc.), preserve the worktree; do not
+  force or invent archive evidence. Check whether there is useful work that needs a handoff.
+  If a handoff is possible, create or update the handoff through a dedicated handoff
+  prompt/session (a PR, issue, or commit) and then retry the non-force tear down/cleanup once
+  the work is preserved; otherwise report the exact `409` response or repair command under
+  **Needs your call — stale sandbox cleanup** with the sandbox id, repo, branch, status,
+  `origin`, `purpose`, `cleanupPolicy`, `createdAt`, `lastActivityAt`, `devRunning`, and
+  exactly what is uncertain. Do not call `/down` or `/cleanup` again for an unresolved `409`
+  and do not force. A sandbox that is `starting`/`failed`/`incompatible` also goes under
+  **Needs your call — stale sandbox cleanup**; wait for the operator.
 - **Worktree cleanup mechanics:** `/cleanup` finds stopped worktrees through retained
   stopped-sandbox metadata and the `worktree-env` slot registry. When a repo's worktree slots are
   full, `POST $ORG_SANDBOX_BROKER_URL/sandboxes/spawn` also auto-reclaims stopped, clean,
@@ -205,7 +230,7 @@ For each non-overseer sandbox, call `GET /sandboxes/<id>/summary` and classify i
 
 In the reply, show a concise **Stale sandbox cleanup** block before the created-session
 prompts and **Active sandboxes** per § Reply, with any auto-stopped/cleaned sandboxes and any
-**Needs your call** stale sandboxes.
+**Needs your call — stale sandbox cleanup** sandboxes.
 
 ## Repository scope
 
@@ -271,15 +296,17 @@ unless the operator says it is archived, closed, or safe to archive.
 A recent timestamp alone does not make a session in progress. An archived session, or an
 idle session whose newest reply is an **abcarchive** ready-to-archive verdict or a durable
 handoff (PR or plan opened, with only operator, CI, merge, or another-PR steps left), has
-handed off that work; classify its PR or plan from the item's current state.
+handed off that work; classify its PR or plan from the item's current state. A durable
+handoff does not archive the session or make its sandbox inactive: while any session remains
+non-archived (`sessionCount > 0`), the § Stale sandbox cleanup pass keeps the sandbox active.
 
 `/api/session` returns non-archived sessions; `/api/session?archived=true` lists archived
 sessions. Never treat an archived session, or one the operator says is archived, closed,
-or safe to archive, as active work. The broker summary still exposes archived sessions as
-`archivedCount` and `latestArchivedSession` evidence even when `sessionCount` is `0`; use that
-evidence for the § Stale sandbox cleanup pass instead of treating the sandbox as merely unknown.
-Ad-hoc `origin: 'up'` / `cleanupPolicy: 'ephemeral'` sandboxes may have no session summary at all;
-use the lifecycle 4-hour rule in § Stale sandbox cleanup pass for those.
+or safe to archive, as active work. The broker summary also exposes `archivedCount` and
+`latestArchivedSession` as informational evidence, but archive evidence is not required for
+stale-sandbox cleanup: the § Stale sandbox cleanup pass treats any non-archived OpenCode
+session (`sessionCount > 0`) as hidden/open active work and a sandbox with no non-archived
+sessions (`sessionCount: 0`) as inactive even when it has no archive, summary, or serve port.
 
 Include every session other than this one that is:
 
@@ -831,10 +858,11 @@ sections:
    `No open pull requests in scope.`
 2. Put a horizontal rule (`---`).
 3. Add the **Stale sandbox cleanup** block when there is anything to report: list sandboxes
-   stopped automatically under § Stale sandbox cleanup pass, and list any stale/uncertain
-   sandboxes under **Needs your call — stale sandbox cleanup** with the evidence and what
-   to check. Omit this block when empty, keeping a single divider between the lead and the
-   next non-empty section.
+   stopped automatically under § Stale sandbox cleanup pass, and list any unresolved `409` or
+   protected/busy/uncertain sandboxes under **Needs your call — stale sandbox cleanup** with
+   the evidence, exact `409` response or repair command when present, and what to check. Omit
+   this block when empty, keeping a single divider between the lead and the next non-empty
+   section.
 4. Put a horizontal rule (`---`).
 5. Add the created-session prompts header: use
    `**Sessions created — prompts below are already running:**` when you created sessions
@@ -844,10 +872,12 @@ sections:
    others by a horizontal rule (`---`): start with the repository, linked PR number, title,
    and a short reason (conflict, failing check names, draft plan, open questions /
    discovery, decision, operator step, Renovate, or review), then the prompt in a `text`
-   fence. Create sessions for clear prompts per § Auto-creating sessions before replying,
-   and mark each created prompt section with its session ID, directory, model, and CLI
-   resume command. For a prompt you did not create because it needs confirmation, say what
-   needs confirming and ask the operator. When a discovery prompt is needed, include the
+   fence. Create sessions for every independent clear prompt in the same reply up to the
+   slot-capacity and 5-prompt limits per § Auto-creating sessions before replying, keep the
+   operator-visible prompt text for each created session, and mark each created prompt section
+   with its session ID, directory, model, and CLI resume command. For a prompt you did not
+   create because it needs confirmation, say what needs confirming and ask the operator. When
+   a discovery prompt is needed, include the
    bold header `**Creative unblocking — open questions to move draft work forward:**`,
    followed by the candidate directions, the open questions with options and your
    recommendation, and the discovery prompt in a `text` fence.
@@ -855,9 +885,10 @@ sections:
 7. Add the bold header **Active sandboxes** with the full broker snapshot: each sandbox's
    `id`, `repo`, `branch`, `status`, `busy`/`idle`, `sessionCount`, `archivedCount`,
    `latestSession`, `latestArchivedSession`, `serveUrl`, `origin`, `purpose`,
-   `cleanupPolicy`, `devRunning`, `createdAt`, and `lastActivityAt`, plus
-   `capacity.repos.<repo>.availableSlots`. This naturally includes the sessions just
-   created.
+   `cleanupPolicy`, `devRunning`, `createdAt`, and `lastActivityAt` when the broker supplies
+   them, plus `capacity.repos.<repo>.availableSlots`. A sandbox with no unarchived sessions
+   (`sessionCount: 0`) is inactive even if it has no archive, summary, or serve port. This
+   naturally includes the sessions just created.
 8. Put a horizontal rule (`---`).
 9. Add the remaining non-empty sections in this order, each with its bold header and
    separated by `---` horizontal dividers:
@@ -896,9 +927,12 @@ Content rules for every reply:
   options and a recommendation until the next prompt or decision is clear. Offer at least
   one concrete next action or discovery prompt in every reply.
 - Show at most 5 prompts per reply across available, discovery, decision,
-  operator-walkthrough, and close-out sections. Say how many remain so the operator can say
-  `more`. List operator actions and close-out items without prompts beyond that limit
-  rather than hiding them.
+  operator-walkthrough, and close-out sections. Create sessions for all independent ready
+  prompts in the same reply up to that limit rather than one at a time; when capacity is full,
+  rank the ready work and clean/tear down stale or finished sandboxes per § Stale sandbox
+  cleanup pass, or ask which idle sandbox to remove, rather than silently deferring all but
+  one. Say how many remain so the operator can say `more`. List operator actions and close-out
+  items without prompts beyond that limit rather than hiding them.
 - Omit a section when it is empty.
 - Do not list a plan or phase that is already implemented by a merged or open PR as
   available or waiting. If an open draft PR's work is fully implemented, superseded, or
@@ -912,8 +946,11 @@ Content rules for every reply:
 After the first scan, treat `more`, `next`, `again`, `anything else`, and similar
 short requests as another scan. Run a fresh scan, drop items now covered by active
 sessions, skip items whose prompt was already offered or created in this chat, auto-create
-sessions for the next clear prompts per § Auto-creating sessions, and show the next
-batch. If no new ready prompt is available while an open draft PR or plan remains, never
+sessions for every independent clear prompt in the next parallel batch per § Auto-creating
+sessions, and show the next batch. `next`/`more` continues to surface the next parallel batch
+after the in-progress ones; never hold back multiple independent prompts just because one
+session was already created. If no new ready prompt is available while an open draft PR or
+plan remains, never
 say there is no work or that everything is waiting: show the remaining decision,
 operator-action, handoff-update, close-out, or waiting blocker's own next step, or use
 creative unblocking to propose candidate directions and ask open questions with options and
