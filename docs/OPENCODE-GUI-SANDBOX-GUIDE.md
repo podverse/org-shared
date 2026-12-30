@@ -35,7 +35,8 @@ From your `org-shared` checkout:
 ./sandbox/ingress-proxy/ingress-proxy.sh build
 ```
 
-Link the OpenCode Desktop workflow plugins into the host OpenCode config once per computer:
+Link the OpenCode Desktop workflow plugins into the host OpenCode config once per computer, and
+re-run the script after pulling a release that adds a desktop plugin:
 
 ```bash
 ./sandbox/link-global-desktop-plugins.sh
@@ -94,7 +95,7 @@ Start `opencode serve` inside that sandbox, verify host-side reachability throug
 
 `org-sandbox serve` returns to your terminal prompt once the server is verified reachable on `http://127.0.0.1:4096` (the detached `opencode serve` process stays running inside the container). Open the printed `http://127.0.0.1:4096/auth/connect/<code>` pairing link in **OpenCode Desktop** (or your browser) within 5 minutes. To generate a fresh pairing link later without restarting the server, re-run the same `org-sandbox serve` command.
 
-Enable the `Org Pair Link` plugin under **Settings > Extensions > Plugins** and approve its `network` and `servers` capabilities. With it active, left-clicking a pairing link in OpenCode chat redeems the one-time token, registers the sandbox as an ephemeral server, and opens its session directly as a native top-level tab. When you close its last tab, the server entry is removed and the session is archived (hidden from recent search, still under **Show archived sessions**). You can still paste the URL into the server address field manually.
+Enable the `Org Pair Link` and `Org Archive Tab Close` plugins under **Settings > Extensions > Plugins** and approve `Org Pair Link`'s `network` and `servers` capabilities (`Org Archive Tab Close` needs no privileged capabilities). With `Org Pair Link` active, left-clicking a pairing link in OpenCode chat redeems the one-time token, registers the sandbox as an ephemeral server, and opens its session directly as a native top-level tab. When you close its last tab, the server entry is removed and the session is archived (hidden from recent search, still under **Show archived sessions**). With `Org Archive Tab Close` active, archiving a session (including via `@abcarchive`) closes its Desktop tab automatically. You can still paste the URL into the server address field manually.
 
 In that GUI session, invoke `@abcagentmanager` to scan active PRs, plans, and running sandboxes.
 

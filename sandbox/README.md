@@ -50,17 +50,20 @@ walkthrough.
 Bundled TUI plugins live in `sandbox/image/plugins/` and are copied to
 `/usr/local/share/org-sandbox/opencode/plugins` in the image. At container start, `entrypoint.sh`
 links them into the writable `~/.config/opencode/plugins` directory (the config directory is a
-tmpfs mount). `org-archive-tab-close` closes a session's tab when `session.archived` fires,
-including after `@abcarchive`.
+tmpfs mount). `org-archive-tab-close` closes a session's CLI TUI tab when `session.archived`
+fires, including after `@abcarchive`.
 
 OpenCode Desktop GUI plugins live in `sandbox/desktop-plugins/`. Run
-`./sandbox/link-global-desktop-plugins.sh` once per host from the org-shared checkout to link
-them into `~/.config/opencode/plugins`, then enable them under **Settings > Extensions >
-Plugins**. `org-pair-link` uses the `network` and `servers` capabilities to redeem local pairing
-links (`http://127.0.0.1:<port>/auth/connect/<code>`), register the sandbox as an ephemeral server,
-and open its session as a native top-level OpenCode Desktop tab. When the last tab for that server
-closes, the server entry is removed and the session is archived (non-destructive; available under
-Show archived sessions).
+`./sandbox/link-global-desktop-plugins.sh` from the org-shared checkout whenever a desktop plugin
+is added to link them into `~/.config/opencode/plugins`, then enable them under **Settings >
+Extensions > Plugins**. `org-pair-link` uses the `network` and `servers` capabilities to redeem
+local pairing links (`http://127.0.0.1:<port>/auth/connect/<code>`), register the sandbox as an
+ephemeral server, and open its session as a native top-level OpenCode Desktop tab. When the last
+tab for that server closes, the server entry is removed and the session is archived
+(non-destructive; available under Show archived sessions). `org-archive-tab-close` listens for
+`session.archived` across all connected servers and closes the archived session's Desktop tab,
+including after `@abcarchive`; Desktop tabs are client-side, so this host GUI plugin is needed in
+addition to the container TUI plugin.
 
 ## Building Locally
 

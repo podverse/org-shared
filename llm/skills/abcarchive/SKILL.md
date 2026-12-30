@@ -82,8 +82,10 @@ Only when the outcome is **Ready to be archived**:
    If the shell asks for permission, ask the operator once and retry. Do not say the session
    was archived unless the command succeeds (exit code 0). A command that fails leaves the
    session unarchived; report the exact error and the command the operator can run. In the
-   OpenCode CLI TUI, the bundled `org.archive-tab-close` plugin closes the archived session's
-   tab automatically after the archive succeeds.
+   OpenCode CLI TUI, the bundled `org.archive-tab-close` TUI plugin closes the archived session's
+   tab automatically after the archive succeeds. In OpenCode Desktop, the host
+   `org-archive-tab-close` GUI plugin closes the archived session's tab automatically after the
+   archive succeeds when it is enabled.
 2. **Cursor or another harness without an archive API for the agent.** Do not edit Cursor's
    local database, send OS keyboard shortcuts, or claim you archived the session. Cursor has
    no documented agent CLI/API for archiving the current chat. Tell the operator to archive

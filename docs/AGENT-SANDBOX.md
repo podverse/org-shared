@@ -42,14 +42,16 @@ opencode run --session <session-id> -p "<prompt>"
 URLs (`http://127.0.0.1:<port>`).
 
 The sandbox image bundles the `org.archive-tab-close` TUI plugin. It listens for
-`session.archived` and closes the archived session's tab, so `@abcarchive` closes the tab after the
-archive API call succeeds.
+`session.archived` and closes the archived session's CLI TUI tab, so `@abcarchive` closes the tab
+after the archive API call succeeds.
 
 Host OpenCode Desktop GUI plugins live in `sandbox/desktop-plugins/` and are linked into
 `~/.config/opencode/plugins` by `sandbox/link-global-desktop-plugins.sh`. `org-pair-link` redeems
 clicked pairing links and opens them as native top-level session tabs using the `network` and
 `servers` capabilities, removing the ephemeral server entry and archiving the session when its
-last tab closes.
+last tab closes. `org-archive-tab-close` listens for `session.archived` across all connected
+servers and closes the archived session's Desktop tab; Desktop tabs are client-side, so the
+container TUI plugin cannot close them.
 
 ### Recommended host terminal multiplexer: Herdr
 
