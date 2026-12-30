@@ -7,9 +7,13 @@ import test from 'node:test'
 import { assessMergedWorktreeCleanup, inspectWorktree, syncWorktreeSubmodules } from '../src/git-worktree.mjs'
 
 function runGit(cwd, args, env) {
+  const cleanEnv = { ...env }
+  delete cleanEnv.GIT_DIR
+  delete cleanEnv.GIT_COMMON_DIR
+  delete cleanEnv.GIT_WORK_TREE
   const result = spawnSync('git', ['-C', cwd, ...args], {
     encoding: 'utf8',
-    env,
+    env: cleanEnv,
   })
   assert.equal(result.status, 0, result.stderr || result.stdout)
   return String(result.stdout || '').trim()

@@ -82,10 +82,26 @@ function writeRegistry(file, data) {
   fs.renameSync(tmp, file)
 }
 
+function isGitCheckout(worktreePath) {
+  if (!worktreePath) return false
+  try {
+    if (!fs.statSync(worktreePath).isDirectory()) return false
+    const dotGit = fs.statSync(path.join(worktreePath, '.git'))
+    return dotGit.isDirectory() || dotGit.isFile()
+  } catch {
+    return false
+  }
+}
+
 function pruneStaleEntries(registry) {
   const removed = []
   for (const [slotKey, entry] of Object.entries(registry.slots)) {
-    if (!entry || !entry.worktreePath || !fs.existsSync(entry.worktreePath)) {
+    if (
+      !entry ||
+      !entry.worktreePath ||
+      !fs.existsSync(entry.worktreePath) ||
+      !isGitCheckout(entry.worktreePath)
+    ) {
       removed.push({ slot: Number(slotKey), ...entry })
       delete registry.slots[slotKey]
     }

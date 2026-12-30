@@ -22,7 +22,7 @@ the `worktrees/` and `workspaces/` directory layout.
 # Release a slot manually (remove-worktree.sh runs this automatically)
 ./bin/worktree-slot.mjs release --path ../worktrees/podverse_feature_foo
 
-# Reclaim stale slots whose directories no longer exist
+# Reclaim stale slots whose directories are missing or no longer git checkouts
 ./bin/worktree-slot.mjs prune
 
 # Run an E2E command under the machine-wide concurrency semaphore

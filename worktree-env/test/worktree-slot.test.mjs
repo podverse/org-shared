@@ -12,6 +12,12 @@ function makeTmpDir(prefix) {
   return fs.mkdtempSync(path.join(os.tmpdir(), prefix))
 }
 
+function makeWorktreeDir(prefix) {
+  const dir = makeTmpDir(prefix)
+  fs.mkdirSync(path.join(dir, '.git'))
+  return dir
+}
+
 test('loadWorkstationConfig reads workstation.env and respects env overrides', () => {
   const stateDir = makeTmpDir('wt-cfg-')
   try {
@@ -117,9 +123,9 @@ test('computeSlotEnv preserves slot 0 legacy defaults and isolates slots 1..4 wi
 
 test('acquireSlot assigns sticky slots, enforces cap, reclaims stale dirs, and releases', () => {
   const stateDir = makeTmpDir('wt-state-')
-  const wt1 = makeTmpDir('wt-1-')
-  const wt2 = makeTmpDir('wt-2-')
-  const wt3 = makeTmpDir('wt-3-')
+  const wt1 = makeWorktreeDir('wt-1-')
+  const wt2 = makeWorktreeDir('wt-2-')
+  const wt3 = makeWorktreeDir('wt-3-')
   const env = { WORKTREE_STATE_DIR: stateDir, WORKTREE_MAX_SLOTS: '2' }
 
   try {
@@ -204,6 +210,48 @@ test('acquireSlot assigns sticky slots, enforces cap, reclaims stale dirs, and r
     fs.rmSync(wt1, { recursive: true, force: true })
     fs.rmSync(wt2, { recursive: true, force: true })
     fs.rmSync(wt3, { recursive: true, force: true })
+  }
+})
+
+test('pruneStaleEntries reclaims a slot whose directory exists but is not a git checkout', () => {
+  const stateDir = makeTmpDir('wt-state-')
+  const wt = makeWorktreeDir('wt-leftover-')
+  const env = { WORKTREE_STATE_DIR: stateDir, WORKTREE_MAX_SLOTS: '1' }
+  try {
+    const acquired = acquireSlot({
+      cwd: wt,
+      repoName: 'podverse',
+      isPrimary: false,
+      branch: 'feature/leftover',
+      env,
+    })
+    assert.equal(acquired.slot, 1)
+
+    // Leave the directory on disk but remove its git checkout marker.
+    fs.rmSync(path.join(wt, '.git'), { recursive: true, force: true })
+    assert.equal(fs.existsSync(wt), true)
+
+    const pruned = pruneSlots({ repoName: 'podverse', env })
+    assert.equal(pruned.length, 1)
+    assert.equal(pruned[0].slot, 1)
+    assert.deepEqual(listSlotStatus({ repoName: 'podverse', env }).repos.podverse, {})
+
+    const nextWt = makeWorktreeDir('wt-next-')
+    try {
+      const next = acquireSlot({
+        cwd: nextWt,
+        repoName: 'podverse',
+        isPrimary: false,
+        branch: 'feature/next',
+        env,
+      })
+      assert.equal(next.slot, 1)
+    } finally {
+      fs.rmSync(nextWt, { recursive: true, force: true })
+    }
+  } finally {
+    fs.rmSync(stateDir, { recursive: true, force: true })
+    fs.rmSync(wt, { recursive: true, force: true })
   }
 })
 

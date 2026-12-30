@@ -80,11 +80,15 @@ import {
 } from '../src/serve.mjs'
 import {
   deleteSessionState,
+  deleteStoppedSessionState,
+  deleteStoppedSessionStatesForWorktree,
   findSessionByWorktree,
   getSandboxStateDir,
   listSessionStates,
   loadSessionState,
+  loadStoppedSessionState,
   saveSessionState,
+  saveStoppedSessionState,
 } from '../src/session-store.mjs'
 import { getHostGitIdentity, inspectWorktree, removeSafeMergedWorktree, syncWorktreeSubmodules } from '../src/git-worktree.mjs'
 import {
@@ -645,7 +649,7 @@ async function ensureIngressProxy({
   runSandboxScript(INGRESS_PROXY_SCRIPT, ingressArgs)
 }
 
-async function stopSession(state, { quiet = false } = {}) {
+async function stopSession(state, { quiet = false, env = process.env } = {}) {
   if (!state) return
   if (Number.isInteger(state.refresherPid) && state.refresherPid > 0) {
     try {
@@ -672,7 +676,10 @@ async function stopSession(state, { quiet = false } = {}) {
       if (!quiet) process.stderr.write(`org-sandbox: ${error.message}\n`)
     }
   }
-  if (state.id) deleteSessionState(state.id, process.env)
+  if (state.id) {
+    deleteSessionState(state.id, env)
+    saveStoppedSessionState(state, env)
+  }
   if (!quiet) {
     process.stdout.write(`Stopped org-sandbox session ${state.id} (${state.worktreePath})\n`)
   }
@@ -903,6 +910,8 @@ async function cmdUp(opts) {
       updatedAt: now,
     }
     saveSessionState(state, process.env)
+    deleteStoppedSessionState(sessionId, process.env)
+    deleteStoppedSessionStatesForWorktree(worktreePath, process.env)
 
     const outputLines = [
       `Started org-sandbox session ${sessionId}`,
@@ -1429,8 +1438,12 @@ async function readSandboxRuntimeSummary(state, { includeMessages = false } = {}
   return { status, ...summary }
 }
 
-function computeBrokerCapacity(states) {
-  const slotStatus = listSlotStatus({ env: process.env })
+function computeBrokerCapacity(
+  states,
+  env = process.env,
+  isContainerRunning = dockerContainerRunning
+) {
+  const slotStatus = listSlotStatus({ env })
   const maxSlots = slotStatus.maxSlots
   const repoNames = new Set(['podverse', 'metaboost', 'org-shared', ...Object.keys(slotStatus.repos || {})])
   const repos = {}
@@ -1448,8 +1461,8 @@ function computeBrokerCapacity(states) {
     (s) =>
       s.servePort >= GUI_SERVE_PORT_RANGE_START &&
       s.servePort <= GUI_SERVE_PORT_RANGE_END &&
-      (dockerContainerRunning(s.containerName) ||
-        Boolean(s.ingressProxyName && dockerContainerRunning(s.ingressProxyName)))
+      (isContainerRunning(s.containerName) ||
+        Boolean(s.ingressProxyName && isContainerRunning(s.ingressProxyName)))
   ).length
 
   return {
@@ -1464,17 +1477,122 @@ function computeBrokerCapacity(states) {
   }
 }
 
-async function cmdBroker(opts) {
-  const port = opts.port || DEFAULT_BROKER_PORT
-  const stateDir = getSandboxStateDir(process.env)
-  fs.mkdirSync(stateDir, { recursive: true, mode: 0o700 })
-  const tokenPath = path.join(stateDir, 'broker.token')
-  const token = loadOrCreateBrokerToken(tokenPath)
+function findStoppedSessionInSlotRegistry(sessionId, env = process.env) {
+  const slotStatus = listSlotStatus({ env })
+  for (const [repo, slots] of Object.entries(slotStatus.repos || {})) {
+    for (const [slotKey, entry] of Object.entries(slots || {})) {
+      if (!entry || !entry.worktreePath) continue
+      const slot = Number(slotKey)
+      if (!Number.isInteger(slot) || slot <= 0) continue
+      if (makeSessionId({ repo, slot, worktreePath: entry.worktreePath }) !== sessionId) {
+        continue
+      }
+      return {
+        id: sessionId,
+        repo,
+        slot,
+        branch: entry.branch || '',
+        worktreePath: entry.worktreePath,
+        containerName: containerNameForSession(sessionId),
+        brokerPort: null,
+      }
+    }
+  }
+  return null
+}
 
-  const server = createBrokerServer({
-    token,
+function resolveCleanupTarget(sessionId, env = process.env) {
+  const active = loadSessionState(sessionId, env)
+  if (active) return active
+  const stopped = loadStoppedSessionState(sessionId, env)
+  if (stopped) return stopped
+  return findStoppedSessionInSlotRegistry(sessionId, env)
+}
+
+function reclaimMergedWorktreesForRepo({
+  repo,
+  env = process.env,
+  states = listSessionStates(env),
+  isContainerRunning = dockerContainerRunning,
+  removeWorktree = removeSafeMergedWorktree,
+}) {
+  const candidates = new Map()
+  const addCandidate = (worktreePath, { sessionIds = [], containerNames = [], skip = false }) => {
+    if (!worktreePath) return
+    const key = path.resolve(worktreePath)
+    let candidate = candidates.get(key)
+    if (!candidate) {
+      candidate = {
+        worktreePath,
+        sessionIds: new Set(),
+        containerNames: new Set(),
+        skip: false,
+      }
+      candidates.set(key, candidate)
+    }
+    for (const id of sessionIds) {
+      if (id) candidate.sessionIds.add(id)
+    }
+    for (const name of containerNames) {
+      if (name) candidate.containerNames.add(name)
+    }
+    if (skip) candidate.skip = true
+  }
+
+  const slotStatus = listSlotStatus({ repoName: repo, env })
+  const slots = (slotStatus.repos && slotStatus.repos[repo]) || {}
+  for (const [slotKey, entry] of Object.entries(slots)) {
+    if (!entry || !entry.worktreePath) continue
+    const slot = Number(slotKey)
+    if (!Number.isInteger(slot) || slot <= 0) continue
+    const sessionId = makeSessionId({ repo, slot, worktreePath: entry.worktreePath })
+    addCandidate(entry.worktreePath, {
+      sessionIds: [sessionId],
+      containerNames: [containerNameForSession(sessionId)],
+    })
+  }
+
+  for (const state of states) {
+    if (!state || !state.worktreePath) continue
+    if (String(state.repo || '').toLowerCase() !== repo) continue
+    addCandidate(state.worktreePath, {
+      sessionIds: [state.id],
+      containerNames: [state.containerName, state.ingressProxyName, state.brokerBridgeName].filter(Boolean),
+      skip: Boolean(state.brokerPort),
+    })
+  }
+
+  const removed = []
+  for (const candidate of candidates.values()) {
+    if (candidate.skip) continue
+    if ([...candidate.containerNames].some((name) => isContainerRunning(name))) continue
+    const res = removeWorktree(candidate.worktreePath, {
+      baseRef: defaultBaseRefForRepo(repo),
+    })
+    if (!res || !res.removed) continue
+    for (const id of candidate.sessionIds) {
+      deleteSessionState(id, env)
+      deleteStoppedSessionState(id, env)
+    }
+    deleteStoppedSessionStatesForWorktree(candidate.worktreePath, env)
+    removed.push({
+      worktreePath: res.worktreePath || candidate.worktreePath,
+      branch: res.branch || '',
+    })
+  }
+  return removed
+}
+
+export function createBrokerHandlers({
+  env = process.env,
+  spawnImpl = cmdSpawn,
+  stopSessionImpl = stopSession,
+  isContainerRunning = dockerContainerRunning,
+  removeWorktree = removeSafeMergedWorktree,
+} = {}) {
+  return {
     listSandboxes: async () => {
-      const states = listSessionStates(process.env)
+      const states = listSessionStates(env)
       const sandboxes = await Promise.all(
         states.map(async (state) => {
           const runtime = await readSandboxRuntimeSummary(state, { includeMessages: false })
@@ -1500,11 +1618,11 @@ async function cmdBroker(opts) {
       )
       return {
         sandboxes,
-        capacity: computeBrokerCapacity(states),
+        capacity: computeBrokerCapacity(states, env, isContainerRunning),
       }
     },
     getSandboxSummary: async (sessionId) => {
-      const state = loadSessionState(sessionId, process.env)
+      const state = loadSessionState(sessionId, env)
       if (!state) {
         throw new BrokerHttpError(404, `Unknown org-sandbox session: ${sessionId}`)
       }
@@ -1520,38 +1638,36 @@ async function cmdBroker(opts) {
       }
     },
     spawnSandbox: async (req) => {
-      const states = listSessionStates(process.env)
-      const cap = computeBrokerCapacity(states)
-      const repoCap = cap.repos[normalizeRepoName(req.repo)]
+      const repo = normalizeRepoName(req.repo)
+      const states = listSessionStates(env)
+      const cap = computeBrokerCapacity(states, env, isContainerRunning)
+      const repoCap = cap.repos[repo]
       if (repoCap && repoCap.availableSlots === 0) {
-        for (const state of states) {
-          if (state.repo !== normalizeRepoName(req.repo) || state.brokerPort) continue
-          if (dockerContainerRunning(state.containerName)) continue
-          const res = removeSafeMergedWorktree(state.worktreePath, {
-            baseRef: defaultBaseRefForRepo(state.repo),
-          })
-          if (res.removed) {
-            deleteSessionState(state.id, process.env)
-          }
-        }
+        reclaimMergedWorktreesForRepo({
+          repo,
+          env,
+          states,
+          isContainerRunning,
+          removeWorktree,
+        })
       }
-      return cmdSpawn(req, { autoAllocateServePort: true })
+      return spawnImpl(req, { autoAllocateServePort: true })
     },
     pairSandbox: async (sessionId) => {
-      const state = loadSessionState(sessionId, process.env)
+      const state = loadSessionState(sessionId, env)
       if (!state) {
         throw new BrokerHttpError(404, `Unknown org-sandbox session: ${sessionId}`)
       }
-      if (!dockerContainerRunning(state.containerName)) {
+      if (!isContainerRunning(state.containerName)) {
         throw new BrokerHttpError(409, `Sandbox container ${state.containerName} is not running`)
       }
       const servePort =
         state.servePort ||
         (await allocateServePort({
-          sessions: listSessionStates(process.env),
+          sessions: listSessionStates(env),
           isSessionActive: (s) =>
-            dockerContainerRunning(s.containerName) ||
-            Boolean(s.ingressProxyName && dockerContainerRunning(s.ingressProxyName)),
+            isContainerRunning(s.containerName) ||
+            Boolean(s.ingressProxyName && isContainerRunning(s.ingressProxyName)),
         }))
       const result = await cmdServe({ worktree: state.worktreePath, port: servePort })
       return {
@@ -1563,7 +1679,7 @@ async function cmdBroker(opts) {
       }
     },
     stopSandbox: async (sessionId) => {
-      const state = loadSessionState(sessionId, process.env)
+      const state = loadSessionState(sessionId, env)
       if (!state) {
         throw new BrokerHttpError(404, `Unknown org-sandbox session: ${sessionId}`)
       }
@@ -1573,7 +1689,7 @@ async function cmdBroker(opts) {
           'Refusing to stop the overseer sandbox via the broker; use org-sandbox down on the host'
         )
       }
-      await stopSession(state)
+      await stopSessionImpl(state, { env })
       return {
         stopped: true,
         id: state.id,
@@ -1583,31 +1699,48 @@ async function cmdBroker(opts) {
       }
     },
     cleanupSandbox: async (sessionId) => {
-      const state = loadSessionState(sessionId, process.env)
-      if (!state) {
+      const target = resolveCleanupTarget(sessionId, env)
+      if (!target) {
         throw new BrokerHttpError(404, `Unknown org-sandbox session: ${sessionId}`)
       }
-      if (state.brokerPort) {
+      if (target.brokerPort) {
         throw new BrokerHttpError(403, 'Refusing to remove the overseer worktree via the broker')
       }
-      if (dockerContainerRunning(state.containerName)) {
-        throw new BrokerHttpError(409, `Sandbox container ${state.containerName} is still running; stop it first`)
+      const containerName = target.containerName || containerNameForSession(sessionId)
+      if (isContainerRunning(containerName)) {
+        throw new BrokerHttpError(409, `Sandbox container ${containerName} is still running; stop it first`)
       }
-      const res = removeSafeMergedWorktree(state.worktreePath, {
-        baseRef: defaultBaseRefForRepo(state.repo),
+      const res = removeWorktree(target.worktreePath, {
+        baseRef: defaultBaseRefForRepo(target.repo),
       })
       if (!res.removed) {
         throw new BrokerHttpError(409, res.reason || 'Worktree is not safe to remove')
       }
-      deleteSessionState(state.id, process.env)
+      const targetId = target.id || sessionId
+      deleteSessionState(targetId, env)
+      deleteStoppedSessionState(targetId, env)
+      deleteStoppedSessionStatesForWorktree(target.worktreePath, env)
       return {
         cleaned: true,
-        id: state.id,
-        repo: state.repo,
-        branch: state.branch || '',
-        worktreePath: state.worktreePath,
+        id: targetId,
+        repo: target.repo,
+        branch: target.branch || '',
+        worktreePath: target.worktreePath,
       }
     },
+  }
+}
+
+async function cmdBroker(opts) {
+  const port = opts.port || DEFAULT_BROKER_PORT
+  const stateDir = getSandboxStateDir(process.env)
+  fs.mkdirSync(stateDir, { recursive: true, mode: 0o700 })
+  const tokenPath = path.join(stateDir, 'broker.token')
+  const token = loadOrCreateBrokerToken(tokenPath)
+
+  const server = createBrokerServer({
+    token,
+    ...createBrokerHandlers(),
   })
 
   await new Promise((resolve, reject) => {
