@@ -1,4 +1,4 @@
-# syntax=docker/dockerfile:1.7
+# syntax=docker/dockerfile:1.29
 FROM node:26-bookworm-slim
 
 ARG AGENT_UID=1000
