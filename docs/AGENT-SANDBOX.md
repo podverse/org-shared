@@ -10,6 +10,27 @@ containerized human dev flow plan (Plan 06).
 Implementation and flags live in [sandbox/README.md](../sandbox/README.md); consumer adoption and
 slot isolation are in [WORKTREE-ISOLATION.md](WORKTREE-ISOLATION.md).
 
+## Minimum-permissions standard
+
+Prefer the least privilege that works across the sandbox stack: the main container, helper
+containers or processes, and host-side implementation choices. Never add permissions, mounts,
+capabilities, or network access without a concrete need.
+
+Never run the main long-lived agent/sandbox container as root or use root `docker exec` inside it.
+It stays non-root (`agent`) with dropped capabilities, `no-new-privileges`, and a read-only rootfs.
+
+If a narrowly scoped helper truly needs elevated privileges to initialize a resource, isolate it to
+an ephemeral minimal helper with only the required target resources:
+
+- no worktree or host home mounts and no Docker socket;
+- no network unless required;
+- a read-only rootfs;
+- `--cap-drop=ALL` plus only the specific capabilities it needs; and
+- `no-new-privileges:true`.
+
+The main long-lived agent container must stay non-root with dropped capabilities. Avoid
+over-engineering when no real security risk exists, but never silently broaden the sandbox.
+
 ## OpenCode GUI + containerized server standard
 
 All coding agents run inside `org-sandbox` containers using OpenCode (`opencode`). Connect the
@@ -71,9 +92,25 @@ Hermes bots run on the dedicated bot host (Air), not on the operator workstation
 never SSH to the bot host and never receive its SSH keys, tokens, or shell access. The
 `org-sandbox` boundary remains repo-only.
 
+Always-on bot runners follow the container isolation standard with strict one-container-per-bot
+isolation. Each bot profile/role runs in its own hardened container built from the shared OCI
+base image (non-root `bot`, dropped capabilities, `no-new-privileges`, read-only rootfs with tmpfs
+scratch), with a dedicated data volume, `--internal` network, and per-bot egress allowlist proxy.
+Containers never mount the host home, `~/.ssh`, `~/.config/*`, macOS Keychain,
+`/var/run/docker.sock`, or another bot's volume or findings. Outbound traffic is limited to the
+Matrix/Element homeserver, configured LLM provider API, GitHub API for read-only checks and
+deterministic publisher scripts, and package registries only when lint or unit tests need them.
+Model containers never hold GitHub App private keys, OpenBao admin/operator tokens,
+`podverse-alpha-deploy` credentials, or direct `git push` / `gh` write credentials; deterministic
+publish/triage wrappers run on the host scheduler or in a separate locked-down publisher container
+with a per-bot OpenBao policy scoped to `secret/data/bots/<profile>/*`. Per-container CPU and
+memory limits plus a `launchd` or Docker Compose lifecycle wrapper keep concurrent bots bounded and
+restart them cleanly on reboot. The `org-pr-bots` and `hermes-one-job` skills define the detailed
+boundary and migration checklist.
+
 - Interact with Hermes through its Matrix/Element rooms.
 - Change bot code, profiles, schedules, or docs through reviewed PRs in the owning repository;
-  the operator replaces runner files or restarts the gateway on the bot host.
+  the operator updates the per-bot container or restarts the gateway on the bot host.
 - Bot-host maintenance is human-only: the operator uses break-glass/operator SSH and, for
   repeatable work, narrow reviewed scripts with explicit commands, expected results, and rollback.
 - Agents may hand the operator a copy-pasteable command block or runbook; they do not execute it.
@@ -177,6 +214,27 @@ never SSH to the bot host and never receive its SSH keys, tokens, or shell acces
    workspaces clone the pushed branch from GitHub and regenerate local-dev `.env` files from repo
    templates; they never copy `~/.config/*` or receive the App private key/OpenBao admin token.
 
+## Containerized checks and tests
+
+Run lint, type-check, builds, unit tests, API integration tests, and headless web/management-web
+Playwright E2E inside `org-sandbox` containers whenever the container test stack supports it,
+using the repo make targets from the repo root. The image bakes Playwright Chromium and a pinned
+`playwright` CLI at `/opt/ms-playwright` (`PLAYWRIGHT_BROWSERS_PATH=/opt/ms-playwright`) matched
+to the Podverse/MetaBoost lockfile. Tests do not use host Playwright or a Docker socket; the
+container still has no `/var/run/docker.sock` mount.
+
+Agents run narrow API integration and web/management-web E2E for the change they touched
+themselves; do not defer those checks to the operator by default. Hand off only genuinely
+operator-only steps: macOS host hardware/simulators/devices and Maestro, BrowserStack/cloud,
+secrets/credentials, or an environment gap outside the agent's control. Report the exact missing
+capability instead of claiming operator-only. When an agent cannot run a narrow check because the
+sandbox image or consumer container test stack lacks support, treat that as a setup gap to
+fix/report, not an automatic operator handoff.
+
+Mobile lane A stays containerized for edits, lint, type-check, Jest unit/repository tests, and
+Maestro YAML; interactive iOS/Android simulator/emulator runs and Maestro remain lane B on the
+macOS host. See [sandbox/README.md](../sandbox/README.md#headless-playwright-and-container-test-flows).
+
 ## Consumer adoption (`podverse`, `metaboost`)
 
 Each consumer repo carries:
@@ -195,9 +253,10 @@ Each consumer repo carries:
   ```
 
 `scripts/local-env/` must work in sandbox mode without requiring symlinks into
-`~/.config/<repo>/`. Verify lint, type-check, and targeted unit tests inside the container, confirm
-host config paths are unreachable, and confirm feature-branch pushes work via the injected App
-token while protected-branch pushes are rejected.
+`~/.config/<repo>/`. Verify lint, type-check, targeted unit tests, API integration, and headless
+Playwright E2E through the repo make targets inside the container where the container test stack
+supports it, confirm host config paths are unreachable, and confirm feature-branch pushes work via
+the injected App token while protected-branch pushes are rejected.
 
 ## Three-lane mobile testing policy
 

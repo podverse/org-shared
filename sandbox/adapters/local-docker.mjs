@@ -16,11 +16,15 @@ import {
 } from '../src/secrets.mjs'
 import { mintGithubToken } from '../src/github-token.mjs'
 import {
+  SANDBOX_CONTAINER_PLAN_REVISION,
+  SANDBOX_GIT_COMMON_OVERLAY,
+  SANDBOX_GIT_COMMON_OVERLAY_INIT_SCRIPT,
   brokerBridgeNameForSession,
   buildBrokerBridgeArgs,
   buildContainerRunPlan,
   buildIngressProxyArgs,
   containerNameForSession,
+  devIngressProxyNameForSession,
   getIngressProxyImageName,
   getSandboxImageName,
   ingressProxyNameForSession,
@@ -28,13 +32,27 @@ import {
   proxyNameForSession,
 } from '../src/container-plan.mjs'
 import {
+  DEFAULT_DEV_ENV_BRIDGE_SCRIPT_PATH,
+  buildDevEnvBridgeCleanupCommand,
+  buildDevEnvBridgeProbeCommand,
+  buildDevEnvBridgeScript,
+  buildNodeModulesMounts,
+  buildNodeModulesSpecs,
+  resolveDevEnvHost,
+  resolveDevEnvPort,
+} from '../src/dev-flow.mjs'
+import {
   dockerConnectNetwork,
   dockerContainerRunning,
   dockerContainerStatus,
+  dockerCreateNetworkIfMissing,
+  dockerEnsureVolumeOwnership,
+  dockerExecDetached,
   dockerExecInteractive,
   dockerImageExists,
   dockerNetworkExists,
   dockerRemoveForce,
+  dockerVolumeCreate,
   dockerWriteFile,
   getImageUserIds,
   runDocker,
@@ -146,6 +164,99 @@ function assertNoSessionPortConflict(port, excludeSessionIds = [], env = process
   }
 }
 
+function initializeGitCommonOverlay(containerName, gitInfo) {
+  if (!gitInfo) return
+  const sourceDir = gitInfo.isPrimary ? '/workspace/.git' : '/run/git/common'
+  runDocker([
+    'exec',
+    containerName,
+    'bash',
+    '--noprofile',
+    '--norc',
+    '-eu',
+    '-c',
+    SANDBOX_GIT_COMMON_OVERLAY_INIT_SCRIPT,
+    'sh',
+    sourceDir,
+    SANDBOX_GIT_COMMON_OVERLAY,
+  ])
+}
+
+export function containerDevRuntimeReady(containerName, gitInfo) {
+  if (!gitInfo) return true
+  const sourceDir = gitInfo.isPrimary ? '/workspace/.git' : '/run/git/common'
+  const result = runDocker(
+    [
+      'exec',
+      containerName,
+      'sh',
+      '-eu',
+      '-c',
+      [
+        'test "$GIT_COMMON_DIR" = "$1"',
+        'test "$ORG_SANDBOX_GIT_COMMON_SOURCE" = "$2"',
+        'test -d "$1"',
+        'test "$ORG_SANDBOX_PLAN_REVISION" = "$3"',
+      ].join(' && '),
+      'sh',
+      SANDBOX_GIT_COMMON_OVERLAY,
+      sourceDir,
+      SANDBOX_CONTAINER_PLAN_REVISION,
+    ],
+    { allowFailure: true }
+  )
+  return result.status === 0
+}
+
+export async function ensureDevEnvBridge(
+  containerName,
+  { repo, env = process.env } = {}
+) {
+  if (!['podverse', 'metaboost'].includes(repo)) return null
+  const port = resolveDevEnvPort(env)
+  const host = resolveDevEnvHost(env)
+  const scriptPath = DEFAULT_DEV_ENV_BRIDGE_SCRIPT_PATH
+  await dockerWriteFile(containerName, scriptPath, buildDevEnvBridgeScript(), '0700')
+  const probe = runDocker(
+    [
+      'exec',
+      containerName,
+      'sh',
+      '-eu',
+      '-c',
+      buildDevEnvBridgeProbeCommand({ port }),
+    ],
+    { allowFailure: true }
+  )
+  if (probe.status === 0) return { port, host }
+  runDocker(
+    [
+      'exec',
+      containerName,
+      'sh',
+      '-eu',
+      '-c',
+      buildDevEnvBridgeCleanupCommand(),
+    ],
+    { allowFailure: true }
+  )
+  dockerExecDetached(containerName, ['node', scriptPath, String(port), host, String(port)])
+  return { port, host }
+}
+
+function cleanupEmptyNodeModulesDirs(entries) {
+  if (!Array.isArray(entries)) return
+  for (const entry of entries) {
+    const hostPath = entry?.hostPath
+    if (!hostPath) continue
+    try {
+      if (fs.statSync(hostPath).isDirectory()) fs.rmdirSync(hostPath)
+    } catch {
+      // Keep non-empty directories (for example macOS-native mobile deps).
+    }
+  }
+}
+
 export async function importOpenCodeAuthToContainer(containerName, env = process.env) {
   const auth = readOpenCodeAuthFile(env)
   if (!auth) return false
@@ -176,6 +287,7 @@ async function initializeLocalContainer({
   repo,
   githubToken,
 }) {
+  initializeGitCommonOverlay(containerName, gitInfo)
   await dockerWriteFile(containerName, '/tmp/org-sandbox-bin/gh', GH_WRAPPER, '0700')
   await dockerWriteFile(
     containerName,
@@ -229,6 +341,9 @@ export function createLocalDockerAdapter({
         githubAppPath = '',
         servePort = null,
         brokerPort = null,
+        devVolumes = false,
+        ensureBackingNetwork = false,
+        devEnvPort = null,
       } = context
       const effectiveEnv = context.env || env
       const effectiveHomeDir = context.homeDir || homeDir
@@ -255,20 +370,16 @@ export function createLocalDockerAdapter({
         )
       }
       if (profile.backingNetwork && !dockerNetworkExists(profile.backingNetwork)) {
-        throw new Error(
-          `Shared backing Docker network ${profile.backingNetwork} is missing; start the ${repo} local infra stack first`
-        )
+        if (ensureBackingNetwork) {
+          dockerCreateNetworkIfMissing(profile.backingNetwork)
+        } else {
+          throw new Error(
+            `Shared backing Docker network ${profile.backingNetwork} is missing; start the ${repo} local infra stack first`
+          )
+        }
       }
 
       const gitIdentity = context.gitIdentity || getHostGitIdentity(worktreePath)
-      const envResult = materializeWorktreeEnv({
-        worktreePath,
-        repo: profile.repo,
-        profile,
-        homeDir: effectiveHomeDir,
-        logger,
-      })
-      const { uid, gid } = getImageUserIds(image)
       const acquired = acquireWorktreeSlot({
         worktreePath,
         repo: profile.repo,
@@ -276,6 +387,31 @@ export function createLocalDockerAdapter({
       })
       const slot = acquired.slot
       const slotEnv = acquired.env
+      const envResult = materializeWorktreeEnv({
+        worktreePath,
+        repo: profile.repo,
+        profile,
+        homeDir: effectiveHomeDir,
+        slotEnv,
+        logger,
+      })
+      const { uid, gid } = getImageUserIds(image)
+      const effectiveDevEnvPort = devEnvPort ?? resolveDevEnvPort(effectiveEnv)
+      const nodeModuleSpecs = devVolumes
+        ? buildNodeModulesSpecs({ repo: profile.repo, worktreePath })
+        : []
+      for (const spec of nodeModuleSpecs) {
+        dockerVolumeCreate(spec.volumeName, spec.labels)
+      }
+      if (nodeModuleSpecs.length > 0) {
+        dockerEnsureVolumeOwnership({
+          image,
+          uid,
+          gid,
+          volumes: nodeModuleSpecs.map((spec) => spec.volumeName),
+        })
+      }
+      const nodeModulesMounts = buildNodeModulesMounts(nodeModuleSpecs)
 
       let devSecrets = {}
       let devSecretKeys = []
@@ -364,6 +500,8 @@ export function createLocalDockerAdapter({
           servePort: servePort ?? null,
           brokerPort: brokerPort ?? null,
           brokerBridgeName,
+          nodeModulesMounts,
+          devEnvPort: effectiveDevEnvPort,
           homeDir: effectiveHomeDir,
         })
 
@@ -381,6 +519,10 @@ export function createLocalDockerAdapter({
           slot,
           repo: profile.repo,
           githubToken,
+        })
+        await ensureDevEnvBridge(containerName, {
+          repo: profile.repo,
+          env: effectiveEnv,
         })
 
         if (!(await importOpenCodeAuthToContainer(containerName, effectiveEnv))) {
@@ -442,6 +584,18 @@ export function createLocalDockerAdapter({
           allowDomains,
           materializedEnvFiles: envResult.written.length,
           devSecretsInjected: devSecretKeys.length,
+          nodeModules:
+            nodeModuleSpecs.length > 0
+              ? nodeModuleSpecs.map((spec) => ({
+                  relativePath: spec.relativePath,
+                  volumeName: spec.volumeName,
+                  targetPath: spec.targetPath,
+                  hostPath: spec.hostPath,
+                  ownedBy: 'container',
+                }))
+              : null,
+          dev: null,
+          devIngressProxyName: null,
           githubTokenInjected: Boolean(githubToken),
           githubTokenExpiresAt: githubToken
             ? new Date(githubToken.expiresAtMs).toISOString()
@@ -477,6 +631,11 @@ export function createLocalDockerAdapter({
           `  dev secrets injected: ${devSecretKeys.length}`,
           `  GitHub App token: ${githubToken ? 'injected (1h, refresh hook active)' : 'disabled'}`,
         ]
+        if (nodeModuleSpecs.length > 0) {
+          summary.push(
+            `  node_modules: ${nodeModuleSpecs.length} container-owned Linux volume(s)`
+          )
+        }
         if (servePort && ingressProxyName) {
           summary.push(
             `  GUI ingress: http://127.0.0.1:${servePort} (via ${ingressProxyName})`
@@ -524,14 +683,17 @@ export function createLocalDockerAdapter({
       const relayNames = new Set()
       if (state.ingressProxyName) relayNames.add(state.ingressProxyName)
       if (state.brokerBridgeName) relayNames.add(state.brokerBridgeName)
+      if (state.devIngressProxyName) relayNames.add(state.devIngressProxyName)
       if (state.id) {
         relayNames.add(ingressProxyNameForSession(state.id))
         relayNames.add(brokerBridgeNameForSession(state.id))
+        relayNames.add(devIngressProxyNameForSession(state.id))
       }
       for (const relayName of relayNames) {
         stopIngressProxy(relayName, { quiet })
       }
       if (state.containerName) dockerRemoveForce(state.containerName)
+      cleanupEmptyNodeModulesDirs(state.nodeModules)
       if (state.proxyName) {
         try {
           runSandboxScript(EGRESS_PROXY_SCRIPT, ['down', '--name', state.proxyName])

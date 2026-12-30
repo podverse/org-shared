@@ -4,6 +4,9 @@ import os from 'node:os'
 import path from 'node:path'
 import test from 'node:test'
 import {
+  SANDBOX_CONTAINER_PLAN_REVISION,
+  SANDBOX_GIT_COMMON_OVERLAY,
+  SANDBOX_NPM_CACHE_TMPFS_SIZE,
   assertSafeMountSource,
   buildContainerRunPlan,
   containerNameForSession,
@@ -124,6 +127,10 @@ test('primary worktree mounts only that worktree', () => {
   assert.equal(mounts.length, 1)
   assert.equal(mounts[0].source, WORKTREE)
   assert.equal(plan.env.GIT_DIR, undefined)
+  assert.equal(plan.env.GIT_WORK_TREE, undefined)
+  assert.equal(plan.env.GIT_COMMON_DIR, SANDBOX_GIT_COMMON_OVERLAY)
+  assert.equal(plan.env.ORG_SANDBOX_GIT_COMMON_SOURCE, '/workspace/.git')
+  assert.equal(plan.env.ORG_SANDBOX_GIT_COMMON_OVERLAY, SANDBOX_GIT_COMMON_OVERLAY)
 })
 
 test('primary worktree overlays .git/config read-only to protect host git config', () => {
@@ -346,10 +353,13 @@ test('container hardening flags, proxy/network env, git identity, and slot env a
   assert.equal(plan.env.WORKTREE_SLOT, '1')
   assert.equal(plan.env.WORKTREE_DB_SUFFIX, undefined)
   assert.equal(plan.env.DB_APP_NAME, 'podverse_app_s1')
+  assert.equal(plan.env.PLAYWRIGHT_BROWSERS_PATH, '/opt/ms-playwright')
   assert.equal(plan.env.WORKTREE_STATE_DIR, '/run/secrets/worktree-env')
   assert.equal(plan.env.GIT_DIR, '/run/git/common/worktrees/podverse_feat_demo')
-  assert.equal(plan.env.GIT_COMMON_DIR, '/run/git/common')
+  assert.equal(plan.env.GIT_COMMON_DIR, SANDBOX_GIT_COMMON_OVERLAY)
   assert.equal(plan.env.GIT_WORK_TREE, '/workspace')
+  assert.equal(plan.env.ORG_SANDBOX_GIT_COMMON_SOURCE, '/run/git/common')
+  assert.equal(plan.env.ORG_SANDBOX_GIT_COMMON_OVERLAY, SANDBOX_GIT_COMMON_OVERLAY)
   assert.equal(plan.env.GIT_CONFIG_VALUE_2, '/run/git/common/worktrees/podverse_feat_demo')
   assert.equal(plan.env.GIT_CONFIG_VALUE_3, '!/tmp/org-sandbox-bin/git-credential-helper')
   assert.equal(plan.env.GIT_CONFIG_VALUE_4, 'git@github.com:')
@@ -357,6 +367,13 @@ test('container hardening flags, proxy/network env, git identity, and slot env a
   assert.equal(plan.env.BAO_TOKEN, undefined)
   assert.equal(plan.env.VAULT_TOKEN, undefined)
   assert.equal(plan.env.GH_TOKEN, undefined)
+  assert.equal(plan.env.ORG_SANDBOX_PLAN_REVISION, SANDBOX_CONTAINER_PLAN_REVISION)
+  assert.ok(
+    plan.args.includes(
+      `/home/agent/.npm:rw,nosuid,nodev,exec,size=${SANDBOX_NPM_CACHE_TMPFS_SIZE},uid=501,gid=1000`
+    )
+  )
+  assert.equal(SANDBOX_NPM_CACHE_TMPFS_SIZE, '4g')
 })
 
 test('dev secrets are injected by env name only, never by value in argv', () => {
@@ -472,4 +489,187 @@ test('opencodeDataVolumeName isolates worktree slots while preserving slot 0 com
     opencodeDataVolumeName('org-shared', 1)
   )
   assert.throws(() => opencodeDataVolumeName('podverse', -1), /Invalid sandbox slot/)
+})
+
+test('dev node_modules volume mounts extend plan mounts and args after bind mounts', () => {
+  const nodeModulesMounts = [
+    {
+      type: 'volume',
+      source: 'org-sandbox-node-modules-podverse-hash-root-deadbeef',
+      target: '/workspace/node_modules',
+      readonly: false,
+    },
+    {
+      type: 'volume',
+      source: 'org-sandbox-node-modules-podverse-hash-apps-mobile-deadbeef',
+      target: '/workspace/apps/mobile/node_modules',
+      readonly: false,
+    },
+  ]
+  const plan = buildContainerRunPlan(baseParams({ nodeModulesMounts, devEnvPort: 4310 }))
+  assert.equal(plan.mounts.length, 5)
+  assert.deepEqual(plan.mounts.slice(3), nodeModulesMounts)
+  assert.ok(
+    plan.args.includes(
+      'type=volume,source=org-sandbox-node-modules-podverse-hash-root-deadbeef,target=/workspace/node_modules'
+    )
+  )
+  assert.equal(plan.env.DEV_ENV_PORT, '4310')
+  assert.equal(plan.nodeModulesMounts.length, 2)
+  assert.throws(
+    () =>
+      buildContainerRunPlan(
+        baseParams({
+          nodeModulesMounts: [
+            { type: 'volume', source: 'vol', target: '/etc/node_modules', readonly: false },
+          ],
+        })
+      ),
+    /outside \/workspace/
+  )
+})
+
+test('container env translates backing hosts/ports and preserves host-browser cookie/origin env', () => {
+  const plan = buildContainerRunPlan(
+    baseParams({
+      slotEnv: {
+        WORKTREE_REPO: 'podverse',
+        WORKTREE_SLOT: '1',
+        DB_APP_NAME: 'podverse_app_s1',
+        DB_PORT: '5432',
+        KEYVALDB_PORT: '6379',
+        MESSAGE_QUEUE_PORT: '5684',
+        TEST_MQ_PORT: '5684',
+        DIRECTORY_FILTER_PORT: '7700',
+        MAILER_PORT: '1025',
+        MAILPIT_HTTP_PORT: '8025',
+        API_PORT: '13100',
+        WEB_PORT: '13102',
+      },
+    })
+  )
+  assert.equal(plan.env.DB_HOST, 'podverse_local_db')
+  assert.equal(plan.env.KEYVALDB_HOST, 'podverse_local_keyvaldb')
+  assert.equal(plan.env.MESSAGE_QUEUE_HOST, 'podverse_local_mq')
+  assert.equal(plan.env.MESSAGE_QUEUE_PORT, '5672')
+  assert.equal(plan.env.TEST_MQ_PORT, '5672')
+  assert.equal(plan.env.MAILER_HOST, 'podverse_e2e_mailpit')
+  assert.equal(plan.env.API_PORT, '13100')
+  assert.equal(plan.env.COOKIE_DOMAIN, 'localhost')
+  assert.equal(plan.env.API_COOKIE_DOMAIN, 'localhost')
+  assert.equal(plan.env.HOST, '0.0.0.0')
+  assert.equal(plan.env.ORG_SANDBOX_CONTAINER, '1')
+
+  const mbPlan = buildContainerRunPlan(
+    baseParams({
+      profile: getSandboxProfile('metaboost'),
+      slotEnv: {
+        WORKTREE_REPO: 'metaboost',
+        WORKTREE_SLOT: '2',
+        DB_PORT: '5532',
+        KEYVALDB_PORT: '6479',
+        MAILER_PORT: '1026',
+        MAILPIT_HTTP_PORT: '8026',
+        STORYBOOK_PORT: '14280',
+      },
+    })
+  )
+  assert.equal(mbPlan.env.DB_HOST, 'metaboost_local_postgres')
+  assert.equal(mbPlan.env.DB_PORT, '5432')
+  assert.equal(mbPlan.env.KEYVALDB_HOST, 'metaboost_local_valkey')
+  assert.equal(mbPlan.env.KEYVALDB_PORT, '6379')
+  assert.equal(mbPlan.env.MAILER_HOST, 'metaboost_e2e_mailpit')
+  assert.equal(mbPlan.env.MAILER_PORT, '1025')
+  assert.equal(mbPlan.env.MAILPIT_HTTP_PORT, '8025')
+  assert.equal(mbPlan.env.STORYBOOK_PORT, '14280')
+})
+
+test('CLI parser handles dev and deps command forms', () => {
+  assert.deepEqual(
+    parseCliArgs([
+      'dev',
+      'up',
+      '--repo',
+      'podverse',
+      '--worktree',
+      '/tmp/wt',
+      '--profile',
+      'storybook',
+      '--detach',
+    ]),
+    {
+      command: 'dev',
+      devCommand: 'up',
+      allowDomains: [],
+      withDevSecrets: false,
+      json: false,
+      profile: 'storybook',
+      detach: true,
+      repo: 'podverse',
+      worktree: '/tmp/wt',
+    }
+  )
+  assert.deepEqual(parseCliArgs(['dev', 'ports', '--worktree', '/tmp/wt']), {
+    command: 'dev',
+    devCommand: 'ports',
+    allowDomains: [],
+    withDevSecrets: false,
+    json: false,
+    worktree: '/tmp/wt',
+  })
+  assert.equal(parseCliArgs(['dev', 'logs', '--worktree', '/tmp/wt']).lines, 200)
+  assert.equal(parseCliArgs(['dev', 'logs', '--worktree', '/tmp/wt', '--lines', '25']).lines, 25)
+  assert.equal(parseCliArgs(['dev', 'down', '--worktree', '/tmp/wt']).devCommand, 'down')
+  assert.equal(parseCliArgs(['deps', '--worktree', '/tmp/wt']).command, 'deps')
+  assert.equal(parseCliArgs(['deps', '--worktree', '/tmp/wt', '--refresh']).refresh, true)
+  assert.throws(() => parseCliArgs(['dev', 'up', '--worktree', '/tmp/wt']), /requires --repo/)
+  assert.throws(() => parseCliArgs(['dev', 'nope']), /Unknown dev subcommand/)
+  assert.throws(() => parseCliArgs(['deps']), /requires --worktree/)
+})
+
+test('dev ingress proxy name and multi-port args are scoped and validated', async () => {
+  const { buildMultiIngressProxyArgs, devIngressProxyNameForSession } = await import(
+    '../src/container-plan.mjs'
+  )
+  assert.equal(
+    devIngressProxyNameForSession('podverse-s1-abc'),
+    'org-sandbox-dev-ingress-podverse-s1-abc'
+  )
+  const args = buildMultiIngressProxyArgs({
+    ingressProxyName: 'org-sandbox-dev-ingress-podverse-s1-abc',
+    targetContainerName: 'org-sandbox-podverse-s1-abc',
+    forwards: [
+      { listenPort: 13100, targetPort: 13100 },
+      { listenPort: 13102, targetPort: 13102 },
+    ],
+    sessionId: 'podverse-s1-abc',
+  })
+  assert.deepEqual(args, [
+    'up',
+    '--name',
+    'org-sandbox-dev-ingress-podverse-s1-abc',
+    '--target-host',
+    'org-sandbox-podverse-s1-abc',
+    '--internal-network',
+    'podverse_sandbox_internal',
+    '--ingress-network',
+    'podverse_sandbox_ingress',
+    '--image',
+    'org-sandbox-ingress-proxy:local',
+    '--forward',
+    '13100:13100',
+    '--forward',
+    '13102:13102',
+    '--session-id',
+    'podverse-s1-abc',
+  ])
+  assert.throws(
+    () =>
+      buildMultiIngressProxyArgs({
+        ingressProxyName: 'proxy',
+        targetContainerName: 'target',
+        forwards: [],
+      }),
+    /forwards are required/
+  )
 })

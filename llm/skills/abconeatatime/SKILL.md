@@ -31,8 +31,11 @@ Collect everything still undecided or unfinished in the scope:
 - Operator decisions the PR body or plan leaves to the operator, with options and a
   recommended option
 - Operator-only steps that block remaining work, such as credentials, vendor-UI actions,
-  service init/unseal, applying secrets, or running a first live job; include the exact
-  command or UI path and how to verify it
+  service init/unseal, applying secrets, host devices/Maestro, BrowserStack/cloud, or running
+  a first live job; include the exact command or UI path and how to verify it. Do not list
+  API integration or web/management-web Playwright E2E as operator-only when the container
+  test stack supports them; a missing sandbox capability is a setup gap to fix/report, not an
+  operator step.
 - Blocked runs (plan-runner `RUNNER-STATUS: BLOCKED`), deferred entries, and unfinished
   todos
 - Conflicts or known gaps that someone has to settle before the work can finish
@@ -84,8 +87,10 @@ When every item is resolved:
    implementation PR ready yourself (`gh pr ready`) once its remaining work is done.
 3. Ask whether to proceed, and wait. Do the work only after the operator says yes.
 
-Then finish the work, following the repo's usual rules: no tests run by the agent, a
-verification block at the end, and commit, push, merge, and publish commands left to the
-operator. `gh pr ready` for a safe implementation PR is expected agent work, not an operator
-step. Update the PR body or plan handoff with the decisions and remaining steps so a later
-session can continue.
+Then finish the work, following the repo's usual rules: run the applicable narrow checks
+yourself inside `org-sandbox` (lint, type-check, unit, and supported API integration and
+Playwright E2E), end with a verification block only for genuinely operator-only or unsupported
+checks with the exact missing capability when the container test stack lacks support, and leave
+commit, push, merge, and publish commands to the operator. `gh pr ready` for a safe
+implementation PR is expected agent work, not an operator step. Update the PR body or plan
+handoff with the decisions and remaining steps so a later session can continue.

@@ -20,8 +20,8 @@ unrestricted outbound internet access.
 | `sandbox/desktop-plugins/` | OpenCode Desktop GUI plugins hosted by org-shared |
 | `sandbox/link-global-desktop-plugins.sh` | Links the desktop GUI plugins into the host OpenCode config directory |
 | `.devcontainer/devcontainer.json` | Optional Dev Container template sharing the same OCI image |
-| `sandbox/tests/smoke-test.sh` | Automated Docker smoke test covering Plan 01 security and proxy invariants |
-| `sandbox/tests/*.test.mjs`, `test_*.py` | Unit tests for env materialization, container planning, ingress/serve readiness, secrets, and token wrapper |
+| `sandbox/tests/smoke-test.sh` | Automated Docker smoke test covering Plan 01 security and proxy invariants plus headless Playwright Chromium |
+| `sandbox/tests/*.test.mjs`, `test_*.py` | Unit tests for image Playwright pinning, env materialization, container planning, ingress/serve readiness, secrets, and token wrapper |
 | `sandbox/tests/integration-test.sh` | Docker integration test for host isolation, backing-service reachability, and token injection |
 | `sandbox/tests/gui-ingress-integration-test.sh` | Docker integration test for per-session GUI ingress proxy, host pairing, multi-session isolation, and port collisions |
 
@@ -32,13 +32,27 @@ Every sandbox container runs with these defaults (enforced by the host launcher 
 
 - **Non-root user:** `agent` (UID/GID configurable via `AGENT_UID` / `AGENT_GID` build args).
 - **Dropped privileges:** `--cap-drop=ALL` and `--security-opt=no-new-privileges:true`.
+- **Minimum permissions everywhere:** Prefer the least privilege that works for the main container,
+  helper containers/processes, and host-side implementation choices; never add permissions, mounts,
+  capabilities, or network access without a concrete need. Never run the main long-lived `agent`
+  container as root or use root `docker exec` inside it; it stays non-root with dropped
+  capabilities. If a narrowly scoped helper truly needs elevated privileges to initialize a
+  resource, isolate it to an ephemeral minimal helper with only the required target resources: no
+  worktree or host home mounts, no Docker socket, no network unless required, read-only rootfs,
+  `--cap-drop=ALL` plus only the specific capabilities it needs, and
+  `--security-opt=no-new-privileges:true`. The main long-lived container stays non-root with dropped
+  capabilities. Avoid over-engineering when no real security risk exists, but never silently broaden
+  the sandbox. Full standard:
+  [docs/AGENT-SANDBOX.md](../docs/AGENT-SANDBOX.md#minimum-permissions-standard).
 - **Read-only root filesystem:** `--read-only` with writable `tmpfs` mounts for `/tmp`,
   `/run/secrets` (`0700`, RAM-only), and agent cache/config directories under `/home/agent/`.
+  The npm cache tmpfs is sized at `4g` so full monorepo root plus standalone mobile installs do
+  not run out of cache space.
 - **No sensitive host mounts:** Never mount `/var/run/docker.sock`, `~`, `~/.ssh`, `~/.aws`,
   `~/.kube`, or `~/.config/*`.
 - **Toolchain parity:** Node 26, `git`, `gh`, Python 3, `ripgrep`, `jq`, `make`, `openssl`,
-  `sqlite3`, `postgresql-client`, Playwright Chromium runtime dependencies, and OpenCode v2
-  (`@opencode/cli`) as `opencode`.
+  `sqlite3`, `postgresql-client`, Playwright Chromium runtime dependencies and a pinned Playwright
+  browser install, and OpenCode v2 (`@opencode/cli`) as `opencode`.
   Optional Cursor CLI installation is available via `--build-arg INSTALL_CURSOR_CLI=true` and
   `--build-arg CURSOR_CLI_INSTALL_CMD="..."`.
 
@@ -85,6 +99,35 @@ automatically creates the per-session ingress proxy and starts an authenticated 
 instance — though recreating with `org-sandbox down` + `org-sandbox up` removes any unused legacy
 `-p` port-binding metadata from the agent container.
 
+The image build defaults `PLAYWRIGHT_VERSION` to `1.66.1`, matched to the current
+Podverse/MetaBoost `@playwright/test` lockfile resolution. Override it for a dependency bump with
+`PLAYWRIGHT_VERSION=<version> ./sandbox/image/build.sh`, then rebuild the host image and rerun
+`./sandbox/tests/smoke-test.sh`; the smoke test checks the pinned CLI version and launches
+Chromium headless. Existing running sandboxes keep the old image until recreated.
+
+## Headless Playwright and container test flows
+
+The image installs the pinned `playwright` CLI and Chromium at `/opt/ms-playwright`
+(`PLAYWRIGHT_BROWSERS_PATH=/opt/ms-playwright`), outside `/home/agent/.cache` so read-only rootfs
+tmpfs mounts do not hide the browser. The launcher injects the same path into each container.
+
+Run repo lint, type-check, builds, unit tests, API integration tests, and headless
+web/management-web Playwright E2E inside the container with the repo's make targets, for example:
+
+```bash
+./sandbox/bin/org-sandbox exec --worktree ../worktrees/podverse_feat_example -- make test_deps
+./sandbox/bin/org-sandbox exec --worktree ../worktrees/podverse_feat_example -- npm run test:e2e:api
+./sandbox/bin/org-sandbox exec --worktree ../worktrees/podverse_feat_example -- make e2e_test_web_report_spec SPEC=apps/web/e2e/smoke.spec.ts
+```
+
+Agents run narrow API integration and web/management-web E2E themselves inside `org-sandbox`
+whenever the container test stack supports it, using the repo make targets; do not defer to the
+operator by default. Tests must not depend on host Playwright or `/var/run/docker.sock` (which is
+never mounted). If a consumer make target or test service cannot run in the container, report the
+exact missing capability as a setup gap to fix, not an operator-only handoff. Genuine operator-only
+checks are host devices/Maestro, BrowserStack/cloud, secrets/credentials, or an environment gap
+outside the container.
+
 ## Host Launcher (`org-sandbox`)
 
 Run the launcher from the `org-shared` checkout (Node 26 via the repo flake):
@@ -100,6 +143,14 @@ Run the launcher from the `org-shared` checkout (Node 26 via the repo flake):
 ./sandbox/bin/org-sandbox export-opencode-auth --worktree /path/to/org-shared
 ./sandbox/bin/org-sandbox down --worktree ../worktrees/podverse_feat_example
 ./sandbox/bin/org-sandbox status
+
+# Human dev flow: container-owned Linux node_modules + slot loopback ports + dev/watch stack
+./sandbox/bin/org-sandbox deps --worktree ../worktrees/podverse_feat_example
+./sandbox/bin/org-sandbox dev up --repo podverse --worktree ../worktrees/podverse_feat_example --profile all --detach
+./sandbox/bin/org-sandbox dev ports --worktree ../worktrees/podverse_feat_example
+./sandbox/bin/org-sandbox dev logs --worktree ../worktrees/podverse_feat_example
+./sandbox/bin/org-sandbox dev status --worktree ../worktrees/podverse_feat_example
+./sandbox/bin/org-sandbox dev down --worktree ../worktrees/podverse_feat_example
 ```
 
 `up` accepts `--target auto|local|cloud` (default `auto` = local-first), repeatable
@@ -157,6 +208,10 @@ Every `up` enforces the single-worktree boundary:
   repositories with submodules, the same worktree and common git dir are also aliased at their
   host layout paths (`/<repo>/.git` and `/<worktree>`) so relative submodule `.git` files resolve
   without exposing any other host path.
+- Host shared git config files are mounted read-only, while container startup builds an
+  ephemeral writable git common-dir overlay under `/tmp/org-sandbox-git/common` with symlinks for
+  objects/refs/worktrees and a local copy of `config`. Container-side `git config --local` writes
+  (for example `core.hooksPath` during `npm prepare`) succeed without mutating host git config.
 - `~`, `~/.config/*`, `~/.ssh`, `~/.aws`, `~/.kube`, `~/.gitconfig`, and `/var/run/docker.sock` are
   never mounted.
 - Host `git config user.name` and `user.email` are passed as `GIT_AUTHOR_*` and `GIT_COMMITTER_*`
@@ -211,6 +266,98 @@ Cloud guardrails are mandatory in the launcher:
   push before bursting. Local-dev `.env` files are regenerated from repo templates on boot;
   `~/.config/*` is never copied. The same 1-hour `podverse-agent-<handle>` App token is injected
   into RAM-only `/run/secrets/gh-token`.
+
+## Human Dev Flow (`dev`, `deps`, Slot Ports & Container `node_modules`)
+
+`org-sandbox dev` adds the persistent human-development lifecycle while preserving
+`up`/`exec`/`refresh-env`/`down`/`status`:
+
+- `dev up --repo <podverse|metaboost> --worktree <path> [--profile <all|main|management|workers|web|storybook|mcp>] [--detach]`
+  ensures the worktree container has container-owned Linux `node_modules` volumes, materializes
+  host overrides, starts a loopback-only multi-port ingress relay for the worktree slot, and
+  starts the repo's normal dev/watch command inside the container (`npm run dev:all:watch` for
+  both repos by default; MetaBoost `--profile storybook` uses its slot-isolated Storybook port).
+  Podverse `--profile web` runs test-assets and the web runtime-config sidecar, waits for
+  `/runtime-config` on `WEB_SIDECAR_PORT`, and then starts web watch; the profile stops all
+  three together if the sidecar or web exits.
+  `--command <cmd>` overrides the repo command; `--detach` returns after starting and logs to
+  `/tmp/org-sandbox-dev.log` in the container.
+- `dev logs|status|ports|down --worktree <path>` tails the dev log, prints status, prints
+  host-browser loopback URLs, or stops the dev process and unpublishes its ports without
+  removing the container.
+- `deps --worktree <path> [--repo <name>] [--refresh]` provisions or refreshes container-owned
+  Linux `node_modules` inside the container only. It uses the repo's
+  `scripts/dev/deps-init.sh --ci --skip-clean` when present (otherwise `npm ci`) so the committed
+  Linux lockfiles are respected and no host `node_modules` tree is populated. The install clears
+  `node_modules/.org-sandbox-deps-installed` first and writes that success sentinel only after the
+  full install command exits 0, so a partial or failed install is never treated as current.
+
+### Consumer repo env setup prerequisite
+
+`dev up` materializes and rewrites host overrides into `dev/env-overrides/local`, but it does not
+create a consumer repo's baseline env files from repo templates. Before the first `dev up` in a
+Podverse worktree (and after a fresh worktree or env template change), run the repo's env setup
+inside the container:
+
+```bash
+./sandbox/bin/org-sandbox deps --worktree ../worktrees/podverse_feat_example
+./sandbox/bin/org-sandbox exec --worktree ../worktrees/podverse_feat_example -- make local_env_worktree_setup
+```
+
+This generates `infra/config/local/*.env` and app env files (`apps/web/.env.local`,
+`apps/web/sidecar/.env`, `apps/api/.env`, and so on), including baseline values such as
+`OTEL_SERVICE_NAME`. Without it, a dev profile can start with missing runtime or observability
+env and fail instrumentation. Run `make local_db_init` inside the container too when the slot
+databases need migrations (see the consumer repo's `docs/development/CONTAINER-DEV-FLOW.md`).
+
+### Slot-isolated loopback ports
+
+Every published port comes from the worktree's `worktree-env` slot (`REPO_PROFILES` slot `0`
+legacy defaults; linked slot `N` uses `slotBasePort + N*100 + offset`). Each port keeps the exact
+same number inside the container and is published only on host `127.0.0.1` through a hardened
+multi-port ingress relay container (same image/hardening as the GUI ingress proxy). Podverse
+includes `test-assets` (`+60`), MCP (`+20`), all API/web/management/sidecar/E2E/Vitest ports;
+MetaBoost includes Storybook (`slot 0` `6006`, linked `+80`). Container dev servers bind
+`0.0.0.0` inside the container; host exposure stays loopback-only. Backing services are never
+published by sandbox dev flow; they stay on the shared backing network via Docker DNS names.
+
+### Container-owned Linux `node_modules`
+
+`dev up` and `deps` create one Docker named volume per root/workspace/mobile `node_modules` path
+(including Podverse standalone `apps/mobile/node_modules`) and mount those volumes over the
+worktree paths only inside the container. Before the sandbox container starts (and when reusing
+an existing running dev session), a hardened one-shot helper mounts only those volumes and
+idempotently chowns them to the sandbox image's agent UID:GID, repairing fresh or pre-existing
+root-owned volumes without adding Docker socket access to the non-root sandbox container. Volumes
+are labeled with the repo and canonical worktree path; `status` reports container ownership.
+`org-sandbox down` stops the container but
+keeps the volumes so a recreate reuses the Linux install; `remove-worktree.sh` removes the
+worktree's node_modules volumes by default (pass `--keep-sandbox-volumes` to keep them). Empty
+mount-point directories left on the host are removed on `down`; non-empty standalone mobile
+dependencies on the macOS host (the native mobile exception) are left untouched. There is no
+host root `node_modules` install path.
+
+### Host-browser `.env` and `org-dev-env` bridging
+
+Container-mode materialization rewrites backing services to Docker DNS names
+(`podverse_local_db`, `podverse_local_keyvaldb`, `podverse_local_mq`,
+`podverse_local_directory_filter`, `podverse_e2e_mailpit`, `metaboost_local_postgres`,
+`metaboost_local_valkey`, `metaboost_e2e_mailpit`) and translates backing host ports to the
+in-network port. The container environment also injects backing host/port overrides so generated
+app `.env` files using `localhost` cannot override them at runtime. Browser-facing values keep
+the host-reachable `http://localhost:<slot-port>` origin: API/web/management URLs, CORS
+allowlists, cookie domains (`COOKIE_DOMAIN`/`API_COOKIE_DOMAIN=localhost`), OAuth/terms/asset URLs,
+`RUNTIME_CONFIG_URL`, Next `NEXT_PUBLIC_*` host/port values, MCP API base URL, and test-assets
+URLs. Legacy slot-0 app ports in host overrides are rewritten to the current slot port for linked
+worktrees.
+
+Every `podverse`/`metaboost` container also starts a tiny Node loopback bridge inside the
+container: `http://localhost:<DEV_ENV_PORT>` (default `4300`) forwards to the shared
+`org-dev-env` container (`org-dev-env:<DEV_ENV_PORT>`) over the repo's backing network. The host
+browser reaches the same server at `http://127.0.0.1:<DEV_ENV_PORT>` via the published container
+port. `DEV_ENV_PORT` is honored when creating, reusing, or refreshing a container; `refresh-env`,
+`up`, and `dev up` start the bridge when it is missing and restart it if the configured port
+changed.
 
 ## Materialized `.env` Files & Slot Wiring
 
@@ -396,7 +543,13 @@ on port `3128`. Agent containers set:
 
 The proxy enforces `sandbox/egress-proxy/allowlist.base.txt` (GitHub, configured LLM APIs, package
 and Playwright registries), restricts destination ports to `80`/`443`, and blocks private,
-loopback, link-local, and cloud metadata IP ranges to prevent SSRF / DNS rebinding.
+loopback, link-local, and cloud metadata IP ranges to prevent SSRF / DNS rebinding. The container
+runs read-only as the non-root `squid` user under a `128m` memory limit with no capabilities.
+`sandbox/egress-proxy/squid.conf.template` bounds Squid 7.8 startup memory explicitly
+(`max_filedescriptors 1024`, `cache_mem 16 MB`) because Squid sizes its file-descriptor tables
+from Docker's very high default `nofile` limit and would otherwise be OOM-killed at startup; the
+template also omits obsolete directives such as `dns_v4_first`, and the entrypoint validates the
+rendered config with `squid -k parse` before starting Squid.
 
 OpenCode's `websearch` and `webfetch` tools are also human-gated with `ask` rules in `opencode.json`.
 Do not change them to blanket `allow` or enable a random search provider. When search is needed,
@@ -484,10 +637,11 @@ Run the Docker integration tests (use isolated temporary state/worktree director
 ```
 
 The live GitHub App token check is gated on host OpenBao setup. After an administrator applies the
-canonical `dev-sandbox` policy from `k.podcastdj.com` with that repo's `configure.sh`, creates the
-scoped dev-sandbox user/role, completes the `podverse-agent-<handle>` App setup from #176/#177,
-and you log in with the daily workstation user
-(`bao login -no-print -method=userpass username=workstation-<handle>`), run:
+canonical `dev-sandbox` policy from `k.podcastdj.com` with that repo's `configure.sh`, attaches it
+to your per-person `workstation-<handle>` user (and the `org-sandbox-broker-<handle>` AppRole if
+used for unattended refreshes; the legacy shared dev-sandbox userpass user is being retired),
+completes the `podverse-agent-<handle>` App setup from #176/#177, and you log in with the daily
+workstation user (`bao login -no-print -method=userpass username=workstation-<handle>`), run:
 
 ```bash
 ORG_SANDBOX_LIVE_VERIFY=1 ./sandbox/tests/integration-test.sh

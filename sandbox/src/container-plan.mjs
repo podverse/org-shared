@@ -14,6 +14,39 @@ import { assertSafeDevSecretKeys } from './secrets.mjs'
 export const SANDBOX_DEFAULT_PATH =
   '/tmp/org-sandbox-bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin'
 
+export const SANDBOX_GIT_COMMON_OVERLAY = '/tmp/org-sandbox-git/common'
+export const SANDBOX_CONTAINER_PLAN_REVISION = '1'
+export const SANDBOX_NPM_CACHE_TMPFS_SIZE = '4g'
+
+export const SANDBOX_GIT_COMMON_OVERLAY_INIT_SCRIPT = [
+  'set -eu',
+  'source_dir="$1"',
+  'overlay="$2"',
+  'if [ -z "$source_dir" ] || [ ! -d "$source_dir" ]; then',
+  '  printf "org-sandbox: git common source is missing: %s\\n" "$source_dir" >&2',
+  '  exit 1',
+  'fi',
+  'if [ -z "$overlay" ] || [ "$overlay" = "/" ]; then',
+  '  printf "org-sandbox: refusing invalid git common overlay path: %s\\n" "$overlay" >&2',
+  '  exit 1',
+  'fi',
+  'rm -rf "$overlay"',
+  'mkdir -p "$overlay"',
+  'shopt -s dotglob nullglob',
+  'for entry in "$source_dir"/*; do',
+  '  name="$(basename "$entry")"',
+  '  case "$name" in',
+  '    config|config.lock) continue ;;',
+  '  esac',
+  '  ln -s "$entry" "$overlay/$name"',
+  'done',
+  'if [ -f "$source_dir/config" ]; then',
+  '  cp "$source_dir/config" "$overlay/config"',
+  '  chmod u+rw "$overlay/config"',
+  'fi',
+  'shopt -u dotglob nullglob',
+].join('\n')
+
 export function getSandboxImageName(env = process.env) {
   const value = String(env.ORG_SANDBOX_IMAGE || '').trim()
   return value || DEFAULT_SANDBOX_IMAGE
@@ -121,6 +154,65 @@ export function buildIngressProxyArgs({
     args.push('--session-id', sessionId)
   }
   return args
+}
+
+export function buildMultiIngressProxyArgs({
+  ingressProxyName,
+  targetContainerName,
+  forwards,
+  sessionId = '',
+  image = DEFAULT_INGRESS_PROXY_IMAGE,
+  internalNetwork = INTERNAL_SANDBOX_NETWORK,
+  ingressNetwork = INGRESS_PROXY_NETWORK,
+}) {
+  if (!ingressProxyName) throw new Error('ingressProxyName is required')
+  if (!targetContainerName) throw new Error('targetContainerName is required')
+  if (!Array.isArray(forwards) || forwards.length === 0) {
+    throw new Error('forwards are required for multi-port ingress proxy')
+  }
+  const args = [
+    'up',
+    '--name',
+    ingressProxyName,
+    '--target-host',
+    targetContainerName,
+    '--internal-network',
+    internalNetwork,
+    '--ingress-network',
+    ingressNetwork,
+    '--image',
+    image,
+  ]
+  for (const forward of forwards) {
+    const listenPort = validateServePort(forward.listenPort ?? forward.port)
+    const targetPort = validateServePort(forward.targetPort ?? forward.port)
+    if (!listenPort || !targetPort) {
+      throw new Error('each ingress forward requires listenPort and targetPort')
+    }
+    args.push('--forward', `${listenPort}:${targetPort}`)
+  }
+  if (sessionId) {
+    args.push('--session-id', sessionId)
+  }
+  return args
+}
+
+export function devIngressProxyNameForSession(sessionId) {
+  if (!sessionId) throw new Error('sessionId is required for dev ingress proxy')
+  return `org-sandbox-dev-ingress-${sessionId}`
+}
+
+function translateSlotEnvForContainer(slotEnv, profile) {
+  const out = { ...(slotEnv || {}) }
+  const portMap = profile.hostPortMap || {}
+  for (const key of profile.portEnvKeys || []) {
+    if (out[key] === undefined) continue
+    const target = portMap[String(out[key])]
+    if (!target) continue
+    const idx = target.lastIndexOf(':')
+    out[key] = idx === -1 ? target : target.slice(idx + 1)
+  }
+  return out
 }
 
 export function opencodeDataVolumeName(repo, slot = 0) {
@@ -349,6 +441,8 @@ export function buildContainerRunPlan({
   servePort = null,
   brokerPort = null,
   brokerBridgeName = null,
+  nodeModulesMounts = [],
+  devEnvPort = null,
   homeDir = os.homedir(),
 }) {
   if (!containerName) throw new Error('containerName is required')
@@ -361,6 +455,20 @@ export function buildContainerRunPlan({
   const validatedBrokerPort = validateServePort(brokerPort)
 
   const mounts = buildBindMounts({ worktreePath, gitInfo, homeDir })
+  for (const mount of nodeModulesMounts) {
+    if (!mount || mount.type !== 'volume' || !mount.source || !mount.target) {
+      throw new Error('nodeModulesMounts entries require type=volume, source, and target')
+    }
+    if (!mount.target.startsWith('/workspace/')) {
+      throw new Error(`Refusing to mount node_modules outside /workspace: ${mount.target}`)
+    }
+    mounts.push({
+      type: 'volume',
+      source: mount.source,
+      target: mount.target,
+      readonly: false,
+    })
+  }
   const brokerHost = brokerBridgeName || 'host.docker.internal'
   const noProxy = [
     'localhost',
@@ -399,16 +507,20 @@ export function buildContainerRunPlan({
     XDG_CONFIG_HOME: '/home/agent/.config',
     XDG_DATA_HOME: '/home/agent/.local/share',
     npm_config_cache: '/home/agent/.npm',
-    PLAYWRIGHT_BROWSERS_PATH: '/home/agent/.cache/ms-playwright',
+    PLAYWRIGHT_BROWSERS_PATH: '/opt/ms-playwright',
     PATH: SANDBOX_DEFAULT_PATH,
     TERM: 'xterm-256color',
     LANG: 'C.UTF-8',
     WORKTREE_STATE_DIR: '/run/secrets/worktree-env',
-    ...(slotEnv || {}),
+    ...(profile.hostEnvKeys || {}),
+    ...translateSlotEnvForContainer(slotEnv, profile),
+    ...(profile.containerEnv || {}),
     WORKTREE_REPO: profile.repo,
     WORKTREE_SLOT: String(slot),
     ORG_SANDBOX_REPO: profile.repo,
     ORG_SANDBOX_WORKTREE: '/workspace',
+    ORG_SANDBOX_CONTAINER: '1',
+    ORG_SANDBOX_PLAN_REVISION: SANDBOX_CONTAINER_PLAN_REVISION,
     HTTP_PROXY: proxyUrl,
     HTTPS_PROXY: proxyUrl,
     http_proxy: proxyUrl,
@@ -425,16 +537,27 @@ export function buildContainerRunPlan({
     GH_PROMPT_DISABLED: '1',
   }
 
+  if (gitInfo && gitInfo.isPrimary) {
+    env.GIT_COMMON_DIR = SANDBOX_GIT_COMMON_OVERLAY
+    env.ORG_SANDBOX_GIT_COMMON_SOURCE = '/workspace/.git'
+    env.ORG_SANDBOX_GIT_COMMON_OVERLAY = SANDBOX_GIT_COMMON_OVERLAY
+  }
   if (gitInfo && !gitInfo.isPrimary) {
     env.GIT_DIR = linkedWorktreeGitDirContainerPath(gitInfo)
-    env.GIT_COMMON_DIR = '/run/git/common'
+    env.GIT_COMMON_DIR = SANDBOX_GIT_COMMON_OVERLAY
     env.GIT_WORK_TREE = '/workspace'
+    env.ORG_SANDBOX_GIT_COMMON_SOURCE = '/run/git/common'
+    env.ORG_SANDBOX_GIT_COMMON_OVERLAY = SANDBOX_GIT_COMMON_OVERLAY
   }
   if (validatedServePort) {
     env.ORG_SANDBOX_SERVE_PORT = String(validatedServePort)
   }
   if (validatedBrokerPort) {
     env.ORG_SANDBOX_BROKER_URL = `http://${brokerHost}:${validatedBrokerPort}`
+  }
+  if (devEnvPort !== null && devEnvPort !== undefined) {
+    env.DEV_ENV_PORT = String(devEnvPort)
+    env.ORG_SANDBOX_DEV_ENV_PORT = String(devEnvPort)
   }
 
   for (const key of devSecretKeys) {
@@ -474,7 +597,7 @@ export function buildContainerRunPlan({
     '--mount',
     `type=volume,source=${opencodeDataVolumeName(profile.repo, slot)},target=/home/agent/.local/share/opencode`,
     '--tmpfs',
-    `/home/agent/.npm:rw,nosuid,nodev,exec,size=512m,uid=${uid},gid=${gid}`,
+    `/home/agent/.npm:rw,nosuid,nodev,exec,size=${SANDBOX_NPM_CACHE_TMPFS_SIZE},uid=${uid},gid=${gid}`,
     '--label',
     'org.podverse.sandbox=1',
     '--label',
@@ -504,6 +627,7 @@ export function buildContainerRunPlan({
     args,
     env,
     mounts,
+    nodeModulesMounts: nodeModulesMounts.map((mount) => ({ ...mount })),
     secretEnvKeys: [...devSecretKeys].sort(),
   }
 }

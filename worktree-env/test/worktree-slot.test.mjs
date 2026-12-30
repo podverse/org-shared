@@ -61,6 +61,8 @@ test('computeSlotEnv preserves slot 0 legacy defaults and isolates slots 1..4 wi
   assert.equal(mb0.DB_APP_NAME, 'metaboost_app')
   assert.equal(mb0.MAILER_PORT, '1026')
   assert.equal(mb0.MAILPIT_HTTP_PORT, '8026')
+  assert.equal(mb0.STORYBOOK_PORT, '6006')
+  assert.equal(pv0.STORYBOOK_PORT, undefined)
   assert.notEqual(pv0.MAILER_PORT, mb0.MAILER_PORT)
   assert.notEqual(pv0.MAILPIT_HTTP_PORT, mb0.MAILPIT_HTTP_PORT)
 
@@ -85,6 +87,7 @@ test('computeSlotEnv preserves slot 0 legacy defaults and isolates slots 1..4 wi
     'E2E_MOBILE_API_PORT',
     'VITEST_API_PORT',
     'VITEST_MANAGEMENT_API_PORT',
+    'STORYBOOK_PORT',
   ]
 
   const seenPorts = new Map()
@@ -112,6 +115,9 @@ test('computeSlotEnv preserves slot 0 legacy defaults and isolates slots 1..4 wi
   assert.equal(pv2.TEST_KEYVALDB_DB, '5')
   assert.equal(pv2.API_PORT, '13200')
   assert.equal(pv2.E2E_WEB_PORT, '13232')
+  assert.equal(computeSlotEnv('metaboost', 1).STORYBOOK_PORT, '14180')
+  assert.equal(computeSlotEnv('podverse', 1).TEST_ASSETS_PORT, '13160')
+  assert.equal(computeSlotEnv('podverse', 1).MCP_HTTP_PORT, '13120')
   assert.equal(pv2.MQ_QUEUE_PREFIX, 's2-')
   assert.equal(pv2.MEILI_INDEX_PREFIX, 's2_')
 

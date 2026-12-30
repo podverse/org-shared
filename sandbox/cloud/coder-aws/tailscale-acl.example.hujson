@@ -2,8 +2,10 @@
   // Example tailnet policy fragment for Plan 04 cloud sandboxes.
   // Replace `tag:openbao` and the OpenBao node with your control-plane node.
   // The cloud workspace can reach ONLY OpenBao on 8200; every other tailnet
-  // destination is denied. Apply dev-sandbox.hcl in OpenBao to the identity
-  // or wrapped token used by the workspace.
+  // destination is denied. Apply the canonical read-only dev-sandbox policy
+  // (k.podcastdj.com/scripts/openbao/policies/dev-sandbox.hcl) to the host-side
+  // per-person workstation-<handle> user or org-sandbox-broker-<handle> AppRole;
+  // never grant operator/admin or the retired shared dev-sandbox userpass user.
   "tagOwners": {
     "tag:agent-sandbox": ["autogroup:admin"],
     "tag:openbao": ["autogroup:admin"]

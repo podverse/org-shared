@@ -5,5 +5,7 @@ alwaysApply: false
 
 # E2E commands use make
 
-Web and management-web end-to-end runs use `make` targets from the repo root. The target list
-is the `e2e-run-with-make-only` skill.
+Web and management-web end-to-end runs use `make` targets from the repo root inside
+`org-sandbox`. Agents run narrow E2E checks themselves when the container stack supports them
+instead of deferring to the operator. The target list and container rule are the
+`e2e-run-with-make-only` skill.

@@ -54,11 +54,13 @@ budget setup.
   `secret/data/infra/github/alpha-deploy`. Set `openbao_host` to your OpenBao MagicDNS name
   to allow that exact hostname through the egress proxy and populate `BAO_ADDR`.
 - **GitHub App token:** the host launcher reads `secret/infra/github/agents/<handle>` with
-  the operator's `dev-sandbox` host login, mints the same 1-hour `podverse-agent-<handle>`
-  `ghs_` installation token, and injects it over `coder ssh` into the RAM-only
-  `/run/secrets/gh-token` inside the workspace container. The App private key and OpenBao
-  operator token never enter the VM, Terraform state, or Coder parameters. The token
-  refresher runs on the host and rewrites the token after 50 minutes.
+  the host's daily per-person `workstation-<handle>` OpenBao login (or the
+  `org-sandbox-broker-<handle>` AppRole for unattended token refreshes), mints the same
+  1-hour `podverse-agent-<handle>` `ghs_` installation token, and injects it over
+  `coder ssh` into the RAM-only `/run/secrets/gh-token` inside the workspace container. The
+  App private key and OpenBao admin/operator token never enter the VM, Terraform state, or
+  Coder parameters. The token refresher runs on the host and rewrites the token after 50
+  minutes.
 - **Dev `.env` files:** no host `~/.config/*` directory is copied to the cloud. After the
   branch is cloned, `sandbox/cloud/generate-local-env.mjs` creates fresh non-secret
   `dev/env-overrides/local/*.env` files from repo templates (`*.env.example`,
@@ -90,8 +92,13 @@ Complete these operator prerequisites once before using `--target cloud` or enab
    environment, set `tailscale_tailnet`, and apply the ACL fragment in
    `tailscale-acl.example.hujson`. The cloud workspace must reach only OpenBao (`dev-sandbox`
    policy) and no other tailnet host.
-4. **OpenBao policy.** Confirm the scoped `dev-sandbox` host login exists as documented in
-   `sandbox/README.md`; never place an operator/admin token on the cloud workspace.
+4. **OpenBao policy.** Confirm the canonical read-only `dev-sandbox` policy from
+   `podverse/k.podcastdj.com` (`scripts/openbao/policies/dev-sandbox.hcl`) is attached to
+   your per-person `workstation-<handle>` user (and the `org-sandbox-broker-<handle>` AppRole
+   if used for unattended refreshes), and confirm the daily `workstation-<handle>` login
+   rather than `operator` authenticates host helper/launcher calls as documented in
+   `sandbox/README.md`; the legacy shared `dev-sandbox` userpass user is being retired.
+   Never place an operator/admin token on the cloud workspace.
 5. **AWS account guardrails (once).**
    ```bash
    cd sandbox/cloud/coder-aws/bootstrap
@@ -164,8 +171,10 @@ Complete these operator prerequisites once before using `--target cloud` or enab
   the life of the Spot instance; no host backing services or Docker socket are used. The
   Compose service network aliases match both Podverse and MetaBoost sandbox profiles.
 - **`--with-dev-secrets`** still reads `secret/dev/sandbox/<repo>` on the host with the
-  scoped `dev-sandbox` login and writes only a RAM-only `/run/secrets/org-sandbox-dev.env`
-  file inside the workspace container; values are not placed in Coder parameters or argv.
+  daily `workstation-<handle>` login (or `org-sandbox-broker-<handle>` AppRole) using the
+  canonical read-only `dev-sandbox` policy, and writes only a RAM-only
+  `/run/secrets/org-sandbox-dev.env` file inside the workspace container; values are not
+  placed in Coder parameters or argv.
 - **Generated `.env` files** are copied from templates into
   `dev/env-overrides/local/*.env` inside the cloud workspace only; commit a sanitized example
   template in the consumer repo if it needs default local values.

@@ -1641,3 +1641,35 @@ in the workspace the operator uses.
   `agent-tools/plan-runner/models.json` pins that id. Issue
   [#62](https://github.com/podverse/org-shared/issues/62).
 
+## Plan 06 Phase 1 deliverable 4
+
+### Agents run narrow container API integration and Playwright E2E
+
+- Who: agent, implementing Plan 06 Phase 1 deliverable 4 at the operator's request.
+- Decision: overturns "Agents run the narrow check" and "Verification block lists only
+  operator-run checks" for API integration and web/management-web Playwright E2E. Agents run
+  narrow API integration and web/management-web E2E themselves inside `org-sandbox` whenever
+  the container test stack supports it, using the repo make targets; do not defer those checks
+  to the operator by default. Hand off only genuinely operator-only steps: host
+  hardware/devices/Maestro, BrowserStack/cloud, secrets/credentials, or an environment gap
+  outside the agent's control. Report the exact missing capability instead of claiming
+  operator-only. When an agent cannot run a narrow check because the sandbox image or
+  consumer container test stack lacks support, treat that as a setup gap to fix/report, not an
+  automatic operator handoff.
+- Alternative: keep API integration and Playwright E2E operator-run on the host, or have
+  agents wait for the operator to run the narrow check.
+- Why: the sandbox image now bakes Playwright Chromium and a pinned `playwright` CLI matched to
+  the repo lockfile at `/opt/ms-playwright`, so container-side make targets can run headless
+  Playwright without host Playwright or a Docker socket. Running the narrow check in the same
+  turn finds failures earlier, and a missing container capability is a fixable setup gap rather
+  than an operator-only step.
+- Evidence: `sandbox/image/Dockerfile`, `sandbox/src/container-plan.mjs`,
+  `sandbox/tests/smoke-test.sh`, `sandbox/tests/image-playwright.test.mjs`, issue
+  [#319](https://github.com/podverse/org-shared/issues/319), and the updated shared guidance in
+  `docs/AGENT-SANDBOX.md`, `llm/skills/org-agent-sandbox/SKILL.md`,
+  `llm/skills/abcagentmanager/reference.md`, `llm/skills/e2e-run-with-make-only/SKILL.md`,
+  `llm/skills/abctestall/reference.md`, `llm/skills/abcplan/reference.md`,
+  `llm/skills/abcissue/reference.md`, `llm/skills/abcoverridesupdate/SKILL.md`,
+  `llm/skills/abcrunbyagent/SKILL.md`, `llm/skills/abconeatatime/SKILL.md`, and
+  `llm/rules/draft-pr-handoff.mdc`. Product repo `AGENTS.md` and response-ending skills keep
+  the old rule until a consumer follow-up updates them.

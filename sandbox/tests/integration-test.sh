@@ -145,12 +145,23 @@ grep -qx 'API_PUBLIC_BASE_URL=http://localhost:3000' "${WT}/dev/env-overrides/lo
 pass "host overrides materialized as real files with container-side service hosts"
 
 echo "=== 3. Container mounts only worktree + narrow git metadata and cannot see host config ==="
-docker inspect "${CONTAINER}" --format '{{json .Mounts}}' | HOME_FAKE="${HOME_FAKE}" node -e '
+MOUNT_JSON="$(docker inspect "${CONTAINER}" --format '{{json .Mounts}}')"
+
+printf '%s' "${MOUNT_JSON}" | node -e '
+const fs = require("fs");
+const mounts = JSON.parse(fs.readFileSync(0, "utf8"));
+const binds = mounts.filter((m) => m.Type === "bind");
+if (binds.length !== 5) {
+  console.error("expected 5 linked-worktree bind mounts, found " + binds.length);
+  process.exit(1);
+}
+' || fail "container mounts do not match the expected 5 linked-worktree bind mounts"
+
+printf '%s' "${MOUNT_JSON}" | HOME_FAKE="${HOME_FAKE}" node -e '
 const fs = require("fs");
 const mounts = JSON.parse(fs.readFileSync(0, "utf8"));
 const home = process.env.HOME_FAKE;
-const sources = mounts.map((m) => m.Source);
-if (sources.length !== 3) process.exit(1);
+const sources = mounts.filter((m) => m.Type === "bind").map((m) => m.Source);
 const bad = sources.some((s) =>
   s === home ||
   s.startsWith(home + "/.config") ||
@@ -161,6 +172,20 @@ const bad = sources.some((s) =>
 );
 if (bad) process.exit(1);
 ' || fail "container mounts include a sensitive host path"
+
+printf '%s' "${MOUNT_JSON}" | node -e '
+const fs = require("fs");
+const mounts = JSON.parse(fs.readFileSync(0, "utf8"));
+const readonly = mounts
+  .filter((m) => m.Type === "bind" && m.RW === false)
+  .map((m) => m.Destination);
+for (const target of ["/run/git/common/config", "/workspace/.git"]) {
+  if (!readonly.includes(target)) {
+    console.error("expected read-only mount at " + target);
+    process.exit(1);
+  }
+}
+' || fail "container git config and .git gitfile mounts are not read-only"
 
 docker inspect "${CONTAINER}" --format '{{json .Config.Env}}' | node -e '
 const fs = require("fs");
@@ -178,7 +203,10 @@ run_launcher_no_token exec --worktree "${WT}" -- sh -eu -c '
   test ! -e "$HOME/.config/gh"
   test ! -e "$HOME/.config/podverse"
   test ! -d /Users
-' || fail "container hardening or host isolation check failed"
+  test "$PLAYWRIGHT_BROWSERS_PATH" = "/opt/ms-playwright"
+  test -d "$PLAYWRIGHT_BROWSERS_PATH"
+  playwright --version >/dev/null
+' || fail "container hardening, Playwright runtime, or host isolation check failed"
 run_launcher_no_token exec --worktree "${WT}" -- sh -eu -c 'test ! -e "$1"' sh \
   "${HOME_FAKE}/.config/podverse/v4-database-url" || fail "host v4-database-url path is visible"
 run_launcher_no_token exec --worktree "${WT}" -- sh -eu -c 'test ! -e "$1"' sh \
@@ -210,7 +238,16 @@ run_launcher_no_token exec --worktree "${WT}" -- sh -eu -c '
 ' || fail "linked-worktree git commit inside container failed"
 git -C "${WT}" log -1 --format=%s | grep -qx 'sandbox commit check' \
   || fail "container git commit was not visible on the host worktree"
-pass "git identity env, linked-worktree commit, slot env, and session proxy are active"
+run_launcher_no_token exec --worktree "${WT}" -- sh -eu -c '
+  cd /workspace
+  git config --local core.hooksPath .sandbox-hooks-check
+  test "$(git config --local --get core.hooksPath)" = ".sandbox-hooks-check"
+  git config --local --unset core.hooksPath
+' || fail "container local git config writes failed"
+if grep -q 'hooksPath' "${BASE_REPO}/.git/config"; then
+  fail "container local git config wrote to the host shared git config"
+fi
+pass "git identity env, linked-worktree commit/config, slot env, and session proxy are active"
 
 echo "=== 4b. refresh-env rematerializes changed host overrides ==="
 printf '\nREFRESH_CHECK=updated\n' >> "${HOME_FAKE}/.config/podverse/local-env-overrides/api.env"

@@ -81,17 +81,48 @@ with—without sacrificing application performance or changing functionality.
 
 ## Safety and least-privilege boundaries
 
+- Always-on runners use hardened per-bot containers built from the org OCI base
+  image: non-root `bot` user, `--cap-drop=ALL`, `no-new-privileges`, read-only
+  rootfs with tmpfs scratch, strict one-container-per-bot, dedicated named data
+  volume, `--internal` network, and per-bot egress allowlist proxy. Never share a
+  container, volume, network, or proxy between bot profiles.
+- Follow the org minimum-permissions standard for the bot container and any helper
+  containers/processes: never run the long-lived container as root or use root
+  `docker exec`, and isolate any genuinely privileged one-off helper to an ephemeral
+  minimal helper with only the required target resources, read-only rootfs,
+  `--cap-drop=ALL` plus only needed capabilities, and `no-new-privileges`. Avoid
+  over-engineering when no real security risk exists, but never silently broaden the
+  sandbox. See
+  [docs/AGENT-SANDBOX.md](/docs/AGENT-SANDBOX.md#minimum-permissions-standard).
+- Never mount the host home, `~/.ssh`, `~/.config/*`, macOS Keychain,
+  `/var/run/docker.sock`, or another bot's directory or findings. A bot cannot read
+  another bot's `private-findings.md`.
+- All outbound traffic goes through the per-bot egress allowlist proxy, restricted
+  to the Matrix/Element homeserver, the configured LLM provider API, the GitHub API
+  for read-only checks and deterministic publisher scripts, and package registries
+  only when lint or unit tests need them. Arbitrary outbound domains are blocked by
+  default.
 - Bots run in isolated scratch clones/worktrees that are discarded after each
   run; they never mutate the read-only checkouts used by triage bots.
 - Bot-host access is human-only: Hermes runs on Air, and coding agents never SSH to it or hold
   its credentials. Changes land through repo PRs and operator-run commands/scripts; Matrix is
   the chat interface.
-- The model never holds GitHub App private keys or runs `git push` / `gh`
-  directly. Deterministic publish scripts validate the diff, run checks and
-  redaction scans, mint short-lived `ghs_` installation tokens from OpenBao-backed
-  App keys at the operator-configured OpenBao path (for example
-  `secret/bots/<runner>`), push a `bot/<role>/<slug>` branch, and open the PR or
-  issue.
+- The model container never holds GitHub App private keys, OpenBao admin/operator
+  tokens, `podverse-alpha-deploy` credentials, or direct `git push` / `gh` write
+  credentials; it receives only model-safe environment keys. Deterministic
+  publish/triage wrappers run on the host scheduler or in a separate locked-down
+  publisher container with a per-bot OpenBao policy scoped to
+  `secret/data/bots/<profile>/*`. They validate the diff, run checks and redaction
+  scans, mint short-lived 1-hour `ghs_` installation tokens, and push only a
+  `bot/<role>/<slug>` branch to open the PR or issue. No bot can read another
+  bot's OpenBao path or alpha-deploy secrets.
+- Set per-container memory and CPU limits for host RAM, and run each bot through a
+  `launchd` or Docker Compose lifecycle wrapper that restarts cleanly on reboot
+  instead of an unconstrained login process. Keep the shared passive single-flight
+  queue and model-budget state host-side across profiles. Migrate existing host
+  profiles with the documented checklist so Matrix room state and active
+  `private-findings.md` / `handoffs.md` survive the cutover, and disable the old
+  unconstrained process only after the containerized run is verified.
 - There is one private **Podverse PR-bot** GitHub App for the `podverse`
   organization, set to **Only on this account** and installed only on `podverse`
   repositories. The Podverse bots and MetaBoost bots Element spaces share this

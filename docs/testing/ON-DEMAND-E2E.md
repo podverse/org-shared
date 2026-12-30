@@ -81,7 +81,8 @@ On-demand E2E.
   selectors per run. Explicit selections over a cap are rejected; auto selections over a cap
   return candidates and require a narrower explicit selector.
 - Local agents use the selector before opening a PR and can run the resolved Playwright specs
-  locally, or the resolved mobile flows through the provider adapter when the operator has
+  themselves inside `org-sandbox` with the repo make targets (no host Playwright or Docker
+  socket), or the resolved mobile flows through the provider adapter when the operator has
   loaded temporary OpenBao credentials. Do not maintain a second selector list in a workflow.
 
 ## Ephemeral environment policy
