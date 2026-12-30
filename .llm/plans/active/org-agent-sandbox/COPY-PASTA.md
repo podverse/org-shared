@@ -17,13 +17,16 @@ prompts. Current status (2026-12-30):
   branches are gone and open `podverse/bots#55` remains for MacBook Air operator verification.
 - Plan 06 Phase 1 core merged in `podverse/org-shared#315` (`3f4897a4`); the Phase 1 matrix live
   verification passed in both repos at MetaBoost `0607d582`/`3f4897a4`, and the operator opened
-  the Phase 2 cleanup gate. `podverse/metaboost#273` is refreshed to `4e2ca39d` pinning
-  `cdb524f2` and ready-for-review with a blocked line requiring operator confirmation or live
-  re-verification of the `3f4897a4..cdb524f2` delta; `podverse/podverse#1231` remains draft at
-  `ed1915269` and is being refreshed to `cdb524f2`. Cleanup PRs `podverse/podverse#1203`,
-  `podverse/org-shared#194`, and `podverse/metaboost#245` are updated with conflicts resolved and
-  remain blocked on the corresponding consumer PR merges plus operator live Docker fresh-worktree
-  smoke.
+  the Phase 2 cleanup gate. Consumer PRs: `podverse/podverse#1231` is draft at `9ed31c7ba` (cleanly
+  merged `origin/develop` `14d25dcec`, podverse#1238; `org-shared` submodule pointer/HEAD verified
+  at `cdb524f2`; no longer at `ed1915269` pinning `3f4897a4`) and `podverse/metaboost#273` is
+  ready-for-review at `4e2ca39d`, both pinning `cdb524f2` and recording the same remaining blocker:
+  operator confirmation or live re-verification of the `3f4897a4..cdb524f2` runtime delta (`#327`
+  docs alignment + `#329` stale-sandbox cleanup/broker-gitfile hardening) before ready/merge.
+  Cleanup PRs `podverse/podverse#1203`, `podverse/org-shared#194`, and `podverse/metaboost#245`
+  are updated with conflicts resolved and checks passing, and remain blocked on the corresponding
+  consumer PR merges (`#1203` after `#1231`, `#245` after `#273`, `#194` after consumer merge
+  state) plus operator live Docker fresh-worktree smoke.
 
 Use the `## Handoff` in `00-INDEX.md` for current next steps and operator actions. Keep the
 plan-only draft PR (`llm/org-agent-sandbox`) draft and unmerged until all plans are complete.
@@ -114,10 +117,14 @@ plan-only draft PR (`llm/org-agent-sandbox`) draft and unmerged until all plans 
 > Phase 1 core merged in `podverse/org-shared#315` (merge commit `3f4897a4`, issue `#314`);
 > `org-shared` `main` is `cdb524f2` (`#327`/`#329`). The Phase 1 matrix live verification passed in
 > both repos (MetaBoost `0607d582` against pinned `3f4897a4`) and the operator opened the Phase 2
-> host-npm cleanup gate on 2026-12-30. Consumer PRs: `podverse/metaboost#273` is refreshed to
-> `4e2ca39d` pinning `cdb524f2`, ready-for-review and blocked on operator confirmation or live
-> re-verification of the `3f4897a4..cdb524f2` delta; `podverse/podverse#1231` remains draft at
-> `ed1915269` and is being refreshed to `cdb524f2`. Phase 2 cleanup PRs
-> `podverse/podverse#1203`, `podverse/org-shared#194`, and `podverse/metaboost#245` are updated
-> with conflicts resolved and remain blocked on the corresponding consumer PR merges plus operator
-> live Docker fresh-worktree smoke; see `00-INDEX.md` Handoff.
+> host-npm cleanup gate on 2026-12-30. Consumer PRs: `podverse/podverse#1231` is draft at
+> `9ed31c7ba` (cleanly merged `origin/develop` `14d25dcec`, podverse#1238; `org-shared` submodule
+> pointer/HEAD verified at `cdb524f2`; no longer at `ed1915269` pinning `3f4897a4`) and
+> `podverse/metaboost#273` is ready-for-review at `4e2ca39d`, both pinning `cdb524f2` and recording
+> the same remaining blocker: operator confirmation or live re-verification of the
+> `3f4897a4..cdb524f2` runtime delta (`#327` docs alignment + `#329` stale-sandbox
+> cleanup/broker-gitfile hardening) before ready/merge. Phase 2 cleanup PRs `podverse/podverse#1203`,
+> `podverse/org-shared#194`, and `podverse/metaboost#245` are updated with conflicts resolved and
+> checks passing, and remain blocked on the corresponding consumer PR merges (`#1203` after
+> `#1231`, `#245` after `#273`, `#194` after consumer merge state) plus operator live Docker
+> fresh-worktree smoke; see `00-INDEX.md` Handoff.
