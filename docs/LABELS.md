@@ -101,4 +101,14 @@ for a monorepo. Dry run one repo, then apply:
 ./labels/sync-labels.sh --apply --repo owner/name
 ```
 
-`gh auth login` once, if `gh auth status` fails.
+## Authentication
+
+Inside `org-sandbox`, the `gh` wrapper injects the per-operator GitHub App installation token, so
+the script uses `gh` directly. On the host, if `gh auth status` fails, the script runs each selected
+repo through `llm/scripts/github-app-command.py`, which reads the App credentials from OpenBao and
+gives that repo's `gh` calls a short-lived installation token.
+
+If the helper or its OpenBao credentials are unavailable, run the script inside `org-sandbox`, or
+on the host log in with the daily workstation OpenBao user (`workstation-<handle>`) and set
+`AGENT_GITHUB_APP_PATH` to the matching `secret/infra/github/agents/...` path. Do not use
+`gh auth login`.
