@@ -15,13 +15,19 @@ function fail(message) {
   throw new Error(message)
 }
 
-function git(cwd, args, { allowFail = false } = {}) {
-  const result = spawnSync('git', ['-C', cwd, ...args], { encoding: 'utf8' })
+function runGit(repo, args, { allowFail = false } = {}) {
+  const prefix = repo.gitDir ? ['--git-dir', repo.gitDir] : ['-C', repo.path]
+  const label = repo.gitDir ? `--git-dir ${repo.gitDir}` : `-C ${repo.path}`
+  const result = spawnSync('git', [...prefix, ...args], { encoding: 'utf8' })
   if (result.error) fail(`Could not run git: ${result.error.message}`)
   if (result.status !== 0 && !allowFail) {
-    fail(`git -C ${cwd} ${args.join(' ')} failed: ${(result.stderr || result.stdout || '').trim()}`)
+    fail(`git ${label} ${args.join(' ')} failed: ${(result.stderr || result.stdout || '').trim()}`)
   }
   return result.status === 0 ? String(result.stdout || '').trim() : null
+}
+
+function git(cwd, args, options) {
+  return runGit({ path: cwd }, args, options)
 }
 
 function primaryCheckoutRoot(repo) {
@@ -94,8 +100,50 @@ function primaryRepos(root) {
   return repos.sort()
 }
 
-function listWorktrees(primary) {
-  const output = git(primary, ['worktree', 'list', '--porcelain'], { allowFail: false }) || ''
+function submoduleGitDirs(gitDir) {
+  const dirs = []
+  const modulesDir = path.join(gitDir, 'modules')
+  if (fs.existsSync(modulesDir)) {
+    for (const entry of fs.readdirSync(modulesDir, { withFileTypes: true })) {
+      if (!entry.isDirectory()) continue
+      const moduleGitDir = path.join(modulesDir, entry.name)
+      if (
+        !fs.existsSync(path.join(moduleGitDir, 'HEAD')) ||
+        !fs.existsSync(path.join(moduleGitDir, 'config'))
+      ) {
+        continue
+      }
+      dirs.push(moduleGitDir)
+      dirs.push(...submoduleGitDirs(moduleGitDir))
+    }
+  }
+  const worktreesDir = path.join(gitDir, 'worktrees')
+  if (fs.existsSync(worktreesDir)) {
+    for (const entry of fs.readdirSync(worktreesDir, { withFileTypes: true })) {
+      if (!entry.isDirectory()) continue
+      dirs.push(...submoduleGitDirs(path.join(worktreesDir, entry.name)))
+    }
+  }
+  return dirs.sort()
+}
+
+function worktreeOwners(root) {
+  const owners = []
+  for (const primary of primaryRepos(root)) {
+    owners.push({ path: primary })
+    const commonRaw = git(primary, ['rev-parse', '--path-format=absolute', '--git-common-dir'], {
+      allowFail: true,
+    })
+    if (!commonRaw) continue
+    for (const gitDir of submoduleGitDirs(path.resolve(commonRaw))) {
+      owners.push({ gitDir })
+    }
+  }
+  return owners
+}
+
+function listWorktrees(owner) {
+  const output = runGit(owner, ['worktree', 'list', '--porcelain'], { allowFail: false }) || ''
   const records = []
   let current = null
   for (const line of output.split('\n')) {
@@ -139,11 +187,11 @@ function toPosix(value) {
   return value.split(path.sep).join('/')
 }
 
-function moveWorktree(primary, oldPath, target, { dryRun }) {
+function moveWorktree(owner, oldPath, target, { dryRun }) {
   if (dryRun) return
   const submodules = submoduleRecords(oldPath)
   fs.renameSync(oldPath, target)
-  git(primary, ['worktree', 'repair', target], { allowFail: false })
+  runGit(owner, ['worktree', 'repair', target], { allowFail: false })
   for (const sub of submodules) {
     const newSubDir = path.join(target, sub.rel)
     const newGitFile = path.join(newSubDir, '.git')
@@ -251,8 +299,8 @@ function main() {
   const pathMap = new Map()
   const movedWorktrees = []
   const skipped = []
-  for (const primary of primaryRepos(root)) {
-    const records = listWorktrees(primary)
+  for (const owner of worktreeOwners(root)) {
+    const records = listWorktrees(owner)
     for (const record of records.slice(1)) {
       const oldPath = path.resolve(record.path)
       if (fs.existsSync(oldPath)) {
@@ -273,7 +321,7 @@ function main() {
         skipped.push(`${oldPath} (missing)`)
         continue
       }
-      moveWorktree(primary, oldPath, target, { dryRun: args.dryRun })
+      moveWorktree(owner, oldPath, target, { dryRun: args.dryRun })
       pathMap.set(oldPath, target)
       movedWorktrees.push({ source: oldPath, target })
     }
