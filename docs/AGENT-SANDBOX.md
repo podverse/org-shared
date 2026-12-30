@@ -71,9 +71,25 @@ Hermes bots run on the dedicated bot host (Air), not on the operator workstation
 never SSH to the bot host and never receive its SSH keys, tokens, or shell access. The
 `org-sandbox` boundary remains repo-only.
 
+Always-on bot runners follow the container isolation standard with strict one-container-per-bot
+isolation. Each bot profile/role runs in its own hardened container built from the shared OCI
+base image (non-root `bot`, dropped capabilities, `no-new-privileges`, read-only rootfs with tmpfs
+scratch), with a dedicated data volume, `--internal` network, and per-bot egress allowlist proxy.
+Containers never mount the host home, `~/.ssh`, `~/.config/*`, macOS Keychain,
+`/var/run/docker.sock`, or another bot's volume or findings. Outbound traffic is limited to the
+Matrix/Element homeserver, configured LLM provider API, GitHub API for read-only checks and
+deterministic publisher scripts, and package registries only when lint or unit tests need them.
+Model containers never hold GitHub App private keys, OpenBao admin/operator tokens,
+`podverse-alpha-deploy` credentials, or direct `git push` / `gh` write credentials; deterministic
+publish/triage wrappers run on the host scheduler or in a separate locked-down publisher container
+with a per-bot OpenBao policy scoped to `secret/data/bots/<profile>/*`. Per-container CPU and
+memory limits plus a `launchd` or Docker Compose lifecycle wrapper keep concurrent bots bounded and
+restart them cleanly on reboot. The `org-pr-bots` and `hermes-one-job` skills define the detailed
+boundary and migration checklist.
+
 - Interact with Hermes through its Matrix/Element rooms.
 - Change bot code, profiles, schedules, or docs through reviewed PRs in the owning repository;
-  the operator replaces runner files or restarts the gateway on the bot host.
+  the operator updates the per-bot container or restarts the gateway on the bot host.
 - Bot-host maintenance is human-only: the operator uses break-glass/operator SSH and, for
   repeatable work, narrow reviewed scripts with explicit commands, expected results, and rollback.
 - Agents may hand the operator a copy-pasteable command block or runbook; they do not execute it.
