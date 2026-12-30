@@ -49,7 +49,7 @@ Before pasting: plan 01 is merged in both monorepos, and `org-shared-now` plan 0
 ```text
 Read and execute .llm/plans/active/org-shared-later/02-point-consumers-at-agent-tools.md from the org-shared checkout.
 
-Follow Clean branches. Edit Podverse and MetaBoost only in new worktrees from origin/develop (chore/org-shared-agent-tools in each), each with its own pull request into develop. Do not edit the primary checkouts. Scripts use the sibling ../org-shared checkout, not the submodule. Commit, push, and open each pull request into develop; do not merge. org-shared uses a pull request into main. Do not commit on main. No force push.
+Follow Clean branches. Edit Podverse and MetaBoost only in new worktrees under worktrees/ from origin/develop (chore/org-shared-agent-tools in each), each with its own pull request into develop. Do not edit the primary checkouts. Scripts use the primary ../org-shared checkout, not the submodule. Commit, push, and open each pull request into develop; do not merge. org-shared uses a pull request into main. Do not commit on main. No force push.
 ```
 
 - [x] **Prompt 03** complete
@@ -61,7 +61,7 @@ Before pasting: `@podverse/org-tokens` is on npm, and plan 01 is merged in Podve
 ```text
 Read and execute .llm/plans/active/org-shared-later/03-podverse-adopt-tokens.md.
 
-Follow Clean branches. Edit Podverse only in a new worktree, feature/org-tokens from origin/develop (../podverse_feature_org_tokens from org-shared). Do not edit the primary Podverse checkout. File the GitHub issue first. Commit, push, and open the pull request into develop; do not merge. No force push. Do not run tests; end with the operator's verification commands and terminal tab names.
+Follow Clean branches. Edit Podverse only in a new worktree under worktrees/, feature/org-tokens from origin/develop (../worktrees/podverse_feature_org_tokens from org-shared). Do not edit the primary Podverse checkout. File the GitHub issue first. Commit, push, and open the pull request into develop; do not merge. No force push. Do not run tests; end with the operator's verification commands and terminal tab names.
 ```
 
 - [x] **Prompt 04** complete

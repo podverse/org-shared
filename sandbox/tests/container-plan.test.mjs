@@ -15,7 +15,7 @@ import { getSandboxProfile } from '../src/profiles.mjs'
 import { parseCliArgs } from '../bin/org-sandbox.mjs'
 
 const HOME = '/Users/testuser'
-const WORKTREE = path.join(HOME, 'repos/podverse_feat_demo')
+const WORKTREE = path.join(HOME, 'repos/worktrees/podverse_feat_demo')
 const GIT_DIR = path.join(HOME, 'repos/podverse/.git/worktrees/podverse_feat_demo')
 const GIT_COMMON_DIR = path.join(HOME, 'repos/podverse/.git')
 
@@ -76,7 +76,7 @@ test('linked worktree with submodules mirrors host relative paths for submodule 
   try {
     const primary = path.join(tmp, 'podverse')
     const commonDir = path.join(primary, '.git')
-    const worktree = path.join(tmp, 'podverse_feat_alias')
+    const worktree = path.join(tmp, 'worktrees', 'podverse_feat_alias')
     const gitDir = path.join(commonDir, 'worktrees', 'podverse_feat_alias')
     fs.mkdirSync(gitDir, { recursive: true })
     fs.mkdirSync(worktree, { recursive: true })
@@ -202,7 +202,7 @@ test('linked worktree with submodules mounts both shared config alias paths read
   try {
     const primary = path.join(tmp, 'podverse')
     const commonDir = path.join(primary, '.git')
-    const worktree = path.join(tmp, 'podverse_feat_alias')
+    const worktree = path.join(tmp, 'worktrees', 'podverse_feat_alias')
     const gitDir = path.join(commonDir, 'worktrees', 'podverse_feat_alias')
     const configPath = path.join(commonDir, 'config')
     fs.mkdirSync(gitDir, { recursive: true })

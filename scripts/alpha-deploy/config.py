@@ -2,12 +2,51 @@
 
 from __future__ import annotations
 
+import subprocess
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Dict, Tuple
 
 ORG_SHARED_ROOT = Path(__file__).resolve().parents[2]
-REPOS_ROOT = ORG_SHARED_ROOT.parent
+
+
+def _git_stdout(repo: Path, *args: str):
+    try:
+        result = subprocess.run(
+            ["git", "-C", str(repo), *args],
+            capture_output=True,
+            text=True,
+            timeout=5,
+            check=False,
+        )
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    if result.returncode != 0:
+        return None
+    output = result.stdout.strip()
+    return output or None
+
+
+def _primary_checkout_root(repo: Path) -> Path:
+    common = _git_stdout(repo, "rev-parse", "--path-format=absolute", "--git-common-dir")
+    if common:
+        common_path = Path(common).resolve()
+        if common_path.name == ".git":
+            return common_path.parent
+    superproject = _git_stdout(repo, "rev-parse", "--show-superproject-working-tree")
+    if superproject:
+        return _primary_checkout_root(Path(superproject))
+    return repo.resolve()
+
+
+def _repos_root() -> Path:
+    primary = _primary_checkout_root(ORG_SHARED_ROOT)
+    return primary.parent
+
+
+REPOS_ROOT = _repos_root()
+WORKTREES_ROOT = REPOS_ROOT / "worktrees"
+WORKSPACES_ROOT = REPOS_ROOT / "workspaces"
 LOG_ROOT = Path("/tmp/abcpodversemetaboostalphadeploy")
 OPENBAO_PATH = "secret/infra/github/alpha-deploy"
 MIN_OPENBAO_TTL_SECONDS = 15 * 60

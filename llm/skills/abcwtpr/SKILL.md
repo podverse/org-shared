@@ -18,8 +18,9 @@ created from `origin/main`. Do not commit on `main`.
 
 ## What the operator is asking
 
-abc worktree PR. The plan in this chat is approved. Finish it in a new sibling worktree,
-run the lint and build gate, commit, push that branch, and open a pull request. The base
+abc worktree PR. The plan in this chat is approved. Finish it in a new linked worktree
+under `worktrees/`, run the lint and build gate, commit, push that branch, and open a pull
+request. The base
 is `develop`, or `main` when the repo has no `develop`.
 
 Do this in the invoking chat. Do not start plan-runner, do not write a new plan set, and
@@ -67,15 +68,16 @@ Follow **git-worktree-sibling**. The agent runs the commands.
 
 1. Name the branch from the plan, per **branch-naming** (`feature/`, `fix/`, `chore/`,
    `docs/`, `hotfix/`, or `llm/`). One kebab-case slug. Do not ask the operator to name it.
-2. The directory is `<repo>_<branch_slug>` beside the primary checkout. Replace each `/`
-   and each `-` in the branch name with `_`.
+2. The directory is `../worktrees/<repo>_<branch_slug>` from the primary checkout
+   (under the repos root `worktrees/`). Replace each `/` and each `-` in the branch name
+   with `_`.
 3. From the primary checkout, create the worktree from the remote trunk. That is
    `origin/develop`, or `origin/main` when the repo has no `develop`. Do not switch the
    primary checkout's branch.
 
 ```bash
 git fetch origin develop
-git worktree add -b <type>/<slug> ../<repo>_<type>_<slug_underscored> origin/develop
+git worktree add -b <type>/<slug> ../worktrees/<repo>_<type>_<slug_underscored> origin/develop
 ```
 
 org-shared uses `origin/main` in place of `origin/develop` in those two commands.

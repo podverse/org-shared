@@ -4,7 +4,8 @@ Shared Cursor guidance for Podverse and MetaBoost. Those consumers load this dir
 through the `org-shared` submodule, at `org-shared/llm/`.
 
 Author a shared rule, skill, or prompt here. Repo-only guidance stays in that repo's
-`.cursor/`.
+`.cursor/`. The repos, worktrees, and workspaces directory layout is in
+[docs/REPOSITORY-LAYOUT.md](../docs/REPOSITORY-LAYOUT.md).
 
 ## Where files go
 
@@ -33,7 +34,7 @@ Author a shared rule, skill, or prompt here. Repo-only guidance stays in that re
   deploy CLI used by `abcpodversemetaboostalphadeploy`. It mints the dedicated
   `podverse-alpha-deploy` App token in process from `secret/infra/github/alpha-deploy`;
   there is no generic alpha wrapper. `preflight` is read-only, `prepare-notes` creates a
-  local sibling worktree, and `ship` is the single approval boundary that runs the deploy.
+  worktree under `worktrees/`, and `ship` is the single approval boundary that runs the deploy.
 
 ## Workstation-agent GitHub App helper
 
@@ -150,7 +151,9 @@ bash llm/test/link-into-consumer.sh
 bash llm/test/link-global-abc-skills.sh
 bash llm/test/check-submodule.sh
 bash llm/test/remove-worktree.sh
+bash llm/test/migrate-worktree-layout.sh
 bash llm/test/remove-remote-branch.sh
+node --test worktree-env/test/*.test.mjs
 python3 llm/hooks/test_shell_approval.py
 python3 -m unittest discover -s scripts/alpha-deploy/tests -p 'test_*.py'
 python3 llm/scripts/test_github_app_command.py

@@ -2,10 +2,11 @@
 
 ## Git, worktree, and publish
 
-A change is an issue, a `<type>/<slug>` branch in a sibling worktree, and a PR into `develop`
-(or `main` here). The primary checkout is read-only: never edit, stage, commit, stash, reset,
-switch, clean, or push from it. Branch from `origin/<trunk>`; plan-only uses `llm/<slug>` and a
-draft PR. Never leave plan files in the primary checkout; skip planning when one shot suffices.
+A change is an issue, a `<type>/<slug>` branch in a linked worktree under `worktrees/`, and a PR
+into `develop` (or `main` here). The primary checkout is read-only: never edit, stage, commit,
+stash, reset, switch, clean, or push from it. Branch from `origin/<trunk>`; plan-only uses
+`llm/<slug>` and a draft PR. Never leave plan files in the primary checkout; skip planning if
+one shot suffices.
 
 Commit, push, and open the PR (URL to operator). Draft only when unsafe to merge (incomplete,
 stacked, checks/live verification owed) or with unmerged plans; mark safe PRs ready yourself

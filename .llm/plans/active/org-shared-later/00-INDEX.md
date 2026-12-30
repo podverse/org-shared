@@ -47,7 +47,7 @@ Do not edit the checkout the chat was started in, and do not switch its branch. 
 may be on another branch or hold uncommitted work. Leave it as it is, including a submodule
 pointer that does not match the index.
 
-Podverse and MetaBoost each get a new sibling worktree for that plan's branch. The worktree is
+Podverse and MetaBoost each get a new linked worktree under `worktrees/` for that plan's branch. The worktree is
 created from `origin/develop`, so the work starts at the current `develop` tip and does not
 pick up uncommitted files from the primary checkout. Each repo gets its own branch and its own
 pull request into `develop`. A plan that edits both repos creates two worktrees and two pull
@@ -64,12 +64,12 @@ From the primary checkout, before the first edit in that repo:
 
 ```bash
 git fetch origin develop
-git worktree add -b <type>/<slug> PV_ROOT/<repo>_<type>_<slug_underscored> origin/develop
-git -C PV_ROOT/<repo>_<type>_<slug_underscored> submodule update --init --recursive
+git worktree add -b <type>/<slug> PV_ROOT/worktrees/<repo>_<type>_<slug_underscored> origin/develop
+git -C PV_ROOT/worktrees/<repo>_<type>_<slug_underscored> submodule update --init --recursive
 ```
 
 The directory name replaces every `/` and `-` in the branch with `_`. `chore/org-dev-env` in
-MetaBoost is `PV_ROOT/metaboost_chore_org_dev_env`. Run `git fetch` and `git worktree add`
+MetaBoost is `PV_ROOT/worktrees/metaboost_chore_org_dev_env`. Run `git fetch` and `git worktree add`
 with `git -C` on the primary checkout (`PV_ROOT/podverse` or `PV_ROOT/metaboost`). Do not
 `git checkout` or `git switch` there.
 
@@ -81,8 +81,9 @@ out in the primary checkout, stop. Do not switch the primary checkout.
 Every edit for that repo happens in its worktree. Do not copy `node_modules` or other
 untracked files from the primary checkout.
 
-`org-shared` uses a worktree on `<type>/<slug>` and a pull request into `main`. Do not
-commit on `main`. Before editing it, `git status --short` must be empty. If that check
+`org-shared` uses a worktree under `PV_ROOT/worktrees/org-shared_<type>_<slug>` and a pull
+request into `main`. Do not commit on `main`. Before editing it, `git status --short` must be
+empty. If that check
 fails, stop. Do not stash, reset, or switch the primary checkout.
 
 The agent runs these from the worktree. One pull request per repo. Name the branch in the

@@ -88,18 +88,18 @@ Run the launcher from the `org-shared` checkout (Node 26 via the repo flake):
 
 ```bash
 ./sandbox/bin/org-sandbox broker --port 48210
-./sandbox/bin/org-sandbox up --repo podverse --worktree ../podverse_feat_example --serve-port 4097
-./sandbox/bin/org-sandbox serve --worktree ../podverse_feat_example --port 4097
+./sandbox/bin/org-sandbox up --repo podverse --worktree ../worktrees/podverse_feat_example --serve-port 4097
+./sandbox/bin/org-sandbox serve --worktree ../worktrees/podverse_feat_example --port 4097
 ./sandbox/bin/org-sandbox spawn --repo podverse --branch feat/example --serve-port 4097
-./sandbox/bin/org-sandbox exec --worktree ../podverse_feat_example -- npm run lint
-./sandbox/bin/org-sandbox refresh-env --worktree ../podverse_feat_example
-./sandbox/bin/org-sandbox refresh-token --worktree ../podverse_feat_example
+./sandbox/bin/org-sandbox exec --worktree ../worktrees/podverse_feat_example -- npm run lint
+./sandbox/bin/org-sandbox refresh-env --worktree ../worktrees/podverse_feat_example
+./sandbox/bin/org-sandbox refresh-token --worktree ../worktrees/podverse_feat_example
 ./sandbox/bin/org-sandbox export-opencode-auth --worktree /path/to/org-shared
-./sandbox/bin/org-sandbox down --worktree ../podverse_feat_example
+./sandbox/bin/org-sandbox down --worktree ../worktrees/podverse_feat_example
 ./sandbox/bin/org-sandbox status
 ```
 
-`spawn` syncs submodules after creating the sibling worktree so consumer `org-shared` checkouts
+`spawn` syncs submodules after creating the worktree under `worktrees/` so consumer `org-shared` checkouts
 match the branch's recorded commit. `broker` reuses a valid existing token file across restarts so
 a running overseer sandbox stays connected.
 `export-opencode-auth` exports `opencode auth export opencode` from a running authenticated
@@ -129,7 +129,7 @@ Every `up` enforces the single-worktree boundary:
   worktree gitdir at `/run/git/common/worktrees/<name>` (matching Git's relative `commondir`
   layout), with `GIT_DIR`, `GIT_COMMON_DIR`, and `GIT_WORK_TREE` set inside the container. For
   repositories with submodules, the same worktree and common git dir are also aliased at their
-  host sibling paths (`/<repo>/.git` and `/<worktree>`) so relative submodule `.git` files resolve
+  host layout paths (`/<repo>/.git` and `/<worktree>`) so relative submodule `.git` files resolve
   without exposing any other host path.
 - `~`, `~/.config/*`, `~/.ssh`, `~/.aws`, `~/.kube`, `~/.gitconfig`, and `/var/run/docker.sock` are
   never mounted.

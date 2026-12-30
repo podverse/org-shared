@@ -15,7 +15,8 @@ python3 scripts/alpha-deploy/cli.py ship --product metaboost --notes-worktree me
   cleanliness, fast-forward ancestry, pinned tags, owned packages, env diffs, cluster
   migration history, scratchpad notes, and GitHub App authentication. It writes the run log
   under `/tmp/abcpodversemetaboostalphadeploy/`.
-- `prepare-notes` creates a sibling worktree from `origin/develop` for release-note work.
+- `prepare-notes` creates a worktree under `worktrees/` from `origin/develop` for release-note work.
+- `ship` keeps its temporary release-note, ship, and GitOps pin worktrees under `worktrees/`.
 - `ship` reruns preflight, then for each clear product: validates/pushes release notes, runs
   `npm run lint:build:fix`, the audit gate (with at most one lockfile-only fix), the develop
   push, `sync-develop-to-staging.sh`, waits for `Publish (staging)`, resolves the staging tag,

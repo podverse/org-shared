@@ -10,6 +10,10 @@ worktrees using **shared per-repo backing infrastructure** + **managed slot allo
 `org-shared/worktree-env/`.
 
 Full architecture and port maps: [docs/WORKTREE-ISOLATION.md](../../docs/WORKTREE-ISOLATION.md).
+Directory layout and migration: [docs/REPOSITORY-LAYOUT.md](../../docs/REPOSITORY-LAYOUT.md).
+
+Linked worktrees live under the repos root's `worktrees/` directory, not beside the primary
+checkouts at the top level.
 
 ## Non-Negotiable Rules
 

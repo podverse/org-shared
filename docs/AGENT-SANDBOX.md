@@ -85,10 +85,10 @@ never SSH to the bot host and never receive its SSH keys, tokens, or shell acces
 1. **Containers for all agent work.** Start from an `org-shared` checkout:
 
    ```bash
-   ./sandbox/bin/org-sandbox up --repo podverse --worktree ../podverse_feat_example
-   ./sandbox/bin/org-sandbox exec --worktree ../podverse_feat_example -- npm run lint
-   ./sandbox/bin/org-sandbox refresh-env --worktree ../podverse_feat_example
-   ./sandbox/bin/org-sandbox down --worktree ../podverse_feat_example
+   ./sandbox/bin/org-sandbox up --repo podverse --worktree ../worktrees/podverse_feat_example
+   ./sandbox/bin/org-sandbox exec --worktree ../worktrees/podverse_feat_example -- npm run lint
+   ./sandbox/bin/org-sandbox refresh-env --worktree ../worktrees/podverse_feat_example
+   ./sandbox/bin/org-sandbox down --worktree ../worktrees/podverse_feat_example
    ```
 
    Run agents, tests, and builds inside the container, not directly in the daily workstation login

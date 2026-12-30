@@ -23,15 +23,17 @@ the documentation.
 
 Do not scan the whole filesystem.
 
-1. Start from the workspace roots and the parent directory of each root. A checkout is a
-   child of that parent, one level only, whose `.git` is a file or a directory.
+1. Start from the workspace roots and the parent directory of each root. A primary
+   checkout is a child of that parent, one level only, whose `.git` is a directory.
+   The parent also holds `worktrees/` and `workspaces/`; never treat those directories as
+   primary checkouts.
 2. A checkout matches when `origin` or `upstream` is that owner on `github.com`. Compare
    the owner case-insensitively. Accept `git@github.com:<owner>/<repo>.git`,
    `ssh://git@github.com/<owner>/<repo>.git`, and `https://github.com/<owner>/<repo>`
    with an optional `.git`. Skip any other remote and any other owner.
 3. From each match, run `git worktree list --porcelain`. The first `worktree` line is
-   the primary checkout. Every later path is a linked worktree. Deduplicate by primary
-   path so a sibling is handled once.
+   the primary checkout. Every later path is a linked worktree under `worktrees/`.
+   Deduplicate by primary path so a linked worktree is handled once.
 
 Skip a path that is not a registered worktree. Leave every primary checkout in place, and
 do not list primaries in the reply.
@@ -87,7 +89,7 @@ worktree can be gone while that branch remains. The branch sweep below retries t
 branch. Report a branch the sweep also leaves.
 
 ```bash
-../org-shared/llm/scripts/remove-worktree.sh --delete-branch ../podverse_feature_example
+../org-shared/llm/scripts/remove-worktree.sh --delete-branch ../worktrees/podverse_feature_example
 ```
 
 Do not pass `--force`. Do not run `git worktree remove` or `git worktree prune`. Do not
@@ -225,8 +227,8 @@ that pass the protected-branch check. Then list the results.
 Name each worktree you removed. When its branch was removed with it, say so. Worktrees
 you kept go in two groups:
 
-1. **Not merged.** Path, branch, and why. An open pull request gets its URL. Uncommitted
-   files and commits that are not on the trunk belong here.
+1. **Not merged.** Path under `worktrees/`, branch, and why. An open pull request gets its
+   URL. Uncommitted files and commits that are not on the trunk belong here.
 2. **Unsure.** Path, branch, and what you could not confirm. Do not delete these.
 
 Local branches that have no worktree go in two groups. Leave keepers out.
