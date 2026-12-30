@@ -100,6 +100,22 @@ while IFS= read -r repo_entry; do
   repo="$(jq -r '.repo' <<<"$repo_entry")"
   profiles="$(jq -c '.profiles' <<<"$repo_entry")"
 
+  err_file="$(mktemp)"
+  if ! archived="$(gh api "repos/${repo}" --jq .archived 2>"$err_file")"; then
+    detail="$(cat "$err_file")"
+    rm -f "$err_file"
+    fail "Failed to check whether ${repo} is archived: ${detail}"
+  fi
+  rm -f "$err_file"
+
+  if [[ "$archived" == "true" ]]; then
+    echo "Skipping ${repo}: repository is archived" >&2
+    continue
+  fi
+  if [[ "$archived" != "false" ]]; then
+    fail "Unexpected archived value for ${repo}: ${archived}"
+  fi
+
   missing="$(jq -r --argjson profiles "$profiles" '.profiles as $all | $profiles[] | select($all[.] == null)' "$LABELS_JSON")"
   [[ -z "$missing" ]] || fail "${repo} uses an unknown profile: ${missing}"
 
