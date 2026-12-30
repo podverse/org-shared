@@ -64,7 +64,11 @@ standard: [docs/AGENT-SANDBOX.md](../../docs/AGENT-SANDBOX.md). Implementation a
    operator workstation. Coding agents never SSH to the bot host or hold its credentials. Interact
    with Hermes through Matrix/Element, change bot files through reviewed PRs, and hand maintenance
    steps to the operator as copy-pasteable commands or narrow reviewed scripts. The operator uses
-   break-glass/operator SSH for host maintenance.
+   break-glass/operator SSH for host maintenance. Always-on bots run one hardened container per
+   Hermes profile/role with no host home, SSH, config, Keychain, or Docker socket mounts; a per-bot
+   data volume, `--internal` network, and egress allowlist proxy; memory/CPU limits and a
+   `launchd`/Compose restart wrapper; and model containers separated from deterministic publisher
+   credentials. Follow `hermes-one-job` and `org-pr-bots`.
 
 ## Consumer repo wiring
 
