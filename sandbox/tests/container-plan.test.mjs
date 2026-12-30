@@ -4,6 +4,7 @@ import os from 'node:os'
 import path from 'node:path'
 import test from 'node:test'
 import {
+  SANDBOX_GIT_COMMON_OVERLAY,
   assertSafeMountSource,
   buildContainerRunPlan,
   containerNameForSession,
@@ -124,6 +125,10 @@ test('primary worktree mounts only that worktree', () => {
   assert.equal(mounts.length, 1)
   assert.equal(mounts[0].source, WORKTREE)
   assert.equal(plan.env.GIT_DIR, undefined)
+  assert.equal(plan.env.GIT_WORK_TREE, undefined)
+  assert.equal(plan.env.GIT_COMMON_DIR, SANDBOX_GIT_COMMON_OVERLAY)
+  assert.equal(plan.env.ORG_SANDBOX_GIT_COMMON_SOURCE, '/workspace/.git')
+  assert.equal(plan.env.ORG_SANDBOX_GIT_COMMON_OVERLAY, SANDBOX_GIT_COMMON_OVERLAY)
 })
 
 test('primary worktree overlays .git/config read-only to protect host git config', () => {
@@ -349,8 +354,10 @@ test('container hardening flags, proxy/network env, git identity, and slot env a
   assert.equal(plan.env.PLAYWRIGHT_BROWSERS_PATH, '/opt/ms-playwright')
   assert.equal(plan.env.WORKTREE_STATE_DIR, '/run/secrets/worktree-env')
   assert.equal(plan.env.GIT_DIR, '/run/git/common/worktrees/podverse_feat_demo')
-  assert.equal(plan.env.GIT_COMMON_DIR, '/run/git/common')
+  assert.equal(plan.env.GIT_COMMON_DIR, SANDBOX_GIT_COMMON_OVERLAY)
   assert.equal(plan.env.GIT_WORK_TREE, '/workspace')
+  assert.equal(plan.env.ORG_SANDBOX_GIT_COMMON_SOURCE, '/run/git/common')
+  assert.equal(plan.env.ORG_SANDBOX_GIT_COMMON_OVERLAY, SANDBOX_GIT_COMMON_OVERLAY)
   assert.equal(plan.env.GIT_CONFIG_VALUE_2, '/run/git/common/worktrees/podverse_feat_demo')
   assert.equal(plan.env.GIT_CONFIG_VALUE_3, '!/tmp/org-sandbox-bin/git-credential-helper')
   assert.equal(plan.env.GIT_CONFIG_VALUE_4, 'git@github.com:')

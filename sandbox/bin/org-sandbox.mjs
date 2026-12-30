@@ -30,6 +30,8 @@ import {
   withoutOpenBaoTokenEnv,
 } from '../src/github-token.mjs'
 import {
+  SANDBOX_GIT_COMMON_OVERLAY,
+  SANDBOX_GIT_COMMON_OVERLAY_INIT_SCRIPT,
   brokerBridgeNameForSession,
   buildBrokerBridgeArgs,
   buildContainerRunPlan,
@@ -715,6 +717,44 @@ function startTokenRefresher({ sessionId, container, repo, openbaoPath, apiUrl }
   return child.pid
 }
 
+function initializeGitCommonOverlay(containerName, gitInfo) {
+  if (!gitInfo) return
+  const sourceDir = gitInfo.isPrimary ? '/workspace/.git' : '/run/git/common'
+  runDocker([
+    'exec',
+    containerName,
+    'bash',
+    '--noprofile',
+    '--norc',
+    '-eu',
+    '-c',
+    SANDBOX_GIT_COMMON_OVERLAY_INIT_SCRIPT,
+    'sh',
+    sourceDir,
+    SANDBOX_GIT_COMMON_OVERLAY,
+  ])
+}
+
+function containerGitCommonOverlayReady(containerName, gitInfo) {
+  if (!gitInfo) return true
+  const sourceDir = gitInfo.isPrimary ? '/workspace/.git' : '/run/git/common'
+  const result = runDocker(
+    [
+      'exec',
+      containerName,
+      'sh',
+      '-eu',
+      '-c',
+      'test "$GIT_COMMON_DIR" = "$1" && test "$ORG_SANDBOX_GIT_COMMON_SOURCE" = "$2" && test -d "$1"',
+      'sh',
+      SANDBOX_GIT_COMMON_OVERLAY,
+      sourceDir,
+    ],
+    { allowFailure: true }
+  )
+  return result.status === 0
+}
+
 async function initializeContainer({
   containerName,
   gitInfo,
@@ -722,6 +762,7 @@ async function initializeContainer({
   repo,
   githubToken,
 }) {
+  initializeGitCommonOverlay(containerName, gitInfo)
   await dockerWriteFile(containerName, '/tmp/org-sandbox-bin/gh', GH_WRAPPER, '0700')
   await dockerWriteFile(
     containerName,
@@ -1238,7 +1279,8 @@ async function ensureDevContainer({ repo, worktreePath, opts = {} }) {
     existing.repo === resolvedRepo &&
     dockerContainerRunning(existing.containerName) &&
     Array.isArray(existing.nodeModules) &&
-    existing.nodeModules.length > 0
+    existing.nodeModules.length > 0 &&
+    containerGitCommonOverlayReady(existing.containerName, gitInfo)
   ) {
     const image = getSandboxImageName(process.env)
     const { uid, gid } = getImageUserIds(image)

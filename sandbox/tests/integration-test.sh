@@ -234,7 +234,16 @@ run_launcher_no_token exec --worktree "${WT}" -- sh -eu -c '
 ' || fail "linked-worktree git commit inside container failed"
 git -C "${WT}" log -1 --format=%s | grep -qx 'sandbox commit check' \
   || fail "container git commit was not visible on the host worktree"
-pass "git identity env, linked-worktree commit, slot env, and session proxy are active"
+run_launcher_no_token exec --worktree "${WT}" -- sh -eu -c '
+  cd /workspace
+  git config --local core.hooksPath .sandbox-hooks-check
+  test "$(git config --local --get core.hooksPath)" = ".sandbox-hooks-check"
+  git config --local --unset core.hooksPath
+' || fail "container local git config writes failed"
+if grep -q 'hooksPath' "${BASE_REPO}/.git/config"; then
+  fail "container local git config wrote to the host shared git config"
+fi
+pass "git identity env, linked-worktree commit/config, slot env, and session proxy are active"
 
 echo "=== 4b. refresh-env rematerializes changed host overrides ==="
 printf '\nREFRESH_CHECK=updated\n' >> "${HOME_FAKE}/.config/podverse/local-env-overrides/api.env"

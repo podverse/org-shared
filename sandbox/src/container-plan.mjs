@@ -14,6 +14,37 @@ import { assertSafeDevSecretKeys } from './secrets.mjs'
 export const SANDBOX_DEFAULT_PATH =
   '/tmp/org-sandbox-bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin'
 
+export const SANDBOX_GIT_COMMON_OVERLAY = '/tmp/org-sandbox-git/common'
+
+export const SANDBOX_GIT_COMMON_OVERLAY_INIT_SCRIPT = [
+  'set -eu',
+  'source_dir="$1"',
+  'overlay="$2"',
+  'if [ -z "$source_dir" ] || [ ! -d "$source_dir" ]; then',
+  '  printf "org-sandbox: git common source is missing: %s\\n" "$source_dir" >&2',
+  '  exit 1',
+  'fi',
+  'if [ -z "$overlay" ] || [ "$overlay" = "/" ]; then',
+  '  printf "org-sandbox: refusing invalid git common overlay path: %s\\n" "$overlay" >&2',
+  '  exit 1',
+  'fi',
+  'rm -rf "$overlay"',
+  'mkdir -p "$overlay"',
+  'shopt -s dotglob nullglob',
+  'for entry in "$source_dir"/*; do',
+  '  name="$(basename "$entry")"',
+  '  case "$name" in',
+  '    config|config.lock) continue ;;',
+  '  esac',
+  '  ln -s "$entry" "$overlay/$name"',
+  'done',
+  'if [ -f "$source_dir/config" ]; then',
+  '  cp "$source_dir/config" "$overlay/config"',
+  '  chmod u+rw "$overlay/config"',
+  'fi',
+  'shopt -u dotglob nullglob',
+].join('\n')
+
 export function getSandboxImageName(env = process.env) {
   const value = String(env.ORG_SANDBOX_IMAGE || '').trim()
   return value || DEFAULT_SANDBOX_IMAGE
@@ -503,10 +534,17 @@ export function buildContainerRunPlan({
     GH_PROMPT_DISABLED: '1',
   }
 
+  if (gitInfo && gitInfo.isPrimary) {
+    env.GIT_COMMON_DIR = SANDBOX_GIT_COMMON_OVERLAY
+    env.ORG_SANDBOX_GIT_COMMON_SOURCE = '/workspace/.git'
+    env.ORG_SANDBOX_GIT_COMMON_OVERLAY = SANDBOX_GIT_COMMON_OVERLAY
+  }
   if (gitInfo && !gitInfo.isPrimary) {
     env.GIT_DIR = linkedWorktreeGitDirContainerPath(gitInfo)
-    env.GIT_COMMON_DIR = '/run/git/common'
+    env.GIT_COMMON_DIR = SANDBOX_GIT_COMMON_OVERLAY
     env.GIT_WORK_TREE = '/workspace'
+    env.ORG_SANDBOX_GIT_COMMON_SOURCE = '/run/git/common'
+    env.ORG_SANDBOX_GIT_COMMON_OVERLAY = SANDBOX_GIT_COMMON_OVERLAY
   }
   if (validatedServePort) {
     env.ORG_SANDBOX_SERVE_PORT = String(validatedServePort)
