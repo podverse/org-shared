@@ -86,6 +86,14 @@ with—without sacrificing application performance or changing functionality.
   rootfs with tmpfs scratch, strict one-container-per-bot, dedicated named data
   volume, `--internal` network, and per-bot egress allowlist proxy. Never share a
   container, volume, network, or proxy between bot profiles.
+- Follow the org minimum-permissions standard for the bot container and any helper
+  containers/processes: never run the long-lived container as root or use root
+  `docker exec`, and isolate any genuinely privileged one-off helper to an ephemeral
+  minimal helper with only the required target resources, read-only rootfs,
+  `--cap-drop=ALL` plus only needed capabilities, and `no-new-privileges`. Avoid
+  over-engineering when no real security risk exists, but never silently broaden the
+  sandbox. See
+  [docs/AGENT-SANDBOX.md](/docs/AGENT-SANDBOX.md#minimum-permissions-standard).
 - Never mount the host home, `~/.ssh`, `~/.config/*`, macOS Keychain,
   `/var/run/docker.sock`, or another bot's directory or findings. A bot cannot read
   another bot's `private-findings.md`.

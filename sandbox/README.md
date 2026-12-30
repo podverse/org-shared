@@ -29,6 +29,18 @@ Every sandbox container runs with these defaults (enforced by the host launcher 
 
 - **Non-root user:** `agent` (UID/GID configurable via `AGENT_UID` / `AGENT_GID` build args).
 - **Dropped privileges:** `--cap-drop=ALL` and `--security-opt=no-new-privileges:true`.
+- **Minimum permissions everywhere:** Prefer the least privilege that works for the main container,
+  helper containers/processes, and host-side implementation choices; never add permissions, mounts,
+  capabilities, or network access without a concrete need. Never run the main long-lived `agent`
+  container as root or use root `docker exec` inside it; it stays non-root with dropped
+  capabilities. If a narrowly scoped helper truly needs elevated privileges to initialize a
+  resource, isolate it to an ephemeral minimal helper with only the required target resources: no
+  worktree or host home mounts, no Docker socket, no network unless required, read-only rootfs,
+  `--cap-drop=ALL` plus only the specific capabilities it needs, and
+  `--security-opt=no-new-privileges:true`. The main long-lived container stays non-root with dropped
+  capabilities. Avoid over-engineering when no real security risk exists, but never silently broaden
+  the sandbox. Full standard:
+  [docs/AGENT-SANDBOX.md](../docs/AGENT-SANDBOX.md#minimum-permissions-standard).
 - **Read-only root filesystem:** `--read-only` with writable `tmpfs` mounts for `/tmp`,
   `/run/secrets` (`0700`, RAM-only), and agent cache/config directories under `/home/agent/`.
 - **No sensitive host mounts:** Never mount `/var/run/docker.sock`, `~`, `~/.ssh`, `~/.aws`,
