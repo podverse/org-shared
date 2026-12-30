@@ -81,7 +81,7 @@ This command authorizes, on a new `<type>/<slug>` branch in each repository that
 deletions:
 
 - `git fetch` of the trunk, then a branch from `origin/<trunk>`
-- a sibling worktree in every repository that changes; the primary checkout stays read-only
+- a linked worktree under `worktrees/` in every repository that changes; the primary checkout stays read-only
 - `git add` and `git commit` of this cleanup only
 - `git push -u origin <branch>` with the real branch name, no force
 - `gh pr create` with base `develop`, or `main` when the repository has no `develop`

@@ -27,9 +27,9 @@ needs a matching parser change here:
   from the existing state, then the set's model lines, then `OPENCODE`, and otherwise uses
   Cursor.
 - **Worktree:** `<branch>` is the branch for `--worktrees`. The directory is
-  `<repoBasename>_<branch>` with `/` and `-` turned into `_`, beside the launch repo. When the
-  branch exists only on `origin`, the runner checks it out with tracking. An existing clean
-  worktree is fast-forwarded; a dirty one is an error. A moved submodule pointer does not
+  `worktrees/<repoBasename>_<branch>` under the repos root with `/` and `-` turned into `_`.
+  When the branch exists only on `origin`, the runner checks it out with tracking. An existing
+  clean worktree is fast-forwarded; a dirty one is an error. A moved submodule pointer does not
   count as dirty.
 - `**Setup:** <command>` runs in that worktree once before its first agent. Repeat the line for
   another command.

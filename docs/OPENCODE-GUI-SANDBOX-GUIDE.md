@@ -139,7 +139,7 @@ You can also invoke the exact same command directly on the host:
 
 Each `spawn` command:
 
-1. Fetches `origin` and creates the sibling worktree (`../podverse_feat_podcast-search-filter` and `../metaboost_fix_invoice-tax-rounding`).
+1. Fetches `origin` and creates the worktree under `worktrees/` (`../worktrees/podverse_feat_podcast_search_filter` and `../worktrees/metaboost_fix_invoice_tax_rounding`).
 2. Starts a dedicated `org-sandbox` container + egress proxy for each worktree.
 3. Starts `opencode serve` on `127.0.0.1:4097` and `127.0.0.1:4098` and prints each pairing link.
 4. Starts the initial OpenCode session with your prompt.
@@ -164,5 +164,5 @@ Check all running sandboxes at any time from the host:
 2. From the host, stop the container and remove the worktree:
 
 ```bash
-./sandbox/bin/org-sandbox down --worktree ../podverse_feat_podcast-search-filter
+./sandbox/bin/org-sandbox down --worktree ../worktrees/podverse_feat_podcast_search_filter
 ```

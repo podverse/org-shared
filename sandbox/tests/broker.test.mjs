@@ -93,7 +93,7 @@ test('parseCliArgs parses up --serve-port/--broker-port, serve, spawn, and broke
     '--repo',
     'podverse',
     '--worktree',
-    '../podverse_feat_gui',
+    '../worktrees/podverse_feat_gui',
     '--serve-port',
     '4096',
     '--broker-port',
@@ -102,7 +102,7 @@ test('parseCliArgs parses up --serve-port/--broker-port, serve, spawn, and broke
   assert.equal(upOpts.servePort, 4096)
   assert.equal(upOpts.brokerPort, 48210)
 
-  const serveOpts = parseCliArgs(['serve', '--worktree', '../podverse_feat_gui', '--port', '4096'])
+  const serveOpts = parseCliArgs(['serve', '--worktree', '../worktrees/podverse_feat_gui', '--port', '4096'])
   assert.equal(serveOpts.command, 'serve')
   assert.equal(serveOpts.port, 4096)
 

@@ -29,9 +29,10 @@ Reply with the command, labeled **Root**:
 
 Tell the operator, briefly:
 
-- In Cursor, first time on a computer: `npm --prefix ../org-shared/agent-tools/plan-runner install`,
-  then `node ../org-shared/agent-tools/plan-runner/run-plan-set.mjs --login`. In OpenCode, ensure
-  `opencode` is on PATH and authenticated; pass `--harness opencode`.
+- In Cursor, first time on a computer: `npm --prefix ../../org-shared/agent-tools/plan-runner install`,
+  then `node ../../org-shared/agent-tools/plan-runner/run-plan-set.mjs --login`. From a primary
+  checkout use `../org-shared` instead. In OpenCode, ensure `opencode` is on PATH and
+  authenticated; pass `--harness opencode`.
 - When the run pauses, fix the cause and continue the same agent:
   `./scripts/abctest/run.sh all --resume 'What you changed.'`
 - Progress prints in the terminal. Each step's final message is saved in
@@ -42,10 +43,10 @@ The steps are in [all-COPY-PASTA.md](/.cursor/prompts/abctest/all-COPY-PASTA.md)
 that template into a fresh set under `.llm/plans/active/` in this checkout and continues an open
 run instead of starting a second one.
 
-This sweep runs in the selected sibling worktree on its branch. If this chat's checkout is the
-primary checkout, create a sibling worktree from `origin/develop` (or the committed branch
-that has the work) per **git-worktree-sibling** and run there. Do not run the sweep in the
-primary checkout, do not switch its branch, and do not move the plan set.
+This sweep runs in the selected linked worktree under `worktrees/` on its branch. If this
+chat's checkout is the primary checkout, create a linked worktree under `worktrees/` from
+`origin/develop` (or the committed branch that has the work) and run there. Do not run the
+sweep in the primary checkout, do not switch its branch, and do not move the plan set.
 
 The rest of this section is what each runner step follows.
 
@@ -137,9 +138,10 @@ Reply with the command, labeled **Root**:
 
 Tell the operator, briefly:
 
-- In Cursor, first time on a computer: `npm --prefix ../org-shared/agent-tools/plan-runner install`,
-  then `node ../org-shared/agent-tools/plan-runner/run-plan-set.mjs --login`. In OpenCode, ensure
-  `opencode` is on PATH and authenticated; pass `--harness opencode`.
+- In Cursor, first time on a computer: `npm --prefix ../../org-shared/agent-tools/plan-runner install`,
+  then `node ../../org-shared/agent-tools/plan-runner/run-plan-set.mjs --login`. From a primary
+  checkout use `../org-shared` instead. In OpenCode, ensure `opencode` is on PATH and
+  authenticated; pass `--harness opencode`.
 - In **Mobile E2E Metro**, leave `npm run mobile:dev:e2e` running before the command. The command
   exits until port 8081 is that E2E bundle. It does not reach a later step while Metro is down.
 - When the run pauses, fix the cause and continue the same agent:
@@ -151,10 +153,10 @@ The steps are in [all-COPY-PASTA.md](/.cursor/prompts/abctest/all-COPY-PASTA.md)
 that template into a fresh set under `.llm/plans/active/` in this checkout and continues an open
 run instead of starting a second one.
 
-This sweep runs in the selected sibling worktree on its branch. If this chat's checkout is the
-primary checkout, create a sibling worktree from `origin/develop` (or the committed branch
-that has the work) per **git-worktree-sibling** and run there. Do not run the sweep in the
-primary checkout, do not switch its branch, and do not move the plan set.
+This sweep runs in the selected linked worktree under `worktrees/` on its branch. If this
+chat's checkout is the primary checkout, create a linked worktree under `worktrees/` from
+`origin/develop` (or the committed branch that has the work) and run there. Do not run the
+sweep in the primary checkout, do not switch its branch, and do not move the plan set.
 
 The rest of this skill is what each runner step follows.
 

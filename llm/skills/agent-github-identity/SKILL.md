@@ -67,13 +67,13 @@ token or the App private key.
    ephemeral token into the container's RAM-only `/run/secrets/gh-token`. The App private key and
    host OpenBao token never enter the container.
 
-4. Start the container for the sibling worktree and run agent commands inside it:
+4. Start the container for the linked worktree under `worktrees/` and run agent commands inside it:
 
    ```bash
-   ./sandbox/bin/org-sandbox up --repo podverse --worktree ../podverse_feat_example
-   ./sandbox/bin/org-sandbox exec --worktree ../podverse_feat_example -- \
+   ./sandbox/bin/org-sandbox up --repo podverse --worktree ../worktrees/podverse_feat_example
+   ./sandbox/bin/org-sandbox exec --worktree ../worktrees/podverse_feat_example -- \
      python3 org-shared/llm/scripts/github-app-command.py --repo podverse/podverse -- gh pr view 123
-   ./sandbox/bin/org-sandbox exec --worktree ../podverse_feat_example -- \
+   ./sandbox/bin/org-sandbox exec --worktree ../worktrees/podverse_feat_example -- \
      git push origin feat/example
    ```
 
@@ -108,8 +108,8 @@ through the App helper: `git clone`, `git fetch`, `git pull`, `git ls-remote`, `
 python3 ~/repos/pv/org-shared/llm/scripts/github-app-command.py --repo podverse/pv-nixos-flake -- git -C ~/repos/pv/pv-nixos-flake fetch origin
 ```
 
-Then create the worktree locally from the fetched ref; `git worktree add` itself does not need
-the helper. A `Username for 'https://github.com':` prompt means the command bypassed the helper:
+Then create the worktree locally from the fetched ref under the repos root's `worktrees/`;
+`git worktree add` itself does not need the helper. A `Username for 'https://github.com':` prompt means the command bypassed the helper:
 press Ctrl-C, do not enter a username and do not switch the remote to SSH, and rerun the command
 wrapped with `github-app-command.py` after logging in with the daily workstation user
 (`bao login -no-print -method=userpass username=workstation-<handle>`) if needed. The Fish

@@ -248,8 +248,8 @@ export function buildBindMounts({
     }
     const aliases = submoduleAliasPaths({ canonicalWorktree, gitInfo })
     if (aliases) {
-      // Submodule .git files use paths relative to the host sibling layout; mirror only
-      // those exact alias paths so submodule metadata resolves inside the container.
+      // Submodule .git files use paths relative to the host layout; mirror only those
+      // exact alias paths so submodule metadata resolves inside the container.
       mounts.push(
         {
           type: 'bind',

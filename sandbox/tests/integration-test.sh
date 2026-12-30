@@ -41,7 +41,7 @@ pass "sandbox and egress proxy images are available"
 TMP="$(mktemp -d)"
 HOME_FAKE="${TMP}/home"
 BASE_REPO="${TMP}/podverse"
-WT="${TMP}/podverse_feat_integration"
+WT="${TMP}/worktrees/podverse_feat_integration"
 WORKTREE_STATE_DIR="${TMP}/worktree-state"
 ORG_SANDBOX_STATE_DIR="${TMP}/sandbox-state"
 CONTAINER=""
@@ -102,6 +102,7 @@ printf 'dev/env-overrides/local/*.env\n' > "${BASE_REPO}/.gitignore"
 printf 'fixture\n' > "${BASE_REPO}/README.md"
 git -C "${BASE_REPO}" add .gitignore README.md
 git -C "${BASE_REPO}" commit -qm "fixture"
+mkdir -p "${TMP}/worktrees"
 git -C "${BASE_REPO}" worktree add -q -b feat/integration-test "${WT}"
 
 # Exercise replacement of an escaping symlink from the normal host setup.

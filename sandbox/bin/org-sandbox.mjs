@@ -15,6 +15,7 @@ import {
   normalizeRepoName,
 } from '../src/profiles.mjs'
 import { listSlotStatus } from '../../worktree-env/src/slots.mjs'
+import { worktreePath as worktreePathForBranch } from '../../worktree-env/src/layout.mjs'
 import { materializeWorktreeEnv } from '../src/env-materializer.mjs'
 import {
   SecretsError,
@@ -145,8 +146,8 @@ Commands:
       Start opencode serve inside the running sandbox and print a GUI pairing link.
 
   spawn --repo <name> --branch <type/slug> [--base <ref>] [--worktree <path>] [--serve-port <port>] [--allow-domain <host>]... [--with-dev-secrets] [--prompt <text>]
-      Create a sibling worktree with submodules synced, start its org-sandbox container, and optionally
-      start opencode serve and an initial OpenCode session.
+      Create a worktree under <repos-root>/worktrees/ with submodules synced, start its org-sandbox
+      container, and optionally start opencode serve and an initial OpenCode session.
 
   broker [--port <port>]
       Run the loopback-only host sandbox broker (default port 48210) so the
@@ -1220,12 +1221,11 @@ function resolvePrimaryRepoDir(repo) {
 async function cmdSpawn(opts, { autoAllocateServePort = false } = {}) {
   const repo = normalizeRepoName(opts.repo)
   const profile = getSandboxProfile(repo)
-  const slug = opts.branch.replace(/[^a-zA-Z0-9._-]+/g, '_')
   let worktreePath = opts.worktree ? path.resolve(opts.worktree) : null
 
   if (!worktreePath) {
     const primaryDir = resolvePrimaryRepoDir(repo)
-    worktreePath = path.join(path.dirname(primaryDir), `${repo}_${slug}`)
+    worktreePath = worktreePathForBranch(path.dirname(primaryDir), primaryDir, opts.branch)
     if (!fs.existsSync(worktreePath)) {
       const baseRef = opts.base || defaultBaseRefForRepo(repo)
       const rawGithubAppPath = String(process.env.AGENT_GITHUB_APP_PATH || '').trim()
@@ -1257,6 +1257,7 @@ async function cmdSpawn(opts, { autoAllocateServePort = false } = {}) {
       if (fetchResult.status !== 0) {
         throw new Error(`git fetch origin failed: ${fetchResult.stderr || fetchResult.stdout}`)
       }
+      fs.mkdirSync(path.dirname(worktreePath), { recursive: true })
       const addResult = spawnSync(
         'git',
         ['-C', primaryDir, 'worktree', 'add', '-b', opts.branch, worktreePath, baseRef],

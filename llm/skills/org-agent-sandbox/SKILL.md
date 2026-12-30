@@ -13,7 +13,7 @@ standard: [docs/AGENT-SANDBOX.md](../../docs/AGENT-SANDBOX.md). Implementation a
 ## Non-negotiables
 
 1. **Containers only for agents.** Start work with
-   `./sandbox/bin/org-sandbox up --repo <repo> --worktree <sibling-worktree>` from an
+   `./sandbox/bin/org-sandbox up --repo <repo> --worktree <worktree-under-worktrees/>` from an
    `org-shared` checkout, and run agent commands through
    `./sandbox/bin/org-sandbox exec --worktree <path> -- <command>`. Stop with `down` when done.
 2. **OpenCode CLI is the canonical harness.** Run OpenCode CLI inside the container; do not

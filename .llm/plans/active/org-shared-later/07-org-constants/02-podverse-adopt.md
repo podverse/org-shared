@@ -13,14 +13,14 @@ From the directory that contains the Podverse checkout (`PV_ROOT`):
 
 ```bash
 git -C podverse fetch origin develop
-git -C podverse worktree add -b feature/org-constants ../podverse_feature_org_constants origin/develop
+git -C podverse worktree add -b feature/org-constants ../worktrees/podverse_feature_org_constants origin/develop
 ```
 
 `git -C podverse rev-parse HEAD:org-shared` and `git -C podverse/org-shared rev-parse HEAD`
 must match before the first edit. When the folder is behind the record, stop and tell
 the operator to run `git submodule update --init --recursive` from the worktree root.
 
-Work in `../podverse_feature_org_constants`. Allow direnv there before `npm` or `node`.
+Work in `../worktrees/podverse_feature_org_constants`. Allow direnv there before `npm` or `node`.
 
 ## Edits
 

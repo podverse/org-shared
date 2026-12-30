@@ -347,7 +347,7 @@ ALLOW_PATTERNS = (
 )
 
 PRIMARY_CHECKOUT_REASON = (
-    "This changes the primary checkout. Create or use a sibling worktree instead."
+    "This changes the primary checkout. Create or use a linked worktree under worktrees/ instead."
 )
 PRIMARY_WRITE_SUBCOMMANDS = frozenset(
     {

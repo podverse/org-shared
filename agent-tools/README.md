@@ -6,8 +6,8 @@ repos.
 
 These files live in org-shared. Changes use an issue, a worktree, and a pull request into
 `main`. Do not commit on `main`.
-From a Podverse or MetaBoost checkout, this directory is the sibling
-`../org-shared/agent-tools`.
+From a Podverse or MetaBoost primary checkout, this directory is `../org-shared/agent-tools`.
+From a linked worktree under the repos root's `worktrees/`, it is `../../org-shared/agent-tools`.
 
 ## Tools
 

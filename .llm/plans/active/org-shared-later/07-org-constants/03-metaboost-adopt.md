@@ -13,14 +13,14 @@ From the directory that contains the MetaBoost checkout (`PV_ROOT`):
 
 ```bash
 git -C metaboost fetch origin develop
-git -C metaboost worktree add -b feature/org-constants ../metaboost_feature_org_constants origin/develop
+git -C metaboost worktree add -b feature/org-constants ../worktrees/metaboost_feature_org_constants origin/develop
 ```
 
 `git -C metaboost rev-parse HEAD:org-shared` and `git -C metaboost/org-shared rev-parse HEAD`
 must match before the first edit. When the folder is behind the record, stop and tell
 the operator to run `git submodule update --init --recursive` from the worktree root.
 
-Work in `../metaboost_feature_org_constants`. Allow direnv there before `npm` or `node`.
+Work in `../worktrees/metaboost_feature_org_constants`. Allow direnv there before `npm` or `node`.
 
 ## Edits
 
