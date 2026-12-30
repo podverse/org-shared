@@ -3,16 +3,27 @@
 Prompts 01–06 are already implemented, merged, or in open PRs; do not run them as fresh-branch
 prompts. Current status (2026-12-30):
 
+- Plan 03 is complete: policy/consumer adoption and docs cleanup merged (`#205`, `#327` `4c66220`,
+  `#329` `cdb524f2`); final lockdown/live verification gate evidence is in closed `#204`; the
+  OpenBao workstation-role plan set is archived under
+  `.llm/plans/completed/openbao-workstation-roles/` after `#268` closed without merge with a
+  completion comment.
 - Plan 04 is implemented in open draft PR `podverse/org-shared#221` (issue `#216`, head
   `7ccc13e`, `MERGEABLE`, `check` passing); conflicts with current `main` are resolved and wording
-  is aligned to the per-person `workstation-<handle>` / `org-sandbox-broker-<handle>` flow. Only
-  operator live cloud rollout/smoke verification remains, not a fresh Prompt 04 branch.
+  is aligned to the per-person `workstation-<handle>` / `org-sandbox-broker-<handle>` flow. The
+  only remaining blocker is operator-only live cloud rollout/smoke verification, not a fresh
+  Prompt 04 branch.
 - Plan 05 implementation merged in `podverse/bots#57` and `podverse/org-shared#318`; the paused
-  branches are gone and `podverse/bots#55` remains for MacBook Air operator verification.
-- Plan 06 Phase 1 core merged in `podverse/org-shared#315`; consumer PRs `podverse/podverse#1231`
-  and `podverse/metaboost#273` are open drafts, and Phase 2 cleanup PRs `podverse/podverse#1203`,
-  `podverse/org-shared#194`, and `podverse/metaboost#245` remain blocked on the Phase 1
-  matrix/Phase 2 gate.
+  branches are gone and open `podverse/bots#55` remains for MacBook Air operator verification.
+- Plan 06 Phase 1 core merged in `podverse/org-shared#315` (`3f4897a4`); the Phase 1 matrix live
+  verification passed in both repos at MetaBoost `0607d582`/`3f4897a4`, and the operator opened
+  the Phase 2 cleanup gate. `podverse/metaboost#273` is refreshed to `4e2ca39d` pinning
+  `cdb524f2` and ready-for-review with a blocked line requiring operator confirmation or live
+  re-verification of the `3f4897a4..cdb524f2` delta; `podverse/podverse#1231` remains draft at
+  `ed1915269` and is being refreshed to `cdb524f2`. Cleanup PRs `podverse/podverse#1203`,
+  `podverse/org-shared#194`, and `podverse/metaboost#245` are updated with conflicts resolved and
+  remain blocked on the corresponding consumer PR merges plus operator live Docker fresh-worktree
+  smoke.
 
 Use the `## Handoff` in `00-INDEX.md` for current next steps and operator actions. Keep the
 plan-only draft PR (`llm/org-agent-sandbox`) draft and unmerged until all plans are complete.
@@ -43,6 +54,10 @@ plan-only draft PR (`llm/org-agent-sandbox`) draft and unmerged until all plans 
 ---
 
 ## Prompt 03 — Consumer Adoption & Org-Wide Policy (`org-shared`, `podverse`, `metaboost`)
+
+> **Complete — do not run.** Plan 03 (including the final local harness lockdown/live verification
+> in `#204`, docs cleanup `#327`/`#329`, and OpenBao workstation-role alignment `#268`) is complete
+> as of 2026-12-30; see `00-INDEX.md` Handoff.
 
 > Read `.llm/plans/active/org-agent-sandbox/00-INDEX.md` and `03-consumer-adoption-and-policy.md`
 > (after Plan 02 is merged and the operator has installed the OpenBao `dev-sandbox` policy). Create
@@ -95,9 +110,14 @@ plan-only draft PR (`llm/org-agent-sandbox`) draft and unmerged until all plans 
 
 ## Prompt 06 — Containerized Human Dev Flow & Host npm Workaround Retirement (`org-shared`, `podverse`, `metaboost`)
 
-> **Phase 1 core merged; do not start a fresh Phase 1 or Phase 2 branch.** Phase 1 core merged in
-> `podverse/org-shared#315` (merge commit `3f4897a4`, issue `#314`). Consumer PRs
-> `podverse/podverse#1231` (head `ed1915269`) and `podverse/metaboost#273` (head `0607d582`) are
-> open drafts with remaining consumer verification/sync recorded in their handoffs. Phase 2 cleanup
-> PRs `podverse/podverse#1203`, `podverse/org-shared#194`, and `podverse/metaboost#245` are already
-> drafted and remain blocked on the Phase 1 matrix/Phase 2 gate; see `00-INDEX.md` Handoff.
+> **Phase 1 core merged; Phase 2 gate open; do not start a fresh Phase 1 or Phase 2 branch.**
+> Phase 1 core merged in `podverse/org-shared#315` (merge commit `3f4897a4`, issue `#314`);
+> `org-shared` `main` is `cdb524f2` (`#327`/`#329`). The Phase 1 matrix live verification passed in
+> both repos (MetaBoost `0607d582` against pinned `3f4897a4`) and the operator opened the Phase 2
+> host-npm cleanup gate on 2026-12-30. Consumer PRs: `podverse/metaboost#273` is refreshed to
+> `4e2ca39d` pinning `cdb524f2`, ready-for-review and blocked on operator confirmation or live
+> re-verification of the `3f4897a4..cdb524f2` delta; `podverse/podverse#1231` remains draft at
+> `ed1915269` and is being refreshed to `cdb524f2`. Phase 2 cleanup PRs
+> `podverse/podverse#1203`, `podverse/org-shared#194`, and `podverse/metaboost#245` are updated
+> with conflicts resolved and remain blocked on the corresponding consumer PR merges plus operator
+> live Docker fresh-worktree smoke; see `00-INDEX.md` Handoff.

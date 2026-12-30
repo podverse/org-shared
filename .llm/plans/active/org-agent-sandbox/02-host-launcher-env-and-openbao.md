@@ -1,14 +1,15 @@
 # Plan 02: Host Launcher, Materialized `.env`, Tiered OpenBao & GitHub App Wiring
 
 > **Status:** Merged in `podverse/org-shared#190` (issue `#189`). OpenBao workstation-role
-> alignment: daily host helper/launcher use is the per-person `workstation-<handle>` user (or
-> `org-sandbox-broker-<handle>` AppRole for broker flows), with `operator` admin/break-glass only.
-> The canonical `dev-sandbox` policy lives in
-> `k.podcastdj.com/scripts/openbao/policies/dev-sandbox.hcl` (read-only on
-> `secret/data/dev/sandbox/*`); the legacy shared `dev-sandbox` userpass user is being retired
-> (keep the policy for per-person `--dev-secrets` users and broker AppRoles). Owner:
-> `.llm/plans/active/openbao-workstation-roles/` (plan-only draft PR `#268`, head `bebc8d9af`,
-> `check` passing); only the operator retirement and `#204` closure remain.
+> alignment completed (plan-only draft PR `#268` closed without merge with a completion comment
+> on 2026-12-30; plan set archived under
+> `.llm/plans/completed/openbao-workstation-roles/`): daily host helper/launcher use is the
+> per-person `workstation-<handle>` user (or `org-sandbox-broker-<handle>` AppRole for broker
+> flows), with `operator` admin/break-glass only. The canonical read-only `dev-sandbox` policy
+> lives in `k.podcastdj.com/scripts/openbao/policies/dev-sandbox.hcl` (read-only on
+> `secret/data/dev/sandbox/*`); the legacy shared `dev-sandbox` userpass user was retired while
+> the policy remains for per-person `--dev-secrets` users and broker AppRoles. Docs cleanup
+> merged in `#327` (`4c66220`) and `#329` (`cdb524f2`), and `#204` closed 2026-12-30.
 
 ## Goal
 
@@ -79,7 +80,9 @@ and connects the container to the existing shared local Docker backing stack.
 
 ## Operator Prerequisites (for live verification)
 
-- Install `dev-sandbox.hcl` policy in OpenBao and create a scoped `dev-sandbox` user/role.
+- Canonical read-only `dev-sandbox` policy installed in OpenBao and attached to per-person
+  `workstation-<handle>` users / `org-sandbox-broker-<handle>` AppRoles (legacy shared
+  `dev-sandbox` userpass user retired per `#268`).
 - Complete Plan 01 (`#176`/`#177`) operator setup for `podverse-agent-<handle>` if not yet done.
 
 ## Verification

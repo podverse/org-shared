@@ -1,13 +1,16 @@
 # Plan 03: Consumer Adoption (`podverse`, `metaboost`) & Org-Wide Policy Enforcement
 
-> **Status:** Policy and consumer adoption merged (`podverse/org-shared#205`,
-> `podverse/podverse#1205`, `podverse/metaboost#249`, `podverse/org-shared#210`). Final local
-> harness lockdown executed with sanitized evidence recorded in open issue
-> `podverse/org-shared#204`; the final gate remains open pending operator closure in `#204`.
-> OpenBao workstation-role alignment is tracked in `.llm/plans/active/openbao-workstation-roles/`
-> (plan-only draft PR `#268`, head `bebc8d9af`, `check` passing); Plan 03 docs cleanup merged in
-> `#327` (`4c66220`), leaving only the operator retirement of the legacy shared `dev-sandbox`
-> userpass user and the `#204` closure.
+> **Status:** Complete (2026-12-30). Policy and consumer adoption merged
+> (`podverse/org-shared#205`, `podverse/podverse#1205`, `podverse/metaboost#249`,
+> `podverse/org-shared#210`). Final local coding-harness lockdown and live verification gate
+> completed with sanitized per-harness evidence in `podverse/org-shared#204`, closed 2026-12-30.
+> OpenBao workstation-role alignment completed: plan-only `podverse/org-shared#268` closed without
+> merge with a completion comment, and the plan set was moved to
+> `.llm/plans/completed/openbao-workstation-roles/`. Daily host helper/launcher use is the
+> per-person `workstation-<handle>` user (or `org-sandbox-broker-<handle>` AppRole for broker
+> flows) with `operator` admin/break-glass only; the canonical read-only `dev-sandbox` policy
+> remains and the legacy shared `dev-sandbox` userpass user was retired. Plan 03 docs cleanup
+> merged in `#327` (`4c66220`) and `#329` (`cdb524f2`, org-shared `main`).
 
 > Normal human app development inside `org-sandbox` containers (beyond agent coding) and the final
 > retirement of the Mac-host npm/lockfile workaround are defined in Plan 06.
@@ -147,5 +150,5 @@ harness is forced through `org-sandbox` with the short-lived non-bypass Podverse
   and Ruleset bypass rejected; short-lived non-bypass `podverse-agent-mitch` token used inside
   `org-sandbox`; feature-branch commit/push/PR work succeeds; human-only break-glass confirmed).
   Live operator verification is the completion gate for this plan and the overall plan set; it does
-  not block updating/merging the earlier plan documentation and implementation work, but the plan
-  set is not complete until it passes.
+  not block updating/merging the earlier plan documentation and implementation work. Passed
+  2026-12-30; sanitized evidence recorded in `podverse/org-shared#204` (closed 2026-12-30).

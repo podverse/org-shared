@@ -1,10 +1,18 @@
 # Plan 06: Containerized Human Dev Flow & Mac-Host npm Workaround Retirement
 
 > **Status:** Phase 1 core merged in `podverse/org-shared#315` (merge commit `3f4897a4`, issue
-> `#314`). Consumer PRs `podverse/podverse#1231` (head `ed1915269`) and
-> `podverse/metaboost#273` (head `0607d582`) are open drafts. Phase 2 cleanup PRs
-> `podverse/podverse#1203`, `podverse/org-shared#194`, and `podverse/metaboost#245` remain open and
-> blocked on the Phase 1 matrix/Phase 2 gate.
+> `#314`); org-shared `main` is `cdb524f2` (including merged `#327`/`#329`). Operator live
+> verification of the Phase 1 feature-parity matrix passed in both repos (MetaBoost at branch head
+> `0607d582` against merged/pinned `org-shared` `3f4897a4`), and the operator opened the Phase 2
+> host-npm cleanup gate on 2026-12-30. Consumer PRs: `podverse/metaboost#273` is refreshed to
+> `4e2ca39d` (`cdb524f2` pinned via `org-shared` submodule), ready-for-review (`MERGEABLE`;
+> `guidance`, `label`, and `i18n-validate` passing) with its blocked line requiring operator
+> confirmation or live re-verification of the `3f4897a4..cdb524f2` delta; `podverse/podverse#1231`
+> remains draft at `ed1915269` pinning `3f4897a4` and is being refreshed to `cdb524f2`. Phase 2
+> cleanup PRs `podverse/podverse#1203`, `podverse/org-shared#194`, and
+> `podverse/metaboost#245` are updated with merge conflicts resolved and checks passing, and remain
+> draft/blocked on the corresponding consumer PR merges plus operator live Docker fresh-worktree
+> smoke.
 
 ## Goal
 
@@ -44,9 +52,10 @@ and the mobile-native host exception.
 - Depends on Plan 02 (`org-sandbox` host launcher) and Plan 03 (consumer adoption) being merged.
 - **Phase 1 (implementation):** deliver containerized normal dev flow and prove the feature-parity
   matrix in both `podverse` and `metaboost`.
-- **Phase 2 (cleanup/exit gate):** blocked until Phase 1 matrix evidence is recorded as passing in
-  both repos. Do not retire the Mac-host workaround docs/scripts before normal containerized dev
-  works.
+- **Phase 2 (cleanup/exit gate):** gate opened by the operator on 2026-12-30 after Phase 1 matrix
+  evidence passed in both repos. Cleanup PRs are updated but still blocked on the corresponding
+  consumer PR merges plus operator live Docker fresh-worktree smoke; do not mark the gate complete
+  until that live smoke is recorded and the consumer cleanup PRs merge in order.
 
 ## Deliverables — Phase 1: Containerized Normal Dev Flow
 
@@ -187,9 +196,11 @@ and the mobile-native host exception.
 | Mobile three-lane model | Container handles mobile editing/lint/type-check/Jest/Maestro YAML with zero simulator/BrowserStack contention; macOS host simulators/emulators/devices are the default for interactive/native mobile work (Watch/CarPlay/Android Auto/fast inner loop); BrowserStack is CI + explicit `--local-opt-in` only (4 of 5 Open Source sessions used by Nightly E2E, 1 reserved), not the default; standalone mobile deps stay on macOS host | Container mobile lint/type-check/Jest pass; documented macOS native dev/e2e command works on host with standalone mobile deps only; BrowserStack CI wiring stays on `nightly-e2e.yml`/`on-demand-e2e.yml` without becoming a repo default | N/A (document three-lane mobile policy in repo docs if mobile exists) |
 | Host mobile lock | Single-flight host mobile lock (concurrency = 1, $0) around Podverse local mobile dev/Maestro scripts; second worktree fails fast naming the owning worktree; stale-PID lock reclaimed; container/BrowserStack lanes unaffected | Two concurrent local worktrees start mobile dev/Maestro: first acquires, second fails fast naming owner worktree/branch; SIGKILL holder then next run reclaims stale lock; container mobile work runs concurrently with no lock contention | N/A (Podverse mobile only; reuse worktree-env lock pattern if mobile is added) |
 
-## Deliverables — Phase 2: Final Cleanup / Exit Gate (Blocked Until Phase 1 Matrix Passes)
+## Deliverables — Phase 2: Final Cleanup / Exit Gate (Gate Open; Consumer Merges + Live Smoke Owed)
 
-Only after the matrix passes in both repos and live evidence is recorded in the issues/PRs:
+The Phase 1 matrix passed in both repos and the operator opened the cleanup gate on 2026-12-30;
+cleanup PRs remain blocked on the corresponding consumer PR merges plus operator live Docker
+fresh-worktree smoke:
 
 1. **Retire Mac-host npm/lockfile workaround docs in `podverse` and `metaboost`:**
    - `docs/development/tooling/LOCKFILE-LINUX.md`: remove Mac troubleshooting (`Cannot find module

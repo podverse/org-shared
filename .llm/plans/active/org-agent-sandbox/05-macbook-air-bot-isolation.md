@@ -2,7 +2,7 @@
 
 > **Status:** Implementation merged in `podverse/bots#57` (merge commit `c41f12c`) and
 > `podverse/org-shared#318` (merge commit `deafcd6`, closing `#211`); the paused branches are gone.
-> Remaining gate: MacBook Air operator verification tracked in `podverse/bots#55`.
+> Remaining gate: MacBook Air operator verification tracked in open `podverse/bots#55`.
 
 ## Goal
 
