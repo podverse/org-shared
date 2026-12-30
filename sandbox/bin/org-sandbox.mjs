@@ -67,6 +67,7 @@ import {
   OPENCODE_SERVE_PASSWORD_PATH,
   allocateServePort,
   assertLocalPortAvailable,
+  archiveIdleOpenCodeSessions,
   createOpenCodeSession,
   fetchSandboxSessionSummary,
   findConflictingSessionForPort,
@@ -1301,6 +1302,10 @@ async function cmdSpawn(opts, { autoAllocateServePort = false } = {}) {
   let opencodeSessionId = null
   if (opts.prompt && state) {
     if (serveResult) {
+      await archiveIdleOpenCodeSessions({
+        port: serveResult.port,
+        password: serveResult.password,
+      }).catch(() => {})
       const created = await createOpenCodeSession({
         port: serveResult.port,
         password: serveResult.password,

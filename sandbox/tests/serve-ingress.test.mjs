@@ -11,6 +11,7 @@ import {
 } from '../src/profiles.mjs'
 import {
   allocateServePort,
+  archiveIdleOpenCodeSessions,
   assertLocalPortAvailable,
   basicAuthHeader,
   createOpenCodeSession,
@@ -318,7 +319,7 @@ test('createOpenCodeSession, sendOpenCodePrompt, and fetchSandboxSessionSummary 
         headers: { 'content-type': 'application/json' },
       })
     }
-    if (url.endsWith('/api/session') && init.method === 'GET') {
+    if (url.endsWith('/api/session?archived=false') && init.method === 'GET') {
       return new Response(
         JSON.stringify({
           data: [{ id: 'ses_demo123', title: 'podverse: feat/demo', time: { updated: 1700000000000 } }],
@@ -384,4 +385,50 @@ test('createOpenCodeSession, sendOpenCodePrompt, and fetchSandboxSessionSummary 
   assert.equal(summary.latestSession.title, 'podverse: feat/demo')
   assert.equal(summary.latestSession.lastUserText, 'Make a harmless test change')
   assert.equal(summary.latestSession.lastAssistantText, 'PR opened')
+})
+
+test('archiveIdleOpenCodeSessions archives idle sessions and skips active, archived, and excluded ones', async () => {
+  const pw = generateServePassword()
+  const patched = []
+  const fetchImpl = async (url, init) => {
+    assert.equal(init.headers.authorization, basicAuthHeader(pw))
+    if (url.endsWith('/api/session?archived=false') && init.method === 'GET') {
+      return new Response(
+        JSON.stringify({
+          data: [
+            { id: 'ses_idle_1', title: 'old idle', time: { updated: 100 } },
+            { id: 'ses_busy', title: 'running', time: { updated: 200 } },
+            { id: 'ses_archived', title: 'already archived', time: { updated: 300, archived: 300 } },
+            { id: 'ses_keep', title: 'excluded', time: { updated: 400 } },
+          ],
+        }),
+        { status: 200, headers: { 'content-type': 'application/json' } }
+      )
+    }
+    if (url.endsWith('/api/session/active') && init.method === 'GET') {
+      return new Response(JSON.stringify({ data: { ses_busy: { type: 'running' } } }), {
+        status: 200,
+        headers: { 'content-type': 'application/json' },
+      })
+    }
+    if (init.method === 'PATCH' && url.includes('/api/session/')) {
+      patched.push({ url, body: JSON.parse(init.body) })
+      return new Response(null, { status: 204 })
+    }
+    return new Response('not found', { status: 404 })
+  }
+
+  const result = await archiveIdleOpenCodeSessions({
+    port: 48000,
+    password: pw,
+    excludeSessionIds: ['ses_keep'],
+    fetchImpl,
+  })
+  assert.deepEqual(result.archivedIds, ['ses_idle_1'])
+  assert.deepEqual(patched, [
+    {
+      url: 'http://127.0.0.1:48000/api/session/ses_idle_1',
+      body: { archived: true },
+    },
+  ])
 })

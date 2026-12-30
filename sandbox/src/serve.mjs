@@ -418,6 +418,84 @@ function truncateSanitized(raw, maxLen = 500) {
   return `${cleaned.slice(0, maxLen - 3)}...`
 }
 
+export async function archiveIdleOpenCodeSessions({
+  port,
+  password,
+  excludeSessionIds = [],
+  fetchImpl = fetch,
+  timeoutMs = 5000,
+}) {
+  if (!port || !password) {
+    return { archivedIds: [] }
+  }
+  const headers = {
+    authorization: basicAuthHeader(password),
+    accept: 'application/json',
+  }
+  const excluded = new Set(excludeSessionIds.filter(Boolean))
+
+  try {
+    const [sessionsRes, activeRes] = await Promise.all([
+      fetchWithTimeout(
+        fetchImpl,
+        `http://127.0.0.1:${port}/api/session?archived=false`,
+        { method: 'GET', headers },
+        timeoutMs
+      ),
+      fetchWithTimeout(
+        fetchImpl,
+        `http://127.0.0.1:${port}/api/session/active`,
+        { method: 'GET', headers },
+        timeoutMs
+      ),
+    ])
+
+    if (sessionsRes.status !== 200) {
+      return { archivedIds: [] }
+    }
+
+    const sessionsBody = await sessionsRes.json().catch(() => ({}))
+    const activeBody = activeRes.status === 200 ? await activeRes.json().catch(() => ({})) : {}
+    const list = Array.isArray(sessionsBody?.data) ? sessionsBody.data : []
+    const activeMap =
+      activeBody?.data && typeof activeBody.data === 'object' && !Array.isArray(activeBody.data)
+        ? activeBody.data
+        : {}
+    const activeIds = new Set(Object.keys(activeMap))
+
+    const archivedIds = []
+    for (const session of list) {
+      if (!session || typeof session.id !== 'string') continue
+      if (session.archived || session.time?.archived) continue
+      if (activeIds.has(session.id) || excluded.has(session.id)) continue
+      try {
+        const patchRes = await fetchWithTimeout(
+          fetchImpl,
+          `http://127.0.0.1:${port}/api/session/${encodeURIComponent(session.id)}`,
+          {
+            method: 'PATCH',
+            headers: {
+              ...headers,
+              'content-type': 'application/json',
+            },
+            body: JSON.stringify({ archived: true }),
+          },
+          timeoutMs
+        )
+        if (patchRes.status >= 200 && patchRes.status < 300) {
+          archivedIds.push(session.id)
+        }
+      } catch {
+        // Best-effort per session; do not block spawning a new session.
+      }
+    }
+
+    return { archivedIds }
+  } catch {
+    return { archivedIds: [] }
+  }
+}
+
 export async function fetchSandboxSessionSummary({
   port,
   password,
@@ -441,7 +519,12 @@ export async function fetchSandboxSessionSummary({
 
   try {
     const [sessionsRes, activeRes] = await Promise.all([
-      fetchWithTimeout(fetchImpl, `http://127.0.0.1:${port}/api/session`, { method: 'GET', headers }, timeoutMs),
+      fetchWithTimeout(
+        fetchImpl,
+        `http://127.0.0.1:${port}/api/session?archived=false`,
+        { method: 'GET', headers },
+        timeoutMs
+      ),
       fetchWithTimeout(fetchImpl, `http://127.0.0.1:${port}/api/session/active`, { method: 'GET', headers }, timeoutMs),
     ])
 
