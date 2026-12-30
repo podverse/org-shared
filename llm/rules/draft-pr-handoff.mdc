@@ -5,6 +5,27 @@ alwaysApply: false
 
 # Draft PR and plan handoff
 
+## Completion health checks
+
+At safe, reliable completion points—immediately after editing always-on guidance, skills,
+rules, `AGENTS.md`, or OpenCode instructions; after every push, open, or update of a PR before
+reporting complete or handing off; and before marking a PR ready—check repo and PR health
+yourself and fix agent-fixable failures while context is loaded. This is normal safe agent
+work, not automatic invocation of `@abcrunbyagent`. `abcarchive` stays read-only.
+
+- **Guidance changes:** run `node agent-tools/guidance-inventory/check.mjs --name org-shared`
+  in org-shared, or `node org-shared/agent-tools/guidance-inventory/check.mjs --name <repo>`
+  in a consumer after submodule init (use the repo-local path if different). Fix
+  byte-budget/check failures in the same change and update docs/reference splits as needed.
+- **PR updates:** after pushing or updating a PR, inspect checks with `gh pr checks` or
+  `gh pr view --json statusCheckRollup`. Fix failing agent-fixable checks (guidance, lint,
+  type, test, labels where relevant) before reporting done or marking ready. Never report
+  done while a fixable required check is failing or a required guidance check is unrun.
+  If truly blocked on pending CI or an operator action, record the pending/failing check
+  names and exact follow-up in the PR `## Handoff` and top `> **Blocked:**` line.
+- **Final state:** verify a clean worktree, pushed commits, current `## Handoff`, and any
+  open questions or operator steps before declaring complete.
+
 ## Blocked draft PRs
 
 When a draft PR cannot move to its next concrete step because of a specific external
