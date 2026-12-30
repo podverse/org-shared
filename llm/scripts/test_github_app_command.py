@@ -182,12 +182,16 @@ class GithubAppCommandTest(unittest.TestCase):
         self.assertNotIn("GITHUB_TOKEN", env)
         self.assertEqual(env["GH_PROMPT_DISABLED"], "1")
         self.assertEqual(env["GIT_TERMINAL_PROMPT"], "0")
-        self.assertEqual(env["GIT_CONFIG_COUNT"], "1")
+        self.assertEqual(env["GIT_CONFIG_COUNT"], "3")
         self.assertEqual(env["GIT_CONFIG_KEY_0"], "http.extraHeader")
         expected = base64.b64encode(
             ("x-access-token:" + TOKEN).encode("ascii")
         ).decode("ascii")
         self.assertEqual(env["GIT_CONFIG_VALUE_0"], "Authorization: Basic " + expected)
+        self.assertEqual(env["GIT_CONFIG_KEY_1"], "url.https://github.com/.insteadOf")
+        self.assertEqual(env["GIT_CONFIG_VALUE_1"], "git@github.com:")
+        self.assertEqual(env["GIT_CONFIG_KEY_2"], "url.https://github.com/.insteadOf")
+        self.assertEqual(env["GIT_CONFIG_VALUE_2"], "ssh://git@github.com/")
         self.assertEqual(env["HOME"], "/Users/test")
         for key, value in env.items():
             if key in ("GH_TOKEN", "GIT_CONFIG_VALUE_0"):

@@ -59,15 +59,18 @@ python3 llm/scripts/github-app-command.py --repo <owner>/<repo> -- <command> [ar
 
 The helper reads credentials from `--openbao-path` or `AGENT_GITHUB_APP_PATH`, discovers the
 App installation for `--repo`, mints a short-lived installation token, and injects it through
-`GH_TOKEN` and git's `http.extraHeader` environment (never argv). It supports `gh`, `git`,
-and ordinary commands. It does not print tokens. It needs a logged-in OpenBao session for the
-daily workstation user (`workstation-<handle>`) that can read `secret/infra/github/agents/<handle>`
+`GH_TOKEN` and git's `http.extraHeader` environment (never argv). It also rewrites GitHub SSH
+remote URLs (`git@github.com:` and `ssh://git@github.com/`) to HTTPS for the wrapped command so
+git never falls back to SSH. It supports `gh`, `git`, and ordinary commands. It does not print
+tokens. It needs a logged-in OpenBao session for the daily workstation user
+(`workstation-<handle>`) that can read `secret/infra/github/agents/<handle>`
 (`bao login -no-print -method=userpass username=workstation-<handle>`). OpenBao admin and
 break-glass actions use `operator` (or a per-person admin user with `openbao-operator`).
 
 Host checkouts use HTTPS remotes intentionally and have no stored Git credential. On the host,
 wrap every network Git operation — `git clone`, `git fetch`, `git pull`, `git ls-remote`, and
 `git push` — as well as `gh` commands. Never switch a remote to SSH or enter a GitHub username.
+An existing SSH GitHub origin is rewritten to HTTPS by the helper for the wrapped command.
 A `Username for 'https://github.com':` prompt means the command bypassed the helper: press
 Ctrl-C and rerun it wrapped. For a repo without an `org-shared` submodule, such as
 `pv-nixos-flake`, call the helper from the org-shared checkout:
