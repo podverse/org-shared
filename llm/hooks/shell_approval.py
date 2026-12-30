@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Ask before a shell command that pushes, merges, publishes, or deletes an issue.
+"""Allow, ask, or deny shell commands that push, merge, publish, or delete.
 
 Cursor runs this on beforeShellExecution. Stdin is a JSON object with
-"command". Stdout is {"permission":"ask","user_message":...,"agent_message":...}
+"command". Stdout is {"permission":"ask"|"deny","user_message":...,"agent_message":...}
 or {"permission":"allow"}. A command that does not match is allowed. A payload
 that is not JSON is allowed, so a harness change does not stop every command.
 
@@ -10,13 +10,13 @@ The alpha deploy CLI (`scripts/alpha-deploy/cli.py`) is the one approval
 boundary: read-only `preflight` and local `prepare-notes` are allowed; `ship`
 asks once and then runs its deterministic writes internally with the
 podverse-alpha-deploy App token, never the operator's GitHub credentials.
-Merging a pull request asks. There is no transcript or skill exception for
+Merging a pull request is denied. There is no transcript or skill exception for
 `gh pr merge`; agents do not merge pull requests.
 
 The generic workstation-agent helper (github-app-command.py) is unwrapped and
 its inner command is classified with the normal rules: ordinary branch pushes
-and PR/issue operations are allowed; protected branch pushes, merges, --admin,
-force pushes, deletes, and destructive commands ask.
+and PR/issue operations are allowed; merges are denied; protected branch pushes,
+--admin, force pushes, deletes, and destructive commands ask.
 
 OpenCode cannot run this script. opencode_config() is the same policy as
 permission patterns. OpenCode's websearch and webfetch tools also ask by default.
@@ -32,6 +32,7 @@ import subprocess
 import sys
 
 PROTECTED_BRANCHES = frozenset({"main", "master", "develop", "staging"})
+MERGE_REASON = "This merges a pull request."
 
 VERSION_REF = re.compile(r"^v?\d+\.\d+\.\d+")
 SYNC_SCRIPT = re.compile(r"^sync-.+-to-.+\.sh$")
@@ -215,8 +216,6 @@ BASE_ASK_PATTERNS = (
     "git * push *:develop *",
     "git * push *:staging *",
     "git * push *:master *",
-    "gh pr merge *",
-    "gh * pr merge *",
     "gh issue delete *",
     "gh * issue delete *",
     "gh release create *",
@@ -244,6 +243,32 @@ BASE_ASK_PATTERNS = (
 
 AGENT_HELPER_ASK_PATTERNS = tuple(
     "*%s* %s" % (AGENT_HELPER_SCRIPT, pattern) for pattern in BASE_ASK_PATTERNS
+)
+DENY_PATTERNS = (
+    "gh pr merge *",
+    "gh -R * pr merge *",
+    "gh --repo * pr merge *",
+    "gh --repo=* pr merge *",
+    "%s gh pr merge *" % ("*" + AGENT_HELPER_SCRIPT + "*"),
+    "%s gh -R * pr merge *" % ("*" + AGENT_HELPER_SCRIPT + "*"),
+    "%s gh --repo * pr merge *" % ("*" + AGENT_HELPER_SCRIPT + "*"),
+    "%s gh --repo=* pr merge *" % ("*" + AGENT_HELPER_SCRIPT + "*"),
+    "gh api *pulls/*/merge*",
+    "gh -R * api *pulls/*/merge*",
+    "gh --repo * api *pulls/*/merge*",
+    "gh --repo=* api *pulls/*/merge*",
+    "%s gh api *pulls/*/merge*" % ("*" + AGENT_HELPER_SCRIPT + "*"),
+    "%s gh -R * api *pulls/*/merge*" % ("*" + AGENT_HELPER_SCRIPT + "*"),
+    "%s gh --repo * api *pulls/*/merge*" % ("*" + AGENT_HELPER_SCRIPT + "*"),
+    "%s gh --repo=* api *pulls/*/merge*" % ("*" + AGENT_HELPER_SCRIPT + "*"),
+    "gh api *mergePullRequest*",
+    "gh -R * api *mergePullRequest*",
+    "gh --repo * api *mergePullRequest*",
+    "gh --repo=* api *mergePullRequest*",
+    "%s gh api *mergePullRequest*" % ("*" + AGENT_HELPER_SCRIPT + "*"),
+    "%s gh -R * api *mergePullRequest*" % ("*" + AGENT_HELPER_SCRIPT + "*"),
+    "%s gh --repo * api *mergePullRequest*" % ("*" + AGENT_HELPER_SCRIPT + "*"),
+    "%s gh --repo=* api *mergePullRequest*" % ("*" + AGENT_HELPER_SCRIPT + "*"),
 )
 ALPHA_CLI_ASK_PATTERNS = ("*%s ship*" % ALPHA_DEPLOY_CLI_SUFFIX,)
 ALPHA_CLI_ALLOW_PATTERNS = (
@@ -397,6 +422,9 @@ def opencode_config():
     rules.extend(
         {"action": "shell", "resource": pattern, "effect": "allow"} for pattern in ALLOW_PATTERNS
     )
+    rules.extend(
+        {"action": "shell", "resource": pattern, "effect": "deny"} for pattern in DENY_PATTERNS
+    )
     return {"$schema": "https://opencode.ai/config.json", "permissions": rules}
 
 
@@ -437,6 +465,8 @@ def opencode_effect(command):
         for pattern, rule_effect in _opencode_rules():
             if shell_match(pattern, segment):
                 segment_effect = rule_effect
+        if segment_effect == "deny":
+            return "deny"
         if segment_effect == "ask":
             effect = "ask"
     return effect
@@ -449,15 +479,24 @@ def _opencode_rules():
         yield pattern, "ask"
     for pattern in ALLOW_PATTERNS:
         yield pattern, "allow"
+    for pattern in DENY_PATTERNS:
+        yield pattern, "deny"
 
 
 def decide(command, branch, cwd=None):
     """Return (permission, reason). branch is the checkout name, or None."""
+    permission = "allow"
+    reason = None
     for segment in split_segments(command):
-        reason = classify_segment(segment, branch, is_primary_segment(segment, cwd))
-        if reason is not None:
-            return "ask", reason
-    return "allow", None
+        segment_reason = classify_segment(segment, branch, is_primary_segment(segment, cwd))
+        if segment_reason is None:
+            continue
+        if segment_reason == MERGE_REASON:
+            return "deny", segment_reason
+        if permission == "allow":
+            permission = "ask"
+            reason = segment_reason
+    return permission, reason
 
 
 def is_primary_segment(segment, cwd):
@@ -679,11 +718,15 @@ def classify_gh(argv):
     tokens = argv[1:]
     for index in range(len(tokens) - 1):
         if tokens[index] == "pr" and tokens[index + 1] == "merge":
-            return "This merges a pull request."
+            return MERGE_REASON
         if tokens[index] == "issue" and tokens[index + 1] == "delete":
             return "This deletes a GitHub issue."
         if tokens[index] == "release" and tokens[index + 1] == "create":
             return "This creates a GitHub release."
+    if "api" in tokens:
+        joined = " ".join(tokens)
+        if re.search(r"/pulls/\d+/merge\b", joined) or "mergePullRequest" in joined:
+            return MERGE_REASON
     return None
 
 
@@ -1132,9 +1175,9 @@ def helper_inner_argv(argv):
 
 
 def respond(permission, reason):
-    if permission == "ask":
+    if permission in ("ask", "deny"):
         payload = {
-            "permission": "ask",
+            "permission": permission,
             "user_message": reason,
             "agent_message": reason,
         }

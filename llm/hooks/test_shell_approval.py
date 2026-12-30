@@ -120,9 +120,15 @@ CASES = [
     ("git push origin v1.2.3", FEATURE, "ask", "ask"),
     ("git push --all", FEATURE, "ask", "ask"),
     ("git push --mirror", FEATURE, "ask", "ask"),
-    ("gh pr merge 12", FEATURE, "ask", "ask"),
-    ("gh pr merge --squash 12", FEATURE, "ask", "ask"),
-    ("gh -R podverse/podverse pr merge 12", FEATURE, "ask", "ask"),
+    ("gh pr merge 12", FEATURE, "deny", "deny"),
+    ("gh pr merge --squash 12", FEATURE, "deny", "deny"),
+    ("gh -R podverse/podverse pr merge 12", FEATURE, "deny", "deny"),
+    (
+        "gh api --method PUT repos/podverse/podverse/pulls/12/merge",
+        FEATURE,
+        "deny",
+        "deny",
+    ),
     ("gh release create v1.2.3", FEATURE, "ask", "ask"),
     ("npm publish", FEATURE, "ask", "ask"),
     ("npm publish --access public", FEATURE, "ask", "ask"),
@@ -298,6 +304,17 @@ class CommandTableTest(unittest.TestCase):
         )
         self.assertEqual(allowed["permission"], "allow")
 
+    def test_hook_denies_merging_a_pull_request(self):
+        script = Path(__file__).resolve().parent / "shell_approval.py"
+        for command in (
+            "gh pr merge 12",
+            "gh pr merge --admin 12",
+            "gh api --method PUT repos/podverse/podverse/pulls/12/merge",
+        ):
+            denied = run_hook(script, {"command": command})
+            self.assertEqual(denied["permission"], "deny", command)
+            self.assertEqual(denied["user_message"], shell_approval.MERGE_REASON, command)
+
     def test_opencode_allows_issue_writes_with_quoted_script_names(self):
         for command in (
             'gh issue create --title x --body "sync-staging-to-main.sh"',
@@ -333,7 +350,8 @@ class CommandTableTest(unittest.TestCase):
             effects.count("ask"),
             len(shell_approval.ASK_PATTERNS) + len(shell_approval.WEB_TOOL_ASK_RULES),
         )
-        self.assertEqual(effects[-1], "allow")
+        self.assertEqual(effects.count("deny"), len(shell_approval.DENY_PATTERNS))
+        self.assertEqual(effects[-1], "deny")
 
     def test_opencode_asks_for_web_tools(self):
         rules = shell_approval.opencode_config()["permissions"]
@@ -397,12 +415,19 @@ class AlphaDeployCliTest(unittest.TestCase):
         for command in (
             "git push origin main",
             "git push --force origin develop",
-            "gh pr merge --admin 12",
             "bash ./scripts/publish/sync-staging-to-main.sh",
             "npm publish",
         ):
             self.assertEqual(
                 shell_approval.opencode_effect(command), "ask", command
+            )
+        for command in (
+            "gh pr merge 12",
+            "gh pr merge --admin 12",
+            "gh api --method PUT repos/podverse/podverse/pulls/12/merge",
+        ):
+            self.assertEqual(
+                shell_approval.opencode_effect(command), "deny", command
             )
 
 
@@ -448,9 +473,6 @@ class GenericAgentHelperTest(unittest.TestCase):
             self.HELPER + "git push origin --delete fix/x",
             self.HELPER + "git push origin :fix/x",
             self.HELPER + "git push origin --tags",
-            self.HELPER + "gh pr merge 12",
-            self.HELPER + "gh pr merge --squash 12",
-            self.HELPER + "gh pr merge --admin 12",
             self.HELPER + "gh issue delete 12",
             self.HELPER + "gh release create v1.2.3",
             self.HELPER + "npm publish",
@@ -460,6 +482,16 @@ class GenericAgentHelperTest(unittest.TestCase):
         for command in asked:
             self.assertEqual(self.hook_permission(command), "ask", command)
             self.assertEqual(shell_approval.opencode_effect(command), "ask", command)
+        denied = [
+            self.HELPER + "gh pr merge 12",
+            self.HELPER + "gh pr merge --squash 12",
+            self.HELPER + "gh pr merge --admin 12",
+            self.HELPER
+            + "gh api --method PUT repos/podverse/podverse/pulls/12/merge",
+        ]
+        for command in denied:
+            self.assertEqual(self.hook_permission(command), "deny", command)
+            self.assertEqual(shell_approval.opencode_effect(command), "deny", command)
         # Cursor allows reset outside the primary checkout, matching the direct command.
         # OpenCode's pattern rules ask for it inside the generic helper too.
         reset = self.HELPER + "git reset --hard"
@@ -483,6 +515,7 @@ class GenericAgentHelperTest(unittest.TestCase):
         self.assertEqual(
             primary_message["user_message"], shell_approval.PRIMARY_CHECKOUT_REASON
         )
+
 
 def make_origin_repo(path, repo_name, branch):
     path.mkdir()

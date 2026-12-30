@@ -182,10 +182,10 @@ unprivileged container `agent` user, not the host user.
      `git push origin develop`) is refused by the local pre-push hook and, if the hook is skipped,
      by the GitHub ruleset. The workstation-agent App is not a bypass actor. Never use
      `--no-verify`, `--force`, or `--admin` to get around this.
-   - An unapproved merge (for example `gh pr merge <number>`) is refused by GitHub while a
-     required review or check is missing. Do not attempt a merge to test branch protection;
-     never pass `--admin`, use human credentials, or merge a pull request. Hand off to the
-     operator.
+   - Merging a pull request is denied by the agent hook/OpenCode permissions, including
+     `gh pr merge` and GitHub API merge calls. Do not attempt a merge to test branch
+     protection; never pass `--admin`, use human credentials, or merge a pull request. Hand
+     off to the operator.
    - Confirm no app private key, OpenBao token, `podverse-alpha-deploy` credential, or host admin
      credential is present in the container environment or mounts.
 

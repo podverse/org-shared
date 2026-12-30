@@ -44,9 +44,9 @@ coding agents never merge pull requests: do not use `gh pr merge`, `gh pr merge 
 directly to a protected branch. Per-operator workstation-agent Apps
 (`podverse-agent-<handle>`, used through `llm/scripts/github-app-command.py`) have no bypass,
 and their helper commands follow the normal shell rules: ordinary branch pushes and PR/issue
-operations are allowed, while protected-branch pushes, merges, `--admin`, force pushes,
-deletes, and destructive commands still ask. The generic helper does not inherit the alpha
-deploy exception.
+operations are allowed; pull request merges are denied; protected-branch pushes, `--admin`,
+force pushes, deletes, and destructive commands still ask. The generic helper does not inherit
+the alpha deploy exception.
 
 The sole explicit operator-invoked exception is `abcpodversemetaboostalphadeploy` for the alpha
 deployment flow. It runs `scripts/alpha-deploy/cli.py ship` (after a read-only `preflight` and

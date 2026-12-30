@@ -423,16 +423,6 @@
     },
     {
       "action": "shell",
-      "resource": "gh pr merge *",
-      "effect": "ask"
-    },
-    {
-      "action": "shell",
-      "resource": "gh * pr merge *",
-      "effect": "ask"
-    },
-    {
-      "action": "shell",
       "resource": "gh issue delete *",
       "effect": "ask"
     },
@@ -1048,16 +1038,6 @@
     },
     {
       "action": "shell",
-      "resource": "*github-app-command.py* gh pr merge *",
-      "effect": "ask"
-    },
-    {
-      "action": "shell",
-      "resource": "*github-app-command.py* gh * pr merge *",
-      "effect": "ask"
-    },
-    {
-      "action": "shell",
       "resource": "*github-app-command.py* gh issue delete *",
       "effect": "ask"
     },
@@ -1535,6 +1515,126 @@
       "action": "shell",
       "resource": "bun publish --dry-run *",
       "effect": "allow"
+    },
+    {
+      "action": "shell",
+      "resource": "gh pr merge *",
+      "effect": "deny"
+    },
+    {
+      "action": "shell",
+      "resource": "gh -R * pr merge *",
+      "effect": "deny"
+    },
+    {
+      "action": "shell",
+      "resource": "gh --repo * pr merge *",
+      "effect": "deny"
+    },
+    {
+      "action": "shell",
+      "resource": "gh --repo=* pr merge *",
+      "effect": "deny"
+    },
+    {
+      "action": "shell",
+      "resource": "*github-app-command.py* gh pr merge *",
+      "effect": "deny"
+    },
+    {
+      "action": "shell",
+      "resource": "*github-app-command.py* gh -R * pr merge *",
+      "effect": "deny"
+    },
+    {
+      "action": "shell",
+      "resource": "*github-app-command.py* gh --repo * pr merge *",
+      "effect": "deny"
+    },
+    {
+      "action": "shell",
+      "resource": "*github-app-command.py* gh --repo=* pr merge *",
+      "effect": "deny"
+    },
+    {
+      "action": "shell",
+      "resource": "gh api *pulls/*/merge*",
+      "effect": "deny"
+    },
+    {
+      "action": "shell",
+      "resource": "gh -R * api *pulls/*/merge*",
+      "effect": "deny"
+    },
+    {
+      "action": "shell",
+      "resource": "gh --repo * api *pulls/*/merge*",
+      "effect": "deny"
+    },
+    {
+      "action": "shell",
+      "resource": "gh --repo=* api *pulls/*/merge*",
+      "effect": "deny"
+    },
+    {
+      "action": "shell",
+      "resource": "*github-app-command.py* gh api *pulls/*/merge*",
+      "effect": "deny"
+    },
+    {
+      "action": "shell",
+      "resource": "*github-app-command.py* gh -R * api *pulls/*/merge*",
+      "effect": "deny"
+    },
+    {
+      "action": "shell",
+      "resource": "*github-app-command.py* gh --repo * api *pulls/*/merge*",
+      "effect": "deny"
+    },
+    {
+      "action": "shell",
+      "resource": "*github-app-command.py* gh --repo=* api *pulls/*/merge*",
+      "effect": "deny"
+    },
+    {
+      "action": "shell",
+      "resource": "gh api *mergePullRequest*",
+      "effect": "deny"
+    },
+    {
+      "action": "shell",
+      "resource": "gh -R * api *mergePullRequest*",
+      "effect": "deny"
+    },
+    {
+      "action": "shell",
+      "resource": "gh --repo * api *mergePullRequest*",
+      "effect": "deny"
+    },
+    {
+      "action": "shell",
+      "resource": "gh --repo=* api *mergePullRequest*",
+      "effect": "deny"
+    },
+    {
+      "action": "shell",
+      "resource": "*github-app-command.py* gh api *mergePullRequest*",
+      "effect": "deny"
+    },
+    {
+      "action": "shell",
+      "resource": "*github-app-command.py* gh -R * api *mergePullRequest*",
+      "effect": "deny"
+    },
+    {
+      "action": "shell",
+      "resource": "*github-app-command.py* gh --repo * api *mergePullRequest*",
+      "effect": "deny"
+    },
+    {
+      "action": "shell",
+      "resource": "*github-app-command.py* gh --repo=* api *mergePullRequest*",
+      "effect": "deny"
     }
   ]
 }
