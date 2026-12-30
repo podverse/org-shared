@@ -190,8 +190,26 @@ async function fetchBrokerSnapshot() {
       status: sb.status,
       busy: Boolean(sb.busy),
       activeCount: sb.activeCount ?? 0,
+      sessionCount: sb.sessionCount ?? 0,
+      archivedCount: sb.archivedCount ?? 0,
       isOverseer: Boolean(sb.isOverseer),
+      servePort: sb.servePort ?? null,
       serveUrl: sb.serveUrl || null,
+      origin: sb.origin || null,
+      purpose: sb.purpose || null,
+      cleanupPolicy: sb.cleanupPolicy || null,
+      devRunning: Boolean(sb.devRunning),
+      createdAt: sb.createdAt || null,
+      lastActivityAt: sb.lastActivityAt || null,
+      updatedAt: sb.updatedAt || null,
+      latestArchivedSession: sb.latestArchivedSession
+        ? {
+            id: sb.latestArchivedSession.id,
+            title: sb.latestArchivedSession.title,
+            updatedAt: sb.latestArchivedSession.updatedAt,
+            archivedAt: sb.latestArchivedSession.archivedAt || null,
+          }
+        : null,
       latestSession: sb.latestSession
         ? {
             id: sb.latestSession.id,
@@ -256,7 +274,19 @@ export function formatCompactReport(report) {
         const state = sb.busy ? 'busy' : 'idle'
         const role = sb.isOverseer ? ' [overseer]' : ''
         const sess = sb.latestSession ? `${sb.latestSession.id} (${sb.latestSession.title})` : 'none'
-        lines.push(`${sb.id} | ${sb.repo} | ${sb.branch} | ${sb.status}/${state}${role} | ${sb.serveUrl || '-'} | ${sess}`)
+        const lifecycle = [
+          sb.origin ? `origin=${sb.origin}` : null,
+          sb.cleanupPolicy ? `cleanup=${sb.cleanupPolicy}` : null,
+          `devRunning=${Boolean(sb.devRunning)}`,
+          sb.purpose ? `purpose=${sb.purpose}` : null,
+          sb.createdAt ? `created=${sb.createdAt}` : null,
+          sb.lastActivityAt ? `lastActivity=${sb.lastActivityAt}` : null,
+        ]
+          .filter(Boolean)
+          .join(' ')
+        lines.push(
+          `${sb.id} | ${sb.repo} | ${sb.branch} | ${sb.status}/${state}${role} | ${lifecycle} | sessions=${sb.sessionCount ?? 0} archived=${sb.archivedCount ?? 0} | ${sb.serveUrl || '-'} | ${sess}`
+        )
         if (sb.summary?.lastAssistantText) {
           const tail = sb.summary.lastAssistantText.replace(/\s+/g, ' ').slice(0, 300)
           lines.push(`  assistant: ${tail}`)

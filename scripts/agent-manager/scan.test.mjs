@@ -106,6 +106,14 @@ test('parseArgs handles flags and formatCompactReport renders compact output', (
           busy: true,
           isOverseer: true,
           serveUrl: 'http://127.0.0.1:4096',
+          origin: 'overseer',
+          purpose: 'coordinate work',
+          cleanupPolicy: 'never',
+          devRunning: false,
+          createdAt: '2026-12-30T00:00:00.000Z',
+          lastActivityAt: '2026-12-30T01:00:00.000Z',
+          sessionCount: 1,
+          archivedCount: 0,
           latestSession: { id: 'ses_1', title: 'overseer' },
           summary: null,
         },
@@ -134,6 +142,9 @@ test('parseArgs handles flags and formatCompactReport renders compact output', (
     ],
   })
   assert.match(out, /=== SANDBOXES ===/)
+  assert.match(out, /origin=overseer cleanup=never devRunning=false purpose=coordinate work/)
+  assert.match(out, /created=2026-12-30T00:00:00\.000Z lastActivity=2026-12-30T01:00:00\.000Z/)
+  assert.match(out, /sessions=1 archived=0/)
   assert.match(out, /capacity \(available\/max\): org-shared:2\/4/)
   assert.match(out, /#10 \[DRAFT\] Draft plan/)
   assert.match(out, /total open PRs: 1/)
