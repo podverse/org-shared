@@ -2,9 +2,10 @@
 """Mint one short-lived per-operator GitHub App installation token on the host.
 
 Reuses heuristics/functions from llm/scripts/github-app-command.py (#176/#177) and
-prints JSON {token, expires_at} to stdout for the org-sandbox host launcher. The
-App private key, OpenBao token, and podverse-alpha-deploy credentials never
-leave the host.
+prints JSON {token, expires_at} to stdout for the org-sandbox host launcher. With
+--approle-token-stdin, the short-lived OpenBao AppRole token arrives over stdin and
+is passed only to the child bao kv get process; the App private key, OpenBao token,
+and podverse-alpha-deploy credentials never leave the host.
 """
 
 from __future__ import annotations
@@ -14,6 +15,7 @@ import importlib.util
 import json
 import os
 import re
+import subprocess
 import sys
 import time
 from pathlib import Path
@@ -63,13 +65,84 @@ def validate_repo(repo):
     return repo
 
 
-def mint_token(repo, openbao_path, api_url=None, helper=None, now=None):
+def read_approle_token(stream=None):
+    source = sys.stdin if stream is None else stream
+    try:
+        payload = json.loads(source.read())
+    except (TypeError, ValueError):
+        raise TokenHelperError("OpenBao AppRole token input is invalid") from None
+    token = payload.get("openbao_token") if isinstance(payload, dict) else None
+    if (
+        not isinstance(token, str)
+        or not token
+        or any(ch.isspace() for ch in token)
+    ):
+        raise TokenHelperError("OpenBao AppRole token input is invalid")
+    return token
+
+
+def make_approle_runner(token, base_env=None, run=None):
+    if (
+        not isinstance(token, str)
+        or not token
+        or any(ch.isspace() for ch in token)
+    ):
+        raise TokenHelperError("OpenBao AppRole token input is invalid")
+    base_env = os.environ if base_env is None else base_env
+    call = subprocess.run if run is None else run
+
+    def runner(path):
+        child_env = dict(base_env)
+        for key in ("VAULT_TOKEN", "OPENBAO_TOKEN"):
+            child_env.pop(key, None)
+        child_env["BAO_TOKEN"] = token
+        bao_bin = child_env.get("BAO_BIN") or "bao"
+        try:
+            out = call(
+                [bao_bin, "kv", "get", "-format=json", path],
+                capture_output=True,
+                text=True,
+                timeout=30,
+                check=False,
+                env=child_env,
+            )
+        except (OSError, subprocess.SubprocessError):
+            raise TokenHelperError("could not read OpenBao credentials") from None
+        if out.returncode != 0:
+            stderr = (out.stderr or "").lower()
+            if "no value found" in stderr:
+                raise TokenHelperError(
+                    f"OpenBao path not found ({path}); run bao kv list secret/infra/github/agents to verify your handle"
+                )
+            raise TokenHelperError(
+                "OpenBao credential is unavailable via AppRole; rotate secret_id or verify Keychain setup"
+            )
+        return out.stdout
+
+    return runner
+
+
+def mint_token(
+    repo,
+    openbao_path,
+    api_url=None,
+    helper=None,
+    now=None,
+    openbao_token=None,
+    run=None,
+):
     repo = validate_repo(repo)
     app_path = validate_openbao_path(openbao_path)
     if helper is None:
         helper = load_command_helper()
     try:
-        credentials = helper.load_app_credentials(app_path)
+        if openbao_token is not None:
+            credentials = helper.load_app_credentials(
+                app_path,
+                runner=make_approle_runner(openbao_token, run=run),
+            )
+        else:
+            credentials = helper.load_app_credentials(app_path)
         token = helper.token_for_repo(
             repo,
             credentials,
@@ -113,6 +186,11 @@ def parse_args(argv=None):
         default=os.environ.get("GITHUB_API_URL", ""),
         help="GitHub API base URL",
     )
+    parser.add_argument(
+        "--approle-token-stdin",
+        action="store_true",
+        help="Read the short-lived OpenBao AppRole token JSON from stdin",
+    )
     args = parser.parse_args(argv)
     if not args.openbao_path:
         raise TokenHelperError("--openbao-path or AGENT_GITHUB_APP_PATH is required")
@@ -124,10 +202,12 @@ def parse_args(argv=None):
 def main(argv=None):
     try:
         args = parse_args(argv)
+        openbao_token = read_approle_token() if args.approle_token_stdin else None
         result = mint_token(
             args.repo,
             args.openbao_path,
             api_url=args.api_url or None,
+            openbao_token=openbao_token,
         )
     except TokenHelperError as exc:
         print("github-app-token: " + str(exc), file=sys.stderr)

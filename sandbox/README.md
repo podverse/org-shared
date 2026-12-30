@@ -106,12 +106,16 @@ a running overseer sandbox stays connected.
 sandbox to `~/.config/podverse-org/sandbox/opencode-auth.json` (`0600`). `up` and `serve` import
 that host file into the sandbox's slot-specific OpenCode data volume and remove the
 temporary copy from `/run/secrets`, so every repo sandbox gets the OpenCode Go provider credential.
-`refresh-token` mints a fresh 1-hour GitHub App token using the current host OpenBao session and
-writes it into `/run/secrets/gh-token` inside the running container without restarting it.
+`refresh-token` mints a fresh 1-hour GitHub App token using the host AppRole Keychain credentials
+when configured (or the current host `bao` token store otherwise) and writes it into
+`/run/secrets/gh-token` inside the running container without restarting it.
 The detached host refresher drops inherited `BAO_TOKEN`/`VAULT_TOKEN`/`OPENBAO_TOKEN` env so each
-refresh reads the host's current OpenBao token store; after a new `bao login`, the retry loop
-recovers automatically or `refresh-token` forces it immediately. It runs only on the host and
-takes no agent turn time.
+refresh uses the macOS Keychain AppRole or reads the host's current OpenBao token store; after a
+new `bao login`, the retry loop recovers automatically or `refresh-token` forces it immediately.
+It runs only on the host and takes no agent turn time. `status --json` and broker `GET /sandboxes`
+include `githubTokenExpiresAt`, `githubTokenRefreshedAt`, `lastRefreshError`, and
+`lastRefreshErrorAt`; the refresher stores a sanitized, truncated error on failure and clears it
+on the next successful refresh.
 OpenCode session data (`/home/agent/.local/share/opencode`) is backed by a per-slot Docker named
 volume so sessions survive `org-sandbox down`/`up` and image rebuilds without concurrent sandboxes
 sharing one SQLite database. Slot 0 keeps `org-sandbox-opencode-data-<repo>` for compatibility;
@@ -120,7 +124,7 @@ slots 1 and above use `org-sandbox-opencode-data-<repo>-s<slot>`.
 `up` also accepts repeatable `--allow-domain <host>` (validated by the Plan 01 domain validator and
 applied only to that session's ephemeral proxy container) and `--with-dev-secrets` (host-side
 OpenBao dev-tier secret injection). `status` reports each session's container status, repo, slot,
-mode (`local`/`cloud`), and worktree.
+mode (`local`/`cloud`), token expiry/refresh error, and worktree.
 
 Every `up` enforces the single-worktree boundary:
 
@@ -184,6 +188,20 @@ rewritten to HTTPS inside the container, and a host refresh hook replaces the to
 minutes. The App private key and host OpenBao token never enter the container, and host
 `~/.config/gh` is never mounted. `podverse-alpha-deploy` is explicitly rejected by the launcher
 and token wrapper and stays host/CI-only.
+
+Unattended host token refreshes use the least-privilege AppRole
+`org-sandbox-broker-<handle>` from `podverse/k.podcastdj.com`. When macOS Keychain entries exist
+under `org-sandbox-openbao-approle.role-id` and `org-sandbox-openbao-approle.secret-id` for the
+handle derived from `AGENT_GITHUB_APP_PATH` (or `ORG_SANDBOX_APPROLE_HANDLE`), the host loader
+reads `role_id` and `secret_id` with `security find-generic-password -w`, logs in via
+`bao write -format=json auth/approle/login -` with JSON on stdin (never argv or logs), and passes
+the short-lived token only in memory for the child `bao kv get` process. The AppRole token is
+never written to `~/.vault-token`, host config, or any container environment; containers receive
+only the minted 1-hour `ghs_` token in `/run/secrets/gh-token`. If Keychain entries are absent,
+the launcher falls back cleanly to the existing `workstation-<handle>` host `bao` token store.
+Provision the AppRole in `k.podcastdj.com` with `scripts/openbao/broker-approle.sh --handle
+mitchdowney --store-keychain` and rotate its 90-day `secret_id` with `--rotate-secret-id
+--store-keychain` as documented in `docs/k8s/OPENBAO.md`; never print or copy AppRole values.
 
 Host-side OpenBao and token-minting commands (`bao login`, `github-app-command.py`,
 `github-app-token.py`, `org-sandbox refresh-token`, and the Fish `orgpull` wrapper) are
