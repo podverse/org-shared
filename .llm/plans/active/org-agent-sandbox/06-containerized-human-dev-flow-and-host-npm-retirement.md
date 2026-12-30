@@ -7,15 +7,17 @@
 > host-npm cleanup gate on 2026-12-30. Consumer PRs: `podverse/podverse#1231` is draft at
 > `9ed31c7ba`, which cleanly merged `origin/develop` (`14d25dcec`, podverse#1238 syncing `org-shared`
 > to `cdb524f2`) and verified the `org-shared` submodule pointer/HEAD at
-> `cdb524f23a9954f318cbb8c2a15ff475dbf52646` (no longer at `ed1915269` pinning `3f4897a4`);
-> `podverse/metaboost#273` is ready-for-review at `4e2ca39d` (`cdb524f2` pinned via `org-shared`
-> submodule; `MERGEABLE`; `guidance`, `label`, and `i18n-validate` passing). Both record the same
-> remaining blocker: operator confirmation or live re-verification of the `3f4897a4..cdb524f2`
-> runtime delta (`#327` docs alignment + `#329` stale-sandbox cleanup/broker-gitfile hardening)
-> before ready/merge. Phase 2 cleanup PRs `podverse/podverse#1203`, `podverse/org-shared#194`, and
-> `podverse/metaboost#245` are updated with merge conflicts resolved and checks passing, and remain
-> draft/blocked on the corresponding consumer PR merges (`#1203` after `#1231`, `#245` after
-> `#273`, `#194` after consumer merge state) plus operator live Docker fresh-worktree smoke.
+> `cdb524f23a9954f318cbb8c2a15ff475dbf52646` (no longer at `ed1915269` pinning `3f4897a4`) and
+> waits on operator confirmation or live re-verification of the `3f4897a4..cdb524f2` runtime delta
+> (`#327` docs alignment + `#329` stale-sandbox cleanup/broker-gitfile hardening) before
+> ready/merge. `podverse/metaboost#273` is merged at `4e2ca39d` (`2026-12-30T23:21:19Z`, merge
+> commit `5347c75d`) after operator acceptance/merge and is no longer an open dependency. Phase 2
+> cleanup PRs: `podverse/podverse#1203` (open draft at `5cd5a487`; `guidance`/`label` passing;
+> after `#1231`), `podverse/org-shared#194` (open draft at `ed5e2f76`; `check` passing; after
+> consumer merge state), and `podverse/metaboost#245` (open draft at `541aa4cc`;
+> `guidance`/`label` passing; `mergeStateStatus` `DIRTY` at check time with branch refresh
+> possibly in progress by another session and not duplicated; waits only on operator live Docker
+> fresh-worktree smoke).
 
 ## Goal
 
