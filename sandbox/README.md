@@ -219,7 +219,9 @@ Every `up` enforces the single-worktree boundary:
 - `deps --worktree <path> [--repo <name>] [--refresh]` provisions or refreshes container-owned
   Linux `node_modules` inside the container only. It uses the repo's
   `scripts/dev/deps-init.sh --ci --skip-clean` when present (otherwise `npm ci`) so the committed
-  Linux lockfiles are respected and no host `node_modules` tree is populated.
+  Linux lockfiles are respected and no host `node_modules` tree is populated. The install clears
+  `node_modules/.org-sandbox-deps-installed` first and writes that success sentinel only after the
+  full install command exits 0, so a partial or failed install is never treated as current.
 
 ### Slot-isolated loopback ports
 

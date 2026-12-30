@@ -316,12 +316,26 @@ export function buildNodeModulesMounts(specs) {
   }))
 }
 
+export const DEPS_SUCCESS_SENTINEL = 'node_modules/.org-sandbox-deps-installed'
+
 export function containerDepsInstallCommand({ worktreePath }) {
   const depsInit = path.join(worktreePath, 'scripts/dev/deps-init.sh')
   if (isFile(depsInit)) {
     return 'bash scripts/dev/deps-init.sh --ci --skip-clean'
   }
   return 'npm ci'
+}
+
+export function buildDepsInstallShellCommand({ worktreePath, workspacePath = '/workspace' }) {
+  const installCommand = containerDepsInstallCommand({ worktreePath })
+  const sentinel = `${workspacePath}/${DEPS_SUCCESS_SENTINEL}`
+  return [
+    'set -e',
+    `cd ${shellQuote(workspacePath)}`,
+    `rm -f -- ${shellQuote(sentinel)}`,
+    installCommand,
+    `printf '%s\\n' installed > ${shellQuote(sentinel)}`,
+  ].join('\n')
 }
 
 export function depsMarkerPaths({ worktreePath }) {
@@ -335,13 +349,18 @@ export function depsMarkerPaths({ worktreePath }) {
 export function nodeModulesInstalledShellCheck({ worktreePath }) {
   const checks = [
     'test -f package.json',
+    `test -s ${DEPS_SUCCESS_SENTINEL}`,
     'test -f node_modules/.package-lock.json',
     'test ! package-lock.json -nt node_modules/.package-lock.json',
+    `test ! package-lock.json -nt ${DEPS_SUCCESS_SENTINEL}`,
   ]
   if (isFile(path.join(worktreePath, 'apps/mobile/package-lock.json'))) {
     checks.push('test -f apps/mobile/node_modules/.package-lock.json')
     checks.push(
       'test ! apps/mobile/package-lock.json -nt apps/mobile/node_modules/.package-lock.json'
+    )
+    checks.push(
+      `test ! apps/mobile/package-lock.json -nt ${DEPS_SUCCESS_SENTINEL}`
     )
   }
   return checks.join(' && ')

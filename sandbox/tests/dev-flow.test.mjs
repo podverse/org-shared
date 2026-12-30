@@ -1,9 +1,12 @@
 import assert from 'node:assert/strict'
+import { spawnSync } from 'node:child_process'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import test from 'node:test'
 import {
+  DEPS_SUCCESS_SENTINEL,
+  buildDepsInstallShellCommand,
   buildDevEnvBridgeScript,
   buildNodeModulesMounts,
   buildNodeModulesSpecs,
@@ -171,7 +174,9 @@ test('deps install command prefers lockfile-strict deps-init and avoids clean on
   const plain = makeTempWorktree(t)
   writeJson(path.join(plain, 'package.json'), { name: 'plain' })
   assert.equal(containerDepsInstallCommand({ worktreePath: plain }), 'npm ci')
-  assert.equal(nodeModulesInstalledShellCheck({ worktreePath: plain }).includes('apps/mobile'), false)
+  const plainCheck = nodeModulesInstalledShellCheck({ worktreePath: plain })
+  assert.equal(plainCheck.includes('apps/mobile'), false)
+  assert.match(plainCheck, new RegExp(DEPS_SUCCESS_SENTINEL.replaceAll('.', '\\.')))
 
   fs.mkdirSync(path.join(plain, 'scripts/dev'), { recursive: true })
   fs.writeFileSync(path.join(plain, 'scripts/dev/deps-init.sh'), '#!/usr/bin/env bash\n')
@@ -182,6 +187,58 @@ test('deps install command prefers lockfile-strict deps-init and avoids clean on
     'bash scripts/dev/deps-init.sh --ci --skip-clean'
   )
   assert.match(nodeModulesInstalledShellCheck({ worktreePath: plain }), /apps\/mobile\/package-lock\.json/)
+})
+
+test('deps success sentinel is cleared before install and written only after exit 0', (t) => {
+  const worktree = makeTempWorktree(t)
+  writeJson(path.join(worktree, 'package.json'), { name: 'plain' })
+  const lockfile = path.join(worktree, 'package-lock.json')
+  fs.writeFileSync(lockfile, '{}\n')
+  fs.mkdirSync(path.join(worktree, 'scripts/dev'), { recursive: true })
+  fs.writeFileSync(
+    path.join(worktree, 'scripts/dev/deps-init.sh'),
+    [
+      '#!/usr/bin/env bash',
+      'set -eu',
+      'mkdir -p node_modules',
+      'date > node_modules/.package-lock.json',
+      'if [ "${FAKE_INSTALL_FAIL:-0}" = "1" ]; then exit 7; fi',
+    ].join('\n')
+  )
+  const sentinelPath = path.join(worktree, DEPS_SUCCESS_SENTINEL)
+  fs.mkdirSync(path.dirname(sentinelPath), { recursive: true })
+  fs.writeFileSync(sentinelPath, 'stale\n')
+  const command = buildDepsInstallShellCommand({
+    worktreePath: worktree,
+    workspacePath: worktree,
+  })
+
+  const failed = spawnSync('sh', ['-lc', command], {
+    encoding: 'utf8',
+    env: { ...process.env, FAKE_INSTALL_FAIL: '1' },
+  })
+  assert.equal(failed.status, 7)
+  assert.equal(fs.existsSync(sentinelPath), false)
+  assert.equal(fs.existsSync(path.join(worktree, 'node_modules/.package-lock.json')), true)
+
+  const succeeded = spawnSync('sh', ['-lc', command], {
+    encoding: 'utf8',
+    env: { ...process.env, FAKE_INSTALL_FAIL: '0' },
+  })
+  assert.equal(succeeded.status, 0)
+  assert.equal(fs.existsSync(sentinelPath), true)
+  assert.equal(fs.readFileSync(sentinelPath, 'utf8').trim(), 'installed')
+
+  const checkCommand = nodeModulesInstalledShellCheck({ worktreePath: worktree })
+  const check = spawnSync('sh', ['-lc', checkCommand], { cwd: worktree, encoding: 'utf8' })
+  assert.equal(check.status, 0)
+  const future = new Date(Date.now() + 5000)
+  fs.utimesSync(lockfile, future, future)
+  const staleCheck = spawnSync('sh', ['-lc', checkCommand], {
+    cwd: worktree,
+    encoding: 'utf8',
+  })
+  assert.notEqual(staleCheck.status, 0)
 })
 
 test('dev-env bridge script and port resolution are explicit and bounded', () => {

@@ -49,6 +49,7 @@ import {
 } from '../src/container-plan.mjs'
 import { computeSlotEnv } from '../../worktree-env/src/ports.mjs'
 import {
+  buildDepsInstallShellCommand,
   buildDevEnvBridgeScript,
   buildDevLogPath,
   buildDevPidPath,
@@ -1343,7 +1344,7 @@ async function runDepsEnsure(state, { worktreePath, refresh = false } = {}) {
   const code = dockerExecInteractive(state.containerName, [
     'sh',
     '-lc',
-    `cd /workspace && ${installCommand}`,
+    buildDepsInstallShellCommand({ worktreePath }),
   ])
   if (code !== 0) {
     throw new Error(`Container dependency install failed with exit code ${code}`)
