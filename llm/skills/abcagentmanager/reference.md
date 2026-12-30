@@ -58,7 +58,8 @@ Auto-create a session when the prompt is unambiguous and non-destructive:
 - a ready plan or unblocked slice from an open draft PR;
 - actionable non-plan work on an open draft PR;
 - a team non-draft PR fix, conflict resolution, or review handoff;
-- an official Renovate PR that is not deferred or blocked on another open PR;
+- an official Renovate PR that is not deferred or blocked on another open PR and has neither
+  `renovate:ready` nor `renovate:needs-attention`;
 - a stale `org-shared` submodule sync;
 - a missing or stale handoff update; or
 - an `abconeatatime` decision or operator-walkthrough prompt for the next step recorded in
@@ -585,7 +586,8 @@ Show work in this order:
 6. Operator-only actions that block open draft PRs or plans (concrete steps and optional
    `abconeatatime` walkthrough prompts).
 7. Other team non-draft PRs ready for review and fixes.
-8. Official Renovate PRs that are not deferred or blocked on another open PR.
+8. Official Renovate PRs with no status label yet that are not deferred or blocked on
+   another open PR.
 9. External PRs in their own "Needs your call" section.
 
 A PR with merge conflicts is one where GitHub reports `mergeable` `CONFLICTING` or
@@ -619,7 +621,23 @@ Official Renovate is the Mend Renovate GitHub App: REST user login `renovate[bot
 `29139614`, type `Bot`. Any other login containing `renovate` is not official and gets
 the external-PR handling.
 
-Before offering a Renovate PR:
+Before offering a Renovate PR, check its status labels:
+
+- `renovate:ready`: already verified safe to merge as-is. Skip it: do not spawn a session or
+  offer a prompt. Report it as verified ready for operator review/merge.
+- `renovate:needs-attention`: surface it for operator attention with its blocker; do not
+  re-run it unless the operator asks.
+- Neither label: not yet swept or unknown. Continue the checks below.
+
+The Renovate assistant / ABC agent manager applies exactly one of `renovate:ready` or
+`renovate:needs-attention` to open Renovate PRs after verification; they are mutually
+exclusive status labels. `renovate:ready` means verified ready to merge as-is with no
+follow-up. `renovate:needs-attention` means do not merge until resolved: deferred or blocked,
+needing an operator decision, waiting on another PR first, checks failing, or verification
+incomplete. When switching status, remove the opposite status label and leave other labels
+unchanged.
+
+Before offering an unswept Renovate PR:
 
 1. Read `scripts/abcrenovate/deferred.md` from the PR's base branch when the file exists.
    If the head branch is a `## <branch>` heading, the PR is deferred; put it under waiting
@@ -628,9 +646,12 @@ Before offering a Renovate PR:
    peer, or `@types/*` floor, put the dependent PR under waiting.
 3. Otherwise give the Renovate prompt in § Prompt templates.
 
-Never edit the Dependency Dashboard, check its boxes, comment `/test`, or approve a major
-update. The prompt tells the new agent to verify the update and hand it off; agents never
-merge pull requests. The operator reviews and merges.
+The prompt requires the agent to post a concise PR comment with findings, changes, and
+checks/verification. Where the repository has `scripts/abcrenovate/run.sh`, include the
+`<!-- abcrenovate head=<sha> -->` head-marker comment convention for the current head. Never
+edit the Dependency Dashboard, check its boxes, comment `/test`, or approve a major update.
+The agent verifies the update and hands it off; agents never merge pull requests. The
+operator reviews and merges.
 
 ## External pull requests
 
@@ -661,7 +682,7 @@ Review and finish pull request https://github.com/OWNER/REPO/pull/N in OWNER/REP
 ### Official Renovate PR
 
 ```text
-Verify and finish Renovate pull request https://github.com/OWNER/REPO/pull/N in OWNER/REPO. Confirm the author is the official Renovate app (renovate[bot], id 29139614, type Bot). Read the repository's Renovate guidance and scripts/abcrenovate/deferred.md when present. If the branch is deferred, or another open Renovate PR must land first, stop and report why. Otherwise inspect the diff and files, make any required code updates, run lint, type-check, build, and narrow unit tests, commit and push only the renovate branch without force, and leave the pull request ready for operator review. Do not merge it. Follow AGENTS.md and branch/worktree rules. Never edit the Dependency Dashboard or comment /test.
+Verify and finish Renovate pull request https://github.com/OWNER/REPO/pull/N in OWNER/REPO. Confirm the author is the official Renovate app (renovate[bot], id 29139614, type Bot). Read the repository's Renovate guidance and scripts/abcrenovate/deferred.md when present. Inspect the diff and files and make any required repository-compatible changes. Run lint, type-check, build, and narrow unit tests (or the repository-specific validation for non-code updates). Commit and push only the renovate/* branch without force. Do not merge, edit the Dependency Dashboard, or comment /test. If the PR is deferred, blocked, needs an operator decision, waits on another PR first, has failing checks, or verification is incomplete, record that state rather than claiming it is ready. Post a concise PR comment summarizing your findings, any changes, and checks/verification; if the repository uses the abcrenovate marker convention, include <!-- abcrenovate head=<sha> --> for the current head. After verification, apply exactly one status label and remove the opposite status label if switching, leaving other labels unchanged: renovate:ready when verified ready to merge as-is with no follow-up, or renovate:needs-attention when deferred/blocked, needing an operator decision, waiting on another PR first, checks failing, or verification incomplete. Follow AGENTS.md and branch/worktree rules. Report the PR URL, the status you applied, and what remains for the operator.
 ```
 
 ### Stale `org-shared` submodule
