@@ -13,7 +13,9 @@ losing critical work? Answer it from this conversation and the files, branches, 
 and pull requests the session owns.
 
 Do not start new implementation work. This skill is read-only for repo and product work; its
-only mutation is archiving this session when it is ready.
+only mutation is archiving this session when it is ready. If a fixable required check is
+failing or a required guidance check was not run, the outcome is **Not ready to be archived**
+and the reply names the fix; do not edit or fix it here.
 
 ## When this runs
 
@@ -58,8 +60,9 @@ Pick exactly one outcome:
 2. **Not ready to be archived.** Work remains that can be done now, or critical work from
    this session is uncommitted, untracked, unpushed, or unrecorded, including remaining
    steps, operator decisions, or operator actions that exist only in this chat or a draft
-   PR/plan whose handoff is missing or stale, or a completed plan is still in `active/`.
-   Name exactly what must happen first.
+   PR/plan whose handoff is missing or stale, a completed plan still in `active/`, a
+   fixable failing required PR check, or an unrun required guidance check after a guidance
+   edit. Name exactly what must happen first.
 3. **Unsure if ready to be archived.** The state cannot be determined from this
    conversation, the files, worktrees, plans, and PRs: for example a worktree, branch, or PR
    is missing, checks are pending with unclear effect, a goal conflicts with the recorded
