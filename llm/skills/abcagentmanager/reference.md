@@ -148,7 +148,7 @@ Creation rules:
     ingress proxy + `opencode serve`, seeds the prompt into a new session on that server, and
     returns `pairUrl`
     (5-minute one-time link) and `opencodeSessionId`. Always display the clickable `pairUrl` in
-    your reply.
+    your reply as the H1 session-entry heading per § Reply.
   - **Refresh an expired pairing link:** `POST $ORG_SANDBOX_BROKER_URL/sandboxes/<id>/pair` mints a
     fresh 5-minute `pairUrl` without restarting the sandbox.
   - **Tear down and clean up a sandbox:** `POST $ORG_SANDBOX_BROKER_URL/sandboxes/<id>/down`
@@ -163,13 +163,13 @@ Creation rules:
     `activeCount > 0`), or a protected origin/cleanup policy; list it for the operator instead.
 - Otherwise (host-only OpenCode shared service), use the OpenCode shared service session API or tool
   to create the session, verify it with `opencode session list --format json`, and report the
-  session ID, directory, and GUI pairing / resume command.
+  session ID, directory, GUI pairing link formatted per § Reply, and resume command.
 - Immediately before creating sessions, recheck `/api/session/active` and recent sessions
   so a parallel scan has not already started the same prompt; skip anything now in
   progress. Never prompt, edit, or archive an existing session.
-- In the reply, record each created session under its prompt section with its title,
-  session ID, directory, model, and a copy-pasteable CLI resume command. Leave the prompt
-  visible for the operator.
+- In the reply, record each created session under its prompt section with its open-session
+  link formatted per § Reply, title, session ID, directory, model, and a copy-pasteable CLI
+  resume command. Leave the prompt visible for the operator.
 - A created session is in progress on the next scan; do not recreate its prompt unless the
   operator asks or its earlier prompt is now wrong.
 
@@ -875,9 +875,24 @@ sections:
    fence. Create sessions for every independent clear prompt in the same reply up to the
    slot-capacity and 5-prompt limits per § Auto-creating sessions before replying, keep the
    operator-visible prompt text for each created session, and mark each created prompt section
-   with its session ID, directory, model, and CLI resume command. For a prompt you did not
-   create because it needs confirmation, say what needs confirming and ask the operator. When
-   a discovery prompt is needed, include the
+   with its open-session link, title, session ID, directory, model, and CLI resume command.
+   Each open-session link (`pairUrl` or GUI pairing link) must be the first line of its
+   session entry formatted as a **top-level Markdown heading using H1**, for example:
+
+   ```markdown
+   # [Open session →](http://127.0.0.1:48000/auth/connect/<token>)
+
+   **<session title>** — session `<session-id>`, directory `<checkout-dir>`,
+   model `opencode-go/deepseek-v4.1-flash`, resume: `<CLI resume command>`
+   ```
+
+   Use the H1 heading link so OpenCode renders it one size larger/more prominent than H2; do
+   not use a plain bullet or inline prose link for the main session-opening link. Keep the
+   session title, ID, directory, model, and resume command below the heading. OpenCode
+   Markdown does not support arbitrary CSS/font-size inline styles; heading levels are the
+   supported way to make open-session links prominent. For a prompt you did not create
+   because it needs confirmation, say what needs confirming and ask the operator. When a
+   discovery prompt is needed, include the
    bold header `**Creative unblocking — open questions to move draft work forward:**`,
    followed by the candidate directions, the open questions with options and your
    recommendation, and the discovery prompt in a `text` fence.
