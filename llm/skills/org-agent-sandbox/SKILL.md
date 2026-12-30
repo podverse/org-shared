@@ -104,8 +104,9 @@ BrowserStack is CI / explicit `--local-opt-in` only, never the workstation or re
   them as `GIT_AUTHOR_*`/`GIT_COMMITTER_*` without mounting host `.gitconfig`.
 - Recommend contributors enable GitHub **"Keep my email addresses private"** and set host git
   email to `<id>+<username>@users.noreply.github.com` so commits do not expose a personal email.
-- Use the per-operator App helper/container wrappers for `gh`/git writes. Protected-branch pushes,
-  merges, `--admin`, force pushes, and bypass attempts stay refused or handed to the operator.
+- Use the per-operator App helper/container wrappers for `gh`/git writes. Agents never merge pull
+  requests; merge attempts are denied. Protected-branch pushes, `--admin`, force pushes, and
+  bypass attempts stay refused or handed to the operator.
   Remove or disable personal `gh`/SSH/git/OpenBao admin paths from harness reach per the lockdown
   standard.
 

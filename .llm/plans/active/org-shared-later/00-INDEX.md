@@ -54,11 +54,11 @@ pull request into `develop`. A plan that edits both repos creates two worktrees 
 requests. Do not put this plan's edits on a branch another plan uses, and do not add them to
 the branch the chat started on.
 
-The agent creates the worktree, edits only in that worktree, then commits, pushes, opens the
-pull request into `develop`, and merges it. Creating the worktree creates a local branch. That
-step is not a commit. The first push of a new branch is `git push -u origin <branch>`. A later
-push is `git push origin <branch>`. Name the branch in every push. No force push. Merge with a
-merge commit. Do not squash. Do not pass `--admin` while a required check is failing.
+The agent creates the worktree, edits only in that worktree, then commits, pushes, and opens
+the pull request into `develop`. The operator merges it with a merge commit; agents do not
+merge. Creating the worktree creates a local branch. That step is not a commit. The first push
+of a new branch is `git push -u origin <branch>`. A later push is `git push origin <branch>`.
+Name the branch in every push. No force push. Do not squash.
 
 From the primary checkout, before the first edit in that repo:
 
