@@ -1,5 +1,5 @@
 # syntax=docker/dockerfile:1.29
-FROM alpine:3.21
+FROM alpine:3.25
 
 LABEL org.opencontainers.image.title="org-sandbox-ingress-proxy" \
       org.opencontainers.image.description="Minimal hardened localhost-only TCP ingress relay for org-sandbox OpenCode GUI sessions" \
