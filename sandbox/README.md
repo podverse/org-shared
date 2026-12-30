@@ -132,6 +132,8 @@ Run the launcher from the `org-shared` checkout (Node 26 via the repo flake):
 ```bash
 ./sandbox/bin/org-sandbox broker --port 48210
 ./sandbox/bin/org-sandbox up --repo podverse --worktree ../worktrees/podverse_feat_example --serve-port 4097
+./sandbox/bin/org-sandbox up --repo podverse --worktree ../worktrees/podverse_feat_example --purpose "verify build"
+./sandbox/bin/org-sandbox up --repo podverse --worktree ../worktrees/podverse_feat_example --keep --purpose "long-lived review"
 ./sandbox/bin/org-sandbox serve --worktree ../worktrees/podverse_feat_example --port 4097
 ./sandbox/bin/org-sandbox spawn --repo podverse --branch feat/example --serve-port 4097
 ./sandbox/bin/org-sandbox exec --worktree ../worktrees/podverse_feat_example -- npm run lint
@@ -182,9 +184,47 @@ sharing one SQLite database. Slot 0 keeps `org-sandbox-opencode-data-<repo>` for
 slots 1 and above use `org-sandbox-opencode-data-<repo>-s<slot>`.
 
 `up` also accepts repeatable `--allow-domain <host>` (validated by the Plan 01 domain validator and
-applied only to that session's ephemeral proxy container) and `--with-dev-secrets` (host-side
-OpenBao dev-tier secret injection). `status` reports each session's container status, repo, slot,
-mode (`local`/`cloud`), token expiry/refresh error, and worktree.
+applied only to that session's ephemeral proxy container), `--with-dev-secrets` (host-side
+OpenBao dev-tier secret injection), `--purpose <text>` (optional intent note stored in host state,
+sanitized and truncated to 200 characters), and `--keep` (mark a long-lived ad-hoc sandbox as
+manual cleanup). `status` reports each session's container status, repo, slot, mode
+(`local`/`cloud`), token expiry/refresh error, and worktree.
+
+### Sandbox lifecycle metadata and cleanup log
+
+Each session record in the private host state directory (`~/.config/podverse-org/sandbox`, or
+`ORG_SANDBOX_STATE_DIR`) persists `origin`, `purpose`, `cleanupPolicy`, `lastActivityAt`,
+`createdAt`, and `updatedAt`. Defaults:
+
+| How it started                    | `origin`   | `cleanupPolicy` |
+| --------------------------------- | ---------- | --------------- |
+| broker `spawn`                    | `spawn`    | `session`       |
+| plain `up` (no ports/dev volumes) | `up`       | `ephemeral`     |
+| `up --keep`                       | `up`       | `manual`        |
+| `up --serve-port` (not spawn)     | `serve`    | `session`       |
+| `dev up` / `devVolumes`           | `dev`      | `manual`        |
+| broker overseer (`--broker-port`) | `overseer` | `never`         |
+
+`lastActivityAt` is refreshed by `up`, `exec`, `serve`, `dev up`, `dev down`, `deps`,
+`refresh-env`, and `refresh-token` (background token refreshes keep the previous activity time).
+Lifecycle events (`created`, `stopped`, `cleaned`, and cleanup refusals) are appended as sanitized
+JSONL to `<state-dir>/lifecycle.log` (`0600`) with timestamp, id, repo, branch, slot,
+worktreePath, origin, purpose, and cleanupPolicy; secret/env values are never logged. Broker
+`GET /sandboxes` and `GET /sandboxes/<id>/summary` expose `origin`, `purpose`, `cleanupPolicy`,
+`createdAt`, `lastActivityAt`, `updatedAt`, and `devRunning`; legacy states missing these fields
+derive `origin` as `overseer` for `brokerPort`, `dev` when dev state exists, `serve` for
+`servePort`, otherwise `up`, with `cleanupPolicy` matching (`never`/`manual`/`session`/
+`ephemeral`), `lastActivityAt` falling back to `updatedAt`/`createdAt`, and `devRunning` from
+`state.dev.running`.
+
+For stale cleanup, a non-overseer sandbox with `origin: 'up'`, `cleanupPolicy: 'ephemeral'`,
+`servePort: null`, `sessionCount: 0`, `archivedCount: 0`, `devRunning: false`, and
+`lastActivityAt` (fallback `createdAt`) older than 4 hours is safe to auto `/down` then
+`/cleanup` even with no archived/session summary. `origin: 'dev'`/`cleanupPolicy: 'manual'`
+(including `purpose`-annotated manual sandboxes) stay needs-operator-decision, and
+`cleanupPolicy: 'never'` is never auto-cleaned. Plain `up` defaults to ephemeral cleanup
+metadata while `dev up` is persistent manual; use `--keep` for long-lived ad-hoc sandboxes and
+`--purpose` to record intent.
 
 `down` stops the container and proxies and removes the session from `status` and broker scans, but
 retains minimal stopped-sandbox metadata and the `worktree-env` slot registry entry so

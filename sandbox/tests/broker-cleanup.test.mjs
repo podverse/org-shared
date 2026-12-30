@@ -172,6 +172,17 @@ test('broker /down followed by /cleanup removes a stopped clean merged linked wo
         Object.keys(listSlotStatus({ repoName: 'org-shared', env }).repos['org-shared'] || {}),
         []
       )
+      const lifecycleEvents = fs
+        .readFileSync(path.join(sandboxStateDir, 'lifecycle.log'), 'utf8')
+        .trim()
+        .split('\n')
+        .map((line) => JSON.parse(line))
+      assert.deepEqual(
+        lifecycleEvents.map((entry) => entry.event),
+        ['stopped', 'cleaned']
+      )
+      assert.equal(lifecycleEvents[0].origin, 'up')
+      assert.equal(lifecycleEvents[0].cleanupPolicy, 'ephemeral')
     } finally {
       await broker.close()
     }
@@ -369,6 +380,13 @@ test('broker /cleanup returns 409 with repair guidance for a broken .git gitfile
       assert.equal(fs.existsSync(worktree), true)
       assert.notEqual(loadStoppedSessionState(sessionId, env), null)
       assert.notEqual(listSlotStatus({ repoName: 'org-shared', env }).repos['org-shared'], undefined)
+      const lifecycleEvents = fs
+        .readFileSync(path.join(sandboxStateDir, 'lifecycle.log'), 'utf8')
+        .trim()
+        .split('\n')
+        .map((line) => JSON.parse(line))
+      assert.equal(lifecycleEvents.at(-1).event, 'cleanup_refused')
+      assert.equal(lifecycleEvents.at(-1).reason.includes('Broken .git gitfile'), true)
     } finally {
       await broker.close()
     }
