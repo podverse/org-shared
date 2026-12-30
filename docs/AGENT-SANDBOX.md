@@ -182,6 +182,27 @@ boundary and migration checklist.
    container-side slot DNS names in
    [WORKTREE-ISOLATION.md](WORKTREE-ISOLATION.md#containerized-worktrees-org-sandbox).
 
+## Containerized checks and tests
+
+Run lint, type-check, builds, unit tests, API integration tests, and headless web/management-web
+Playwright E2E inside `org-sandbox` containers whenever the container test stack supports it,
+using the repo make targets from the repo root. The image bakes Playwright Chromium and a pinned
+`playwright` CLI at `/opt/ms-playwright` (`PLAYWRIGHT_BROWSERS_PATH=/opt/ms-playwright`) matched
+to the Podverse/MetaBoost lockfile. Tests do not use host Playwright or a Docker socket; the
+container still has no `/var/run/docker.sock` mount.
+
+Agents run narrow API integration and web/management-web E2E for the change they touched
+themselves; do not defer those checks to the operator by default. Hand off only genuinely
+operator-only steps: macOS host hardware/simulators/devices and Maestro, BrowserStack/cloud,
+secrets/credentials, or an environment gap outside the agent's control. Report the exact missing
+capability instead of claiming operator-only. When an agent cannot run a narrow check because the
+sandbox image or consumer container test stack lacks support, treat that as a setup gap to
+fix/report, not an automatic operator handoff.
+
+Mobile lane A stays containerized for edits, lint, type-check, Jest unit/repository tests, and
+Maestro YAML; interactive iOS/Android simulator/emulator runs and Maestro remain lane B on the
+macOS host. See [sandbox/README.md](../sandbox/README.md#headless-playwright-and-container-test-flows).
+
 ## Consumer adoption (`podverse`, `metaboost`)
 
 Each consumer repo carries:
@@ -200,9 +221,10 @@ Each consumer repo carries:
   ```
 
 `scripts/local-env/` must work in sandbox mode without requiring symlinks into
-`~/.config/<repo>/`. Verify lint, type-check, and targeted unit tests inside the container, confirm
-host config paths are unreachable, and confirm feature-branch pushes work via the injected App
-token while protected-branch pushes are rejected.
+`~/.config/<repo>/`. Verify lint, type-check, targeted unit tests, API integration, and headless
+Playwright E2E through the repo make targets inside the container where the container test stack
+supports it, confirm host config paths are unreachable, and confirm feature-branch pushes work via
+the injected App token while protected-branch pushes are rejected.
 
 ## Three-lane mobile testing policy
 

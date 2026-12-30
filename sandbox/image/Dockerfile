@@ -4,6 +4,7 @@ FROM node:26-bookworm-slim
 ARG AGENT_UID=1000
 ARG AGENT_GID=1000
 ARG OPENCODE_VERSION=latest
+ARG PLAYWRIGHT_VERSION=1.66.1
 ARG INSTALL_CURSOR_CLI=false
 ARG CURSOR_CLI_INSTALL_CMD=""
 ARG SANDBOX_VERSION=0.1.0
@@ -77,6 +78,15 @@ RUN npm install -g "@opencode/cli@${OPENCODE_VERSION}" \
     && npm cache clean --force \
     && opencode --version
 
+# Install Playwright Chromium matched to the Podverse/MetaBoost lockfile.
+# Keep browsers under /opt so writable cache tmpfs mounts never hide them.
+ENV PLAYWRIGHT_BROWSERS_PATH=/opt/ms-playwright
+RUN npm install -g "playwright@${PLAYWRIGHT_VERSION}" \
+    && playwright install chromium \
+    && chmod -R a+rX /opt/ms-playwright \
+    && npm cache clean --force \
+    && [ "$(playwright --version)" = "Version ${PLAYWRIGHT_VERSION}" ]
+
 # Optional Cursor CLI install hook (opt-in via build args).
 RUN if [ "${INSTALL_CURSOR_CLI}" = "true" ]; then \
       if [ -n "${CURSOR_CLI_INSTALL_CMD}" ]; then \
@@ -122,8 +132,7 @@ ENV HOME=/home/agent \
     XDG_CACHE_HOME=/home/agent/.cache \
     XDG_CONFIG_HOME=/home/agent/.config \
     XDG_DATA_HOME=/home/agent/.local/share \
-    npm_config_cache=/home/agent/.npm \
-    PLAYWRIGHT_BROWSERS_PATH=/home/agent/.cache/ms-playwright
+    npm_config_cache=/home/agent/.npm
 
 USER agent
 WORKDIR /workspace

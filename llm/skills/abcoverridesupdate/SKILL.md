@@ -152,8 +152,12 @@ A Podverse dependency-only removal does not need a new GitHub issue. When suppor
 code changes alter behavior, follow that repository's issue rule before the first
 product edit.
 
-Do not run API integration, web E2E, or mobile Maestro. Name those in the pull request
-test plan when the load check cannot cover a runtime path the override affected.
+Run the narrow API integration and headless web/management-web Playwright E2E make targets
+inside `org-sandbox` yourself when the load check cannot cover a runtime path the override
+affected and the container test stack supports them; do not defer them to the operator by
+default. Do not run mobile Maestro on host devices. Name only genuinely operator-only or
+unsupported checks in the pull request test plan and report the exact missing capability when
+the sandbox or consumer container test stack lacks support as a setup gap.
 
 ## Git
 

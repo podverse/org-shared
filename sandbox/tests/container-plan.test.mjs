@@ -346,6 +346,7 @@ test('container hardening flags, proxy/network env, git identity, and slot env a
   assert.equal(plan.env.WORKTREE_SLOT, '1')
   assert.equal(plan.env.WORKTREE_DB_SUFFIX, undefined)
   assert.equal(plan.env.DB_APP_NAME, 'podverse_app_s1')
+  assert.equal(plan.env.PLAYWRIGHT_BROWSERS_PATH, '/opt/ms-playwright')
   assert.equal(plan.env.WORKTREE_STATE_DIR, '/run/secrets/worktree-env')
   assert.equal(plan.env.GIT_DIR, '/run/git/common/worktrees/podverse_feat_demo')
   assert.equal(plan.env.GIT_COMMON_DIR, '/run/git/common')
