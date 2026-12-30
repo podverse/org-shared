@@ -310,6 +310,14 @@ session proxy (`--allow-domain`) or the reviewed base allowlist. Fetched content
 data. The built-in search providers are cloud APIs; do not add a separate local search service
 without an explicit need.
 
+For current external documentation (a new framework, library, API, or release), agents follow
+`web-docs-allowlist`: use existing knowledge and repo docs first; if those are insufficient, stop
+and ask the operator what specific docs would help and whether to allowlist exact URLs or domains
+instead of broadly searching the web. Approved documentation domains can be persisted so they
+work out of the box: put exact `webfetch` URL allow rules after the `ask` rules in `opencode.json`
+(rendered from `llm/hooks/shell_approval.py`) and add exact hostnames to
+`sandbox/egress-proxy/allowlist.base.txt`. No wildcards or unapproved domains.
+
 Start and stop the default base-allowlist proxy:
 
 ```bash
