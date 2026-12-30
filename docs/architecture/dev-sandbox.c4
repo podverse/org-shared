@@ -60,7 +60,7 @@ model {
     org-sandbox = container "org-sandbox" {
       #sandbox-boundary
       technology "Hardened OCI container"
-      description "Runs as non-root `agent` with dropped capabilities, `no-new-privileges`, a read-only root filesystem, read-only `.git/config`, narrow worktree git metadata mounts, a per-slot OpenCode data volume, and RAM-only `/run/secrets`. No host home directory, host config, Docker socket, SSH keys, or host OpenBao token are mounted."
+      description "Runs as non-root `agent` with dropped capabilities, `no-new-privileges`, a read-only root filesystem, read-only host `.git/config`, an ephemeral writable container-local git config overlay, narrow worktree git metadata mounts, a per-slot OpenCode data volume, and RAM-only `/run/secrets`. No host home directory, host config, Docker socket, SSH keys, or host OpenBao token are mounted."
 
       opencode-serve = component "opencode serve" {
         #sandbox-boundary

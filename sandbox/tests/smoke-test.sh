@@ -81,6 +81,15 @@ echo "=== 3. Start base egress proxy on isolated --internal test network ==="
   --egress-network "${TEST_EGRESS_NET}" \
   --image "${PROXY_IMAGE}"
 
+PROXY_STATE="$(docker inspect -f '{{.State.Status}} {{.State.OOMKilled}} {{.State.ExitCode}}' "${BASE_PROXY}")"
+[ "${PROXY_STATE}" = "running false 0" ] || fail "Base egress proxy unhealthy under 128m (${PROXY_STATE})"
+docker exec "${BASE_PROXY}" sh -c '
+  grep -Eq "^[[:space:]]*max_filedescriptors[[:space:]]+1024$" /tmp/squid.conf &&
+  grep -Eq "^[[:space:]]*cache_mem[[:space:]]+16 MB$" /tmp/squid.conf &&
+  ! grep -Eq "^[[:space:]]*dns_v4_first" /tmp/squid.conf
+' || fail "Rendered Squid config missing bounded startup directives or contains obsolete dns_v4_first"
+pass "Base egress proxy stayed up under 128m with bounded descriptors/cache and no obsolete dns_v4_first"
+
 SANDBOX_UID="$(docker run --rm --entrypoint id "${SANDBOX_IMAGE}" -u)"
 SANDBOX_GID="$(docker run --rm --entrypoint id "${SANDBOX_IMAGE}" -g)"
 

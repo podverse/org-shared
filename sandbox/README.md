@@ -43,6 +43,8 @@ Every sandbox container runs with these defaults (enforced by the host launcher 
   [docs/AGENT-SANDBOX.md](../docs/AGENT-SANDBOX.md#minimum-permissions-standard).
 - **Read-only root filesystem:** `--read-only` with writable `tmpfs` mounts for `/tmp`,
   `/run/secrets` (`0700`, RAM-only), and agent cache/config directories under `/home/agent/`.
+  The npm cache tmpfs is sized at `4g` so full monorepo root plus standalone mobile installs do
+  not run out of cache space.
 - **No sensitive host mounts:** Never mount `/var/run/docker.sock`, `~`, `~/.ssh`, `~/.aws`,
   `~/.kube`, or `~/.config/*`.
 - **Toolchain parity:** Node 26, `git`, `gh`, Python 3, `ripgrep`, `jq`, `make`, `openssl`,
@@ -138,6 +140,14 @@ Run the launcher from the `org-shared` checkout (Node 26 via the repo flake):
 ./sandbox/bin/org-sandbox export-opencode-auth --worktree /path/to/org-shared
 ./sandbox/bin/org-sandbox down --worktree ../worktrees/podverse_feat_example
 ./sandbox/bin/org-sandbox status
+
+# Human dev flow: container-owned Linux node_modules + slot loopback ports + dev/watch stack
+./sandbox/bin/org-sandbox deps --worktree ../worktrees/podverse_feat_example
+./sandbox/bin/org-sandbox dev up --repo podverse --worktree ../worktrees/podverse_feat_example --profile all --detach
+./sandbox/bin/org-sandbox dev ports --worktree ../worktrees/podverse_feat_example
+./sandbox/bin/org-sandbox dev logs --worktree ../worktrees/podverse_feat_example
+./sandbox/bin/org-sandbox dev status --worktree ../worktrees/podverse_feat_example
+./sandbox/bin/org-sandbox dev down --worktree ../worktrees/podverse_feat_example
 ```
 
 `spawn` syncs submodules after creating the worktree under `worktrees/` so consumer `org-shared` checkouts
@@ -194,10 +204,106 @@ Every `up` enforces the single-worktree boundary:
   repositories with submodules, the same worktree and common git dir are also aliased at their
   host layout paths (`/<repo>/.git` and `/<worktree>`) so relative submodule `.git` files resolve
   without exposing any other host path.
+- Host shared git config files are mounted read-only, while container startup builds an
+  ephemeral writable git common-dir overlay under `/tmp/org-sandbox-git/common` with symlinks for
+  objects/refs/worktrees and a local copy of `config`. Container-side `git config --local` writes
+  (for example `core.hooksPath` during `npm prepare`) succeed without mutating host git config.
 - `~`, `~/.config/*`, `~/.ssh`, `~/.aws`, `~/.kube`, `~/.gitconfig`, and `/var/run/docker.sock` are
   never mounted.
 - Host `git config user.name` and `user.email` are passed as `GIT_AUTHOR_*` and `GIT_COMMITTER_*`
   environment variables without mounting host git config.
+
+## Human Dev Flow (`dev`, `deps`, Slot Ports & Container `node_modules`)
+
+`org-sandbox dev` adds the persistent human-development lifecycle while preserving
+`up`/`exec`/`refresh-env`/`down`/`status`:
+
+- `dev up --repo <podverse|metaboost> --worktree <path> [--profile <all|main|management|workers|web|storybook|mcp>] [--detach]`
+  ensures the worktree container has container-owned Linux `node_modules` volumes, materializes
+  host overrides, starts a loopback-only multi-port ingress relay for the worktree slot, and
+  starts the repo's normal dev/watch command inside the container (`npm run dev:all:watch` for
+  both repos by default; MetaBoost `--profile storybook` uses its slot-isolated Storybook port).
+  Podverse `--profile web` runs test-assets and the web runtime-config sidecar, waits for
+  `/runtime-config` on `WEB_SIDECAR_PORT`, and then starts web watch; the profile stops all
+  three together if the sidecar or web exits.
+  `--command <cmd>` overrides the repo command; `--detach` returns after starting and logs to
+  `/tmp/org-sandbox-dev.log` in the container.
+- `dev logs|status|ports|down --worktree <path>` tails the dev log, prints status, prints
+  host-browser loopback URLs, or stops the dev process and unpublishes its ports without
+  removing the container.
+- `deps --worktree <path> [--repo <name>] [--refresh]` provisions or refreshes container-owned
+  Linux `node_modules` inside the container only. It uses the repo's
+  `scripts/dev/deps-init.sh --ci --skip-clean` when present (otherwise `npm ci`) so the committed
+  Linux lockfiles are respected and no host `node_modules` tree is populated. The install clears
+  `node_modules/.org-sandbox-deps-installed` first and writes that success sentinel only after the
+  full install command exits 0, so a partial or failed install is never treated as current.
+
+### Consumer repo env setup prerequisite
+
+`dev up` materializes and rewrites host overrides into `dev/env-overrides/local`, but it does not
+create a consumer repo's baseline env files from repo templates. Before the first `dev up` in a
+Podverse worktree (and after a fresh worktree or env template change), run the repo's env setup
+inside the container:
+
+```bash
+./sandbox/bin/org-sandbox deps --worktree ../worktrees/podverse_feat_example
+./sandbox/bin/org-sandbox exec --worktree ../worktrees/podverse_feat_example -- make local_env_worktree_setup
+```
+
+This generates `infra/config/local/*.env` and app env files (`apps/web/.env.local`,
+`apps/web/sidecar/.env`, `apps/api/.env`, and so on), including baseline values such as
+`OTEL_SERVICE_NAME`. Without it, a dev profile can start with missing runtime or observability
+env and fail instrumentation. Run `make local_db_init` inside the container too when the slot
+databases need migrations (see the consumer repo's `docs/development/CONTAINER-DEV-FLOW.md`).
+
+### Slot-isolated loopback ports
+
+Every published port comes from the worktree's `worktree-env` slot (`REPO_PROFILES` slot `0`
+legacy defaults; linked slot `N` uses `slotBasePort + N*100 + offset`). Each port keeps the exact
+same number inside the container and is published only on host `127.0.0.1` through a hardened
+multi-port ingress relay container (same image/hardening as the GUI ingress proxy). Podverse
+includes `test-assets` (`+60`), MCP (`+20`), all API/web/management/sidecar/E2E/Vitest ports;
+MetaBoost includes Storybook (`slot 0` `6006`, linked `+80`). Container dev servers bind
+`0.0.0.0` inside the container; host exposure stays loopback-only. Backing services are never
+published by sandbox dev flow; they stay on the shared backing network via Docker DNS names.
+
+### Container-owned Linux `node_modules`
+
+`dev up` and `deps` create one Docker named volume per root/workspace/mobile `node_modules` path
+(including Podverse standalone `apps/mobile/node_modules`) and mount those volumes over the
+worktree paths only inside the container. Before the sandbox container starts (and when reusing
+an existing running dev session), a hardened one-shot helper mounts only those volumes and
+idempotently chowns them to the sandbox image's agent UID:GID, repairing fresh or pre-existing
+root-owned volumes without adding Docker socket access to the non-root sandbox container. Volumes
+are labeled with the repo and canonical worktree path; `status` reports container ownership.
+`org-sandbox down` stops the container but
+keeps the volumes so a recreate reuses the Linux install; `remove-worktree.sh` removes the
+worktree's node_modules volumes by default (pass `--keep-sandbox-volumes` to keep them). Empty
+mount-point directories left on the host are removed on `down`; non-empty standalone mobile
+dependencies on the macOS host (the native mobile exception) are left untouched. There is no
+host root `node_modules` install path.
+
+### Host-browser `.env` and `org-dev-env` bridging
+
+Container-mode materialization rewrites backing services to Docker DNS names
+(`podverse_local_db`, `podverse_local_keyvaldb`, `podverse_local_mq`,
+`podverse_local_directory_filter`, `podverse_e2e_mailpit`, `metaboost_local_postgres`,
+`metaboost_local_valkey`, `metaboost_e2e_mailpit`) and translates backing host ports to the
+in-network port. The container environment also injects backing host/port overrides so generated
+app `.env` files using `localhost` cannot override them at runtime. Browser-facing values keep
+the host-reachable `http://localhost:<slot-port>` origin: API/web/management URLs, CORS
+allowlists, cookie domains (`COOKIE_DOMAIN`/`API_COOKIE_DOMAIN=localhost`), OAuth/terms/asset URLs,
+`RUNTIME_CONFIG_URL`, Next `NEXT_PUBLIC_*` host/port values, MCP API base URL, and test-assets
+URLs. Legacy slot-0 app ports in host overrides are rewritten to the current slot port for linked
+worktrees.
+
+Every `podverse`/`metaboost` container also starts a tiny Node loopback bridge inside the
+container: `http://localhost:<DEV_ENV_PORT>` (default `4300`) forwards to the shared
+`org-dev-env` container (`org-dev-env:<DEV_ENV_PORT>`) over the repo's backing network. The host
+browser reaches the same server at `http://127.0.0.1:<DEV_ENV_PORT>` via the published container
+port. `DEV_ENV_PORT` is honored when creating, reusing, or refreshing a container; `refresh-env`,
+`up`, and `dev up` start the bridge when it is missing and restart it if the configured port
+changed.
 
 ## Materialized `.env` Files & Slot Wiring
 
@@ -383,7 +489,13 @@ on port `3128`. Agent containers set:
 
 The proxy enforces `sandbox/egress-proxy/allowlist.base.txt` (GitHub, configured LLM APIs, package
 and Playwright registries), restricts destination ports to `80`/`443`, and blocks private,
-loopback, link-local, and cloud metadata IP ranges to prevent SSRF / DNS rebinding.
+loopback, link-local, and cloud metadata IP ranges to prevent SSRF / DNS rebinding. The container
+runs read-only as the non-root `squid` user under a `128m` memory limit with no capabilities.
+`sandbox/egress-proxy/squid.conf.template` bounds Squid 7.8 startup memory explicitly
+(`max_filedescriptors 1024`, `cache_mem 16 MB`) because Squid sizes its file-descriptor tables
+from Docker's very high default `nofile` limit and would otherwise be OOM-killed at startup; the
+template also omits obsolete directives such as `dns_v4_first`, and the entrypoint validates the
+rendered config with `squid -k parse` before starting Squid.
 
 OpenCode's `websearch` and `webfetch` tools are also human-gated with `ask` rules in `opencode.json`.
 Do not change them to blanket `allow` or enable a random search provider. When search is needed,
