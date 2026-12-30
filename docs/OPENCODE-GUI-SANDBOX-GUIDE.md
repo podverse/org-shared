@@ -36,7 +36,8 @@ From your `org-shared` checkout:
 ```
 
 Link the OpenCode Desktop workflow plugins into the host OpenCode config once per computer, and
-re-run the script after pulling a release that adds a desktop plugin:
+re-run the script after pulling a release that adds a desktop plugin (then relaunch OpenCode
+Desktop once so it discovers newly added plugin folders):
 
 ```bash
 ./sandbox/link-global-desktop-plugins.sh
