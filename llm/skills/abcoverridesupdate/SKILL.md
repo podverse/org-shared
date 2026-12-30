@@ -32,10 +32,9 @@ Live next-generation Podverse repositories, MetaBoost, and org-shared:
 - `podverse/renovate-config`
 - `podverse/agent-tools`
 - `podverse/pv-nixos-flake`
-- `podverse/podverse-feed-examples`
 - `podverse/metaboost`
 - `v4v-io/metaboost-registry`
-- `v4v-io/metaboost.cc`
+- `podverse/metaboost.cc`
 
 Skip a repository that is archived or missing from the local workspace. Skip split-era v5
 repositories that the monorepo replaced.
@@ -162,7 +161,7 @@ This command authorizes, on a new `chore/<slug>` branch in each repository that 
 safe removal:
 
 - `git fetch` of the trunk, then a branch from `origin/<trunk>`
-- a sibling worktree in every repository that changes; the primary checkout stays read-only
+- a linked worktree under `worktrees/` in every repository that changes; the primary checkout stays read-only
 - `git add` and `git commit` of this removal only
 - `git push -u origin <branch>` with the real branch name, no force
 - `gh pr create` with base `develop`, or `main` when the repository has no `develop`

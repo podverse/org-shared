@@ -92,6 +92,16 @@
         "description": ""
       },
       {
+        "name": "renovate:ready",
+        "color": "1f883d",
+        "description": "Renovate assistant verified this PR is ready to merge as-is"
+      },
+      {
+        "name": "renovate:needs-attention",
+        "color": "d93f0b",
+        "description": "Renovate assistant needs operator attention; do not merge until resolved"
+      },
+      {
         "name": "priority:critical",
         "color": "e11d21",
         "description": "Critical priority issues requiring immediate attention"

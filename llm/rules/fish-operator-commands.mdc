@@ -9,18 +9,56 @@ A command the operator will copy is a fenced `bash` block that parses in fish. N
 no `VAR=value` prefix, no `[[ ]]`, and no arrays. The agent's own shell may use those. Never put
 a heredoc in a block the operator is told to paste.
 
+Never use angle-bracket placeholders in a command block the operator pastes. Fish treats `<` as
+input redirection, so values such as `<handle>`, `<repo>`, `<path>`, or `<owner>` fail before the
+command runs. Write a concrete value directly instead:
+
+```bash
+bash ./scripts/openbao/workstation-user.sh --handle mitchdowney
+```
+
+Do not introduce shell variables just to avoid placeholders. Use a variable only when the same
+value is reused across commands, comes from command output, or would be error-prone to repeat.
+When a value is single-use, write the concrete command; name the example handle in prose if the
+operator must replace it.
+
+Likewise, include a concrete `cd` or absolute path when a block must run in a specific checkout.
+Do not assume the operator is already in the target repository (for example
+`cd ~/repos/pv/k.podcastdj.com` before running that repo's `scripts/openbao/` commands).
+
 ## Shell assumptions
 
 Assume the operator's shell already has `direnv allow` active and exports the OpenBao address
 (`OPENBAO_ADDR`; `BAO_ADDR`/`VAULT_ADDR` work too). Do not prefix interactive commands with
 `direnv exec <repo>` or repeat `export OPENBAO_ADDR=...` / `export BAO_ADDR=...`; use plain
-commands such as `bao login -no-print -method=userpass username=operator`. Before a credential
-prompt, name the exact OpenBao user and policy and distinguish it from other users; never say
-only "enter the password".
+commands such as `bao login -no-print -method=userpass username=workstation-<handle>`. Routine
+host helper calls, sandbox token minting, `--with-dev-secrets`, and the Fish `orgpull` helper use
+the daily `workstation-<handle>` login. OpenBao administration, `configure.sh`/policy changes,
+secret rotation/metadata, snapshots, break-glass, and admin-only deploy helpers keep `operator`
+(or a per-person admin user with `openbao-operator`) and are labelled admin/break-glass. Never
+tell an agent to run `bao login`. Before a credential prompt, name the exact OpenBao user and
+policy and distinguish it from other users; never say only "enter the password".
 
 Use `direnv exec <repo>` or explicit environment assignments only for non-interactive shells,
 fresh machines, or commands that must target a different repo. On a remote machine that has not
 inherited the shell environment, set those variables explicitly in that remote command.
+
+## Host GitHub network commands
+
+Host checkouts use HTTPS GitHub remotes with no stored Git credential. Never put plain `git clone`,
+`git fetch`, `git pull`, `git ls-remote`, or `git push` for a private repo in an operator block;
+they stop at `Username for 'https://github.com':`. Give the `github-app-command.py` wrapped form
+instead:
+
+```bash
+python3 ~/repos/pv/org-shared/llm/scripts/github-app-command.py --repo podverse/org-shared -- git -C ~/repos/pv/org-shared fetch origin
+```
+
+Never suggest SSH or `gh auth login` as the workaround. Always give the operator the complete
+wrapped `github-app-command.py` command to copy (including the full script path, `--repo`, and
+`--`); never say only "use the helper" or "pull via the helper" and leave the operator to assemble
+the long command. Local commands such as `git worktree add` after a wrapped fetch do not need the
+wrapper. The Fish `orgpull` helper covers current-branch `git pull --ff-only` only.
 
 ## One block is one step
 

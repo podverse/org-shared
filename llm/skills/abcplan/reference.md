@@ -3,7 +3,8 @@
 Run this skill only when the operator explicitly says `abcplan` or `/abcplan`. A request to
 plan, to save plans, or to hand work to other chats in the same window does not invoke it.
 Stop and leave the primary checkout as it is. The default is one Cursor window and the
-sibling worktree that holds the plan. See **abcmemory-vocabulary** § One window.
+linked worktree under `worktrees/` that holds the plan. See **abcmemory-vocabulary** § One
+window.
 
 When the operator says `abcresume`, read [reference-resume.md](reference-resume.md) and follow it.
 Do not run the resume commands.
@@ -18,8 +19,8 @@ change under measurement is a change. Leave real function, file, and error names
 
 ## Checkout
 
-There is no repo word. Use the sibling worktree that owns the plan. Never write plan files
-in the primary checkout; a plan-only branch uses `llm/<slug>` and opens a PR.
+There is no repo word. Use the linked worktree under `worktrees/` that owns the plan. Never
+write plan files in the primary checkout; a plan-only branch uses `llm/<slug>` and opens a PR.
 
 Every plan set's draft PR body and `00-SUMMARY.md` carry a `## Handoff` section with
 **Done**, **Next agent work**, **Operator decisions**, **Operator actions**, and **Open
@@ -37,9 +38,9 @@ an Issue section or a Ticket reply section. Planning steps do not run `gh issue 
 area prompt includes "Do not file a GitHub issue." The implementation run does not create an
 issue before the product edit, and does not recommend a comment or a close.
 
-The worktree directory is `metaboost_<branch_slug>`. Block 2 is `git submodule update --init
---recursive`, then `make local_env_setup`, then `./scripts/nix/with-env npm run deps:init`.
-There is no `make local_env_worktree_setup`.
+The worktree is `../worktrees/metaboost_<branch_slug>` from the primary checkout. Block 2 is
+`git submodule update --init --recursive`, then `make local_env_setup`, then
+`./scripts/nix/with-env npm run deps:init`. There is no `make local_env_worktree_setup`.
 
 Parallel worktrees share the test infrastructure; see **git-worktree-sibling** § Across
 parallel worktrees.
@@ -93,19 +94,19 @@ first-turn cost.
    step files the issue once it is clear.
 1. Decide the size.
    - **Small**: the whole request fits one or two plans you can write from what is already in
-     context. Write the set in the plan's sibling worktree (never the primary checkout), open
-     a PR, then give the run command.
+     context. Write the set in the plan's linked worktree under `worktrees/` (never the
+     primary checkout), open a PR, then give the run command.
    - **Large**: anything else, including any request with several surfaces or several unrelated
      asks. Write only `00-REQUEST.md` in the plan worktree, open a PR, and give the plan
      command for that worktree. The planning run does the research, so this chat keeps no more
      context than the questions needed.
 1. Reply with the commands for the operator to run next, in the two-block worktree format of
-   **git-worktree-sibling** § Plan sets in a worktree. Every set gets a sibling worktree off
-   `develop` before any plan file is written, so planners research the code the implementers
-   will edit and the primary checkout stays clean. A plan-only worktree uses `llm/<slug>` and
-   opens a draft PR that stays draft until the work is complete. Block 1 (**Root** tab of this
-   window) creates the worktree, allows its
-   `.envrc`, and opens it in a new window. Block 2 (**Root** tab of the worktree's window)
+   **git-worktree-sibling** § Plan sets in a worktree. Every set gets a linked worktree under
+   `worktrees/` off `develop` before any plan file is written, so planners research the code
+   the implementers will edit and the primary checkout stays clean. A plan-only worktree uses
+   `llm/<slug>` and opens a draft PR that stays draft until the work is complete. Block 1
+   (**Root** tab of this window) creates the worktree, allows its `.envrc`, and opens it in a
+   new window. Block 2 (**Root** tab of the worktree's window)
    sets up the env and deps and runs the set. Never create or move plan files from the primary
    checkout. When the request holds asks that could ship separately and share no files,
    recommend separate slugs, one `00-REQUEST.md` and one worktree each, and give every block 1
@@ -132,10 +133,10 @@ Use `--harness opencode` for an OpenCode-authored set. A small request's block 2
 
 Tell the operator, briefly:
 
-- In Cursor, first time on a computer: `npm --prefix ../org-shared/agent-tools/plan-runner install`,
-  then `node ../org-shared/agent-tools/plan-runner/run-plan-set.mjs --login`. In OpenCode, ensure
-  `opencode` is on PATH and the OpenCode Go provider is authenticated; no npm install or Cursor
-  login is needed.
+- In Cursor, first time on a computer: `npm --prefix ../../org-shared/agent-tools/plan-runner install`,
+  then `node ../../org-shared/agent-tools/plan-runner/run-plan-set.mjs --login`. From a primary
+  checkout use `../org-shared` instead. In OpenCode, ensure `opencode` is on PATH and the
+  OpenCode Go provider is authenticated; no npm install or Cursor login is needed.
 - When a step stops with a question, answer by continuing that same agent:
   `./scripts/abcplan/run.sh plan <slug> --harness cursor --resume 'Your answer.'` (or `run` for
   the implementation run; use `--harness opencode` for OpenCode). Running `abcresume` then gives

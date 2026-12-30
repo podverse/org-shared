@@ -19,7 +19,7 @@ from checks import (
     pod_waiting_failure,
 )
 from command import CommandError, Runner
-from config import LOG_ROOT, PRODUCTS, REPOS_ROOT, Product
+from config import LOG_ROOT, PRODUCTS, REPOS_ROOT, WORKTREES_ROOT, Product
 from env_analysis import analyze_env, apply_overlay_edits
 from github_app import AppClient
 from preflight import run_preflight
@@ -117,12 +117,13 @@ class Deployer:
         self.git(repo, "fetch", "origin", "--tags")
         if path.exists():
             raise ShipStop("Temporary worktree path already exists: %s" % path)
+        path.parent.mkdir(parents=True, exist_ok=True)
         args = ["worktree", "add"]
         if branch:
             args.extend(["-b", branch, str(path), ref])
         else:
             args.extend(["--detach", str(path), ref])
-        self.git(repo, *args, label="Create sibling worktree")
+        self.git(repo, *args, label="Create worktree")
         self.temp_worktrees.append((repo, path))
         if branch:
             self.temp_branches.append((repo, branch))
@@ -148,7 +149,7 @@ class Deployer:
 
         release = _release_info(self.runner, product)
         stamp = datetime.now().strftime("%Y%m%d-%H%M%S")
-        path = REPOS_ROOT / ("%s_alpha_notes_%s" % (product.repo_dir, stamp))
+        path = WORKTREES_ROOT / ("%s_alpha_notes_%s" % (product.repo_dir, stamp))
         if self.dry_run:
             return {
                 "product": product.name,
@@ -589,7 +590,7 @@ class Deployer:
         env_result: Dict[str, object],
     ) -> Tuple[str, str]:
         stamp = datetime.now().strftime("%Y%m%d-%H%M%S")
-        path = REPOS_ROOT / (
+        path = WORKTREES_ROOT / (
             "%s_alpha_pin_%s_%s" % (product.gitops_dir, product.name, stamp)
         )
         branch = "%s-%s-%s" % (product.pin_branch, new_tag, stamp)
@@ -1071,7 +1072,7 @@ class Deployer:
             stamp = datetime.now().strftime("%Y%m%d-%H%M%S")
             worktree = self.add_worktree(
                 product.repo_path,
-                REPOS_ROOT / ("%s_alpha_ship_%s" % (product.repo_dir, stamp)),
+                WORKTREES_ROOT / ("%s_alpha_ship_%s" % (product.repo_dir, stamp)),
                 "origin/develop",
             )
 

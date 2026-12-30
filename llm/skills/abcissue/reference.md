@@ -9,10 +9,11 @@ and repository name are the identifier. If the path does not name one checkout, 
 
 Read the issue. Do not post it, close it, or create a second issue.
 
-Plan it with **abcplan**'s metaboost section. Planning also uses a sibling worktree on a
-`llm/<slug>` branch and a PR; never write plans in the primary checkout.
-Implementation uses a sibling worktree. A worktree uses `metaboost_<branch_slug>`,
-`make local_env_setup`, and `npm run deps:init`. Podverse's worktree path and
+Plan it with **abcplan**'s metaboost section. Planning also uses a linked worktree under
+`worktrees/` on a `llm/<slug>` branch and a PR; never write plans in the primary checkout.
+Implementation uses a linked worktree under `worktrees/`. The worktree is
+`../worktrees/metaboost_<branch_slug>` from the primary checkout and uses
+`make local_env_setup` and `npm run deps:init`. Podverse's worktree path and
 `make local_env_worktree_setup` stay in the podverse section.
 
 ## podverse
@@ -34,7 +35,7 @@ Read the issue before asking or planning. For GitHub, `gh issue view <number> --
 file path, read the file. For another tracker, fetch the page. Read the comments. They are who
 the reply is for.
 
-Write the planning set in a sibling worktree on a `llm/<slug>` branch from
+Write the planning set in a linked worktree under `worktrees/` on a `llm/<slug>` branch from
 `origin/develop`, commit it there, and open a PR. Planning-only work makes no product
 edits. Do not use the primary checkout and do not add the plan to a worktree that belongs to
 another issue or to an implementation branch.
@@ -57,12 +58,11 @@ Same split as **abcplan**.
 
 - **Small** — one or two plans you can write from the issue and a short look at the code. Write
   the set in the plan worktree and open a PR. The operator implements it later in a
-  chat, in a sibling worktree per **git-worktree-sibling**. Do not give
+  chat, in a linked worktree under `worktrees/`. Do not give
   `./scripts/abcplan/run.sh`.
 - **Large** — several surfaces, several unrelated asks, or a research pass. Write only
   `00-REQUEST.md` in the plan worktree and give the plan command for that worktree. Open a
-  PR for the plan branch. Implementation runs in a sibling worktree per
-  **git-worktree-sibling**.
+  PR for the plan branch. Implementation runs in a linked worktree under `worktrees/`.
 
 Issues that could ship separately get separate slugs. Give the plan command for each slug. Do
 not open a worktree per slug unless the operator asked for worktrees.
@@ -71,7 +71,7 @@ not open a worktree per slug unless the operator asked for worktrees.
 
 Plan folder: `.llm/plans/active/<number>-<short-slug>/`.
 
-Plan-only work always uses a sibling worktree on an `llm/<slug>` branch per
+Plan-only work always uses a linked worktree under `worktrees/` on an `llm/<slug>` branch per
 **branch-naming**, followed by a draft PR that stays draft until the work is complete. The
 issue number stays in the plan folder. The branch slug leaves it out.
 
@@ -111,8 +111,8 @@ Give this command for that worktree's window:
 ```
 
 After that planning run, the operator reviews the set. Implementation uses a separate
-feature/fix sibling worktree per **git-worktree-sibling**, not the plan branch unless the
-operator says to use it.
+feature/fix linked worktree under `worktrees/`, not the plan branch unless the operator says
+to use it.
 
 ## Ticket reply
 
@@ -131,19 +131,19 @@ A decline, with no plan set, is the reply in the chat only.
 
 ## Worktree
 
-Planning always uses a sibling worktree on an `llm/<slug>` branch from `origin/develop`.
-Never create or edit plan files in the primary checkout. Commit the plan set there and open
-a draft PR that stays draft until the work is complete.
+Planning always uses a linked worktree under `worktrees/` on an `llm/<slug>` branch from
+`origin/develop`. Never create or edit plan files in the primary checkout. Commit the plan
+set there and open a draft PR that stays draft until the work is complete.
 
 ```bash
 git fetch origin develop
-git worktree add -b llm/<slug> ../podverse_llm_<slug_underscored> origin/develop
+git worktree add -b llm/<slug> ../worktrees/podverse_llm_<slug_underscored> origin/develop
 ```
 
-When the operator asks to implement, read **git-worktree-sibling** § Plan sets in a worktree
-and give a separate feature/fix sibling worktree for the code. Lead with **Fresh worktree
-required**. If a worktree or branch for this issue already exists (`git worktree list` and
-`git branch -a`), say so and do not open a second one.
+When the operator asks to implement, give a separate feature/fix linked worktree under
+`worktrees/` for the code. Lead with **Fresh worktree required**. If a worktree or branch for
+this issue already exists (`git worktree list` and `git branch -a`), say so and do not open a
+second one.
 
 Block 2 of a **small** set stops after `make local_env_worktree_setup` and `npm run deps:init`.
 Tell the operator to open a chat in that window and paste the first `COPY-PASTA.md` prompt. One
@@ -158,8 +158,8 @@ describes.
 
 - **abcplan** — large issues, and the plan headings a small set still uses. Its worktree step
   applies to implementation as well as planning runs.
-- **git-worktree-sibling** — sibling worktrees for plans and implementation; plan-only work
-  opens a PR
+- **git-worktree-sibling** — linked worktrees under `worktrees/` for plans and implementation;
+  plan-only work opens a PR
 - **github** — issue shape. Post the reply and close the issue after the change is on
   `develop`. Never delete an issue.
 - **plan-github-issue** — product work that did not start from a pasted issue. Commit

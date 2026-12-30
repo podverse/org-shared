@@ -4,7 +4,8 @@ Shared Cursor guidance for Podverse and MetaBoost. Those consumers load this dir
 through the `org-shared` submodule, at `org-shared/llm/`.
 
 Author a shared rule, skill, or prompt here. Repo-only guidance stays in that repo's
-`.cursor/`.
+`.cursor/`. The repos, worktrees, and workspaces directory layout is in
+[docs/REPOSITORY-LAYOUT.md](../docs/REPOSITORY-LAYOUT.md).
 
 ## Where files go
 
@@ -33,7 +34,7 @@ Author a shared rule, skill, or prompt here. Repo-only guidance stays in that re
   deploy CLI used by `abcpodversemetaboostalphadeploy`. It mints the dedicated
   `podverse-alpha-deploy` App token in process from `secret/infra/github/alpha-deploy`;
   there is no generic alpha wrapper. `preflight` is read-only, `prepare-notes` creates a
-  local sibling worktree, and `ship` is the single approval boundary that runs the deploy.
+  worktree under `worktrees/`, and `ship` is the single approval boundary that runs the deploy.
 
 ## Workstation-agent GitHub App helper
 
@@ -59,9 +60,29 @@ python3 llm/scripts/github-app-command.py --repo <owner>/<repo> -- <command> [ar
 
 The helper reads credentials from `--openbao-path` or `AGENT_GITHUB_APP_PATH`, discovers the
 App installation for `--repo`, mints a short-lived installation token, and injects it through
-`GH_TOKEN` and git's `http.extraHeader` environment (never argv). It supports `gh`, `git`,
-and ordinary commands. It does not print tokens. It needs a logged-in operator OpenBao
-session (`bao login -no-print -method=userpass username=operator`).
+`GH_TOKEN` and git's `http.extraHeader` environment (never argv). It also rewrites GitHub SSH
+remote URLs (`git@github.com:` and `ssh://git@github.com/`) to HTTPS for the wrapped command so
+git never falls back to SSH. It supports `gh`, `git`, and ordinary commands. It does not print
+tokens. It needs a logged-in OpenBao session for the daily workstation user
+(`workstation-<handle>`) that can read `secret/infra/github/agents/<handle>`
+(`bao login -no-print -method=userpass username=workstation-<handle>`). OpenBao admin and
+break-glass actions use `operator` (or a per-person admin user with `openbao-operator`).
+
+Host checkouts use HTTPS remotes intentionally and have no stored Git credential. On the host,
+wrap every network Git operation — `git clone`, `git fetch`, `git pull`, `git ls-remote`, and
+`git push` — as well as `gh` commands. Never switch a remote to SSH or enter a GitHub username.
+An existing SSH GitHub origin is rewritten to HTTPS by the helper for the wrapped command.
+A `Username for 'https://github.com':` prompt means the command bypassed the helper: press
+Ctrl-C and rerun it wrapped. For a repo without an `org-shared` submodule, such as
+`pv-nixos-flake`, call the helper from the org-shared checkout:
+
+```bash
+python3 ~/repos/pv/org-shared/llm/scripts/github-app-command.py --repo podverse/pv-nixos-flake -- git -C ~/repos/pv/pv-nixos-flake fetch origin
+```
+
+Then run local commands such as `git worktree add` from the fetched ref without the helper. The
+Fish `orgpull` helper is a convenience for current-branch `git pull --ff-only` only; it does not
+cover `fetch`, `clone`, `ls-remote`, or `push`.
 
 ## First checkout of Podverse or MetaBoost
 
@@ -106,6 +127,17 @@ loads in every directory. A consumer repository's own `.agents/skills` link take
 over the global link with the same ID. Run the script again after moving the checkout. Do not
 copy the `abc*` skills into each repo.
 
+## Non-consumer repositories
+
+Repositories that do not commit the `org-shared` submodule do not receive `llm/rules/**` or the
+shared `AGENTS.md`. Add a short local `AGENTS.md` section (or rule) for any such repo where agents
+write host operator instructions. It must require host GitHub network commands to use
+`github-app-command.py` over HTTPS (never plain `git pull`/`fetch`/`push`, SSH, `gh auth login`,
+or a username prompt), and require Fish-safe operator blocks with concrete values (no
+angle-bracket placeholders, no unnecessary variables) and an explicit `cd` for another checkout.
+Without that local rule, agents inside a sandbox can mistake the container's injected Git
+credentials for host credentials and emit host commands that prompt for a GitHub username.
+
 Do not put secrets in this repo.
 
 ## Check
@@ -119,7 +151,9 @@ bash llm/test/link-into-consumer.sh
 bash llm/test/link-global-abc-skills.sh
 bash llm/test/check-submodule.sh
 bash llm/test/remove-worktree.sh
+bash llm/test/migrate-worktree-layout.sh
 bash llm/test/remove-remote-branch.sh
+node --test worktree-env/test/*.test.mjs
 python3 llm/hooks/test_shell_approval.py
 python3 -m unittest discover -s scripts/alpha-deploy/tests -p 'test_*.py'
 python3 llm/scripts/test_github_app_command.py

@@ -27,7 +27,6 @@ Live v5:
 - `podverse/renovate-config`
 - `podverse/agent-tools`
 - `podverse/pv-nixos-flake`
-- `podverse/podverse-feed-examples`
 
 Split-era v5, replaced by the monorepo:
 
@@ -46,7 +45,7 @@ MetaBoost:
 
 - `podverse/metaboost`
 - `v4v-io/metaboost-registry`
-- `v4v-io/metaboost.cc`
+- `podverse/metaboost.cc`
 
 Skip a repository whose issues are disabled. Skip archived repositories.
 

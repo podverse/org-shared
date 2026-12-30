@@ -1,4 +1,4 @@
-# syntax=docker/dockerfile:1.7
+# syntax=docker/dockerfile:1.29
 FROM node:26-bookworm-slim
 
 ARG AGENT_UID=1000
@@ -113,6 +113,10 @@ RUN if id -u node >/dev/null 2>&1; then userdel -r node; fi \
     && chown -R "${AGENT_UID}:${AGENT_GID}" /workspace /run/secrets /home/agent
 
 COPY --chmod=0755 entrypoint.sh /usr/local/bin/sandbox-entrypoint.sh
+COPY plugins /usr/local/share/org-sandbox/opencode/plugins
+COPY core-AGENTS.md /usr/local/share/org-sandbox/opencode/AGENTS.md
+
+ENV PATH=/tmp/org-sandbox-bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
 
 ENV HOME=/home/agent \
     XDG_CACHE_HOME=/home/agent/.cache \

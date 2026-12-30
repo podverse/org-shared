@@ -423,16 +423,6 @@
     },
     {
       "action": "shell",
-      "resource": "gh pr merge *",
-      "effect": "ask"
-    },
-    {
-      "action": "shell",
-      "resource": "gh * pr merge *",
-      "effect": "ask"
-    },
-    {
-      "action": "shell",
       "resource": "gh issue delete *",
       "effect": "ask"
     },
@@ -1048,16 +1038,6 @@
     },
     {
       "action": "shell",
-      "resource": "*github-app-command.py* gh pr merge *",
-      "effect": "ask"
-    },
-    {
-      "action": "shell",
-      "resource": "*github-app-command.py* gh * pr merge *",
-      "effect": "ask"
-    },
-    {
-      "action": "shell",
       "resource": "*github-app-command.py* gh issue delete *",
       "effect": "ask"
     },
@@ -1265,6 +1245,121 @@
       "action": "shell",
       "resource": "*alpha-deploy/cli.py ship*",
       "effect": "ask"
+    },
+    {
+      "action": "websearch",
+      "resource": "*",
+      "effect": "ask"
+    },
+    {
+      "action": "webfetch",
+      "resource": "*",
+      "effect": "ask"
+    },
+    {
+      "action": "webfetch",
+      "resource": "https://api.github.com/repos/podverse/*",
+      "effect": "allow"
+    },
+    {
+      "action": "webfetch",
+      "resource": "https://api.github.com/orgs/podverse/*",
+      "effect": "allow"
+    },
+    {
+      "action": "webfetch",
+      "resource": "https://api.github.com/users/podverse/*",
+      "effect": "allow"
+    },
+    {
+      "action": "webfetch",
+      "resource": "https://nodejs.org/api/*",
+      "effect": "allow"
+    },
+    {
+      "action": "webfetch",
+      "resource": "https://nodejs.org/docs/*",
+      "effect": "allow"
+    },
+    {
+      "action": "webfetch",
+      "resource": "https://www.typescriptlang.org/docs/*",
+      "effect": "allow"
+    },
+    {
+      "action": "webfetch",
+      "resource": "https://docs.python.org/*",
+      "effect": "allow"
+    },
+    {
+      "action": "webfetch",
+      "resource": "https://developer.mozilla.org/en-US/docs/*",
+      "effect": "allow"
+    },
+    {
+      "action": "webfetch",
+      "resource": "https://nextjs.org/docs/*",
+      "effect": "allow"
+    },
+    {
+      "action": "webfetch",
+      "resource": "https://react.dev/reference/*",
+      "effect": "allow"
+    },
+    {
+      "action": "webfetch",
+      "resource": "https://react.dev/learn/*",
+      "effect": "allow"
+    },
+    {
+      "action": "webfetch",
+      "resource": "https://reactnative.dev/docs/*",
+      "effect": "allow"
+    },
+    {
+      "action": "webfetch",
+      "resource": "https://docs.expo.dev/*",
+      "effect": "allow"
+    },
+    {
+      "action": "webfetch",
+      "resource": "https://playwright.dev/docs/*",
+      "effect": "allow"
+    },
+    {
+      "action": "webfetch",
+      "resource": "https://vitest.dev/*",
+      "effect": "allow"
+    },
+    {
+      "action": "webfetch",
+      "resource": "https://docs.docker.com/*",
+      "effect": "allow"
+    },
+    {
+      "action": "webfetch",
+      "resource": "https://kubernetes.io/docs/*",
+      "effect": "allow"
+    },
+    {
+      "action": "webfetch",
+      "resource": "https://argo-cd.readthedocs.io/*",
+      "effect": "allow"
+    },
+    {
+      "action": "webfetch",
+      "resource": "https://openbao.org/docs/*",
+      "effect": "allow"
+    },
+    {
+      "action": "webfetch",
+      "resource": "https://www.postgresql.org/docs/*",
+      "effect": "allow"
+    },
+    {
+      "action": "webfetch",
+      "resource": "https://docs.github.com/*",
+      "effect": "allow"
     },
     {
       "action": "shell",
@@ -1525,6 +1620,126 @@
       "action": "shell",
       "resource": "bun publish --dry-run *",
       "effect": "allow"
+    },
+    {
+      "action": "shell",
+      "resource": "gh pr merge *",
+      "effect": "deny"
+    },
+    {
+      "action": "shell",
+      "resource": "gh -R * pr merge *",
+      "effect": "deny"
+    },
+    {
+      "action": "shell",
+      "resource": "gh --repo * pr merge *",
+      "effect": "deny"
+    },
+    {
+      "action": "shell",
+      "resource": "gh --repo=* pr merge *",
+      "effect": "deny"
+    },
+    {
+      "action": "shell",
+      "resource": "*github-app-command.py* gh pr merge *",
+      "effect": "deny"
+    },
+    {
+      "action": "shell",
+      "resource": "*github-app-command.py* gh -R * pr merge *",
+      "effect": "deny"
+    },
+    {
+      "action": "shell",
+      "resource": "*github-app-command.py* gh --repo * pr merge *",
+      "effect": "deny"
+    },
+    {
+      "action": "shell",
+      "resource": "*github-app-command.py* gh --repo=* pr merge *",
+      "effect": "deny"
+    },
+    {
+      "action": "shell",
+      "resource": "gh api *pulls/*/merge*",
+      "effect": "deny"
+    },
+    {
+      "action": "shell",
+      "resource": "gh -R * api *pulls/*/merge*",
+      "effect": "deny"
+    },
+    {
+      "action": "shell",
+      "resource": "gh --repo * api *pulls/*/merge*",
+      "effect": "deny"
+    },
+    {
+      "action": "shell",
+      "resource": "gh --repo=* api *pulls/*/merge*",
+      "effect": "deny"
+    },
+    {
+      "action": "shell",
+      "resource": "*github-app-command.py* gh api *pulls/*/merge*",
+      "effect": "deny"
+    },
+    {
+      "action": "shell",
+      "resource": "*github-app-command.py* gh -R * api *pulls/*/merge*",
+      "effect": "deny"
+    },
+    {
+      "action": "shell",
+      "resource": "*github-app-command.py* gh --repo * api *pulls/*/merge*",
+      "effect": "deny"
+    },
+    {
+      "action": "shell",
+      "resource": "*github-app-command.py* gh --repo=* api *pulls/*/merge*",
+      "effect": "deny"
+    },
+    {
+      "action": "shell",
+      "resource": "gh api *mergePullRequest*",
+      "effect": "deny"
+    },
+    {
+      "action": "shell",
+      "resource": "gh -R * api *mergePullRequest*",
+      "effect": "deny"
+    },
+    {
+      "action": "shell",
+      "resource": "gh --repo * api *mergePullRequest*",
+      "effect": "deny"
+    },
+    {
+      "action": "shell",
+      "resource": "gh --repo=* api *mergePullRequest*",
+      "effect": "deny"
+    },
+    {
+      "action": "shell",
+      "resource": "*github-app-command.py* gh api *mergePullRequest*",
+      "effect": "deny"
+    },
+    {
+      "action": "shell",
+      "resource": "*github-app-command.py* gh -R * api *mergePullRequest*",
+      "effect": "deny"
+    },
+    {
+      "action": "shell",
+      "resource": "*github-app-command.py* gh --repo * api *mergePullRequest*",
+      "effect": "deny"
+    },
+    {
+      "action": "shell",
+      "resource": "*github-app-command.py* gh --repo=* api *mergePullRequest*",
+      "effect": "deny"
     }
   ]
 }

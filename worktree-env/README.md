@@ -4,7 +4,8 @@ Zero-dependency Node ESM slot allocator, port/namespace mapper, and machine-wide
 limiter for parallel git worktrees across `podverse`, `metaboost`, and future org monorepos.
 
 See [docs/WORKTREE-ISOLATION.md](../docs/WORKTREE-ISOLATION.md) for the full org-wide architecture
-and workstation tuning guide.
+and workstation tuning guide, and [docs/REPOSITORY-LAYOUT.md](../docs/REPOSITORY-LAYOUT.md) for
+the `worktrees/` and `workspaces/` directory layout.
 
 ## Commands
 
@@ -19,9 +20,9 @@ and workstation tuning guide.
 ./bin/worktree-slot.mjs status
 
 # Release a slot manually (remove-worktree.sh runs this automatically)
-./bin/worktree-slot.mjs release --path ../podverse_feature_foo
+./bin/worktree-slot.mjs release --path ../worktrees/podverse_feature_foo
 
-# Reclaim stale slots whose directories no longer exist
+# Reclaim stale slots whose directories are missing or no longer git checkouts
 ./bin/worktree-slot.mjs prune
 
 # Run an E2E command under the machine-wide concurrency semaphore

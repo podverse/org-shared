@@ -1,5 +1,10 @@
 # Org-Wide Parallel Worktree Isolation
 
+Primary checkouts live at the top level of the repos root (for example `~/repos/pv/podverse`);
+linked worktrees live under `<repos-root>/worktrees/<repo>_<branch_slug>`, and workspace files
+live under `<repos-root>/workspaces/`. See
+[REPOSITORY-LAYOUT.md](REPOSITORY-LAYOUT.md) for the layout and migration command.
+
 This document defines the Podverse organization standard for running parallel git worktrees
 (humans or AI coding agents) side-by-side on a single workstation without port, database, cache,
 queue, or container collisions — while keeping workstation RAM and CPU usage bounded.
@@ -124,6 +129,9 @@ keeps the same managed slot model:
 
 ## Day-to-Day Commands
 
+Run these from a primary checkout. From a worktree under `worktrees/`, the primary
+`org-shared` checkout is `../../org-shared` (or use the worktree's `org-shared` submodule).
+
 ```bash
 # Inspect active worktree slots across all repos
 node ../org-shared/worktree-env/bin/worktree-slot.mjs status
@@ -138,7 +146,7 @@ node ../org-shared/worktree-env/bin/worktree-slot.mjs prune
 make local_env_worktree_setup
 
 # Standard worktree removal (drops slot DBs, flushes Valkey DBs, releases slot)
-../org-shared/llm/scripts/remove-worktree.sh --delete-branch ../podverse_feature_example
+../org-shared/llm/scripts/remove-worktree.sh --delete-branch ../worktrees/podverse_feature_example
 ```
 
 ## Onboarding Future Next-Gen Repos

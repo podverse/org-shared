@@ -56,7 +56,7 @@ class FakeRunner:
             if "k.podcastdj" in repo:
                 return Result(0, "git@github.com:podverse/k.podcastdj.com.git\n", "")
             if "metaboost.cc" in repo:
-                return Result(0, "git@github.com:v4v-io/metaboost.cc.git\n", "")
+                return Result(0, "git@github.com:podverse/metaboost.cc.git\n", "")
             if "podverse" in repo:
                 return Result(0, "git@github.com:podverse/podverse.git\n", "")
             return Result(0, "git@github.com:podverse/metaboost.git\n", "")

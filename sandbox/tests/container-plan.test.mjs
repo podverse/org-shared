@@ -8,13 +8,14 @@ import {
   buildContainerRunPlan,
   containerNameForSession,
   makeSessionId,
+  opencodeDataVolumeName,
   proxyNameForSession,
 } from '../src/container-plan.mjs'
 import { getSandboxProfile } from '../src/profiles.mjs'
 import { parseCliArgs } from '../bin/org-sandbox.mjs'
 
 const HOME = '/Users/testuser'
-const WORKTREE = path.join(HOME, 'repos/podverse_feat_demo')
+const WORKTREE = path.join(HOME, 'repos/worktrees/podverse_feat_demo')
 const GIT_DIR = path.join(HOME, 'repos/podverse/.git/worktrees/podverse_feat_demo')
 const GIT_COMMON_DIR = path.join(HOME, 'repos/podverse/.git')
 
@@ -53,11 +54,15 @@ test('plan mounts only the worktree and narrowly scoped linked-worktree git meta
   for (let i = 0; i < plan.args.length; i += 1) {
     if (plan.args[i] === '--mount') mountArgs.push(plan.args[i + 1])
   }
-  assert.equal(mountArgs.length, 3)
-  assert.equal(mountArgs[0], `type=bind,source=${WORKTREE},target=/workspace`)
-  assert.equal(mountArgs[1], `type=bind,source=${GIT_COMMON_DIR},target=/run/git/common`)
+  assert.equal(mountArgs.length, 4)
   assert.equal(
-    mountArgs[2],
+    mountArgs[0],
+    'type=volume,source=org-sandbox-opencode-data-podverse-s1,target=/home/agent/.local/share/opencode'
+  )
+  assert.equal(mountArgs[1], `type=bind,source=${WORKTREE},target=/workspace`)
+  assert.equal(mountArgs[2], `type=bind,source=${GIT_COMMON_DIR},target=/run/git/common`)
+  assert.equal(
+    mountArgs[3],
     `type=bind,source=${GIT_DIR},target=/run/git/common/worktrees/podverse_feat_demo`
   )
   for (const mountArg of mountArgs) {
@@ -71,7 +76,7 @@ test('linked worktree with submodules mirrors host relative paths for submodule 
   try {
     const primary = path.join(tmp, 'podverse')
     const commonDir = path.join(primary, '.git')
-    const worktree = path.join(tmp, 'podverse_feat_alias')
+    const worktree = path.join(tmp, 'worktrees', 'podverse_feat_alias')
     const gitDir = path.join(commonDir, 'worktrees', 'podverse_feat_alias')
     fs.mkdirSync(gitDir, { recursive: true })
     fs.mkdirSync(worktree, { recursive: true })
@@ -119,6 +124,204 @@ test('primary worktree mounts only that worktree', () => {
   assert.equal(mounts.length, 1)
   assert.equal(mounts[0].source, WORKTREE)
   assert.equal(plan.env.GIT_DIR, undefined)
+})
+
+test('primary worktree overlays .git/config read-only to protect host git config', () => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'org-sandbox-primary-config-'))
+  try {
+    const worktree = path.join(tmp, 'podverse')
+    const gitDir = path.join(worktree, '.git')
+    const configPath = path.join(gitDir, 'config')
+    fs.mkdirSync(gitDir, { recursive: true })
+    fs.writeFileSync(configPath, '[core]\n\trepositoryformatversion = 0\n')
+    const plan = buildContainerRunPlan(
+      baseParams({
+        worktreePath: worktree,
+        homeDir: tmp,
+        gitInfo: {
+          worktreePath: worktree,
+          gitDir,
+          gitCommonDir: gitDir,
+          isPrimary: true,
+        },
+        slot: 0,
+        slotEnv: { WORKTREE_REPO: 'podverse', WORKTREE_SLOT: '0' },
+      })
+    )
+    assert.deepEqual(plan.mounts, [
+      { type: 'bind', source: worktree, target: '/workspace', readonly: false },
+      { type: 'bind', source: configPath, target: '/workspace/.git/config', readonly: true },
+    ])
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true })
+  }
+})
+
+test('linked worktree mounts the shared git config read-only', () => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'org-sandbox-linked-config-'))
+  try {
+    const primary = path.join(tmp, 'podverse')
+    const commonDir = path.join(primary, '.git')
+    const worktree = path.join(tmp, 'podverse_feat_demo')
+    const gitDir = path.join(commonDir, 'worktrees', 'podverse_feat_demo')
+    const configPath = path.join(commonDir, 'config')
+    fs.mkdirSync(gitDir, { recursive: true })
+    fs.mkdirSync(worktree, { recursive: true })
+    fs.writeFileSync(configPath, '[core]\n\trepositoryformatversion = 0\n')
+    const plan = buildContainerRunPlan(
+      baseParams({
+        worktreePath: worktree,
+        homeDir: tmp,
+        gitInfo: {
+          worktreePath: worktree,
+          primaryRoot: primary,
+          gitDir,
+          gitCommonDir: commonDir,
+          isPrimary: false,
+        },
+      })
+    )
+    assert.deepEqual(plan.mounts, [
+      { type: 'bind', source: worktree, target: '/workspace', readonly: false },
+      { type: 'bind', source: commonDir, target: '/run/git/common', readonly: false },
+      {
+        type: 'bind',
+        source: gitDir,
+        target: '/run/git/common/worktrees/podverse_feat_demo',
+        readonly: false,
+      },
+      { type: 'bind', source: configPath, target: '/run/git/common/config', readonly: true },
+    ])
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true })
+  }
+})
+
+test('linked worktree mounts its .git gitfile read-only to protect the host pointer', () => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'org-sandbox-linked-gitfile-'))
+  try {
+    const primary = path.join(tmp, 'podverse')
+    const commonDir = path.join(primary, '.git')
+    const worktree = path.join(tmp, 'podverse_feat_demo')
+    const gitDir = path.join(commonDir, 'worktrees', 'podverse_feat_demo')
+    const gitFile = path.join(worktree, '.git')
+    fs.mkdirSync(gitDir, { recursive: true })
+    fs.mkdirSync(worktree, { recursive: true })
+    fs.writeFileSync(gitFile, `gitdir: ${gitDir}\n`)
+    const plan = buildContainerRunPlan(
+      baseParams({
+        worktreePath: worktree,
+        homeDir: tmp,
+        gitInfo: {
+          worktreePath: worktree,
+          primaryRoot: primary,
+          gitDir,
+          gitCommonDir: commonDir,
+          isPrimary: false,
+        },
+      })
+    )
+    assert.deepEqual(plan.mounts, [
+      { type: 'bind', source: worktree, target: '/workspace', readonly: false },
+      { type: 'bind', source: commonDir, target: '/run/git/common', readonly: false },
+      {
+        type: 'bind',
+        source: gitDir,
+        target: '/run/git/common/worktrees/podverse_feat_demo',
+        readonly: false,
+      },
+      { type: 'bind', source: gitFile, target: '/workspace/.git', readonly: true },
+    ])
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true })
+  }
+})
+
+test('linked worktree with submodules mounts .git gitfile read-only at both alias paths', () => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'org-sandbox-submodule-gitfile-'))
+  try {
+    const primary = path.join(tmp, 'podverse')
+    const commonDir = path.join(primary, '.git')
+    const worktree = path.join(tmp, 'worktrees', 'podverse_feat_alias')
+    const gitDir = path.join(commonDir, 'worktrees', 'podverse_feat_alias')
+    const gitFile = path.join(worktree, '.git')
+    fs.mkdirSync(gitDir, { recursive: true })
+    fs.mkdirSync(worktree, { recursive: true })
+    fs.writeFileSync(path.join(worktree, '.gitmodules'), '[submodule "org-shared"]\n')
+    fs.writeFileSync(gitFile, `gitdir: ${gitDir}\n`)
+    const plan = buildContainerRunPlan(
+      baseParams({
+        worktreePath: worktree,
+        homeDir: tmp,
+        gitInfo: {
+          worktreePath: worktree,
+          primaryRoot: primary,
+          gitDir,
+          gitCommonDir: commonDir,
+          isPrimary: false,
+        },
+      })
+    )
+    assert.deepEqual(
+      plan.mounts
+        .filter((mount) => mount.source === gitFile)
+        .map((mount) => ({ target: mount.target, readonly: mount.readonly })),
+      [
+        { target: '/workspace/.git', readonly: true },
+        { target: '/podverse_feat_alias/.git', readonly: true },
+      ]
+    )
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true })
+  }
+})
+
+test('linked worktree with submodules mounts both shared config alias paths read-only', () => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'org-sandbox-submodule-config-'))
+  try {
+    const primary = path.join(tmp, 'podverse')
+    const commonDir = path.join(primary, '.git')
+    const worktree = path.join(tmp, 'worktrees', 'podverse_feat_alias')
+    const gitDir = path.join(commonDir, 'worktrees', 'podverse_feat_alias')
+    const configPath = path.join(commonDir, 'config')
+    fs.mkdirSync(gitDir, { recursive: true })
+    fs.mkdirSync(worktree, { recursive: true })
+    fs.writeFileSync(configPath, '[core]\n\trepositoryformatversion = 0\n')
+    fs.writeFileSync(path.join(worktree, '.gitmodules'), '[submodule "org-shared"]\n')
+    const plan = buildContainerRunPlan(
+      baseParams({
+        worktreePath: worktree,
+        homeDir: tmp,
+        gitInfo: {
+          worktreePath: worktree,
+          primaryRoot: primary,
+          gitDir,
+          gitCommonDir: commonDir,
+          isPrimary: false,
+        },
+      })
+    )
+    assert.deepEqual(
+      plan.mounts.slice(4).map((mount) => ({
+        source: mount.source,
+        target: mount.target,
+        readonly: mount.readonly,
+      })),
+      [
+        { source: commonDir, target: '/podverse/.git', readonly: false },
+        { source: worktree, target: '/podverse_feat_alias', readonly: false },
+        { source: configPath, target: '/podverse/.git/config', readonly: true },
+      ]
+    )
+    assert.deepEqual(
+      plan.mounts
+        .filter((mount) => mount.source === configPath)
+        .map((mount) => `${mount.target}:${mount.readonly}`),
+      ['/run/git/common/config:true', '/podverse/.git/config:true']
+    )
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true })
+  }
 })
 
 test('container hardening flags, proxy/network env, git identity, and slot env are set', () => {
@@ -230,6 +433,11 @@ test('CLI parser handles up, exec, refresh-env, and down command forms', () => {
     }
   )
   assert.equal(parseCliArgs(['refresh-env', '--worktree', '/tmp/wt']).command, 'refresh-env')
+  assert.equal(parseCliArgs(['refresh-token', '--worktree', '/tmp/wt']).command, 'refresh-token')
+  assert.equal(
+    parseCliArgs(['refresh-token', '--worktree', '/tmp/wt', '--repo', 'org-shared']).repo,
+    'org-shared'
+  )
   assert.equal(parseCliArgs(['down', '--worktree', '/tmp/wt']).command, 'down')
   assert.throws(() => parseCliArgs(['up', '--repo', 'podverse']), /--worktree/)
   assert.throws(
@@ -238,10 +446,30 @@ test('CLI parser handles up, exec, refresh-env, and down command forms', () => {
   )
 })
 
+test('v4v-io repositories map to the v4v-io GitHub organization', () => {
+  assert.equal(getSandboxProfile('metaboost.cc').githubRepo, 'podverse/metaboost.cc')
+  assert.equal(getSandboxProfile('metaboost-registry').githubRepo, 'v4v-io/metaboost-registry')
+  assert.equal(getSandboxProfile('org-shared').githubRepo, 'podverse/org-shared')
+})
+
 test('session ids are deterministic and container/proxy names are scoped', () => {
   const id = makeSessionId({ repo: 'podverse', slot: 2, worktreePath: '/tmp/a' })
   assert.match(id, /^podverse-s2-[a-f0-9]{10}$/)
   assert.equal(id, makeSessionId({ repo: 'podverse', slot: 2, worktreePath: '/tmp/a' }))
   assert.equal(containerNameForSession(id), `org-sandbox-${id}`)
   assert.equal(proxyNameForSession(id), `org-sandbox-egress-${id}`)
+})
+
+test('opencodeDataVolumeName isolates worktree slots while preserving slot 0 compatibility', () => {
+  assert.equal(opencodeDataVolumeName('podverse', 0), 'org-sandbox-opencode-data-podverse')
+  assert.equal(opencodeDataVolumeName('podverse', 1), 'org-sandbox-opencode-data-podverse-s1')
+  assert.notEqual(
+    opencodeDataVolumeName('org-shared', 1),
+    opencodeDataVolumeName('org-shared', 2)
+  )
+  assert.notEqual(
+    opencodeDataVolumeName('org-shared', 0),
+    opencodeDataVolumeName('org-shared', 1)
+  )
+  assert.throws(() => opencodeDataVolumeName('podverse', -1), /Invalid sandbox slot/)
 })

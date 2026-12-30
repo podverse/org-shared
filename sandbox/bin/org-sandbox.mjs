@@ -1,12 +1,19 @@
 #!/usr/bin/env node
+import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { spawnSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import {
+  INGRESS_PROXY_NETWORK,
+  GUI_SERVE_PORT_RANGE_END,
+  GUI_SERVE_PORT_RANGE_START,
+  INTERNAL_SANDBOX_NETWORK,
   getSandboxProfile,
   normalizeRepoName,
 } from '../src/profiles.mjs'
+import { listSlotStatus } from '../../worktree-env/src/slots.mjs'
+import { worktreePath as worktreePathForBranch } from '../../worktree-env/src/layout.mjs'
 import { materializeWorktreeEnv } from '../src/env-materializer.mjs'
 import {
   SecretsError,
@@ -18,52 +25,128 @@ import {
   resolveExecutionTarget,
 } from '../src/capacity-router.mjs'
 import {
+  buildGithubGitEnv,
+  mintGithubToken,
+} from '../src/github-token.mjs'
+import {
+  buildIngressProxyArgs,
+  containerNameForSession,
+  getIngressProxyImageName,
+  ingressProxyNameForSession,
+  makeSessionId,
+  validateServePort,
+} from '../src/container-plan.mjs'
+import {
+  BrokerHttpError,
+  DEFAULT_BROKER_PORT,
+  createBrokerServer,
+  loadOrCreateBrokerToken,
+} from '../src/broker.mjs'
+import {
+  dockerContainerPort,
+  dockerContainerRunning,
+  dockerContainerStatus,
+  dockerImageExists,
+  dockerReadFile,
+  dockerRemoveForce,
+  dockerWriteFile,
+  runDocker,
+  runSandboxScript,
+} from '../src/docker.mjs'
+import {
+  OPENCODE_SERVE_LOG_PATH,
+  OPENCODE_SERVE_PASSWORD_PATH,
+  allocateServePort,
+  assertLocalPortAvailable,
+  archiveIdleOpenCodeSessions,
+  createOpenCodeSession,
+  fetchSandboxSessionSummary,
+  findConflictingSessionForPort,
+  generateServePassword,
+  probeOpenCodeApi,
+  requestPairingCode,
+  sendOpenCodePrompt,
+  waitForOpenCodeServerReady,
+} from '../src/serve.mjs'
+import {
   deleteSessionState,
+  deleteStoppedSessionState,
+  deleteStoppedSessionStatesForWorktree,
   findSessionByWorktree,
+  getSandboxStateDir,
   listSessionStates,
   loadSessionState,
+  loadStoppedSessionState,
   saveSessionState,
+  saveStoppedSessionState,
 } from '../src/session-store.mjs'
-import { inspectWorktree } from '../src/git-worktree.mjs'
-import { getAdapter } from '../adapters/index.mjs'
-import { runTokenRefresherLoop } from '../src/token-refresher.mjs'
+import { inspectWorktree, removeSafeMergedWorktree, syncWorktreeSubmodules } from '../src/git-worktree.mjs'
 import {
-  reapIdleSessions,
-  runIdleWatcherLoop,
-} from '../src/idle-watcher.mjs'
+  readOpenCodeAuthFile,
+  getOpenCodeAuthPath,
+  writeOpenCodeAuthFile,
+} from '../src/opencode-auth.mjs'
+import { getAdapter } from '../adapters/index.mjs'
+import {
+  MAX_REFRESH_ERROR_LENGTH,
+  applyRefreshFailure,
+  applyRefreshSuccess,
+  runTokenRefresherLoop,
+  sanitizeRefreshError,
+  sessionObservabilityFields,
+} from '../src/token-refresher.mjs'
+import { reapIdleSessions, runIdleWatcherLoop } from '../src/idle-watcher.mjs'
+
+export {
+  MAX_REFRESH_ERROR_LENGTH,
+  applyRefreshFailure,
+  applyRefreshSuccess,
+  sanitizeRefreshError,
+  sessionObservabilityFields,
+}
 
 const SANDBOX_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
+const EGRESS_PROXY_SCRIPT = path.join(SANDBOX_DIR, 'egress-proxy', 'egress-proxy.sh')
+const INGRESS_PROXY_SCRIPT = path.join(SANDBOX_DIR, 'ingress-proxy', 'ingress-proxy.sh')
 const VALIDATE_DOMAIN_SCRIPT = path.join(
   SANDBOX_DIR,
   'egress-proxy',
   'validate-domain.sh'
 )
-
-function terminatePid(pid) {
-  if (Number.isInteger(pid) && pid > 0) {
-    try {
-      process.kill(pid, 'SIGTERM')
-    } catch {
-      // Process may already have exited.
-    }
-  }
-}
-
 export function usage() {
   return `Usage: org-sandbox <command> [options]
 
 Commands:
   up --repo <name> --worktree <path> [--target auto|local|cloud]
+      [--serve-port <port>] [--broker-port <port>]
       [--allow-domain <host>]... [--with-dev-secrets]
       Route local-first ($0/mo), materialize host .env overrides for local
       sessions, start the hardened container or cloud workspace, and inject
       secrets.
 
+  serve --worktree <path> [--port <port>]
+      Start opencode serve inside the running sandbox and print a GUI pairing link.
+
+  spawn --repo <name> --branch <type/slug> [--base <ref>] [--worktree <path>] [--serve-port <port>] [--allow-domain <host>]... [--with-dev-secrets] [--prompt <text>]
+      Create a worktree under <repos-root>/worktrees/ with submodules synced, start its org-sandbox
+      container, and optionally start opencode serve and an initial OpenCode session.
+
+  broker [--port <port>]
+      Run the loopback-only host sandbox broker (default port 48210) so the
+      abcagentmanager overseer can list sandboxes and request new worktree sandboxes.
+
   exec --worktree <path> -- <command> [args...]
       Run a command inside the running worktree sandbox container/workspace.
 
   refresh-env --worktree <path> [--repo <name>]
-      Re-materialize host override .env files into a local worktree.
+      Re-materialize host override .env files into the worktree.
+
+  refresh-token --worktree <path> [--repo <name>]
+      Mint and inject a fresh 1-hour GitHub App token into a running container.
+
+  export-opencode-auth --worktree <path>
+      Export the OpenCode provider credentials from a running authenticated
+      sandbox to ~/.config/podverse-org/sandbox/opencode-auth.json (0600).
 
   down --worktree <path>
       Destroy the sandbox container/cloud workspace and remove session state.
@@ -73,7 +156,11 @@ Commands:
 
 Environment:
   AGENT_GITHUB_APP_PATH      Host OpenBao path secret/infra/github/agents/<handle>
-                             for 1-hour GitHub App token injection.
+                             for 1-hour GitHub App token injection (read with the
+                             daily workstation-<handle> OpenBao login).
+  ORG_SANDBOX_APPROLE_HANDLE Optional GitHub handle for macOS Keychain AppRole
+                             credentials; defaults to the handle in
+                             AGENT_GITHUB_APP_PATH when those entries exist.
   ORG_SANDBOX_IMAGE          Sandbox image tag (default: org-sandbox:local).
   ORG_SANDBOX_STATE_DIR      Session state directory (default:
                              ~/.config/podverse-org/sandbox).
@@ -91,7 +178,6 @@ Environment:
   SANDBOX_IDLE_TEARDOWN_DAYS Cloud idle/instance teardown threshold (default: 7).
 `
 }
-
 function takeValue(argv, index, flag) {
   const value = argv[index + 1]
   if (value === undefined || value === '') {
@@ -123,11 +209,17 @@ export function parseCliArgs(argv) {
       } else if (arg === '--worktree') {
         opts.worktree = takeValue(rest, i, arg)
         i += 1
-      } else if (arg === '--target') {
-        opts.target = takeValue(rest, i, arg)
-        i += 1
       } else if (arg === '--allow-domain') {
         opts.allowDomains.push(takeValue(rest, i, arg))
+        i += 1
+      } else if (arg === '--serve-port') {
+        opts.servePort = validateServePort(takeValue(rest, i, arg))
+        i += 1
+      } else if (arg === '--broker-port') {
+        opts.brokerPort = validateServePort(takeValue(rest, i, arg))
+        i += 1
+      } else if (arg === '--target') {
+        opts.target = takeValue(rest, i, arg)
         i += 1
       } else if (arg === '--with-dev-secrets') {
         opts.withDevSecrets = true
@@ -143,6 +235,78 @@ export function parseCliArgs(argv) {
       throw new Error(
         `Invalid --target value: ${opts.target} (expected auto, local, or cloud)`
       )
+    }
+    return opts
+  }
+
+  if (command === 'serve') {
+    for (let i = 0; i < rest.length; i += 1) {
+      const arg = rest[i]
+      if (arg === '--worktree') {
+        opts.worktree = takeValue(rest, i, arg)
+        i += 1
+      } else if (arg === '--port') {
+        opts.port = validateServePort(takeValue(rest, i, arg))
+        i += 1
+      } else if (arg === '-h' || arg === '--help') {
+        return { command: 'help' }
+      } else {
+        throw new Error(`Unknown option for serve: ${arg}`)
+      }
+    }
+    if (!opts.worktree) throw new Error('serve requires --worktree <path>')
+    return opts
+  }
+
+  if (command === 'spawn') {
+    for (let i = 0; i < rest.length; i += 1) {
+      const arg = rest[i]
+      if (arg === '--repo') {
+        opts.repo = takeValue(rest, i, arg)
+        i += 1
+      } else if (arg === '--branch') {
+        opts.branch = takeValue(rest, i, arg)
+        i += 1
+      } else if (arg === '--base') {
+        opts.base = takeValue(rest, i, arg)
+        i += 1
+      } else if (arg === '--worktree') {
+        opts.worktree = takeValue(rest, i, arg)
+        i += 1
+      } else if (arg === '--serve-port') {
+        opts.servePort = validateServePort(takeValue(rest, i, arg))
+        i += 1
+      } else if (arg === '--allow-domain') {
+        opts.allowDomains.push(takeValue(rest, i, arg))
+        i += 1
+      } else if (arg === '--with-dev-secrets') {
+        opts.withDevSecrets = true
+      } else if (arg === '--prompt') {
+        opts.prompt = takeValue(rest, i, arg)
+        i += 1
+      } else if (arg === '-h' || arg === '--help') {
+        return { command: 'help' }
+      } else {
+        throw new Error(`Unknown option for spawn: ${arg}`)
+      }
+    }
+    if (!opts.repo) throw new Error('spawn requires --repo <name>')
+    if (!opts.branch) throw new Error('spawn requires --branch <type/slug>')
+    return opts
+  }
+
+  if (command === 'broker') {
+    opts.port = DEFAULT_BROKER_PORT
+    for (let i = 0; i < rest.length; i += 1) {
+      const arg = rest[i]
+      if (arg === '--port') {
+        opts.port = validateServePort(takeValue(rest, i, arg))
+        i += 1
+      } else if (arg === '-h' || arg === '--help') {
+        return { command: 'help' }
+      } else {
+        throw new Error(`Unknown option for broker: ${arg}`)
+      }
     }
     return opts
   }
@@ -175,13 +339,18 @@ export function parseCliArgs(argv) {
     return opts
   }
 
-  if (command === 'refresh-env' || command === 'down') {
+  if (
+    command === 'refresh-env' ||
+    command === 'refresh-token' ||
+    command === 'export-opencode-auth' ||
+    command === 'down'
+  ) {
     for (let i = 0; i < rest.length; i += 1) {
       const arg = rest[i]
       if (arg === '--worktree') {
         opts.worktree = takeValue(rest, i, arg)
         i += 1
-      } else if (arg === '--repo' && command === 'refresh-env') {
+      } else if (arg === '--repo' && (command === 'refresh-env' || command === 'refresh-token')) {
         opts.repo = takeValue(rest, i, arg)
         i += 1
       } else if (arg === '-h' || arg === '--help') {
@@ -191,6 +360,7 @@ export function parseCliArgs(argv) {
       }
     }
     if (!opts.worktree) throw new Error(`${command} requires --worktree <path>`)
+    if (command === 'export-opencode-auth') delete opts.target
     return opts
   }
 
@@ -272,8 +442,14 @@ function hostHomeDir() {
   return process.env.HOME || os.homedir()
 }
 
-function logger(message) {
-  process.stderr.write(`org-sandbox: ${message}\n`)
+function terminatePid(pid) {
+  if (Number.isInteger(pid) && pid > 0) {
+    try {
+      process.kill(pid, 'SIGTERM')
+    } catch {
+      // Process may already have exited.
+    }
+  }
 }
 
 function adapterForState(state) {
@@ -282,13 +458,82 @@ function adapterForState(state) {
   )
 }
 
-async function destroySession(state, { quiet = false } = {}) {
+function stopIngressProxy(name, { quiet = false } = {}) {
+  if (!name) return
+  try {
+    runSandboxScript(INGRESS_PROXY_SCRIPT, ['down', '--name', name])
+  } catch (error) {
+    dockerRemoveForce(name)
+    if (!quiet) process.stderr.write(`org-sandbox: ${error.message}\n`)
+  }
+}
+
+function assertNoSessionPortConflict(port, excludeSessionIds = []) {
+  const excluded = new Set(excludeSessionIds.filter(Boolean))
+  const conflict = findConflictingSessionForPort(listSessionStates(process.env), port, {
+    isSessionActive: (session) => {
+      if (excluded.has(session.id)) return false
+      return (
+        dockerContainerRunning(session.containerName) ||
+        Boolean(session.ingressProxyName && dockerContainerRunning(session.ingressProxyName))
+      )
+    },
+  })
+  if (conflict) {
+    throw new Error(
+      `Port 127.0.0.1:${port} is already assigned to running org-sandbox session ${conflict.id} (${conflict.worktreePath}); choose a different port or stop that session first`
+    )
+  }
+}
+
+async function ensureIngressProxy({
+  sessionId,
+  containerName,
+  port,
+  ingressProxyName,
+  ingressImage = getIngressProxyImageName(process.env),
+}) {
+  if (!dockerImageExists(ingressImage)) {
+    throw new Error(
+      `Ingress proxy image ${ingressImage} is missing; build it first with ./sandbox/ingress-proxy/ingress-proxy.sh build`
+    )
+  }
+  assertNoSessionPortConflict(port, [sessionId])
+  stopIngressProxy(ingressProxyName, { quiet: true })
+  await assertLocalPortAvailable(port)
+  const ingressArgs = buildIngressProxyArgs({
+    ingressProxyName,
+    targetContainerName: containerName,
+    port,
+    sessionId,
+    image: ingressImage,
+    internalNetwork: INTERNAL_SANDBOX_NETWORK,
+    ingressNetwork: INGRESS_PROXY_NETWORK,
+  })
+  runSandboxScript(INGRESS_PROXY_SCRIPT, ingressArgs)
+}
+
+async function stopSession(state, { quiet = false, env = process.env } = {}) {
   if (!state) return
   terminatePid(state.idleWatcherPid)
   terminatePid(state.refresherPid)
   const adapter = adapterForState(state)
-  await adapter.destroy(state, { quiet })
-  deleteSessionState(state.id, process.env)
+  if (state.mode === 'cloud') {
+    await adapter.destroy(state, { quiet })
+    if (state.id) {
+      deleteSessionState(state.id, env)
+      deleteStoppedSessionState(state.id, env)
+    }
+    if (!quiet) {
+      process.stdout.write(`Stopped org-sandbox session ${state.id} (${state.worktreePath})\n`)
+    }
+    return
+  }
+  await adapter.stop(state, { quiet })
+  if (state.id) {
+    deleteSessionState(state.id, env)
+    saveStoppedSessionState(state, env)
+  }
   if (!quiet) {
     process.stdout.write(`Stopped org-sandbox session ${state.id} (${state.worktreePath})\n`)
   }
@@ -325,7 +570,13 @@ async function cmdUp(opts) {
     activeCloudWorkspaces,
   })
 
-  if (existing) await destroySession(existing, { quiet: true })
+  if (opts.servePort) {
+    assertNoSessionPortConflict(
+      opts.servePort,
+      [existing?.id]
+    )
+  }
+  if (existing) await stopSession(existing, { quiet: true })
 
   const adapter = getAdapter(route.adapter)
   const result = await adapter.provision({
@@ -337,6 +588,8 @@ async function cmdUp(opts) {
     withDevSecrets: opts.withDevSecrets,
     githubAppPath,
     route,
+    servePort: opts.servePort ?? null,
+    brokerPort: opts.brokerPort ?? null,
     homeDir: hostHomeDir(),
   })
   process.stderr.write(
@@ -408,7 +661,7 @@ async function cmdRefreshEnv(opts) {
     repo: profile.repo,
     profile,
     homeDir: hostHomeDir(),
-    logger,
+    logger: (message) => process.stderr.write(`org-sandbox: ${message}\n`),
   })
   if (state) {
     saveSessionState(
@@ -431,6 +684,90 @@ async function cmdRefreshEnv(opts) {
   )
 }
 
+async function importOpenCodeAuthToContainer(containerName) {
+  const auth = readOpenCodeAuthFile(process.env)
+  if (!auth) return false
+  await dockerWriteFile(containerName, '/run/secrets/opencode-auth.json', auth.content, '0600')
+  try {
+    runDocker([
+      'exec',
+      containerName,
+      'opencode',
+      'auth',
+      'import',
+      '/run/secrets/opencode-auth.json',
+    ])
+  } catch (error) {
+    throw new Error(`OpenCode auth import failed: ${error.message}`)
+  } finally {
+    runDocker(['exec', containerName, 'sh', '-c', 'rm -f /run/secrets/opencode-auth.json'], {
+      allowFailure: true,
+    })
+  }
+  return true
+}
+
+async function cmdExportOpenCodeAuth(opts) {
+  const gitInfo = inspectWorktree(opts.worktree)
+  const state = findSessionByWorktree(gitInfo.worktreePath, process.env)
+  if (!state) {
+    throw new Error(`No org-sandbox session found for ${gitInfo.worktreePath}`)
+  }
+  if (!dockerContainerRunning(state.containerName)) {
+    throw new Error(`Sandbox container ${state.containerName} is not running`)
+  }
+  const result = runDocker([
+    'exec',
+    state.containerName,
+    'opencode',
+    'auth',
+    'export',
+    'opencode',
+  ])
+  const file = writeOpenCodeAuthFile(result.stdout, process.env)
+  process.stdout.write(`Exported OpenCode provider auth to ${file}\n`)
+}
+
+async function cmdRefreshToken(opts) {
+  const gitInfo = inspectWorktree(opts.worktree)
+  const state = findSessionByWorktree(gitInfo.worktreePath, process.env)
+  if (!state) {
+    throw new Error(
+      `No org-sandbox session found for ${gitInfo.worktreePath}; run org-sandbox up first`
+    )
+  }
+  const adapter = adapterForState(state)
+  const status = await adapter.status(state)
+  if (status !== 'running') {
+    throw new Error(
+      `Sandbox ${state.workspaceName || state.containerName} is not running (status: ${status}); run org-sandbox up first`
+    )
+  }
+  const repo = opts.repo || state.repo || gitInfo.repoName
+  const profile = getSandboxProfile(repo)
+  const rawGithubAppPath = String(process.env.AGENT_GITHUB_APP_PATH || '').trim()
+  const githubAppPath = validateAgentAppPath(rawGithubAppPath)
+  let minted
+  try {
+    minted = mintGithubToken({
+      repo: profile.githubRepo,
+      openbaoPath: githubAppPath,
+      env: process.env,
+    })
+    if (typeof adapter.writeFile !== 'function') {
+      throw new Error(`Adapter ${adapter.name} does not support RAM-only file writes`)
+    }
+    await adapter.writeFile(state, '/run/secrets/gh-token', minted.token, '0600')
+  } catch (error) {
+    saveSessionState(applyRefreshFailure(state, error), process.env)
+    throw error
+  }
+  saveSessionState(applyRefreshSuccess(state, minted), process.env)
+  process.stdout.write(
+    `Refreshed GitHub App token in ${state.workspaceName || state.containerName} (expires ${new Date(minted.expiresAtMs).toISOString()})\n`
+  )
+}
+
 async function cmdDown(opts) {
   let worktreePath = path.resolve(opts.worktree)
   try {
@@ -443,7 +780,7 @@ async function cmdDown(opts) {
     process.stdout.write(`No org-sandbox session found for ${worktreePath}\n`)
     return
   }
-  await destroySession(state)
+  await stopSession(state)
 }
 
 async function cmdStatus(opts) {
@@ -462,14 +799,18 @@ async function cmdStatus(opts) {
         id: state.id,
         adapter: state.adapter || (state.mode === 'cloud' ? 'coder' : 'local-docker'),
         containerName: state.containerName,
-        cloudWorkspaceName: state.workspaceName || null,
+        cloudWorkspaceName: state.workspaceName || state.cloudWorkspaceName || null,
         proxyName: state.proxyName,
+        ingressProxyName: state.ingressProxyName || null,
+        ingressStatus: state.ingressProxyName ? dockerContainerStatus(state.ingressProxyName) : null,
         repo: state.repo,
         slot: state.slot,
         mode: state.mode || 'local',
         worktreePath: state.worktreePath,
+        branch: state.branch || '',
+        serveUrl: state.servePort ? `http://127.0.0.1:${state.servePort}` : null,
         status,
-        githubTokenInjected: Boolean(state.githubTokenInjected),
+        ...sessionObservabilityFields(state),
         lastActivityAt: state.lastActivityAt || null,
       }
     })
@@ -482,13 +823,24 @@ async function cmdStatus(opts) {
     process.stdout.write('No org-sandbox sessions.\n')
     return
   }
-  const header = ['CONTAINER', 'REPO', 'SLOT', 'MODE', 'STATUS', 'WORKTREE']
+  const header = [
+    'CONTAINER',
+    'REPO',
+    'SLOT',
+    'MODE',
+    'STATUS',
+    'TOKEN EXPIRES',
+    'REFRESH ERROR',
+    'WORKTREE',
+  ]
   const rows = sessions.map((session) => [
-    session.containerName || session.cloudWorkspaceName || '',
+    session.cloudWorkspaceName || session.containerName || '',
     session.repo,
     String(session.slot),
     session.mode,
     session.status,
+    session.githubTokenExpiresAt || '-',
+    session.lastRefreshError || '-',
     session.worktreePath,
   ])
   const widths = header.map((col, index) =>
@@ -504,6 +856,630 @@ async function cmdStatus(opts) {
   for (const row of rows) process.stdout.write(`${formatRow(row)}\n`)
 }
 
+async function cmdServe(opts) {
+  const gitInfo = inspectWorktree(opts.worktree)
+  const state = findSessionByWorktree(gitInfo.worktreePath, process.env)
+  if (!state) {
+    throw new Error(
+      `No org-sandbox session found for ${gitInfo.worktreePath}; run org-sandbox up --serve-port <port> first`
+    )
+  }
+  if (!dockerContainerRunning(state.containerName)) {
+    throw new Error(`Sandbox container ${state.containerName} is not running`)
+  }
+  await importOpenCodeAuthToContainer(state.containerName)
+  const port = opts.port || state.servePort
+  if (!port) {
+    throw new Error(
+      'No serve port configured for this sandbox; pass --port <port> or recreate with org-sandbox up --serve-port <port>'
+    )
+  }
+
+  const ingressProxyName = state.ingressProxyName || ingressProxyNameForSession(state.id)
+  const expectedBinding = `127.0.0.1:${port}`
+  const ingressHealthy =
+    dockerContainerRunning(ingressProxyName) &&
+    Number(state.servePort) === Number(port) &&
+    dockerContainerPort(ingressProxyName, port)
+      .split(/\r?\n/)
+      .map((line) => line.trim())
+      .includes(expectedBinding)
+
+  if (!ingressHealthy) {
+    if (state.ingressProxyName && state.ingressProxyName !== ingressProxyName) {
+      stopIngressProxy(state.ingressProxyName, { quiet: true })
+    }
+    await ensureIngressProxy({
+      sessionId: state.id,
+      containerName: state.containerName,
+      port,
+      ingressProxyName,
+    })
+    saveSessionState(
+      {
+        ...state,
+        servePort: port,
+        ingressProxyName,
+      },
+      process.env
+    )
+  }
+
+  let password = (dockerReadFile(state.containerName, OPENCODE_SERVE_PASSWORD_PATH) || '').trim()
+  let alreadyReady = false
+  if (password) {
+    const existingProbe = await probeOpenCodeApi({ port, password })
+    alreadyReady = existingProbe.ok
+  }
+
+  if (!alreadyReady) {
+    // Stop any stale opencode serve bound to this port inside the sandbox container
+    // before launching a clean instance with freshly generated credentials.
+    runDocker(
+      [
+        'exec',
+        state.containerName,
+        'sh',
+        '-c',
+        `pkill -f "opencode serve .*--port ${port}( |$)" >/dev/null 2>&1 || true`,
+      ],
+      { allowFailure: true }
+    )
+
+    password = generateServePassword()
+    dockerWriteFile(state.containerName, OPENCODE_SERVE_PASSWORD_PATH, `${password}\n`, '0600')
+
+    const startScript =
+      'OPENCODE_SERVER_PASSWORD="$(cat "$1")" exec opencode serve --hostname 0.0.0.0 --port "$2" >"$3" 2>&1'
+    runDocker([
+      'exec',
+      '-d',
+      state.containerName,
+      'sh',
+      '-eu',
+      '-c',
+      startScript,
+      'sh',
+      OPENCODE_SERVE_PASSWORD_PATH,
+      String(port),
+      OPENCODE_SERVE_LOG_PATH,
+    ])
+
+    await waitForOpenCodeServerReady({
+      port,
+      password,
+      containerName: state.containerName,
+      ingressProxyName,
+      isContainerRunning: () => dockerContainerRunning(state.containerName),
+      isIngressRunning: () => dockerContainerRunning(ingressProxyName),
+      getFailureLogs: () => dockerReadFile(state.containerName, OPENCODE_SERVE_LOG_PATH) || '',
+    })
+  }
+
+  const pairing = await requestPairingCode({ port, password })
+  const serveUrl = `http://127.0.0.1:${port}`
+  process.stdout.write(
+    [
+      `OpenCode server ready in ${state.containerName} at ${serveUrl} (via ${ingressProxyName})`,
+      `One-time GUI pairing link (expires in ${pairing.expiresIn}s):`,
+      `  ${pairing.pairUrl}`,
+    ].join('\n') + '\n'
+  )
+  return {
+    port,
+    serveUrl,
+    pairUrl: pairing.pairUrl,
+    expiresIn: pairing.expiresIn,
+    ingressProxyName,
+    password,
+  }
+}
+
+function defaultBaseRefForRepo(repo) {
+  return repo === 'podverse' || repo === 'metaboost' || repo === 'partytime'
+    ? 'origin/develop'
+    : 'origin/main'
+}
+
+function resolvePrimaryRepoDir(repo) {
+  const workspaceRoot = path.resolve(SANDBOX_DIR, '..', '..')
+  const candidate = path.join(workspaceRoot, repo)
+  if (fs.existsSync(path.join(candidate, '.git'))) return candidate
+  const parentCandidate = path.resolve(SANDBOX_DIR, '..')
+  if (repo === 'org-shared' && fs.existsSync(path.join(parentCandidate, '.git'))) {
+    return parentCandidate
+  }
+  throw new Error(
+    `Could not locate primary checkout for repo "${repo}" under ${workspaceRoot}; pass --worktree <path> explicitly`
+  )
+}
+
+async function cmdSpawn(opts, { autoAllocateServePort = false } = {}) {
+  const repo = normalizeRepoName(opts.repo)
+  const profile = getSandboxProfile(repo)
+  let worktreePath = opts.worktree ? path.resolve(opts.worktree) : null
+
+  if (!worktreePath) {
+    const primaryDir = resolvePrimaryRepoDir(repo)
+    worktreePath = worktreePathForBranch(path.dirname(primaryDir), primaryDir, opts.branch)
+    if (!fs.existsSync(worktreePath)) {
+      const baseRef = opts.base || defaultBaseRefForRepo(repo)
+      const rawGithubAppPath = String(process.env.AGENT_GITHUB_APP_PATH || '').trim()
+      const githubAppPath = validateAgentAppPath(rawGithubAppPath)
+      const minted = mintGithubToken({
+        repo: profile.githubRepo,
+        openbaoPath: githubAppPath,
+      })
+      const fetchResult = spawnSync(
+        'git',
+        [
+          '-C',
+          primaryDir,
+          'fetch',
+          `https://github.com/${profile.githubRepo}.git`,
+          '+refs/heads/*:refs/remotes/origin/*',
+          '+refs/tags/*:refs/tags/*',
+        ],
+        {
+          encoding: 'utf8',
+          timeout: 60000,
+          stdio: ['ignore', 'pipe', 'pipe'],
+          env: buildGithubGitEnv(minted.token, process.env),
+        }
+      )
+      if (fetchResult.error) {
+        throw new Error(`git fetch origin failed: ${fetchResult.error.message}`)
+      }
+      if (fetchResult.status !== 0) {
+        throw new Error(`git fetch origin failed: ${fetchResult.stderr || fetchResult.stdout}`)
+      }
+      fs.mkdirSync(path.dirname(worktreePath), { recursive: true })
+      const addResult = spawnSync(
+        'git',
+        ['-C', primaryDir, 'worktree', 'add', '-b', opts.branch, worktreePath, baseRef],
+        { encoding: 'utf8', timeout: 60000, stdio: ['ignore', 'pipe', 'pipe'] }
+      )
+      if (addResult.error) {
+        throw new Error(`git worktree add failed: ${addResult.error.message}`)
+      }
+      if (addResult.status !== 0) {
+        throw new Error(
+          `git worktree add failed: ${addResult.stderr || addResult.stdout}`
+        )
+      }
+      syncWorktreeSubmodules(worktreePath)
+    }
+  }
+
+  let servePort = opts.servePort ?? null
+  if (!servePort && autoAllocateServePort) {
+    servePort = await allocateServePort({
+      sessions: listSessionStates(process.env),
+      isSessionActive: (s) =>
+        dockerContainerRunning(s.containerName) ||
+        Boolean(s.ingressProxyName && dockerContainerRunning(s.ingressProxyName)),
+    })
+  }
+
+  await cmdUp({
+    repo,
+    worktree: worktreePath,
+    allowDomains: opts.allowDomains || [],
+    withDevSecrets: Boolean(opts.withDevSecrets),
+    servePort,
+    brokerPort: null,
+    target: 'local',
+  })
+
+  let serveResult = null
+  if (servePort) {
+    serveResult = await cmdServe({ worktree: worktreePath, port: servePort })
+  }
+
+  const state = findSessionByWorktree(worktreePath, process.env)
+  let opencodeSessionId = null
+  if (opts.prompt && state) {
+    if (serveResult) {
+      await archiveIdleOpenCodeSessions({
+        port: serveResult.port,
+        password: serveResult.password,
+      }).catch(() => {})
+      const created = await createOpenCodeSession({
+        port: serveResult.port,
+        password: serveResult.password,
+        directory: '/workspace',
+        title: `${repo}: ${opts.branch}`,
+        model: { providerID: 'opencode-go', id: 'deepseek-v4.1-flash' },
+      })
+      opencodeSessionId = created.sessionId
+      await sendOpenCodePrompt({
+        port: serveResult.port,
+        password: serveResult.password,
+        sessionId: created.sessionId,
+        text: opts.prompt,
+      })
+    } else {
+      runDocker([
+        'exec',
+        '-d',
+        state.containerName,
+        'opencode',
+        'run',
+        '-p',
+        opts.prompt,
+      ])
+    }
+  }
+
+  return {
+    sessionId: state?.id || null,
+    containerName: state?.containerName || null,
+    ingressProxyName: state?.ingressProxyName || null,
+    repo,
+    branch: opts.branch,
+    worktreePath,
+    servePort,
+    serveUrl: serveResult ? serveResult.serveUrl : servePort ? `http://127.0.0.1:${servePort}` : null,
+    pairUrl: serveResult ? serveResult.pairUrl : null,
+    pairExpiresIn: serveResult ? serveResult.expiresIn : null,
+    opencodeSessionId,
+  }
+}
+
+async function readSandboxRuntimeSummary(state, { includeMessages = false } = {}) {
+  const status = dockerContainerStatus(state.containerName)
+  if (status !== 'running' || !state.servePort) {
+    return {
+      status,
+      reachable: false,
+      busy: false,
+      activeCount: 0,
+      sessionCount: 0,
+      latestSession: null,
+      archivedCount: 0,
+      latestArchivedSession: null,
+    }
+  }
+  const password = (dockerReadFile(state.containerName, OPENCODE_SERVE_PASSWORD_PATH) || '').trim()
+  const summary = await fetchSandboxSessionSummary({
+    port: state.servePort,
+    password,
+    includeMessages,
+  })
+  return { status, ...summary }
+}
+
+function computeBrokerCapacity(
+  states,
+  env = process.env,
+  isContainerRunning = dockerContainerRunning
+) {
+  const slotStatus = listSlotStatus({ env })
+  const maxSlots = slotStatus.maxSlots
+  const repoNames = new Set(['podverse', 'metaboost', 'org-shared', ...Object.keys(slotStatus.repos || {})])
+  const repos = {}
+  for (const repo of [...repoNames].sort()) {
+    const usedSlots = Object.keys((slotStatus.repos && slotStatus.repos[repo]) || {}).length
+    repos[repo] = {
+      usedSlots,
+      maxSlots,
+      availableSlots: Math.max(0, maxSlots - usedSlots),
+    }
+  }
+
+  const totalGuiPorts = GUI_SERVE_PORT_RANGE_END - GUI_SERVE_PORT_RANGE_START + 1
+  const usedGuiPorts = states.filter(
+    (s) =>
+      s.servePort >= GUI_SERVE_PORT_RANGE_START &&
+      s.servePort <= GUI_SERVE_PORT_RANGE_END &&
+      (isContainerRunning(s.containerName) ||
+        Boolean(s.ingressProxyName && isContainerRunning(s.ingressProxyName)))
+  ).length
+
+  return {
+    maxSlotsPerRepo: maxSlots,
+    repos,
+    guiPortRange: {
+      start: GUI_SERVE_PORT_RANGE_START,
+      end: GUI_SERVE_PORT_RANGE_END,
+      usedCount: usedGuiPorts,
+      availableCount: Math.max(0, totalGuiPorts - usedGuiPorts),
+    },
+  }
+}
+
+function findStoppedSessionInSlotRegistry(sessionId, env = process.env) {
+  const slotStatus = listSlotStatus({ env })
+  for (const [repo, slots] of Object.entries(slotStatus.repos || {})) {
+    for (const [slotKey, entry] of Object.entries(slots || {})) {
+      if (!entry || !entry.worktreePath) continue
+      const slot = Number(slotKey)
+      if (!Number.isInteger(slot) || slot <= 0) continue
+      if (makeSessionId({ repo, slot, worktreePath: entry.worktreePath }) !== sessionId) {
+        continue
+      }
+      return {
+        id: sessionId,
+        repo,
+        slot,
+        branch: entry.branch || '',
+        worktreePath: entry.worktreePath,
+        containerName: containerNameForSession(sessionId),
+        brokerPort: null,
+      }
+    }
+  }
+  return null
+}
+
+function resolveCleanupTarget(sessionId, env = process.env) {
+  const active = loadSessionState(sessionId, env)
+  if (active) return active
+  const stopped = loadStoppedSessionState(sessionId, env)
+  if (stopped) return stopped
+  return findStoppedSessionInSlotRegistry(sessionId, env)
+}
+
+function reclaimMergedWorktreesForRepo({
+  repo,
+  env = process.env,
+  states = listSessionStates(env),
+  isContainerRunning = dockerContainerRunning,
+  removeWorktree = removeSafeMergedWorktree,
+}) {
+  const candidates = new Map()
+  const addCandidate = (worktreePath, { sessionIds = [], containerNames = [], skip = false }) => {
+    if (!worktreePath) return
+    const key = path.resolve(worktreePath)
+    let candidate = candidates.get(key)
+    if (!candidate) {
+      candidate = {
+        worktreePath,
+        sessionIds: new Set(),
+        containerNames: new Set(),
+        skip: false,
+      }
+      candidates.set(key, candidate)
+    }
+    for (const id of sessionIds) {
+      if (id) candidate.sessionIds.add(id)
+    }
+    for (const name of containerNames) {
+      if (name) candidate.containerNames.add(name)
+    }
+    if (skip) candidate.skip = true
+  }
+
+  const slotStatus = listSlotStatus({ repoName: repo, env })
+  const slots = (slotStatus.repos && slotStatus.repos[repo]) || {}
+  for (const [slotKey, entry] of Object.entries(slots)) {
+    if (!entry || !entry.worktreePath) continue
+    const slot = Number(slotKey)
+    if (!Number.isInteger(slot) || slot <= 0) continue
+    const sessionId = makeSessionId({ repo, slot, worktreePath: entry.worktreePath })
+    addCandidate(entry.worktreePath, {
+      sessionIds: [sessionId],
+      containerNames: [containerNameForSession(sessionId)],
+    })
+  }
+
+  for (const state of states) {
+    if (!state || !state.worktreePath) continue
+    if (String(state.repo || '').toLowerCase() !== repo) continue
+    addCandidate(state.worktreePath, {
+      sessionIds: [state.id],
+      containerNames: [state.containerName, state.ingressProxyName, state.brokerBridgeName].filter(Boolean),
+      skip: Boolean(state.brokerPort),
+    })
+  }
+
+  const removed = []
+  for (const candidate of candidates.values()) {
+    if (candidate.skip) continue
+    if ([...candidate.containerNames].some((name) => isContainerRunning(name))) continue
+    const res = removeWorktree(candidate.worktreePath, {
+      baseRef: defaultBaseRefForRepo(repo),
+    })
+    if (!res || !res.removed) continue
+    for (const id of candidate.sessionIds) {
+      deleteSessionState(id, env)
+      deleteStoppedSessionState(id, env)
+    }
+    deleteStoppedSessionStatesForWorktree(candidate.worktreePath, env)
+    removed.push({
+      worktreePath: res.worktreePath || candidate.worktreePath,
+      branch: res.branch || '',
+    })
+  }
+  return removed
+}
+
+export function createBrokerHandlers({
+  env = process.env,
+  spawnImpl = cmdSpawn,
+  stopSessionImpl = stopSession,
+  isContainerRunning = dockerContainerRunning,
+  removeWorktree = removeSafeMergedWorktree,
+} = {}) {
+  return {
+    listSandboxes: async () => {
+      const states = listSessionStates(env)
+      const sandboxes = await Promise.all(
+        states.map(async (state) => {
+          const runtime = await readSandboxRuntimeSummary(state, { includeMessages: false })
+          return {
+            id: state.id,
+            containerName: state.containerName,
+            ingressProxyName: state.ingressProxyName || null,
+            repo: state.repo,
+            slot: state.slot,
+            branch: state.branch || '',
+            worktreePath: state.worktreePath,
+            servePort: state.servePort || null,
+            serveUrl: state.servePort ? `http://127.0.0.1:${state.servePort}` : null,
+            isOverseer: Boolean(state.brokerPort),
+            ...sessionObservabilityFields(state),
+            status: runtime.status,
+            busy: runtime.busy,
+            activeCount: runtime.activeCount,
+            sessionCount: runtime.sessionCount,
+            latestSession: runtime.latestSession,
+            archivedCount: runtime.archivedCount,
+            latestArchivedSession: runtime.latestArchivedSession,
+          }
+        })
+      )
+      return {
+        sandboxes,
+        capacity: computeBrokerCapacity(states, env, isContainerRunning),
+      }
+    },
+    getSandboxSummary: async (sessionId) => {
+      const state = loadSessionState(sessionId, env)
+      if (!state) {
+        throw new BrokerHttpError(404, `Unknown org-sandbox session: ${sessionId}`)
+      }
+      const runtime = await readSandboxRuntimeSummary(state, { includeMessages: true })
+      return {
+        id: state.id,
+        repo: state.repo,
+        branch: state.branch || '',
+        worktreePath: state.worktreePath,
+        serveUrl: state.servePort ? `http://127.0.0.1:${state.servePort}` : null,
+        ...sessionObservabilityFields(state),
+        ...runtime,
+      }
+    },
+    spawnSandbox: async (req) => {
+      const repo = normalizeRepoName(req.repo)
+      const states = listSessionStates(env)
+      const cap = computeBrokerCapacity(states, env, isContainerRunning)
+      const repoCap = cap.repos[repo]
+      if (repoCap && repoCap.availableSlots === 0) {
+        reclaimMergedWorktreesForRepo({
+          repo,
+          env,
+          states,
+          isContainerRunning,
+          removeWorktree,
+        })
+      }
+      return spawnImpl(req, { autoAllocateServePort: true })
+    },
+    pairSandbox: async (sessionId) => {
+      const state = loadSessionState(sessionId, env)
+      if (!state) {
+        throw new BrokerHttpError(404, `Unknown org-sandbox session: ${sessionId}`)
+      }
+      if (!isContainerRunning(state.containerName)) {
+        throw new BrokerHttpError(409, `Sandbox container ${state.containerName} is not running`)
+      }
+      const servePort =
+        state.servePort ||
+        (await allocateServePort({
+          sessions: listSessionStates(env),
+          isSessionActive: (s) =>
+            isContainerRunning(s.containerName) ||
+            Boolean(s.ingressProxyName && isContainerRunning(s.ingressProxyName)),
+        }))
+      const result = await cmdServe({ worktree: state.worktreePath, port: servePort })
+      return {
+        id: state.id,
+        servePort: result.port,
+        serveUrl: result.serveUrl,
+        pairUrl: result.pairUrl,
+        expiresIn: result.expiresIn,
+      }
+    },
+    stopSandbox: async (sessionId) => {
+      const state = loadSessionState(sessionId, env)
+      if (!state) {
+        throw new BrokerHttpError(404, `Unknown org-sandbox session: ${sessionId}`)
+      }
+      if (state.brokerPort) {
+        throw new BrokerHttpError(
+          403,
+          'Refusing to stop the overseer sandbox via the broker; use org-sandbox down on the host'
+        )
+      }
+      await stopSessionImpl(state, { env })
+      return {
+        stopped: true,
+        id: state.id,
+        repo: state.repo,
+        branch: state.branch || '',
+        worktreePath: state.worktreePath,
+      }
+    },
+    cleanupSandbox: async (sessionId) => {
+      const target = resolveCleanupTarget(sessionId, env)
+      if (!target) {
+        throw new BrokerHttpError(404, `Unknown org-sandbox session: ${sessionId}`)
+      }
+      if (target.brokerPort) {
+        throw new BrokerHttpError(403, 'Refusing to remove the overseer worktree via the broker')
+      }
+      const containerName = target.containerName || containerNameForSession(sessionId)
+      if (isContainerRunning(containerName)) {
+        throw new BrokerHttpError(409, `Sandbox container ${containerName} is still running; stop it first`)
+      }
+      const res = removeWorktree(target.worktreePath, {
+        baseRef: defaultBaseRefForRepo(target.repo),
+      })
+      if (!res.removed) {
+        throw new BrokerHttpError(409, res.reason || 'Worktree is not safe to remove')
+      }
+      const targetId = target.id || sessionId
+      deleteSessionState(targetId, env)
+      deleteStoppedSessionState(targetId, env)
+      deleteStoppedSessionStatesForWorktree(target.worktreePath, env)
+      return {
+        cleaned: true,
+        id: targetId,
+        repo: target.repo,
+        branch: target.branch || '',
+        worktreePath: target.worktreePath,
+      }
+    },
+  }
+}
+
+async function cmdBroker(opts) {
+  const port = opts.port || DEFAULT_BROKER_PORT
+  const stateDir = getSandboxStateDir(process.env)
+  fs.mkdirSync(stateDir, { recursive: true, mode: 0o700 })
+  const tokenPath = path.join(stateDir, 'broker.token')
+  const token = loadOrCreateBrokerToken(tokenPath)
+
+  const server = createBrokerServer({
+    token,
+    ...createBrokerHandlers(),
+  })
+
+  await new Promise((resolve, reject) => {
+    server.once('error', reject)
+    server.listen(port, '127.0.0.1', () => {
+      process.stdout.write(
+        [
+          `org-sandbox broker listening on http://127.0.0.1:${port}`,
+          `  token file: ${tokenPath} (0600)`,
+          `  GUI port pool: ${GUI_SERVE_PORT_RANGE_START}-${GUI_SERVE_PORT_RANGE_END}`,
+          `  endpoints: GET /health, GET /sandboxes, GET /sandboxes/:id/summary, POST /sandboxes/spawn, POST /sandboxes/:id/pair, POST /sandboxes/:id/down, POST /sandboxes/:id/cleanup`,
+        ].join('\n') + '\n'
+      )
+      resolve()
+    })
+  })
+
+  await new Promise((resolve) => {
+    const shutdown = () => {
+      server.close(() => resolve())
+    }
+    process.once('SIGINT', shutdown)
+    process.once('SIGTERM', shutdown)
+  })
+}
+
 export async function runCli(argv) {
   try {
     const opts = parseCliArgs(argv)
@@ -515,12 +1491,32 @@ export async function runCli(argv) {
       await cmdUp(opts)
       return 0
     }
+    if (opts.command === 'serve') {
+      await cmdServe(opts)
+      return 0
+    }
+    if (opts.command === 'spawn') {
+      await cmdSpawn(opts)
+      return 0
+    }
+    if (opts.command === 'broker') {
+      await cmdBroker(opts)
+      return 0
+    }
     if (opts.command === 'exec') {
       await cmdExec(opts)
       return 0
     }
     if (opts.command === 'refresh-env') {
       await cmdRefreshEnv(opts)
+      return 0
+    }
+    if (opts.command === 'refresh-token') {
+      await cmdRefreshToken(opts)
+      return 0
+    }
+    if (opts.command === 'export-opencode-auth') {
+      await cmdExportOpenCodeAuth(opts)
       return 0
     }
     if (opts.command === 'down') {

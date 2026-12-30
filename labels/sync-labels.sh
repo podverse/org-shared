@@ -5,8 +5,11 @@
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+SCRIPT_PATH="${SCRIPT_DIR}/$(basename "${BASH_SOURCE[0]}")"
 LABELS_JSON="${SCRIPT_DIR}/labels.json"
 REPOS_JSON="${SCRIPT_DIR}/repos.json"
+GITHUB_APP_HELPER="${SCRIPT_DIR}/../llm/scripts/github-app-command.py"
+HELPER_SENTINEL="ORG_SHARED_LABELS_HELPER_ACTIVE"
 APPLY=0
 ONLY_REPO=""
 
@@ -43,12 +46,8 @@ while [[ $# -gt 0 ]]; do
   esac
 done
 
-command -v gh >/dev/null 2>&1 || fail "GitHub CLI (gh) is not on PATH. Install gh, then run: gh auth login"
+command -v gh >/dev/null 2>&1 || fail "GitHub CLI (gh) is not on PATH. Run this inside org-sandbox or install gh."
 command -v jq >/dev/null 2>&1 || fail "jq is not on PATH. Run this from a shell in the org-shared repo so the Nix flake provides jq."
-
-if ! gh auth status >/dev/null 2>&1; then
-  fail "Not authenticated with GitHub. Run: gh auth login"
-fi
 
 dupes="$(jq -r '[.profiles[][].name] | group_by(.) | map(select(length > 1) | .[0]) | .[]' "$LABELS_JSON")"
 [[ -z "$dupes" ]] || fail "A label is in more than one profile: ${dupes}"
@@ -56,6 +55,37 @@ dupes="$(jq -r '[.profiles[][].name] | group_by(.) | map(select(length > 1) | .[
 if [[ -n "$ONLY_REPO" ]]; then
   found="$(jq -r --arg only "$ONLY_REPO" 'map(select(.repo == $only)) | length' "$REPOS_JSON")"
   [[ "$found" -eq 1 ]] || fail "${ONLY_REPO} is not in labels/repos.json."
+fi
+
+if ! gh auth status >/dev/null 2>&1; then
+  if [[ "${!HELPER_SENTINEL:-}" == "1" ]]; then
+    fail "GitHub App helper did not provide working gh authentication. Run this inside org-sandbox, or on the host log in with the daily workstation OpenBao user (workstation-<handle>) and set AGENT_GITHUB_APP_PATH. Never run gh auth login."
+  fi
+  [[ -f "$GITHUB_APP_HELPER" ]] || fail "GitHub App helper not found at ${GITHUB_APP_HELPER}. Run this inside org-sandbox, or on the host log in with the daily workstation OpenBao user (workstation-<handle>) and set AGENT_GITHUB_APP_PATH. Never run gh auth login."
+  command -v python3 >/dev/null 2>&1 || fail "python3 is not on PATH, so the GitHub App helper cannot run. Run this inside org-sandbox, or on the host log in with the daily workstation OpenBao user (workstation-<handle>) and set AGENT_GITHUB_APP_PATH. Never run gh auth login."
+
+  while IFS= read -r repo; do
+    [[ -n "$repo" ]] || continue
+    helper_args=(--repo "$repo")
+    if [[ "$APPLY" -eq 1 ]]; then
+      helper_args+=(--apply)
+    fi
+    rc=0
+    env "${HELPER_SENTINEL}=1" python3 "$GITHUB_APP_HELPER" --repo "$repo" -- \
+      bash "$SCRIPT_PATH" "${helper_args[@]}" || rc=$?
+    if [[ "$rc" -ne 0 ]]; then
+      if [[ "$rc" -eq 2 ]]; then
+        echo "labels/sync-labels.sh: GitHub App helper authentication failed. Run this inside org-sandbox, or on the host log in with the daily workstation OpenBao user (workstation-<handle>) and set AGENT_GITHUB_APP_PATH. Never run gh auth login." >&2
+      fi
+      exit "$rc"
+    fi
+  done < <(
+    jq -r --arg only "$ONLY_REPO" '
+      if $only == "" then . else map(select(.repo == $only)) end
+      | .[].repo
+    ' "$REPOS_JSON"
+  )
+  exit 0
 fi
 
 if [[ "$APPLY" -eq 1 ]]; then
@@ -69,6 +99,22 @@ while IFS= read -r repo_entry; do
   [[ -n "$repo_entry" ]] || continue
   repo="$(jq -r '.repo' <<<"$repo_entry")"
   profiles="$(jq -c '.profiles' <<<"$repo_entry")"
+
+  err_file="$(mktemp)"
+  if ! archived="$(gh api "repos/${repo}" --jq .archived 2>"$err_file")"; then
+    detail="$(cat "$err_file")"
+    rm -f "$err_file"
+    fail "Failed to check whether ${repo} is archived: ${detail}"
+  fi
+  rm -f "$err_file"
+
+  if [[ "$archived" == "true" ]]; then
+    echo "Skipping ${repo}: repository is archived" >&2
+    continue
+  fi
+  if [[ "$archived" != "false" ]]; then
+    fail "Unexpected archived value for ${repo}: ${archived}"
+  fi
 
   missing="$(jq -r --argjson profiles "$profiles" '.profiles as $all | $profiles[] | select($all[.] == null)' "$LABELS_JSON")"
   [[ -z "$missing" ]] || fail "${repo} uses an unknown profile: ${missing}"

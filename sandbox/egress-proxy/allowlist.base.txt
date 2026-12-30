@@ -2,6 +2,9 @@
 # Lines starting with '#' and blank lines are ignored.
 # Exact hostnames only (no wildcards). For one-off live debugging, pass
 # --allow-domain <host> for a single session instead of expanding this file.
+# Operator-approved documentation domains belong here as exact hostnames,
+# paired with scoped webfetch URL allow rules in each repo's opencode.json.
+# Domain wildcards are not allowed; OpenCode URL rules may wildcard paths only.
 
 # --- GitHub (git, gh CLI, releases, container registry) ---
 github.com
@@ -36,6 +39,24 @@ cdn.playwright.dev
 playwright.azureedge.net
 playwright-akamai.azureedge.net
 playwright-verizon.azureedge.net
+
+# --- Approved official documentation (paired with opencode.json webfetch rules) ---
+nodejs.org
+www.typescriptlang.org
+docs.python.org
+developer.mozilla.org
+nextjs.org
+react.dev
+reactnative.dev
+docs.expo.dev
+playwright.dev
+vitest.dev
+docs.docker.com
+kubernetes.io
+argo-cd.readthedocs.io
+openbao.org
+www.postgresql.org
+docs.github.com
 
 # --- Approved dev APIs (opt-in via --allow-domain when needed) ---
 # api.podcastindex.org

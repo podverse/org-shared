@@ -1,5 +1,5 @@
-# syntax=docker/dockerfile:1.7
-FROM alpine:3.21
+# syntax=docker/dockerfile:1.29
+FROM alpine:3.25
 
 LABEL org.opencontainers.image.title="org-sandbox-egress-proxy" \
       org.opencontainers.image.description="Lightweight allowlist-only HTTP/HTTPS egress proxy for org-sandbox" \

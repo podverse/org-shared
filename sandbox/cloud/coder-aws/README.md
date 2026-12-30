@@ -47,10 +47,11 @@ budget setup.
 - **Tailscale + OpenBao:** the VM joins the tailnet with a single-use, ephemeral,
   pre-authorized key tagged `tag:agent-sandbox` (expiry 3600s). Apply
   `tailscale-acl.example.hujson` (adapted to your tailnet) so `tag:agent-sandbox` can reach
-  **only** OpenBao on port 8200 and nothing else on the tailnet. OpenBao keeps the existing
-  read-only `dev-sandbox` policy (`sandbox/openbao/policies/dev-sandbox.hcl`) on
-  `secret/data/dev/sandbox/*`; never give a cloud workspace an operator/root token or access
-  to `secret/data/infra/github/alpha-deploy`. Set `openbao_host` to your OpenBao MagicDNS name
+  **only** OpenBao on port 8200 and nothing else on the tailnet. OpenBao keeps the canonical
+  read-only `dev-sandbox` policy from `podverse/k.podcastdj.com`
+  (`scripts/openbao/policies/dev-sandbox.hcl`) on `secret/data/dev/sandbox/*`; org-shared does
+  not carry a copy. Never give a cloud workspace an operator/root token or access to
+  `secret/data/infra/github/alpha-deploy`. Set `openbao_host` to your OpenBao MagicDNS name
   to allow that exact hostname through the egress proxy and populate `BAO_ADDR`.
 - **GitHub App token:** the host launcher reads `secret/infra/github/agents/<handle>` with
   the operator's `dev-sandbox` host login, mints the same 1-hour `podverse-agent-<handle>`

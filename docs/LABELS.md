@@ -16,30 +16,40 @@ the `documentation` label.
 
 ## Core
 
-| Name                             | Color  | Description                                                            | Who applies it                                           |
-| -------------------------------- | ------ | ---------------------------------------------------------------------- | -------------------------------------------------------- |
-| bug                              | 990000 | Something isn't working                                                | Issue template (Bug Report); by hand                     |
-| duplicate                        | 888888 | This issue or pull request already exists                              | By hand                                                  |
-| enhancement                      | 00FF99 | New feature or request                                                 | Issue template (Feature Request); by hand                |
-| invalid                          | 999999 | This issue is invalid                                                  | By hand                                                  |
-| question                         | 9900FF | A question for the maintainers or community                            | Issue template (Question); by hand                       |
-| wontfix                          | 999999 | This will not be worked on                                             | By hand                                                  |
-| technical-improvement            | 0075ca | Code quality, refactoring, optimization, and architecture improvements | Issue template (Technical Improvement); by hand          |
-| accessibility                    | 0d9488 | Accessibility (a11y) improvements                                      | By hand                                                  |
-| documentation                    | bfd4f2 | Documentation improvements or requests                                 | By hand                                                  |
-| task                             | 7f8c8d | Task or chore                                                          | By hand                                                  |
-| more info needed                 | fbcb04 | Needs more information from the author                                 | By hand                                                  |
-| translations                     | d4c5f9 | Translations and localization                                          | By hand                                                  |
-| blocked                          | 990099 | The work on this issue is blocked by another issue                     | By hand                                                  |
-| published: awaiting verification | 2da44e | Published to production; awaiting operator verification                | By hand                                                  |
-| security                         | 550000 | Security vulnerabilities                                               | Vulnerability scanner; Renovate on security fixes        |
-| dependencies                     | 0366d6 | Dependency updates and security issues                                 | Vulnerability scanner; Renovate on every update          |
-| docker                           | 384d54 | Docker image and container updates                                     | By hand                                                  |
-| major                            | ededed |                                                                        | Renovate, through the shared preset                      |
-| priority:critical                | e11d21 | Critical priority issues requiring immediate attention                 | Vulnerability scanner when severity is critical; by hand |
-| priority:high                    | eb6420 | High priority issues                                                   | Vulnerability scanner when severity is high; by hand     |
-| priority:medium                  | d4c5f9 | Medium priority issues                                                 | Vulnerability scanner when severity is moderate; by hand |
-| priority:low                     | 1f8b84 | Low priority issues                                                    | Vulnerability scanner when severity is low; by hand      |
+| Name                             | Color  | Description                                                              | Who applies it                                           |
+| -------------------------------- | ------ | ------------------------------------------------------------------------ | -------------------------------------------------------- |
+| bug                              | 990000 | Something isn't working                                                  | Issue template (Bug Report); by hand                     |
+| duplicate                        | 888888 | This issue or pull request already exists                                | By hand                                                  |
+| enhancement                      | 00FF99 | New feature or request                                                   | Issue template (Feature Request); by hand                |
+| invalid                          | 999999 | This issue is invalid                                                    | By hand                                                  |
+| question                         | 9900FF | A question for the maintainers or community                              | Issue template (Question); by hand                       |
+| wontfix                          | 999999 | This will not be worked on                                               | By hand                                                  |
+| technical-improvement            | 0075ca | Code quality, refactoring, optimization, and architecture improvements   | Issue template (Technical Improvement); by hand          |
+| accessibility                    | 0d9488 | Accessibility (a11y) improvements                                        | By hand                                                  |
+| documentation                    | bfd4f2 | Documentation improvements or requests                                   | By hand                                                  |
+| task                             | 7f8c8d | Task or chore                                                            | By hand                                                  |
+| more info needed                 | fbcb04 | Needs more information from the author                                   | By hand                                                  |
+| translations                     | d4c5f9 | Translations and localization                                            | By hand                                                  |
+| blocked                          | 990099 | The work on this issue is blocked by another issue                       | By hand                                                  |
+| published: awaiting verification | 2da44e | Published to production; awaiting operator verification                  | By hand                                                  |
+| security                         | 550000 | Security vulnerabilities                                                 | Vulnerability scanner; Renovate on security fixes        |
+| dependencies                     | 0366d6 | Dependency updates and security issues                                   | Vulnerability scanner; Renovate on every update          |
+| docker                           | 384d54 | Docker image and container updates                                       | By hand                                                  |
+| major                            | ededed |                                                                          | Renovate, through the shared preset                      |
+| renovate:ready                   | 1f883d | Renovate assistant verified this PR is ready to merge as-is              | Renovate assistant / ABC agent manager                   |
+| renovate:needs-attention         | d93f0b | Renovate assistant needs operator attention; do not merge until resolved | Renovate assistant / ABC agent manager                   |
+| priority:critical                | e11d21 | Critical priority issues requiring immediate attention                   | Vulnerability scanner when severity is critical; by hand |
+| priority:high                    | eb6420 | High priority issues                                                     | Vulnerability scanner when severity is high; by hand     |
+| priority:medium                  | d4c5f9 | Medium priority issues                                                   | Vulnerability scanner when severity is moderate; by hand |
+| priority:low                     | 1f8b84 | Low priority issues                                                      | Vulnerability scanner when severity is low; by hand      |
+
+`renovate:ready` and `renovate:needs-attention` are mutually exclusive status labels on open
+Renovate pull requests, applied by the Renovate assistant / ABC agent manager:
+`renovate:ready` means verified safe to merge as-is; `renovate:needs-attention` means do not
+merge until resolved; no status label means not yet swept or unknown. Their colon-namespaced
+names follow the org bot label convention (`pr-bot`, `pr-bot:<role>` in `podverse/bots`). Where
+a repository has `scripts/abcrenovate/run.sh`, the status update accompanies a PR comment with
+the `<!-- abcrenovate head=<sha> -->` head marker.
 
 ## Monorepo
 
@@ -91,4 +101,14 @@ for a monorepo. Dry run one repo, then apply:
 ./labels/sync-labels.sh --apply --repo owner/name
 ```
 
-`gh auth login` once, if `gh auth status` fails.
+## Authentication
+
+Inside `org-sandbox`, the `gh` wrapper injects the per-operator GitHub App installation token, so
+the script uses `gh` directly. On the host, if `gh auth status` fails, the script runs each selected
+repo through `llm/scripts/github-app-command.py`, which reads the App credentials from OpenBao and
+gives that repo's `gh` calls a short-lived installation token.
+
+If the helper or its OpenBao credentials are unavailable, run the script inside `org-sandbox`, or
+on the host log in with the daily workstation OpenBao user (`workstation-<handle>`) and set
+`AGENT_GITHUB_APP_PATH` to the matching `secret/infra/github/agents/...` path. Do not use
+`gh auth login`.

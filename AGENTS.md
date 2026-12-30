@@ -2,83 +2,67 @@
 
 ## Git, worktree, and publish
 
-A change is an issue, a `<type>/<slug>` branch in a sibling worktree, and a PR into `develop`
-(or `main` here). The primary checkout is read-only: never edit, stage, commit, stash, reset,
-switch branches, clean, or push from it. Every write uses a sibling worktree from
-`origin/<trunk>` on a `<type>/<slug>` branch; plan-only work uses `llm/<slug>` and a draft PR
-until complete. Never leave plan files in the primary checkout; skip planning if one shot
-suffices.
+A change is an issue, a `<type>/<slug>` branch in a linked worktree under `worktrees/`, and a PR
+into `develop` (or `main` here). The primary checkout is read-only: never edit, stage, commit,
+stash, reset, switch, clean, or push from it. Branch from `origin/<trunk>`; plan-only uses
+`llm/<slug>` and a draft PR. Never leave plan files in the primary checkout; skip planning if
+one shot suffices.
 
-When done, commit, push, and open the PR (URL to operator). Draft only when unsafe to merge
-(incomplete, stacked, checks/live verification owed), or includes unmerged plans. Mark safe
-implementation PRs ready yourself (`gh pr ready`); never ask the operator to mark or merge
-one. Plan-only draft PRs stay draft and never merge. If plan content is needed in another
-draft PR, move the plans into that PR instead of merging the plan draft. Ask only on
-ambiguity, failing check, or operator step. Never edit or commit in the primary checkout
-unless told to.
+Commit, push, and open the PR (URL to operator). Draft only when unsafe to merge (incomplete,
+stacked, checks/live verification owed) or with unmerged plans; mark safe PRs ready yourself
+(`gh pr ready`). Never ask the operator to mark or merge one. Plan-only drafts stay draft and never
+merge; move plan content into another draft PR. Ask only on ambiguity, failing check, or operator
+step.
 
-Before a PR with completed plans is ready, move them to `.llm/plans/completed/`, commit and
-push, then delete them in a second commit and push; they stay in history. See **plan-completion**.
+Before marking a PR with completed plans ready, move them to `.llm/plans/completed/`, commit/push,
+then delete them in a second commit and push (**plan-completion**). Keep the operator's Git
+identity: never override `user.name`/`user.email` or author/committer env vars; use no agent/tool
+name or placeholder email. Stop if identity is missing.
 
-Commits must keep the operator's configured Git identity. Never override it (`-c user.name`/
-`user.email`, `--author`, `GIT_AUTHOR_*`, `GIT_COMMITTER_*`) or use an agent/tool name or
-placeholder email. Stop if identity is missing.
+GitHub operations use the per-operator GitHub App via OpenBao; never `gh auth login`, SSH, human
+credentials, or a username prompt. Host network commands wrap with `github-app-command.py` and
+must show the operator the full wrapped command; inside `org-sandbox`, use `/run/secrets/gh-token`.
+Routine OpenBao login is `workstation-<handle>`, admin/break-glass is `operator`; agents never run
+`bao login` (ask the operator). See **agent-github-identity**.
 
-Never merge, publish, or push a protected branch unless the message or skill says so.
-Protected: `develop`, `staging`, `main`, `master`, and each repo's default branch; see
-`/docs/BRANCH-PROTECTION.md`.
+Never merge a pull request, publish, or push a protected branch. Only the operator-invoked
+`abcpodversemetaboostalphadeploy` flow may merge; other agents hand off. Protected: `develop`,
+`staging`, `main`, `master`, and each repo's default branch; see `/docs/BRANCH-PROTECTION.md`.
 
 ## Operator shorthand
 
-**next** = do what's next. Do not ask again.
+**next** = do what's next. Do not ask again. Do not open another Cursor window or run abcplan
+unless asked. Worktrees are required for writes; `abcwtpr` runs only when named. Stop and ask for
+missing words: `abcdeploysteps` needs repo plus env; `abcreleasenotes` needs repo;
+`abcparityreview` needs `podverse`; `abcworktreesclean` needs GitHub org/user;
+`abcplan`/`abctestall` need the checkout.
 
-One Cursor window: do not open another or run abcplan unless the message says abcplan. A
-worktree is required for writes and needs no explicit command. `abcwtpr` runs only when named.
+Operator commands are Fish-safe `bash` fences: no heredoc, `VAR=value` prefix, `[[ ]]`, arrays,
+or angle-bracket placeholders. Use concrete values; variables only when reused or computed.
+Include a concrete `cd` for another checkout. The agent's own shell may use those.
 
-Missing words stop and ask: `abcdeploysteps` needs `podverse` or `metaboost`, then `alpha`,
-`beta`, or `production`; `abcreleasenotes` needs the repo word; `abcparityreview` needs
-`podverse` today; `abcworktreesclean` needs the GitHub org or username;
-`abcplan`/`abctestall` need the checkout with the work (ask if several fit).
+## Nix, secrets, checks
 
-Operator commands are a fish-safe `bash` fence: no heredoc, `VAR=value` prefix, `[[ ]]`, or
-arrays. The agent's own shell may use those.
+Tools come from the Nix flake; no global Node. From repo root:
+`eval "$(direnv export zsh)" && node --version`; if missing, prefix `./scripts/nix/with-env`.
+Operator commands stay plain.
 
-## Nix
+Treat every repo as public. Never commit/paste keys, tokens, passwords, real `.env` values,
+decrypted secrets, database dumps, or personal data; counts and product ids are fine. Use the
+repo secret script/card and `read -r -s`; after a pasted secret, tell the operator to delete that
+history entry.
 
-Tools come from the Nix flake; there is no global Node. From the repo root:
-`eval "$(direnv export zsh)" && node --version`. If `node` is still missing, prefix with
-`./scripts/nix/with-env`. Commands for the operator stay plain.
+Before other work, run `./llm/scripts/check-submodule.sh`; stop if it fails. Answer briefly; keep
+required commands and risks. If work leaves the request, say so and wait. After an approved shell
+prompt, offer safe allowlist entries at task end (alpha/non-critical, never beta/prod); explain
+how, rate confidence, ask; never add unasked.
 
-## Secrets
+## Naming, packages, this repo
 
-Treat every repository as public. Never commit or paste a key, token, password, real `.env`
-value, decrypted secret, database dump, or personal contact/account data; counts and product
-ids are fine. Use the repo secret script/card and `read -r -s`; after a pasted secret, tell the
-operator to delete that history entry.
-
-## Checks
-
-Before other work, run `./llm/scripts/check-submodule.sh`. Stop if it fails.
-
-Answer as briefly as conveys the point. Do not drop a command the operator must run or a
-risk they need. If the work is leaving the request, say so and wait.
-
-After an approved shell prompt, offer safe allowlist entries at task end (alpha/non-critical,
-never beta/prod); explain how, rate confidence, ask; never add unasked.
-
-## Naming and packages
-
-Follow `org-naming`. Org-wide names are `org-*`. "Podverse" or "PV" means only the Podverse
-monorepo. npm packages are `@podverse/org-*`.
-
-Read `org-packages-release` before changing a package under `packages/` or a dependency on
-`@podverse/org-*`. When an agent changes a package, that agent runs the package's own build
-and tests.
-
-## This repo
+Follow `org-naming`; org-wide names are `org-*`; "Podverse"/"PV" means only the Podverse monorepo;
+npm packages are `@podverse/org-*`. Read `org-packages-release` before changing `packages/` or a
+dependency on `@podverse/org-*`; run package build/tests.
 
 Plans live in `.llm/plans/active/` and move to `.llm/plans/completed/` when done.
-`org-shared-later` is present and does not run until its gate is open.
-
-`dev-env/` is the local Podverse and MetaBoost stack. Read the `dev-env` skill before
-changing it. It does not publish. Checks: `make -C dev-env test`.
+`org-shared-later` waits for its gate. `dev-env/` is the local Podverse/MetaBoost stack; read the
+`dev-env` skill before changing it; it does not publish. Check: `make -C dev-env test`.

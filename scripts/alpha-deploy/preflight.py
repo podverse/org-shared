@@ -704,7 +704,7 @@ def run_preflight(
         "podverse/podverse",
         "podverse/metaboost",
         "podverse/k.podcastdj.com",
-        "v4v-io/metaboost.cc",
+        "podverse/metaboost.cc",
     ):
         try:
             app_client.token(repo)

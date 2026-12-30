@@ -65,7 +65,7 @@ When a path outside that list changes, use `feature/`, `fix/`, `chore/`, `docs/`
 or `release/`.
 
 In Podverse and MetaBoost, `npm run start-feature` asks for this type and slug and creates
-a sibling worktree.
+a linked worktree under `worktrees/`.
 
 The local pre-push hook accepts these types. A new branch uses a matching name, so the push
 does not need the hook's interactive override.

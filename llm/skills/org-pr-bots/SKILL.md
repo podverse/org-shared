@@ -83,6 +83,9 @@ with—without sacrificing application performance or changing functionality.
 
 - Bots run in isolated scratch clones/worktrees that are discarded after each
   run; they never mutate the read-only checkouts used by triage bots.
+- Bot-host access is human-only: Hermes runs on Air, and coding agents never SSH to it or hold
+  its credentials. Changes land through repo PRs and operator-run commands/scripts; Matrix is
+  the chat interface.
 - The model never holds GitHub App private keys or runs `git push` / `gh`
   directly. Deterministic publish scripts validate the diff, run checks and
   redaction scans, mint short-lived `ghs_` installation tokens from OpenBao-backed

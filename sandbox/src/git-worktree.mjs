@@ -2,10 +2,133 @@ import { spawnSync } from 'node:child_process'
 import fs from 'node:fs'
 import path from 'node:path'
 
+const WORKSPACE_ROOT = '/workspace'
+
+function hostGitEnv() {
+  const env = { ...process.env }
+  delete env.GIT_DIR
+  delete env.GIT_COMMON_DIR
+  delete env.GIT_WORK_TREE
+  return env
+}
+
+function findRepoGitDirs(startDir) {
+  let dir = path.resolve(startDir)
+  while (true) {
+    const dotGit = path.join(dir, '.git')
+    let stat = null
+    try {
+      stat = fs.statSync(dotGit)
+    } catch {
+      stat = null
+    }
+    if (stat?.isDirectory()) {
+      return { gitDir: dotGit, commonDir: resolveCommonDir(dotGit) }
+    }
+    if (stat?.isFile()) {
+      try {
+        const content = fs.readFileSync(dotGit, 'utf8')
+        const match = content.match(/^gitdir:\s*(.+)$/m)
+        if (match) {
+          const gitDir = path.resolve(dir, match[1].trim())
+          return { gitDir, commonDir: resolveCommonDir(gitDir) }
+        }
+      } catch {
+        // Fall through to parent lookup when .git cannot be read.
+      }
+    }
+    const parent = path.dirname(dir)
+    if (parent === dir) return null
+    dir = parent
+  }
+}
+
+function resolveCommonDir(gitDir) {
+  try {
+    const common = fs.readFileSync(path.join(gitDir, 'commondir'), 'utf8').trim()
+    if (common) return path.resolve(gitDir, common)
+  } catch {
+    // A primary repository or submodule has no commondir file.
+  }
+  return gitDir
+}
+
+function readCoreWorktree(configPath) {
+  let content
+  try {
+    content = fs.readFileSync(configPath, 'utf8')
+  } catch {
+    return null
+  }
+  let section = ''
+  let value = null
+  for (const rawLine of content.split(/\r?\n/)) {
+    const line = rawLine.trim()
+    if (!line || line.startsWith('#') || line.startsWith(';')) continue
+    const sectionMatch = line.match(/^\[([^\]]+)\]$/)
+    if (sectionMatch) {
+      section = sectionMatch[1].trim().toLowerCase()
+      continue
+    }
+    if (section !== 'core') continue
+    const keyMatch = line.match(/^([A-Za-z0-9.-]+)\s*(?:=\s*(.*))?$/)
+    if (!keyMatch || keyMatch[1].toLowerCase() !== 'worktree') continue
+    let rawValue = (keyMatch[2] || '').trim()
+    if (
+      (rawValue.startsWith('"') && rawValue.endsWith('"')) ||
+      (rawValue.startsWith("'") && rawValue.endsWith("'"))
+    ) {
+      rawValue = rawValue.slice(1, -1)
+    }
+    value = rawValue
+  }
+  return value
+}
+
+function isWorkspacePath(value) {
+  if (!value) return false
+  return path.resolve(value) === WORKSPACE_ROOT
+}
+
+function detectLeakedCoreWorktree(cwd) {
+  const dirs = findRepoGitDirs(cwd)
+  if (!dirs) return null
+  const configPaths = [path.join(dirs.gitDir, 'config')]
+  if (dirs.commonDir !== dirs.gitDir) {
+    configPaths.push(path.join(dirs.commonDir, 'config'))
+  }
+  for (const configPath of configPaths) {
+    if (isWorkspacePath(readCoreWorktree(configPath))) {
+      return { cwd, gitDir: dirs.commonDir, configPath }
+    }
+  }
+  return null
+}
+
+function isLeakedWorkspaceFailure(detail) {
+  return /cannot change to ['"]?\/workspace['"]?/.test(detail)
+}
+
+function workspaceLeakError({ cwd, gitDir, configPath, detail }) {
+  const commandGitDir = gitDir || path.join(path.resolve(cwd), '.git')
+  const effectiveConfigPath = configPath || path.join(commandGitDir, 'config')
+  const command = `git --git-dir ${commandGitDir} config --unset core.worktree`
+  const reported = detail ? ` Git reported: ${detail}` : ''
+  return new Error(
+    `Container path ${WORKSPACE_ROOT} leaked into host Git config as core.worktree (${effectiveConfigPath}). ` +
+      `This breaks host git, direnv/nix, and org-sandbox. Fix it on the host with: ${command}.${reported}`
+  )
+}
+
 function git(cwd, args) {
+  const leaked = detectLeakedCoreWorktree(cwd)
+  if (leaked) {
+    throw workspaceLeakError(leaked)
+  }
   const result = spawnSync('git', ['-C', cwd, ...args], {
     encoding: 'utf8',
     stdio: ['ignore', 'pipe', 'pipe'],
+    env: hostGitEnv(),
   })
   if (result.error) {
     if (result.error.code === 'ENOENT') {
@@ -15,6 +138,15 @@ function git(cwd, args) {
   }
   if (result.status !== 0) {
     const detail = String(result.stderr || '').trim()
+    if (isLeakedWorkspaceFailure(detail)) {
+      const dirs = findRepoGitDirs(cwd)
+      throw workspaceLeakError({
+        cwd,
+        gitDir: dirs?.commonDir,
+        configPath: dirs?.commonDir ? path.join(dirs.commonDir, 'config') : undefined,
+        detail,
+      })
+    }
     throw new Error(detail ? `git ${args.join(' ')} failed: ${detail}` : `git ${args.join(' ')} failed`)
   }
   return String(result.stdout || '').trim()
@@ -60,6 +192,11 @@ export function inspectWorktree(worktreePath) {
   }
 }
 
+export function syncWorktreeSubmodules(worktreePath) {
+  git(worktreePath, ['submodule', 'sync', '--recursive'])
+  git(worktreePath, ['submodule', 'update', '--init', '--recursive'])
+}
+
 export function getHostGitIdentity(worktreePath) {
   let name = ''
   let email = ''
@@ -79,4 +216,61 @@ export function getHostGitIdentity(worktreePath) {
     )
   }
   return { name, email }
+}
+
+export function assessMergedWorktreeCleanup(worktreePath, { baseRef = 'origin/main' } = {}) {
+  if (!worktreePath || !fs.existsSync(worktreePath)) {
+    return { safe: false, reason: 'Worktree path does not exist on disk' }
+  }
+  const gitInfo = inspectWorktree(worktreePath)
+  if (gitInfo.isPrimary) {
+    return { safe: false, reason: 'Refusing to remove primary repository checkout' }
+  }
+  const statusOut = git(gitInfo.worktreePath, ['status', '--porcelain'])
+  if (statusOut.length > 0) {
+    return { safe: false, reason: 'Worktree has uncommitted or untracked changes' }
+  }
+  const ancestor = spawnSync(
+    'git',
+    ['-C', gitInfo.worktreePath, 'merge-base', '--is-ancestor', 'HEAD', baseRef],
+    {
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'pipe'],
+      env: hostGitEnv(),
+    }
+  )
+  if (ancestor.status !== 0) {
+    return { safe: false, reason: `Branch HEAD is not merged into ${baseRef}` }
+  }
+  return { safe: true, gitInfo }
+}
+
+export function removeSafeMergedWorktree(
+  worktreePath,
+  {
+    baseRef = 'origin/main',
+    removeScriptPath = path.resolve(
+      path.dirname(new URL(import.meta.url).pathname),
+      '../../llm/scripts/remove-worktree.sh'
+    ),
+  } = {}
+) {
+  const check = assessMergedWorktreeCleanup(worktreePath, { baseRef })
+  if (!check.safe) {
+    return { removed: false, reason: check.reason }
+  }
+  const result = spawnSync('bash', [removeScriptPath, '--delete-branch', check.gitInfo.worktreePath], {
+    encoding: 'utf8',
+    stdio: ['ignore', 'pipe', 'pipe'],
+    env: hostGitEnv(),
+  })
+  if (result.status !== 0) {
+    const detail = String(result.stderr || result.stdout || '').trim()
+    return { removed: false, reason: detail || 'remove-worktree.sh failed' }
+  }
+  return {
+    removed: true,
+    worktreePath: check.gitInfo.worktreePath,
+    branch: check.gitInfo.branch,
+  }
 }

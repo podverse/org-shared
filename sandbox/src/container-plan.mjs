@@ -3,18 +3,25 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import {
+  DEFAULT_INGRESS_PROXY_IMAGE,
   DEFAULT_SANDBOX_IMAGE,
   EGRESS_PROXY_PORT,
+  INGRESS_PROXY_NETWORK,
   INTERNAL_SANDBOX_NETWORK,
 } from './profiles.mjs'
 import { assertSafeDevSecretKeys } from './secrets.mjs'
 
-const DEFAULT_PATH =
+export const SANDBOX_DEFAULT_PATH =
   '/tmp/org-sandbox-bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin'
 
 export function getSandboxImageName(env = process.env) {
   const value = String(env.ORG_SANDBOX_IMAGE || '').trim()
   return value || DEFAULT_SANDBOX_IMAGE
+}
+
+export function getIngressProxyImageName(env = process.env) {
+  const value = String(env.INGRESS_PROXY_IMAGE || '').trim()
+  return value || DEFAULT_INGRESS_PROXY_IMAGE
 }
 
 export function makeSessionId({ repo, slot, worktreePath }) {
@@ -33,6 +40,97 @@ export function containerNameForSession(sessionId) {
 
 export function proxyNameForSession(sessionId) {
   return `org-sandbox-egress-${sessionId}`
+}
+
+export function ingressProxyNameForSession(sessionId) {
+  return `org-sandbox-ingress-${sessionId}`
+}
+
+export function brokerBridgeNameForSession(sessionId) {
+  return `org-sandbox-broker-${sessionId}`
+}
+
+export function buildBrokerBridgeArgs({
+  brokerBridgeName,
+  brokerPort,
+  sessionId = '',
+  image = DEFAULT_INGRESS_PROXY_IMAGE,
+  internalNetwork = INTERNAL_SANDBOX_NETWORK,
+  ingressNetwork = INGRESS_PROXY_NETWORK,
+}) {
+  if (!brokerBridgeName) throw new Error('brokerBridgeName is required')
+  const validatedPort = validateServePort(brokerPort)
+  if (!validatedPort) throw new Error('brokerPort is required for broker bridge')
+  const args = [
+    'up',
+    '--name',
+    brokerBridgeName,
+    '--target-host',
+    'host.docker.internal',
+    '--target-port',
+    String(validatedPort),
+    '--listen-port',
+    String(validatedPort),
+    '--no-publish',
+    '--add-host',
+    'host.docker.internal:host-gateway',
+    '--internal-network',
+    internalNetwork,
+    '--ingress-network',
+    ingressNetwork,
+    '--image',
+    image,
+  ]
+  if (sessionId) {
+    args.push('--session-id', sessionId)
+  }
+  return args
+}
+
+export function buildIngressProxyArgs({
+  ingressProxyName,
+  targetContainerName,
+  port,
+  sessionId = '',
+  image = DEFAULT_INGRESS_PROXY_IMAGE,
+  internalNetwork = INTERNAL_SANDBOX_NETWORK,
+  ingressNetwork = INGRESS_PROXY_NETWORK,
+}) {
+  if (!ingressProxyName) throw new Error('ingressProxyName is required')
+  if (!targetContainerName) throw new Error('targetContainerName is required')
+  const validatedPort = validateServePort(port)
+  if (!validatedPort) throw new Error('port is required for ingress proxy')
+  const args = [
+    'up',
+    '--name',
+    ingressProxyName,
+    '--target-host',
+    targetContainerName,
+    '--target-port',
+    String(validatedPort),
+    '--listen-port',
+    String(validatedPort),
+    '--internal-network',
+    internalNetwork,
+    '--ingress-network',
+    ingressNetwork,
+    '--image',
+    image,
+  ]
+  if (sessionId) {
+    args.push('--session-id', sessionId)
+  }
+  return args
+}
+
+export function opencodeDataVolumeName(repo, slot = 0) {
+  const safeRepo = String(repo).replace(/[^a-z0-9-]/gi, '-').toLowerCase()
+  const base = `org-sandbox-opencode-data-${safeRepo}`
+  const slotNumber = Number(slot)
+  if (!Number.isInteger(slotNumber) || slotNumber < 0) {
+    throw new Error(`Invalid sandbox slot for OpenCode data volume: ${slot}`)
+  }
+  return slotNumber === 0 ? base : `${base}-s${slotNumber}`
 }
 
 export function assertSafeMountSource(
@@ -62,6 +160,14 @@ export function assertSafeMountSource(
     throw new Error(`Refusing to mount sensitive host path: ${source}`)
   }
   return resolved
+}
+
+function isRegularFile(filePath) {
+  try {
+    return fs.statSync(filePath).isFile()
+  } catch {
+    return false
+  }
 }
 
 function submoduleAliasPaths({ canonicalWorktree, gitInfo }) {
@@ -96,6 +202,19 @@ export function buildBindMounts({
       readonly: false,
     },
   ]
+  if (gitInfo && gitInfo.isPrimary) {
+    const gitConfigPath = path.join(canonicalWorktree, '.git', 'config')
+    if (isRegularFile(gitConfigPath)) {
+      // Keep repository config read-only so container-side git cannot rewrite
+      // host core.worktree (or other shared settings) while objects/refs stay writable.
+      mounts.push({
+        type: 'bind',
+        source: gitConfigPath,
+        target: '/workspace/.git/config',
+        readonly: true,
+      })
+    }
+  }
   if (gitInfo && !gitInfo.isPrimary) {
     const gitDir = path.resolve(gitInfo.gitDir)
     const gitCommonDir = path.resolve(gitInfo.gitCommonDir)
@@ -117,10 +236,32 @@ export function buildBindMounts({
         readonly: false,
       }
     )
+    const commonConfigPath = path.join(gitCommonDir, 'config')
+    const hasCommonConfig = isRegularFile(commonConfigPath)
+    if (hasCommonConfig) {
+      mounts.push({
+        type: 'bind',
+        source: commonConfigPath,
+        target: '/run/git/common/config',
+        readonly: true,
+      })
+    }
+    const gitFile = path.join(canonicalWorktree, '.git')
+    const hasGitFile = isRegularFile(gitFile)
+    if (hasGitFile) {
+      // Keep the host gitdir pointer read-only so container-side git cannot
+      // rewrite it with a container-only /run/git/common path.
+      mounts.push({
+        type: 'bind',
+        source: gitFile,
+        target: '/workspace/.git',
+        readonly: true,
+      })
+    }
     const aliases = submoduleAliasPaths({ canonicalWorktree, gitInfo })
     if (aliases) {
-      // Submodule .git files use paths relative to the host sibling layout; mirror only
-      // those exact alias paths so submodule metadata resolves inside the container.
+      // Submodule .git files use paths relative to the host layout; mirror only those
+      // exact alias paths so submodule metadata resolves inside the container.
       mounts.push(
         {
           type: 'bind',
@@ -135,6 +276,22 @@ export function buildBindMounts({
           readonly: false,
         }
       )
+      if (hasGitFile) {
+        mounts.push({
+          type: 'bind',
+          source: gitFile,
+          target: `/${aliases.worktreeName}/.git`,
+          readonly: true,
+        })
+      }
+      if (hasCommonConfig) {
+        mounts.push({
+          type: 'bind',
+          source: commonConfigPath,
+          target: `/${aliases.primaryName}/.git/config`,
+          readonly: true,
+        })
+      }
     }
   }
   for (const mount of mounts) {
@@ -167,6 +324,15 @@ function validateEnvValue(key, value) {
   }
 }
 
+export function validateServePort(port) {
+  if (port === undefined || port === null || port === '') return null
+  const parsed = Number(port)
+  if (!Number.isInteger(parsed) || parsed < 1024 || parsed > 65535) {
+    throw new Error(`servePort must be an integer between 1024 and 65535 (got ${port})`)
+  }
+  return parsed
+}
+
 export function buildContainerRunPlan({
   containerName,
   image,
@@ -180,6 +346,9 @@ export function buildContainerRunPlan({
   containerGid,
   proxyName,
   devSecretKeys = [],
+  servePort = null,
+  brokerPort = null,
+  brokerBridgeName = null,
   homeDir = os.homedir(),
 }) {
   if (!containerName) throw new Error('containerName is required')
@@ -188,12 +357,16 @@ export function buildContainerRunPlan({
     throw new Error('Host git user.name and user.email are required')
   }
   assertSafeDevSecretKeys(devSecretKeys)
+  const validatedServePort = validateServePort(servePort)
+  const validatedBrokerPort = validateServePort(brokerPort)
 
   const mounts = buildBindMounts({ worktreePath, gitInfo, homeDir })
+  const brokerHost = brokerBridgeName || 'host.docker.internal'
   const noProxy = [
     'localhost',
     '127.0.0.1',
     '.local',
+    ...(validatedBrokerPort ? [brokerHost] : []),
     ...(profile.backingHostnames || []),
   ].join(',')
   const proxyUrl = `http://${proxyName}:${EGRESS_PROXY_PORT}`
@@ -227,7 +400,7 @@ export function buildContainerRunPlan({
     XDG_DATA_HOME: '/home/agent/.local/share',
     npm_config_cache: '/home/agent/.npm',
     PLAYWRIGHT_BROWSERS_PATH: '/home/agent/.cache/ms-playwright',
-    PATH: DEFAULT_PATH,
+    PATH: SANDBOX_DEFAULT_PATH,
     TERM: 'xterm-256color',
     LANG: 'C.UTF-8',
     WORKTREE_STATE_DIR: '/run/secrets/worktree-env',
@@ -256,6 +429,12 @@ export function buildContainerRunPlan({
     env.GIT_DIR = linkedWorktreeGitDirContainerPath(gitInfo)
     env.GIT_COMMON_DIR = '/run/git/common'
     env.GIT_WORK_TREE = '/workspace'
+  }
+  if (validatedServePort) {
+    env.ORG_SANDBOX_SERVE_PORT = String(validatedServePort)
+  }
+  if (validatedBrokerPort) {
+    env.ORG_SANDBOX_BROKER_URL = `http://${brokerHost}:${validatedBrokerPort}`
   }
 
   for (const key of devSecretKeys) {
@@ -292,6 +471,8 @@ export function buildContainerRunPlan({
     `/home/agent/.config:rw,nosuid,nodev,exec,size=64m,uid=${uid},gid=${gid}`,
     '--tmpfs',
     `/home/agent/.local:rw,nosuid,nodev,exec,size=256m,uid=${uid},gid=${gid}`,
+    '--mount',
+    `type=volume,source=${opencodeDataVolumeName(profile.repo, slot)},target=/home/agent/.local/share/opencode`,
     '--tmpfs',
     `/home/agent/.npm:rw,nosuid,nodev,exec,size=512m,uid=${uid},gid=${gid}`,
     '--label',
@@ -304,6 +485,9 @@ export function buildContainerRunPlan({
     'org.podverse.sandbox.mode=local',
   ]
 
+  if (validatedBrokerPort && !brokerBridgeName) {
+    args.push('--add-host', 'host.docker.internal:host-gateway')
+  }
   for (const mount of mounts) {
     args.push('--mount', renderMountArg(mount))
   }

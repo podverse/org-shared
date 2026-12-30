@@ -270,6 +270,11 @@ export function createCoderAdapter({
         githubTokenExpiresAt: githubToken
           ? new Date(githubToken.expiresAtMs).toISOString()
           : null,
+        githubTokenRefreshedAt: githubToken
+          ? new Date(githubToken.mintedAtMs).toISOString()
+          : null,
+        lastRefreshError: null,
+        lastRefreshErrorAt: null,
         refresherPid: null,
         idleWatcherPid: null,
         createdAt: now,

@@ -1,7 +1,9 @@
+import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import {
   EGRESS_PROXY_NETWORK,
+  INGRESS_PROXY_NETWORK,
   INTERNAL_SANDBOX_NETWORK,
   acquireWorktreeSlot,
   getSandboxProfile,
@@ -14,9 +16,14 @@ import {
 } from '../src/secrets.mjs'
 import { mintGithubToken } from '../src/github-token.mjs'
 import {
+  brokerBridgeNameForSession,
+  buildBrokerBridgeArgs,
   buildContainerRunPlan,
+  buildIngressProxyArgs,
   containerNameForSession,
+  getIngressProxyImageName,
   getSandboxImageName,
+  ingressProxyNameForSession,
   makeSessionId,
   proxyNameForSession,
 } from '../src/container-plan.mjs'
@@ -33,8 +40,24 @@ import {
   runDocker,
   runSandboxScript,
 } from '../src/docker.mjs'
-import { saveSessionState } from '../src/session-store.mjs'
+import {
+  getSandboxStateDir,
+  deleteSessionState,
+  deleteStoppedSessionState,
+  deleteStoppedSessionStatesForWorktree,
+  findSessionByWorktree,
+  listSessionStates,
+  saveSessionState,
+} from '../src/session-store.mjs'
+import {
+  assertLocalPortAvailable,
+  findConflictingSessionForPort,
+} from '../src/serve.mjs'
 import { getHostGitIdentity, inspectWorktree } from '../src/git-worktree.mjs'
+import {
+  getOpenCodeAuthPath,
+  readOpenCodeAuthFile,
+} from '../src/opencode-auth.mjs'
 import { startTokenRefresher } from '../src/token-refresher.mjs'
 import { assertAdapterContract } from './contract.mjs'
 
@@ -43,6 +66,7 @@ const SANDBOX_DIR = path.resolve(
   '..'
 )
 const EGRESS_PROXY_SCRIPT = path.join(SANDBOX_DIR, 'egress-proxy', 'egress-proxy.sh')
+const INGRESS_PROXY_SCRIPT = path.join(SANDBOX_DIR, 'ingress-proxy', 'ingress-proxy.sh')
 
 export const GH_WRAPPER = `#!/bin/sh
 set -eu
@@ -92,6 +116,57 @@ export function terminatePid(pid) {
       // Process may already have exited.
     }
   }
+}
+
+function stopIngressProxy(name, { quiet = false } = {}) {
+  if (!name) return
+  try {
+    runSandboxScript(INGRESS_PROXY_SCRIPT, ['down', '--name', name])
+  } catch (error) {
+    dockerRemoveForce(name)
+    if (!quiet) process.stderr.write(`org-sandbox: ${error.message}\n`)
+  }
+}
+
+function assertNoSessionPortConflict(port, excludeSessionIds = [], env = process.env) {
+  const excluded = new Set(excludeSessionIds.filter(Boolean))
+  const conflict = findConflictingSessionForPort(listSessionStates(env), port, {
+    isSessionActive: (session) => {
+      if (excluded.has(session.id)) return false
+      return (
+        dockerContainerRunning(session.containerName) ||
+        Boolean(session.ingressProxyName && dockerContainerRunning(session.ingressProxyName))
+      )
+    },
+  })
+  if (conflict) {
+    throw new Error(
+      `Port 127.0.0.1:${port} is already assigned to running org-sandbox session ${conflict.id} (${conflict.worktreePath}); choose a different port or stop that session first`
+    )
+  }
+}
+
+export async function importOpenCodeAuthToContainer(containerName, env = process.env) {
+  const auth = readOpenCodeAuthFile(env)
+  if (!auth) return false
+  await dockerWriteFile(containerName, '/run/secrets/opencode-auth.json', auth.content, '0600')
+  try {
+    runDocker([
+      'exec',
+      containerName,
+      'opencode',
+      'auth',
+      'import',
+      '/run/secrets/opencode-auth.json',
+    ])
+  } catch (error) {
+    throw new Error(`OpenCode auth import failed: ${error.message}`)
+  } finally {
+    runDocker(['exec', containerName, 'sh', '-c', 'rm -f /run/secrets/opencode-auth.json'], {
+      allowFailure: true,
+    })
+  }
+  return true
 }
 
 async function initializeLocalContainer({
@@ -152,11 +227,17 @@ export function createLocalDockerAdapter({
         allowDomains = [],
         withDevSecrets = false,
         githubAppPath = '',
+        servePort = null,
+        brokerPort = null,
       } = context
+      const effectiveEnv = context.env || env
+      const effectiveHomeDir = context.homeDir || homeDir
       const repo = normalizeRepoName(rawRepo)
       const profile = context.profile || getSandboxProfile(repo)
-      const image = context.image || getSandboxImageName(env)
-      const proxyImage = context.proxyImage || env.EGRESS_PROXY_IMAGE || 'org-sandbox-egress-proxy:local'
+      const image = context.image || getSandboxImageName(effectiveEnv)
+      const proxyImage =
+        context.proxyImage || effectiveEnv.EGRESS_PROXY_IMAGE || 'org-sandbox-egress-proxy:local'
+      const ingressImage = context.ingressImage || getIngressProxyImageName(effectiveEnv)
 
       if (!dockerImageExists(image)) {
         throw new Error(
@@ -168,6 +249,11 @@ export function createLocalDockerAdapter({
           `Egress proxy image ${proxyImage} is missing; build it first with ./sandbox/egress-proxy/egress-proxy.sh build`
         )
       }
+      if ((servePort || brokerPort) && !dockerImageExists(ingressImage)) {
+        throw new Error(
+          `Ingress proxy image ${ingressImage} is missing; build it first with ./sandbox/ingress-proxy/ingress-proxy.sh build`
+        )
+      }
       if (profile.backingNetwork && !dockerNetworkExists(profile.backingNetwork)) {
         throw new Error(
           `Shared backing Docker network ${profile.backingNetwork} is missing; start the ${repo} local infra stack first`
@@ -175,7 +261,6 @@ export function createLocalDockerAdapter({
       }
 
       const gitIdentity = context.gitIdentity || getHostGitIdentity(worktreePath)
-      const effectiveHomeDir = context.homeDir || homeDir
       const envResult = materializeWorktreeEnv({
         worktreePath,
         repo: profile.repo,
@@ -184,14 +269,18 @@ export function createLocalDockerAdapter({
         logger,
       })
       const { uid, gid } = getImageUserIds(image)
-      const acquired = acquireWorktreeSlot({ worktreePath, repo: profile.repo, env })
+      const acquired = acquireWorktreeSlot({
+        worktreePath,
+        repo: profile.repo,
+        env: effectiveEnv,
+      })
       const slot = acquired.slot
       const slotEnv = acquired.env
 
       let devSecrets = {}
       let devSecretKeys = []
       if (withDevSecrets) {
-        devSecrets = loadDevSecrets({ repo: profile.repo, profile, env })
+        devSecrets = loadDevSecrets({ repo: profile.repo, profile, env: effectiveEnv })
         devSecretKeys = Object.keys(devSecrets).sort()
         assertSafeDevSecretKeys(devSecretKeys)
       }
@@ -200,7 +289,7 @@ export function createLocalDockerAdapter({
         ? mintGithubToken({
             repo: profile.githubRepo,
             openbaoPath: githubAppPath,
-            env,
+            env: effectiveEnv,
           })
         : null
       if (!githubAppPath) {
@@ -212,9 +301,24 @@ export function createLocalDockerAdapter({
       const sessionId = makeSessionId({ repo: profile.repo, slot, worktreePath })
       const containerName = containerNameForSession(sessionId)
       const proxyName = proxyNameForSession(sessionId)
+      const ingressProxyName = servePort ? ingressProxyNameForSession(sessionId) : null
+      const brokerBridgeName = brokerPort ? brokerBridgeNameForSession(sessionId) : null
+
+      const existing =
+        findSessionByWorktree(worktreePath, effectiveEnv) || null
+      if (servePort) {
+        assertNoSessionPortConflict(
+          servePort,
+          [sessionId, existing?.id],
+          effectiveEnv
+        )
+        await assertLocalPortAvailable(servePort)
+      }
 
       let proxyStarted = false
       let containerStarted = false
+      let ingressProxyStarted = false
+      let brokerBridgeStarted = false
       try {
         const proxyArgs = [
           'up',
@@ -231,6 +335,19 @@ export function createLocalDockerAdapter({
         runSandboxScript(EGRESS_PROXY_SCRIPT, proxyArgs)
         proxyStarted = true
 
+        if (brokerPort && brokerBridgeName) {
+          const bridgeArgs = buildBrokerBridgeArgs({
+            brokerBridgeName,
+            brokerPort,
+            sessionId,
+            image: ingressImage,
+            internalNetwork: INTERNAL_SANDBOX_NETWORK,
+            ingressNetwork: INGRESS_PROXY_NETWORK,
+          })
+          runSandboxScript(INGRESS_PROXY_SCRIPT, bridgeArgs)
+          brokerBridgeStarted = true
+        }
+
         const plan = buildContainerRunPlan({
           containerName,
           image,
@@ -244,6 +361,9 @@ export function createLocalDockerAdapter({
           containerGid: gid,
           proxyName,
           devSecretKeys,
+          servePort: servePort ?? null,
+          brokerPort: brokerPort ?? null,
+          brokerBridgeName,
           homeDir: effectiveHomeDir,
         })
 
@@ -263,6 +383,44 @@ export function createLocalDockerAdapter({
           githubToken,
         })
 
+        if (!(await importOpenCodeAuthToContainer(containerName, effectiveEnv))) {
+          process.stderr.write(
+            `org-sandbox: OpenCode provider auth file not found at ${getOpenCodeAuthPath(effectiveEnv)}; run org-sandbox export-opencode-auth --worktree <path> from an authenticated sandbox to seed it\n`
+          )
+        }
+
+        if (brokerPort) {
+          const brokerTokenPath = path.join(
+            getSandboxStateDir(effectiveEnv),
+            'broker.token'
+          )
+          if (fs.existsSync(brokerTokenPath)) {
+            const brokerToken = fs.readFileSync(brokerTokenPath, 'utf8').trim()
+            if (brokerToken) {
+              await dockerWriteFile(
+                containerName,
+                '/run/secrets/broker-token',
+                brokerToken,
+                '0600'
+              )
+            }
+          }
+        }
+
+        if (servePort && ingressProxyName) {
+          const ingressArgs = buildIngressProxyArgs({
+            ingressProxyName,
+            targetContainerName: containerName,
+            port: servePort,
+            sessionId,
+            image: ingressImage,
+            internalNetwork: INTERNAL_SANDBOX_NETWORK,
+            ingressNetwork: INGRESS_PROXY_NETWORK,
+          })
+          runSandboxScript(INGRESS_PROXY_SCRIPT, ingressArgs)
+          ingressProxyStarted = true
+        }
+
         const nowMs = Date.now()
         const now = new Date(nowMs).toISOString()
         const state = {
@@ -271,12 +429,16 @@ export function createLocalDockerAdapter({
           adapter: adapter.name,
           containerName,
           proxyName,
+          ingressProxyName,
+          brokerBridgeName,
           repo: profile.repo,
           githubRepo: profile.githubRepo,
           slot,
           mode: 'local',
           worktreePath,
           branch: gitInfo.branch,
+          servePort: servePort ?? null,
+          brokerPort: brokerPort ?? null,
           allowDomains,
           materializedEnvFiles: envResult.written.length,
           devSecretsInjected: devSecretKeys.length,
@@ -284,32 +446,53 @@ export function createLocalDockerAdapter({
           githubTokenExpiresAt: githubToken
             ? new Date(githubToken.expiresAtMs).toISOString()
             : null,
+          githubTokenRefreshedAt: githubToken
+            ? new Date(githubToken.mintedAtMs).toISOString()
+            : null,
+          lastRefreshError: null,
+          lastRefreshErrorAt: null,
           refresherPid: githubToken
             ? startTokenRefresher({
                 sessionId,
+                container: containerName,
                 repo: profile.githubRepo,
                 openbaoPath: githubAppPath,
-                env,
+                env: effectiveEnv,
               })
             : null,
           createdAt: now,
           updatedAt: now,
           lastActivityAt: now,
         }
-        saveSessionState(state, env)
-        return {
-          state,
-          summary: [
-            `Started org-sandbox session ${sessionId}`,
-            `  container: ${containerName}`,
-            `  repo: ${profile.repo} (slot ${slot}, mode local)`,
-            `  worktree: ${worktreePath}`,
-            `  materialized env files: ${envResult.written.length}`,
-            `  dev secrets injected: ${devSecretKeys.length}`,
-            `  GitHub App token: ${githubToken ? 'injected (1h, refresh hook active)' : 'disabled'}`,
-          ],
+        saveSessionState(state, effectiveEnv)
+        deleteStoppedSessionState(sessionId, effectiveEnv)
+        deleteStoppedSessionStatesForWorktree(worktreePath, effectiveEnv)
+
+        const summary = [
+          `Started org-sandbox session ${sessionId}`,
+          `  container: ${containerName}`,
+          `  repo: ${profile.repo} (slot ${slot}, mode local)`,
+          `  worktree: ${worktreePath}`,
+          `  materialized env files: ${envResult.written.length}`,
+          `  dev secrets injected: ${devSecretKeys.length}`,
+          `  GitHub App token: ${githubToken ? 'injected (1h, refresh hook active)' : 'disabled'}`,
+        ]
+        if (servePort && ingressProxyName) {
+          summary.push(
+            `  GUI ingress: http://127.0.0.1:${servePort} (via ${ingressProxyName})`
+          )
         }
+        if (brokerPort && brokerBridgeName) {
+          summary.push(`  broker bridge: http://${brokerBridgeName}:${brokerPort}`)
+        }
+        return { state, summary }
       } catch (error) {
+        if (ingressProxyStarted && ingressProxyName) {
+          stopIngressProxy(ingressProxyName, { quiet: true })
+        }
+        if (brokerBridgeStarted && brokerBridgeName) {
+          stopIngressProxy(brokerBridgeName, { quiet: true })
+        }
         if (containerStarted) dockerRemoveForce(containerName)
         if (proxyStarted) {
           try {
@@ -318,6 +501,7 @@ export function createLocalDockerAdapter({
             // Preserve the original failure.
           }
         }
+        deleteSessionState(sessionId, effectiveEnv)
         throw error
       }
     },
@@ -337,6 +521,16 @@ export function createLocalDockerAdapter({
     async stop(state, { quiet = false } = {}) {
       if (!state) return
       terminatePid(state.refresherPid)
+      const relayNames = new Set()
+      if (state.ingressProxyName) relayNames.add(state.ingressProxyName)
+      if (state.brokerBridgeName) relayNames.add(state.brokerBridgeName)
+      if (state.id) {
+        relayNames.add(ingressProxyNameForSession(state.id))
+        relayNames.add(brokerBridgeNameForSession(state.id))
+      }
+      for (const relayName of relayNames) {
+        stopIngressProxy(relayName, { quiet })
+      }
       if (state.containerName) dockerRemoveForce(state.containerName)
       if (state.proxyName) {
         try {
