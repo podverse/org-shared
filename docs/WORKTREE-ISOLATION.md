@@ -27,9 +27,11 @@ infrastructure stack** and isolates each worktree **logically** via a managed **
      - `metaboost_local_valkey` (`valkey`, `:6479`, `--databases 32`) — logical DB index per slot
      - `metaboost_e2e_mailpit` (`mailpit`, `:1026` SMTP / `:8026` HTTP — separated from Podverse)
    - **Separate monorepos never share databases or Valkey containers.**
-   - **Host app processes** (`npm run dev:*`, Vitest, Playwright) run on the host against the shared
-     backing containers on deterministic slot-specific ports. Coding agents (and containerized dev
-     work) run inside `org-sandbox` containers against the same shared backing containers; see
+   - **Host and container app processes:** host app processes (`npm run dev:*`, Vitest,
+     Playwright) use the shared backing containers on deterministic slot-specific ports when
+     explicitly used on the host. Coding agents and containerized checks/dev work run inside
+     `org-sandbox` containers against the same shared backing containers with image-installed
+     Playwright Chromium and no host Playwright or Docker socket; see
      [Containerized worktrees](#containerized-worktrees-org-sandbox) and
      [AGENT-SANDBOX.md](AGENT-SANDBOX.md).
 
@@ -134,6 +136,11 @@ keeps the same managed slot model:
   `node_modules`. Slot ports are published only on `127.0.0.1`; backing services stay on the
   shared Docker network via service DNS names while browser-facing URLs use
   `http://localhost:<slot-port>`.
+- Headless Playwright and repo test make targets run inside the container using the image's
+  pinned Playwright Chromium at `/opt/ms-playwright` (`PLAYWRIGHT_BROWSERS_PATH`). Agents run
+  narrow API integration and web/management-web Playwright E2E themselves inside `org-sandbox`
+  when the container test stack supports it, instead of deferring those checks to the operator;
+  a missing sandbox or consumer test-stack capability is a setup gap to fix/report.
 
 ## Day-to-Day Commands
 

@@ -60,11 +60,24 @@ standard: [docs/AGENT-SANDBOX.md](../../docs/AGENT-SANDBOX.md). Implementation a
    host-credential removal, human-only break-glass, and live-verification gate in
    [docs/AGENT-SANDBOX.md](../../docs/AGENT-SANDBOX.md#local-coding-harness-lockdown). Do not
    report a harness or the plan set complete on documentation alone.
-8. **Bot host stays human-only.** Hermes bots run on the dedicated bot host (Air), not on the
+8. **Container test flows.** Run narrow API integration and headless web/management-web
+   Playwright E2E yourself inside `org-sandbox`, using the repo make targets, whenever the
+   container test stack supports it; do not defer to the operator by default. The image includes
+   Playwright Chromium pinned to the repo lockfile at `/opt/ms-playwright`
+   (`PLAYWRIGHT_BROWSERS_PATH`) with no host Playwright or Docker socket. Hand off only genuinely
+   operator-only steps (host hardware/devices/Maestro, BrowserStack/cloud, secrets/credentials, or
+   an environment gap outside the agent's control) and report the exact missing capability instead
+   of claiming operator-only. If the sandbox lacks support for a narrow check, treat it as a
+   setup gap to fix/report, not an automatic operator handoff.
+9. **Bot host stays human-only.** Hermes bots run on the dedicated bot host (Air), not on the
    operator workstation. Coding agents never SSH to the bot host or hold its credentials. Interact
    with Hermes through Matrix/Element, change bot files through reviewed PRs, and hand maintenance
    steps to the operator as copy-pasteable commands or narrow reviewed scripts. The operator uses
-   break-glass/operator SSH for host maintenance.
+   break-glass/operator SSH for host maintenance. Always-on bots run one hardened container per
+   Hermes profile/role with no host home, SSH, config, Keychain, or Docker socket mounts; a per-bot
+   data volume, `--internal` network, and egress allowlist proxy; memory/CPU limits and a
+   `launchd`/Compose restart wrapper; and model containers separated from deterministic publisher
+   credentials. Follow `hermes-one-job` and `org-pr-bots`.
 
 ## Consumer repo wiring
 
@@ -125,6 +138,7 @@ never persisted. See `sandbox/README.md` for the full workflow.
 - Smoke: `./sandbox/tests/smoke-test.sh`.
 - Integration: `./sandbox/tests/integration-test.sh` (live token check:
   `ORG_SANDBOX_LIVE_VERIFY=1 ./sandbox/tests/integration-test.sh`).
-- Confirm inside the container that lint, type-check, and targeted unit tests pass, host
+- Confirm inside the container that lint, type-check, targeted unit tests, supported API
+  integration, and headless Playwright E2E pass without host Playwright or a Docker socket, host
   `~/.config/<repo>`, `~/.ssh`, and personal `gh` config are unreachable, feature-branch push via
   the App token works, and protected-branch pushes are rejected.

@@ -305,6 +305,18 @@ export function buildBindMounts({
         readonly: true,
       })
     }
+    const gitFile = path.join(canonicalWorktree, '.git')
+    const hasGitFile = isRegularFile(gitFile)
+    if (hasGitFile) {
+      // Keep the host gitdir pointer read-only so container-side git cannot
+      // rewrite it with a container-only /run/git/common path.
+      mounts.push({
+        type: 'bind',
+        source: gitFile,
+        target: '/workspace/.git',
+        readonly: true,
+      })
+    }
     const aliases = submoduleAliasPaths({ canonicalWorktree, gitInfo })
     if (aliases) {
       // Submodule .git files use paths relative to the host layout; mirror only those
@@ -323,6 +335,14 @@ export function buildBindMounts({
           readonly: false,
         }
       )
+      if (hasGitFile) {
+        mounts.push({
+          type: 'bind',
+          source: gitFile,
+          target: `/${aliases.worktreeName}/.git`,
+          readonly: true,
+        })
+      }
       if (hasCommonConfig) {
         mounts.push({
           type: 'bind',
@@ -454,7 +474,7 @@ export function buildContainerRunPlan({
     XDG_CONFIG_HOME: '/home/agent/.config',
     XDG_DATA_HOME: '/home/agent/.local/share',
     npm_config_cache: '/home/agent/.npm',
-    PLAYWRIGHT_BROWSERS_PATH: '/home/agent/.cache/ms-playwright',
+    PLAYWRIGHT_BROWSERS_PATH: '/opt/ms-playwright',
     PATH: SANDBOX_DEFAULT_PATH,
     TERM: 'xterm-256color',
     LANG: 'C.UTF-8',

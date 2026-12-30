@@ -8,6 +8,7 @@ PROXY_CTL="${SANDBOX_DIR}/egress-proxy/egress-proxy.sh"
 VALIDATE_SCRIPT="${SANDBOX_DIR}/egress-proxy/validate-domain.sh"
 
 SANDBOX_IMAGE="${SANDBOX_IMAGE:-org-sandbox:local}"
+PLAYWRIGHT_VERSION="${PLAYWRIGHT_VERSION:-1.66.1}"
 PROXY_IMAGE="${EGRESS_PROXY_IMAGE:-org-sandbox-egress-proxy:local}"
 FORCE_BUILD=false
 
@@ -100,6 +101,7 @@ run_in_sandbox() {
     -e "HTTP_PROXY=http://${proxy_host}:3128" \
     -e "HTTPS_PROXY=http://${proxy_host}:3128" \
     -e "NO_PROXY=localhost,127.0.0.1,.local" \
+    -e "EXPECTED_PLAYWRIGHT_VERSION=${PLAYWRIGHT_VERSION}" \
     "${SANDBOX_IMAGE}" \
     bash -euo pipefail -c "$*"
 }
@@ -132,12 +134,23 @@ run_in_sandbox "${BASE_PROXY}" '
   rg --version >/dev/null
   jq --version >/dev/null
   opencode --version >/dev/null
+  [ "$(playwright --version)" = "Version ${EXPECTED_PLAYWRIGHT_VERSION}" ] || {
+    echo "Unexpected Playwright version: $(playwright --version)"
+    exit 1
+  }
+  [ "${PLAYWRIGHT_BROWSERS_PATH:-}" = "/opt/ms-playwright" ] || {
+    echo "Unexpected PLAYWRIGHT_BROWSERS_PATH: ${PLAYWRIGHT_BROWSERS_PATH:-}"
+    exit 1
+  }
+  printf "%s\n" "<!doctype html><html><body><h1>playwright-smoke</h1></body></html>" > /tmp/playwright-smoke.html
+  playwright screenshot --browser chromium --wait-for-timeout=0 file:///tmp/playwright-smoke.html /tmp/playwright-smoke.png
+  [ -s /tmp/playwright-smoke.png ] || { echo "Headless Chromium screenshot failed"; exit 1; }
   [ -r /home/agent/.config/opencode/plugins/org-archive-tab-close/tui.ts ] || {
     echo "Bundled archive tab-close plugin missing!"
     exit 1
   }
 '
-pass "Non-root user, CapEff=0, read-only rootfs, writable tmpfs, no host/docker-sock mounts, CI toolchain present, bundled plugin linked"
+pass "Non-root user, CapEff=0, read-only rootfs, writable tmpfs, no host/docker-sock mounts, CI toolchain present, Playwright Chromium launches headless, bundled plugin linked"
 
 echo "=== 5. Verify base egress proxy allowlist and --internal direct-egress block ==="
 

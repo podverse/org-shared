@@ -261,6 +261,72 @@ test('pruneStaleEntries reclaims a slot whose directory exists but is not a git 
   }
 })
 
+test('pruneSlots reclaims broken .git gitfiles while keeping valid gitfiles', () => {
+  const stateDir = makeTmpDir('wt-state-')
+  const root = makeTmpDir('wt-gitfiles-')
+  const env = { WORKTREE_STATE_DIR: stateDir, WORKTREE_MAX_SLOTS: '3' }
+  const broken = path.join(root, 'broken')
+  const malformed = path.join(root, 'malformed')
+  const valid = path.join(root, 'worktrees', 'valid')
+  const brokenGitDir = path.join(root, 'podverse', '.git', 'worktrees', 'broken')
+  const validGitDir = path.join(root, 'podverse', '.git', 'worktrees', 'valid')
+
+  try {
+    for (const [worktree, gitDir, target] of [
+      [broken, brokenGitDir, brokenGitDir],
+      [malformed, path.join(root, 'podverse', '.git', 'worktrees', 'malformed'), '/tmp'],
+      [valid, validGitDir, path.relative(valid, validGitDir)],
+    ]) {
+      fs.mkdirSync(worktree, { recursive: true })
+      fs.mkdirSync(gitDir, { recursive: true })
+      fs.writeFileSync(path.join(worktree, '.git'), `gitdir: ${target}\n`)
+    }
+
+    const brokenSlot = acquireSlot({
+      cwd: broken,
+      repoName: 'podverse',
+      isPrimary: false,
+      branch: 'fix/broken',
+      env,
+    })
+    const malformedSlot = acquireSlot({
+      cwd: malformed,
+      repoName: 'podverse',
+      isPrimary: false,
+      branch: 'fix/malformed',
+      env,
+    })
+    const validSlot = acquireSlot({
+      cwd: valid,
+      repoName: 'podverse',
+      isPrimary: false,
+      branch: 'fix/valid',
+      env,
+    })
+    assert.equal(brokenSlot.slot, 1)
+    assert.equal(malformedSlot.slot, 2)
+    assert.equal(validSlot.slot, 3)
+
+    fs.writeFileSync(
+      path.join(broken, '.git'),
+      'gitdir: /run/git/common/worktrees/podverse_fix_broken\n'
+    )
+    fs.writeFileSync(path.join(malformed, '.git'), 'not a gitdir line\n')
+
+    const pruned = pruneSlots({ repoName: 'podverse', env })
+    assert.deepEqual(
+      pruned.map((item) => item.slot).sort((a, b) => a - b),
+      [1, 2]
+    )
+    const remaining = listSlotStatus({ repoName: 'podverse', env }).repos.podverse
+    assert.deepEqual(Object.keys(remaining), ['3'])
+    assert.equal(remaining['3'].worktreePath, valid)
+  } finally {
+    fs.rmSync(stateDir, { recursive: true, force: true })
+    fs.rmSync(root, { recursive: true, force: true })
+  }
+})
+
 test('acquireE2eToken enforces maxConcurrentE2e and reclaims dead-PID locks', async () => {
   const stateDir = makeTmpDir('wt-e2e-')
   const env = { WORKTREE_STATE_DIR: stateDir, WORKTREE_MAX_CONCURRENT_E2E: '2' }

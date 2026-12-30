@@ -20,7 +20,11 @@ Keep the blocker line short, specific, and current. Do not apply the `blocked` l
 ordinary draft that still has ready agent work. When the blocker is resolved or stops
 blocking the next step (the dependency merged, the operator answered or acted, the fact was
 settled, or the verification completed), remove the `blocked` label and delete the top
-`> **Blocked:**` line, then update the `## Handoff` and classification. If the blocker
+`> **Blocked:**` line, then update the `## Handoff` and classification. Do not block a draft
+only because narrow API integration or web/management-web Playwright was deferred to the operator
+under old guidance: agents run those inside `org-sandbox` using the repo make targets when the
+container test stack supports them, and a missing sandbox or consumer container test-stack
+capability is a setup gap to fix/report, not an operator action. If the blocker
 changes, update both the label and the top line instead of leaving stale text. Keep each
 blocked draft PR to one current blocker line; do not add it to plan files or PRs that are
 not blocked.
