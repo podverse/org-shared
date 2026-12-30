@@ -118,7 +118,6 @@ be given write-capable automation Apps; upgrade its protection first.
 | `podverse/podverse-workers`                     | `develop`, `master`                |
 | `podverse/podverse-mq`                          | `main`                             |
 | `podverse/podverse-helpers`                     | `main`                             |
-| `podverse/podverse-feed-examples`               | `main`                             |
 | `podverse/podverse-notifications`               | `main`                             |
 | `podverse/podverse-management-web`              | `main`, `v5-develop`               |
 | `podverse/podverse-management-api`              | `main`, `v5-develop`               |

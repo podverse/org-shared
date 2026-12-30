@@ -19,7 +19,6 @@ export const DEFAULT_REPOS = [
   'podverse/partytime',
   'podverse/renovate-config',
   'podverse/pv-nixos-flake',
-  'podverse/podverse-feed-examples',
   'podverse/bots',
   'podverse/podverse-ansible',
   'v4v-io/metaboost-registry',

@@ -31,7 +31,6 @@ org-shared:
 - `podverse/renovate-config`
 - `podverse/agent-tools`
 - `podverse/pv-nixos-flake`
-- `podverse/podverse-feed-examples`
 - `podverse/metaboost`
 - `v4v-io/metaboost-registry`
 - `podverse/metaboost.cc`
