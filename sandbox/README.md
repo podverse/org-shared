@@ -176,8 +176,9 @@ Broker `GET /sandboxes` and `GET /sandboxes/<id>/summary` include runtime summar
 archived-endpoint failure degrades to `archivedCount: 0` and `latestArchivedSession: null` without
 making the summary unreachable. `latestArchivedSession` includes `id`, `title`, `updatedAt`,
 `archivedAt` when available, and (for `/sandboxes/<id>/summary`) sanitized `lastUserText` and
-`lastAssistantText` tails. An archived-only sandbox can therefore report `sessionCount: 0` with
-archived-session evidence for stale-sandbox cleanup.
+`lastAssistantText` tails. A sandbox with no non-archived sessions (`sessionCount: 0`) is
+inactive for stale-sandbox cleanup even when it has no archive, summary, or serve port;
+archived-only sandboxes report their archived fields as informational evidence.
 OpenCode session data (`/home/agent/.local/share/opencode`) is backed by a per-slot Docker named
 volume so sessions survive `org-sandbox down`/`up` and image rebuilds without concurrent sandboxes
 sharing one SQLite database. Slot 0 keeps `org-sandbox-opencode-data-<repo>` for compatibility;
@@ -217,14 +218,18 @@ derive `origin` as `overseer` for `brokerPort`, `dev` when dev state exists, `se
 `ephemeral`), `lastActivityAt` falling back to `updatedAt`/`createdAt`, and `devRunning` from
 `state.dev.running`.
 
-For stale cleanup, a non-overseer sandbox with `origin: 'up'`, `cleanupPolicy: 'ephemeral'`,
-`servePort: null`, `sessionCount: 0`, `archivedCount: 0`, `devRunning: false`, and
-`lastActivityAt` (fallback `createdAt`) older than 4 hours is safe to auto `/down` then
-`/cleanup` even with no archived/session summary. `origin: 'dev'`/`cleanupPolicy: 'manual'`
-(including `purpose`-annotated manual sandboxes) stay needs-operator-decision, and
-`cleanupPolicy: 'never'` is never auto-cleaned. Plain `up` defaults to ephemeral cleanup
-metadata while `dev up` is persistent manual; use `--keep` for long-lived ad-hoc sandboxes and
-`--purpose` to record intent.
+For stale cleanup, a non-overseer sandbox is active/kept while it has any non-archived OpenCode
+session (`sessionCount > 0`), any in-flight work (`busy: true` or `activeCount > 0`), or
+explicit protection (`origin: 'dev'`, `cleanupPolicy: 'manual'`, or `cleanupPolicy: 'never'`).
+A non-overseer sandbox with `status: 'running'`, `busy: false`, `activeCount: 0`,
+`sessionCount: 0`, and no protection (`origin` not `dev`, `cleanupPolicy` not `manual` or
+`never`) is inactive and safe to auto `/down` then `/cleanup` regardless of `archivedCount`,
+session summary, or `servePort`; no archived-session evidence is required, and ad-hoc `up`
+sandboxes with no OpenCode server/session are cleaned once inactive.
+`origin: 'dev'`/`cleanupPolicy: 'manual'` (including `purpose`-annotated manual sandboxes) stay
+kept, and `cleanupPolicy: 'never'` is never auto-cleaned. Plain `up` defaults to ephemeral
+cleanup metadata while `dev up` is persistent manual; use `--keep` for long-lived ad-hoc
+sandboxes and `--purpose` to record intent.
 
 `down` stops the container and proxies and removes the session from `status` and broker scans, but
 retains minimal stopped-sandbox metadata and the `worktree-env` slot registry entry so
