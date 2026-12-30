@@ -118,6 +118,3 @@ variable "default_idle_timeout_minutes" {
   type        = number
   default     = 20
 }
-
-
-
