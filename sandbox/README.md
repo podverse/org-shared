@@ -211,6 +211,8 @@ Every `up` enforces the single-worktree boundary:
   host overrides, starts a loopback-only multi-port ingress relay for the worktree slot, and
   starts the repo's normal dev/watch command inside the container (`npm run dev:all:watch` for
   both repos by default; MetaBoost `--profile storybook` uses its slot-isolated Storybook port).
+  Podverse `--profile web` runs test-assets, the web runtime-config sidecar, and web watch
+  together so Next web always has `/runtime-config` available on `WEB_SIDECAR_PORT`.
   `--command <cmd>` overrides the repo command; `--detach` returns after starting and logs to
   `/tmp/org-sandbox-dev.log` in the container.
 - `dev logs|status|ports|down --worktree <path>` tails the dev log, prints status, prints
@@ -222,6 +224,24 @@ Every `up` enforces the single-worktree boundary:
   Linux lockfiles are respected and no host `node_modules` tree is populated. The install clears
   `node_modules/.org-sandbox-deps-installed` first and writes that success sentinel only after the
   full install command exits 0, so a partial or failed install is never treated as current.
+
+### Consumer repo env setup prerequisite
+
+`dev up` materializes and rewrites host overrides into `dev/env-overrides/local`, but it does not
+create a consumer repo's baseline env files from repo templates. Before the first `dev up` in a
+Podverse worktree (and after a fresh worktree or env template change), run the repo's env setup
+inside the container:
+
+```bash
+./sandbox/bin/org-sandbox deps --worktree ../worktrees/podverse_feat_example
+./sandbox/bin/org-sandbox exec --worktree ../worktrees/podverse_feat_example -- make local_env_worktree_setup
+```
+
+This generates `infra/config/local/*.env` and app env files (`apps/web/.env.local`,
+`apps/web/sidecar/.env`, `apps/api/.env`, and so on), including baseline values such as
+`OTEL_SERVICE_NAME`. Without it, a dev profile can start with missing runtime or observability
+env and fail instrumentation. Run `make local_db_init` inside the container too when the slot
+databases need migrations (see the consumer repo's `docs/development/CONTAINER-DEV-FLOW.md`).
 
 ### Slot-isolated loopback ports
 

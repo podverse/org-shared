@@ -29,8 +29,10 @@ const DEV_PROFILE_COMMANDS = {
       description: 'Podverse worker parser consumers',
     },
     web: {
-      command: 'npm run dev:web:watch',
-      description: 'Podverse test-assets + web watch stack',
+      command:
+        './node_modules/.bin/concurrently --kill-others --names web-sc,web --prefix-colors cyan,green "npm run dev:web-sidecar" "sleep 4 && npm run dev:web:watch"',
+      description:
+        'Podverse test-assets + web runtime-config sidecar + web watch stack',
     },
     mcp: {
       command: 'npm run dev:mcp',

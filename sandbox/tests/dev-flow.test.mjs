@@ -8,6 +8,8 @@ import {
   DEPS_SUCCESS_SENTINEL,
   buildDepsInstallShellCommand,
   buildDevEnvBridgeScript,
+  buildDevStartShellCommand,
+  buildDevStopShellCommand,
   buildNodeModulesMounts,
   buildNodeModulesSpecs,
   nodeModulesVolumeName,
@@ -54,6 +56,28 @@ test('dev profiles resolve repo-specific commands and reject unsupported combina
     () => resolveDevProfileCommand('podverse', 'storybook'),
     /not supported for repo "podverse"/
   )
+})
+
+test('Podverse web profile includes the runtime-config sidecar and keeps process-group stop semantics', () => {
+  const web = resolveDevProfileCommand('podverse', 'web')
+  assert.match(web.command, /dev:web-sidecar/)
+  assert.match(web.command, /dev:web:watch/)
+  assert.match(web.command, /--kill-others/)
+  assert.match(web.description, /runtime-config sidecar/)
+
+  const start = buildDevStartShellCommand({
+    command: web.command,
+    logPath: '/tmp/org-sandbox-dev.log',
+    pidPath: '/tmp/org-sandbox-dev.pid',
+  })
+  assert.match(start, /command -v setsid/)
+  assert.match(start, /exec setsid sh -c/)
+  assert.match(start, /cd \/workspace/)
+
+  const stop = buildDevStopShellCommand({ pidPath: '/tmp/org-sandbox-dev.pid' })
+  assert.match(stop, /kill -TERM -"\$p"/)
+  assert.match(stop, /kill -KILL -"\$p"/)
+  assert.match(stop, /pkill -TERM -P "\$p"/)
 })
 
 test('published ports cover Podverse test-assets/MCP and MetaBoost Storybook per slot', () => {
