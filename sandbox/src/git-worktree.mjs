@@ -90,14 +90,38 @@ function isWorkspacePath(value) {
   return path.resolve(value) === WORKSPACE_ROOT
 }
 
+function isDirectory(target) {
+  try {
+    return fs.statSync(target).isDirectory()
+  } catch {
+    return false
+  }
+}
+
+function shellQuote(value) {
+  const text = String(value)
+  if (/^[A-Za-z0-9_./:=@%+-]+$/.test(text)) return text
+  return `'${text.replace(/'/g, `'\\''`)}'`
+}
+
+function configPathsForDirs(dirs) {
+  const paths = [
+    path.join(dirs.gitDir, 'config'),
+    path.join(dirs.gitDir, 'config.worktree'),
+  ]
+  if (dirs.commonDir !== dirs.gitDir) {
+    paths.push(
+      path.join(dirs.commonDir, 'config'),
+      path.join(dirs.commonDir, 'config.worktree')
+    )
+  }
+  return paths
+}
+
 function detectLeakedCoreWorktree(cwd) {
   const dirs = findRepoGitDirs(cwd)
   if (!dirs) return null
-  const configPaths = [path.join(dirs.gitDir, 'config')]
-  if (dirs.commonDir !== dirs.gitDir) {
-    configPaths.push(path.join(dirs.commonDir, 'config'))
-  }
-  for (const configPath of configPaths) {
+  for (const configPath of configPathsForDirs(dirs)) {
     if (isWorkspacePath(readCoreWorktree(configPath))) {
       return { cwd, gitDir: dirs.commonDir, configPath }
     }
@@ -112,12 +136,95 @@ function isLeakedWorkspaceFailure(detail) {
 function workspaceLeakError({ cwd, gitDir, configPath, detail }) {
   const commandGitDir = gitDir || path.join(path.resolve(cwd), '.git')
   const effectiveConfigPath = configPath || path.join(commandGitDir, 'config')
-  const command = `git --git-dir ${commandGitDir} config --unset core.worktree`
+  const command =
+    path.basename(effectiveConfigPath) === 'config.worktree'
+      ? `git --git-dir ${commandGitDir} config --file ${effectiveConfigPath} --unset core.worktree`
+      : `git --git-dir ${commandGitDir} config --unset core.worktree`
   const reported = detail ? ` Git reported: ${detail}` : ''
   return new Error(
     `Container path ${WORKSPACE_ROOT} leaked into host Git config as core.worktree (${effectiveConfigPath}). ` +
       `This breaks host git, direnv/nix, and org-sandbox. Fix it on the host with: ${command}.${reported}`
   )
+}
+
+function brokenGitfileMessage({ worktreePath, gitFile, gitDir, commonDir, detail }) {
+  const parts = [`Broken .git gitfile at ${gitFile}`]
+  if (detail) parts.push(detail)
+  if (gitDir && !isDirectory(gitDir)) parts.push(`missing gitdir ${gitDir}`)
+  const pruneDir = commonDir && isDirectory(commonDir) ? commonDir : null
+  const pruneInstruction = pruneDir
+    ? `git --git-dir ${shellQuote(pruneDir)} worktree prune (git worktree prune in the owning primary checkout)`
+    : 'git worktree prune in the owning primary checkout'
+  const removeInstruction = `rm -rf ${shellQuote(worktreePath)}`
+  return `${parts.join('; ')}. Repair on the host with: ${pruneInstruction} and ${removeInstruction}. The worktree was preserved for operator recovery.`
+}
+
+function diagnoseBrokenGitfile(worktreePath) {
+  const resolvedWorktree = path.resolve(worktreePath)
+  const gitFile = path.join(resolvedWorktree, '.git')
+  let stat
+  try {
+    stat = fs.statSync(gitFile)
+  } catch {
+    return null
+  }
+  if (!stat.isFile()) return null
+  let content
+  try {
+    content = fs.readFileSync(gitFile, 'utf8')
+  } catch (error) {
+    return {
+      reason: brokenGitfileMessage({
+        worktreePath: resolvedWorktree,
+        gitFile,
+        gitDir: null,
+        commonDir: null,
+        detail: `cannot read gitfile: ${error.message}`,
+      }),
+    }
+  }
+  const match = content.match(/^gitdir:\s*(.+)$/m)
+  if (!match) {
+    return {
+      reason: brokenGitfileMessage({
+        worktreePath: resolvedWorktree,
+        gitFile,
+        gitDir: null,
+        commonDir: null,
+        detail: 'invalid gitfile format (expected gitdir: <path>)',
+      }),
+    }
+  }
+  const gitDir = path.resolve(resolvedWorktree, match[1].trim())
+  let commonDir = gitDir
+  try {
+    const common = fs.readFileSync(path.join(gitDir, 'commondir'), 'utf8').trim()
+    if (common) commonDir = path.resolve(gitDir, common)
+  } catch {
+    if (path.basename(path.dirname(gitDir)) === 'worktrees') {
+      commonDir = path.dirname(path.dirname(gitDir))
+    }
+  }
+  const gitDirExists = isDirectory(gitDir)
+  const commonDirExists = isDirectory(commonDir)
+  const hasHead = gitDirExists && fs.existsSync(path.join(gitDir, 'HEAD'))
+  if (!gitDirExists || !commonDirExists || !hasHead) {
+    const detail = !gitDirExists
+      ? 'gitfile does not point to a valid repository (missing gitdir)'
+      : !commonDirExists
+        ? 'gitfile does not point to a valid repository (missing common git dir)'
+        : 'gitfile does not point to a valid repository (missing HEAD)'
+    return {
+      reason: brokenGitfileMessage({
+        worktreePath: resolvedWorktree,
+        gitFile,
+        gitDir,
+        commonDir,
+        detail,
+      }),
+    }
+  }
+  return null
 }
 
 function git(cwd, args) {
@@ -243,7 +350,33 @@ export function assessMergedWorktreeCleanup(worktreePath, { baseRef = 'origin/ma
   if (!worktreePath || !fs.existsSync(worktreePath)) {
     return { safe: false, reason: 'Worktree path does not exist on disk' }
   }
-  const gitInfo = inspectWorktree(worktreePath)
+  const brokenGitfile = diagnoseBrokenGitfile(worktreePath)
+  if (brokenGitfile) {
+    return { safe: false, reason: brokenGitfile.reason }
+  }
+  let gitInfo
+  try {
+    gitInfo = inspectWorktree(worktreePath)
+  } catch (error) {
+    const detail = error instanceof Error ? error.message : String(error)
+    if (/gitfile|not a git repository|does not point to a valid repository/i.test(detail)) {
+      const gitFile = path.join(path.resolve(worktreePath), '.git')
+      return {
+        safe: false,
+        reason: brokenGitfileMessage({
+          worktreePath: path.resolve(worktreePath),
+          gitFile,
+          gitDir: null,
+          commonDir: null,
+          detail,
+        }),
+      }
+    }
+    return {
+      safe: false,
+      reason: `Worktree is not safe to clean up: ${detail}`,
+    }
+  }
   if (gitInfo.isPrimary) {
     return { safe: false, reason: 'Refusing to remove primary repository checkout' }
   }

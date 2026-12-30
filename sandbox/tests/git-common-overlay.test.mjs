@@ -54,6 +54,7 @@ test('git common overlay symlinks metadata and copies config writable', (t) => {
   fs.chmodSync(configPath, 0o444)
   fs.writeFileSync(path.join(source, 'packed-refs'), '# pack-refs\n')
   fs.writeFileSync(path.join(source, 'config.lock'), 'stale\n')
+  fs.writeFileSync(path.join(source, 'config.worktree'), '[core]\n\tworktree = /host/only\n')
 
   const result = runOverlayScript(source, overlay)
   assert.equal(result.status, 0, result.stderr)
@@ -65,6 +66,7 @@ test('git common overlay symlinks metadata and copies config writable', (t) => {
   assert.equal(fs.realpathSync(path.join(overlay, 'objects')), fs.realpathSync(objectsDir))
   assert.equal(fs.lstatSync(path.join(overlay, 'packed-refs')).isSymbolicLink(), true)
   assert.equal(fs.existsSync(path.join(overlay, 'config.lock')), false)
+  assert.equal(fs.existsSync(path.join(overlay, 'config.worktree')), false)
   assert.equal(fs.statSync(configPath).mode & 0o777, 0o444)
 })
 
@@ -114,4 +116,42 @@ test('container-local git common overlay accepts local config writes without tou
   )
   assert.equal(fs.readFileSync(path.join(overlay, 'config'), 'utf8').includes('hooksPath'), true)
   assert.equal(fs.readFileSync(hostConfig, 'utf8').includes('hooksPath'), false)
+  assert.equal(fs.readFileSync(hostConfig, 'utf8').includes('core.worktree'), false)
+})
+
+test('container-local core.worktree writes stay in the overlay for primary and linked worktrees', (t) => {
+  const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'org-sandbox-git-worktree-write-'))
+  t.after(() => fs.rmSync(temp, { recursive: true, force: true }))
+  const primary = path.join(temp, 'primary')
+  const linked = path.join(temp, 'linked')
+  fs.mkdirSync(primary)
+  const baseEnv = cleanGitEnv()
+  runGit(primary, ['init', '-q', '-b', 'main'], baseEnv)
+  runGit(primary, ['config', 'user.name', 'Sandbox Test'], baseEnv)
+  runGit(primary, ['config', 'user.email', 'sandbox-test@example.invalid'], baseEnv)
+  runGit(primary, ['commit', '-q', '--allow-empty', '-m', 'init'], baseEnv)
+  runGit(primary, ['worktree', 'add', '-q', '-b', 'feat/overlay', linked], baseEnv)
+
+  const commonDir = path.join(primary, '.git')
+  const linkedGitDir = fs.realpathSync(
+    runGit(linked, ['rev-parse', '--path-format=absolute', '--git-dir'], baseEnv)
+  )
+  const hostConfig = path.join(commonDir, 'config')
+  const overlay = path.join(temp, 'overlay-primary')
+  assert.equal(runOverlayScript(commonDir, overlay).status, 0)
+  const primaryEnv = cleanGitEnv({ GIT_COMMON_DIR: overlay })
+  runGit(primary, ['config', '--local', 'core.worktree', '/workspace'], primaryEnv)
+  assert.equal(fs.readFileSync(path.join(overlay, 'config'), 'utf8').includes('worktree = /workspace'), true)
+  assert.equal(fs.readFileSync(hostConfig, 'utf8').includes('worktree = /workspace'), false)
+
+  const linkedOverlay = path.join(temp, 'overlay-linked')
+  assert.equal(runOverlayScript(commonDir, linkedOverlay).status, 0)
+  const linkedEnv = cleanGitEnv({
+    GIT_DIR: linkedGitDir,
+    GIT_COMMON_DIR: linkedOverlay,
+    GIT_WORK_TREE: linked,
+  })
+  runGit(linked, ['config', '--local', 'core.worktree', '/workspace'], linkedEnv)
+  assert.equal(fs.readFileSync(path.join(linkedOverlay, 'config'), 'utf8').includes('worktree = /workspace'), true)
+  assert.equal(fs.readFileSync(hostConfig, 'utf8').includes('worktree = /workspace'), false)
 })

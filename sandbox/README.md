@@ -190,10 +190,13 @@ mode (`local`/`cloud`), token expiry/refresh error, and worktree.
 retains minimal stopped-sandbox metadata and the `worktree-env` slot registry entry so
 `POST /sandboxes/<id>/cleanup` can still reclaim the worktree after `/down`. Cleanup only removes a
 linked worktree when its container is stopped, `git status --porcelain` is clean, and `HEAD` is
-merged into `origin/<trunk>` (otherwise it returns `409` and leaves the worktree in place). It never
-removes the primary checkout or the overseer worktree. When a repo's worktree slots are full,
-`POST /sandboxes/spawn` scans the `worktree-env` slot registry and stopped-session metadata and
-auto-reclaims stopped, clean, merged linked worktrees before spawning.
+merged into `origin/<trunk>` or has zero unpushed commits (reachable from a remote-tracking ref
+under `refs/remotes/origin/*`); otherwise it returns `409` and leaves the worktree in place. A
+broken or missing `.git` gitfile also returns `409` with an exact host repair command instead of
+an unhandled `500`. It never removes the primary checkout or the overseer worktree. When a repo's
+worktree slots are full, `POST /sandboxes/spawn` scans the `worktree-env` slot registry and
+stopped-session metadata and auto-reclaims stopped, clean, merged-or-zero-unpushed linked
+worktrees before spawning.
 
 Every `up` enforces the single-worktree boundary:
 
@@ -204,10 +207,11 @@ Every `up` enforces the single-worktree boundary:
   repositories with submodules, the same worktree and common git dir are also aliased at their
   host layout paths (`/<repo>/.git` and `/<worktree>`) so relative submodule `.git` files resolve
   without exposing any other host path.
-- Host shared git config files are mounted read-only, while container startup builds an
-  ephemeral writable git common-dir overlay under `/tmp/org-sandbox-git/common` with symlinks for
-  objects/refs/worktrees and a local copy of `config`. Container-side `git config --local` writes
-  (for example `core.hooksPath` during `npm prepare`) succeed without mutating host git config.
+- Host shared git config files (`config` and any per-worktree `config.worktree`) are mounted
+  read-only, while container startup builds an ephemeral writable git common-dir overlay under
+  `/tmp/org-sandbox-git/common` with symlinks for objects/refs/worktrees and a local copy of
+  `config`. Container-side `git config --local` writes (for example `core.hooksPath` during
+  `npm prepare`) succeed without mutating host git config.
 - `~`, `~/.config/*`, `~/.ssh`, `~/.aws`, `~/.kube`, `~/.gitconfig`, and `/var/run/docker.sock` are
   never mounted.
 - Host `git config user.name` and `user.email` are passed as `GIT_AUTHOR_*` and `GIT_COMMITTER_*`

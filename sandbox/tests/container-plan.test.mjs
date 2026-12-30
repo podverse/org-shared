@@ -164,6 +164,93 @@ test('primary worktree overlays .git/config read-only to protect host git config
   }
 })
 
+test('primary worktree mounts config.worktree read-only when present', () => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'org-sandbox-primary-worktree-config-'))
+  try {
+    const worktree = path.join(tmp, 'podverse')
+    const gitDir = path.join(worktree, '.git')
+    const configPath = path.join(gitDir, 'config')
+    const worktreeConfigPath = path.join(gitDir, 'config.worktree')
+    fs.mkdirSync(gitDir, { recursive: true })
+    fs.writeFileSync(configPath, '[core]\n\trepositoryformatversion = 0\n')
+    fs.writeFileSync(worktreeConfigPath, '[core]\n\tworktree = /host/only\n')
+    const plan = buildContainerRunPlan(
+      baseParams({
+        worktreePath: worktree,
+        homeDir: tmp,
+        gitInfo: {
+          worktreePath: worktree,
+          gitDir,
+          gitCommonDir: gitDir,
+          isPrimary: true,
+        },
+        slot: 0,
+        slotEnv: { WORKTREE_REPO: 'podverse', WORKTREE_SLOT: '0' },
+      })
+    )
+    assert.deepEqual(plan.mounts, [
+      { type: 'bind', source: worktree, target: '/workspace', readonly: false },
+      { type: 'bind', source: configPath, target: '/workspace/.git/config', readonly: true },
+      {
+        type: 'bind',
+        source: worktreeConfigPath,
+        target: '/workspace/.git/config.worktree',
+        readonly: true,
+      },
+    ])
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true })
+  }
+})
+
+test('linked worktree mounts config.worktree read-only when present', () => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'org-sandbox-linked-worktree-config-'))
+  try {
+    const primary = path.join(tmp, 'podverse')
+    const commonDir = path.join(primary, '.git')
+    const worktree = path.join(tmp, 'podverse_feat_demo')
+    const gitDir = path.join(commonDir, 'worktrees', 'podverse_feat_demo')
+    const configPath = path.join(commonDir, 'config')
+    const worktreeConfigPath = path.join(gitDir, 'config.worktree')
+    fs.mkdirSync(gitDir, { recursive: true })
+    fs.mkdirSync(worktree, { recursive: true })
+    fs.writeFileSync(configPath, '[core]\n\trepositoryformatversion = 0\n')
+    fs.writeFileSync(worktreeConfigPath, '[core]\n\tworktree = /host/only\n')
+    const plan = buildContainerRunPlan(
+      baseParams({
+        worktreePath: worktree,
+        homeDir: tmp,
+        gitInfo: {
+          worktreePath: worktree,
+          primaryRoot: primary,
+          gitDir,
+          gitCommonDir: commonDir,
+          isPrimary: false,
+        },
+      })
+    )
+    assert.deepEqual(plan.mounts, [
+      { type: 'bind', source: worktree, target: '/workspace', readonly: false },
+      { type: 'bind', source: commonDir, target: '/run/git/common', readonly: false },
+      {
+        type: 'bind',
+        source: gitDir,
+        target: '/run/git/common/worktrees/podverse_feat_demo',
+        readonly: false,
+      },
+      { type: 'bind', source: configPath, target: '/run/git/common/config', readonly: true },
+      {
+        type: 'bind',
+        source: worktreeConfigPath,
+        target: '/run/git/common/worktrees/podverse_feat_demo/config.worktree',
+        readonly: true,
+      },
+    ])
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true })
+  }
+})
+
 test('linked worktree mounts the shared git config read-only', () => {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'org-sandbox-linked-config-'))
   try {

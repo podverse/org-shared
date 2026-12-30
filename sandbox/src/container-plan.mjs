@@ -36,7 +36,7 @@ export const SANDBOX_GIT_COMMON_OVERLAY_INIT_SCRIPT = [
   'for entry in "$source_dir"/*; do',
   '  name="$(basename "$entry")"',
   '  case "$name" in',
-  '    config|config.lock) continue ;;',
+  '    config|config.lock|config.worktree|config.worktree.lock) continue ;;',
   '  esac',
   '  ln -s "$entry" "$overlay/$name"',
   'done',
@@ -295,7 +295,8 @@ export function buildBindMounts({
     },
   ]
   if (gitInfo && gitInfo.isPrimary) {
-    const gitConfigPath = path.join(canonicalWorktree, '.git', 'config')
+    const primaryGitDir = path.join(canonicalWorktree, '.git')
+    const gitConfigPath = path.join(primaryGitDir, 'config')
     if (isRegularFile(gitConfigPath)) {
       // Keep repository config read-only so container-side git cannot rewrite
       // host core.worktree (or other shared settings) while objects/refs stay writable.
@@ -303,6 +304,15 @@ export function buildBindMounts({
         type: 'bind',
         source: gitConfigPath,
         target: '/workspace/.git/config',
+        readonly: true,
+      })
+    }
+    const worktreeConfigPath = path.join(primaryGitDir, 'config.worktree')
+    if (isRegularFile(worktreeConfigPath)) {
+      mounts.push({
+        type: 'bind',
+        source: worktreeConfigPath,
+        target: '/workspace/.git/config.worktree',
         readonly: true,
       })
     }
@@ -335,6 +345,16 @@ export function buildBindMounts({
         type: 'bind',
         source: commonConfigPath,
         target: '/run/git/common/config',
+        readonly: true,
+      })
+    }
+    const worktreeConfigPath = path.join(gitDir, 'config.worktree')
+    const hasWorktreeConfig = isRegularFile(worktreeConfigPath)
+    if (hasWorktreeConfig) {
+      mounts.push({
+        type: 'bind',
+        source: worktreeConfigPath,
+        target: `/run/git/common/worktrees/${worktreeGitDirName}/config.worktree`,
         readonly: true,
       })
     }
@@ -384,10 +404,27 @@ export function buildBindMounts({
           readonly: true,
         })
       }
+      if (hasWorktreeConfig) {
+        mounts.push({
+          type: 'bind',
+          source: worktreeConfigPath,
+          target:
+            `/${aliases.primaryName}/.git/worktrees/${worktreeGitDirName}/config.worktree`,
+          readonly: true,
+        })
+      }
     }
   }
   for (const mount of mounts) {
     assertSafeMountSource(mount.source, { homeDir })
+    const targetBase = path.basename(mount.target)
+    if (
+      mount.type === 'bind' &&
+      (targetBase === 'config' || targetBase === 'config.worktree') &&
+      !mount.readonly
+    ) {
+      throw new Error(`Refusing to mount host git config writable: ${mount.target}`)
+    }
   }
   return mounts
 }
