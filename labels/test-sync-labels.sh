@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Regression tests for labels/sync-labels.sh auth paths. Uses temporary stubs only.
+# Regression tests for labels/sync-labels.sh auth paths and archived-repo skipping. Uses temporary stubs only.
 set -euo pipefail
 
 here="$(cd -P "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -52,6 +52,19 @@ if [[ "${1:-}" == "auth" && "${2:-}" == "status" ]]; then
     exit 0
   fi
   exit 1
+fi
+if [[ "${1:-}" == "api" && "${2:-}" == repos/* ]]; then
+  repo="${2#repos/}"
+  if [[ -n "${FAKE_API_FAIL_REPO:-}" && "$repo" == "$FAKE_API_FAIL_REPO" ]]; then
+    echo "HTTP 500: repo lookup failed" >&2
+    exit 1
+  fi
+  if [[ -n "${FAKE_ARCHIVED_REPO:-}" && "$repo" == "$FAKE_ARCHIVED_REPO" ]]; then
+    printf 'true\n'
+  else
+    printf 'false\n'
+  fi
+  exit 0
 fi
 if [[ "${1:-}" == "label" && "${2:-}" == "list" ]]; then
   printf '[]\n'
@@ -168,6 +181,7 @@ set -e
 [[ "$(helper_calls "${temp}/helper.log")" == "2" ]] || fail "fallback did not call helper per repo"
 grep -q '"--repo", "owner/one"' "${temp}/helper.log" || fail "first repo missing from helper calls"
 grep -q '"--repo", "owner/two"' "${temp}/helper.log" || fail "second repo missing from helper calls"
+grep -q "api repos/owner/one --jq .archived" "${temp}/gh.log" || fail "helper path did not check repo archive state"
 printf '%s\n' "ok helper fallback per repo"
 
 # Helper errors keep their exit code and print actionable guidance.
@@ -201,5 +215,36 @@ set -e
 grep -q "did not provide working gh authentication" "${temp}/stderr" || fail "sentinel guard message missing"
 assert_actionable_failure "${temp}/stderr"
 printf '%s\n' "ok helper recursion guard"
+
+# Archived repos are skipped and the remaining repos are still synced.
+temp="$(make_fixture)"
+set +e
+env -u GH_TOKEN -u GITHUB_TOKEN -u ORG_SHARED_LABELS_HELPER_ACTIVE \
+  PATH="${temp}/bin:${PATH}" \
+  FAKE_GH_LOG="${temp}/gh.log" \
+  FAKE_HELPER_LOG="${temp}/helper.log" \
+  FAKE_DIRECT_AUTH=1 \
+  FAKE_ARCHIVED_REPO=owner/one \
+  "$temp/repo/labels/sync-labels.sh" >"${temp}/stdout" 2>"${temp}/stderr"
+rc=$?
+set -e
+[[ "$rc" -eq 0 ]] || fail "archived skip should succeed (got ${rc})"
+grep -q "Skipping owner/one: repository is archived" "${temp}/stderr" || fail "archived skip warning missing"
+grep -q "label list --repo owner/two" "${temp}/gh.log" || fail "active repo was not synced after archived skip"
+if grep -q "label list --repo owner/one" "${temp}/gh.log"; then
+  fail "archived repo labels were listed"
+fi
+printf '%s\n' "ok archived repo skipped"
+
+# A non-archived repo lookup failure still fails clearly.
+temp="$(make_fixture)"
+set +e
+run_script "$temp" FAKE_DIRECT_AUTH=1 FAKE_API_FAIL_REPO=owner/one
+rc=$?
+set -e
+[[ "$rc" -eq 1 ]] || fail "api failure should exit 1 (got ${rc})"
+grep -q "Failed to check whether owner/one is archived" "${temp}/stderr" || fail "api failure message missing"
+grep -q "HTTP 500: repo lookup failed" "${temp}/stderr" || fail "api failure detail missing"
+printf '%s\n' "ok archived lookup failure"
 
 printf '%s\n' "All sync-labels auth tests passed."

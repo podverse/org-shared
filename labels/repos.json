@@ -4,7 +4,5 @@
   { "repo": "podverse/partytime", "profiles": ["core"] },
   { "repo": "podverse/pv-nixos-flake", "profiles": ["core"] },
   { "repo": "podverse/renovate-config", "profiles": ["core"] },
-  { "repo": "podverse/llm-guidance", "profiles": ["core"] },
-  { "repo": "podverse/agent-tools", "profiles": ["core"] },
   { "repo": "podverse/org-shared", "profiles": ["core"] }
 ]
