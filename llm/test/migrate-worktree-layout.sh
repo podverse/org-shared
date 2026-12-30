@@ -24,6 +24,7 @@ git -C "$root/super_feature_x" -c protocol.file.allow=always submodule update --
 git -C "$root/super" -c protocol.file.allow=always submodule update --init --recursive >/dev/null 2>&1
 git -C "$root/super/sub" worktree add -q -b feature/y "$root/sub_feature_y"
 git -C "$root/super_feature_x/sub" worktree add -q -b feature/z "$root/sub_feature_z"
+rm -rf "$root/super/sub"
 
 cat > "$root/example.code-workspace" <<'JSON'
 {
@@ -91,7 +92,7 @@ git -C "$root/worktrees/sub_feature_y" status --porcelain | grep -q . && {
   echo 'moved submodule worktree is dirty' >&2
   exit 1
 }
-git --git-dir="$root/super/.git/modules/sub" worktree list --porcelain | grep -q "worktree $root/worktrees/sub_feature_y"
+git --git-dir="$root/super/.git/modules/sub" --work-tree="$root/super/.git/modules/sub" worktree list --porcelain | grep -q "worktree $root/worktrees/sub_feature_y"
 grep -q "$root/worktrees/sub_feature_y" "$state/slots/sub.json"
 [[ -d "$root/worktrees/sub_feature_z" ]] || {
   echo 'linked-superproject submodule worktree not moved' >&2
@@ -105,7 +106,7 @@ git -C "$root/worktrees/sub_feature_z" status --porcelain | grep -q . && {
   echo 'moved linked-superproject submodule worktree is dirty' >&2
   exit 1
 }
-git --git-dir="$root/super/.git/worktrees/super_feature_x/modules/sub" worktree list --porcelain | grep -q "worktree $root/worktrees/sub_feature_z"
+git --git-dir="$root/super/.git/worktrees/super_feature_x/modules/sub" --work-tree="$root/super/.git/worktrees/super_feature_x/modules/sub" worktree list --porcelain | grep -q "worktree $root/worktrees/sub_feature_z"
 grep -q "$root/worktrees/sub_feature_z" "$state/sandbox/sub-s1-def.json"
 
 WORKTREE_STATE_DIR="$state" node "$script" --root "$root" >/dev/null

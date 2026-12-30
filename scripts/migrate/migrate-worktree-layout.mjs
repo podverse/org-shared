@@ -16,8 +16,12 @@ function fail(message) {
 }
 
 function runGit(repo, args, { allowFail = false } = {}) {
-  const prefix = repo.gitDir ? ['--git-dir', repo.gitDir] : ['-C', repo.path]
-  const label = repo.gitDir ? `--git-dir ${repo.gitDir}` : `-C ${repo.path}`
+  const prefix = repo.gitDir
+    ? ['--git-dir', repo.gitDir, '--work-tree', repo.gitDir]
+    : ['-C', repo.path]
+  const label = repo.gitDir
+    ? `--git-dir ${repo.gitDir} --work-tree ${repo.gitDir}`
+    : `-C ${repo.path}`
   const result = spawnSync('git', [...prefix, ...args], { encoding: 'utf8' })
   if (result.error) fail(`Could not run git: ${result.error.message}`)
   if (result.status !== 0 && !allowFail) {
