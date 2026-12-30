@@ -178,6 +178,19 @@ Exclude archived repositories and the legacy v4 and split-era v5 repositories, s
 Run a fresh scan for every invocation and for every `more` or `next` (§ Continuing).
 Do not rely on an earlier reply's counts or PR list.
 
+Keep scan reads compact so context does not grow unnecessarily across turns:
+
+- Prefer the read-only compact scanner (`node scripts/agent-manager/scan.mjs` in `org-shared`,
+  or `node org-shared/scripts/agent-manager/scan.mjs` from a consumer checkout) to fetch active
+  sandboxes, slot capacity, and open PR summaries (metadata, failing/pending checks, top
+  `> **Blocked:**` line, plan paths, and `## Handoff` only) in one shot instead of dumping raw
+  PR bodies or check rollups.
+- When inspecting a specific PR or plan file beyond the scan summary, extract only the needed
+  section (for example `## Handoff`, blocker lines, or a plan's index/prerequisites) rather
+  than printing full PR bodies, diffs, or whole plan documents.
+- Never run implementation edits or test suites inside the manager session; spawn a dedicated
+  worker sandbox session for code or doc changes.
+
 A draft PR or plan must appear in exactly one place in the reply: an available prompt, a
 decision prompt, an operator-action list, a draft close-out list, waiting with its blocker
 named, or in progress. It must never drop out of the reply because its plan has a completion
@@ -293,7 +306,12 @@ give a prompt for it. Name the likely session so the operator can check.
 
 ### 2. Open pull requests
 
-List open pull requests for every repository in scope:
+Prefer running `node scripts/agent-manager/scan.mjs` (or `org-shared/scripts/agent-manager/scan.mjs`
+from a consumer checkout), which fetches the broker snapshot and open PRs across every repository
+in scope in compact form. Pass `--repo <owner/repo>` to narrow a recheck or `--json` for
+structured output.
+
+If the helper script is unavailable, list open pull requests for every repository in scope:
 
 ```bash
 repos=(
