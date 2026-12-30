@@ -289,8 +289,9 @@ Every `podverse`/`metaboost` container also starts a tiny Node loopback bridge i
 container: `http://localhost:<DEV_ENV_PORT>` (default `4300`) forwards to the shared
 `org-dev-env` container (`org-dev-env:<DEV_ENV_PORT>`) over the repo's backing network. The host
 browser reaches the same server at `http://127.0.0.1:<DEV_ENV_PORT>` via the published container
-port. `DEV_ENV_PORT` is honored when creating or refreshing a container; `refresh-env` restarts
-the bridge if the configured port changed.
+port. `DEV_ENV_PORT` is honored when creating, reusing, or refreshing a container; `refresh-env`,
+`up`, and `dev up` start the bridge when it is missing and restart it if the configured port
+changed.
 
 ## Materialized `.env` Files & Slot Wiring
 

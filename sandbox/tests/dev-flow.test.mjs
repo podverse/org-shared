@@ -1,12 +1,15 @@
 import assert from 'node:assert/strict'
-import { spawnSync } from 'node:child_process'
+import { spawn, spawnSync } from 'node:child_process'
 import fs from 'node:fs'
+import net from 'node:net'
 import os from 'node:os'
 import path from 'node:path'
 import test from 'node:test'
 import {
   DEPS_SUCCESS_SENTINEL,
   buildDepsInstallShellCommand,
+  buildDevEnvBridgeCleanupCommand,
+  buildDevEnvBridgeProbeCommand,
   buildDevEnvBridgeScript,
   buildDevStartShellCommand,
   buildDevStopShellCommand,
@@ -278,4 +281,135 @@ test('dev-env bridge script and port resolution are explicit and bounded', () =>
   assert.equal(resolveDevEnvPort({ DEV_ENV_PORT: '4310' }), 4310)
   assert.throws(() => resolveDevEnvPort({ DEV_ENV_PORT: '80' }), /DEV_ENV_PORT/)
   assert.throws(() => resolveDevEnvPort({ DEV_ENV_PORT: 'abc' }), /DEV_ENV_PORT/)
+})
+
+function getFreeLoopbackPort() {
+  return new Promise((resolve, reject) => {
+    const server = net.createServer()
+    server.once('error', reject)
+    server.listen(0, '127.0.0.1', () => {
+      const { port } = server.address()
+      server.close(() => resolve(port))
+    })
+  })
+}
+
+function waitForChildOutput(child, pattern, timeoutMs = 5000) {
+  return new Promise((resolve, reject) => {
+    let output = ''
+    const timer = setTimeout(() => {
+      cleanup()
+      reject(new Error(`Timed out waiting for child output; saw: ${output}`))
+    }, timeoutMs)
+    const cleanup = () => {
+      clearTimeout(timer)
+      child.stdout.off('data', onData)
+      child.off('exit', onExit)
+      child.off('error', onError)
+    }
+    const onData = (chunk) => {
+      output += chunk.toString()
+      if (pattern.test(output)) {
+        cleanup()
+        resolve(output)
+      }
+    }
+    const onExit = (code, signal) => {
+      cleanup()
+      reject(new Error(`Child exited before output (code=${code}, signal=${signal}): ${output}`))
+    }
+    const onError = (error) => {
+      cleanup()
+      reject(error)
+    }
+    child.stdout.on('data', onData)
+    child.once('exit', onExit)
+    child.once('error', onError)
+  })
+}
+
+function waitForChildExit(child, timeoutMs = 5000) {
+  if (child.exitCode !== null || child.signalCode !== null) return Promise.resolve()
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => {
+      reject(new Error('Timed out waiting for bridge process to exit'))
+    }, timeoutMs)
+    child.once('exit', () => {
+      clearTimeout(timer)
+      resolve()
+    })
+  })
+}
+
+test('dev-env bridge probe and cleanup commands cannot match their own shell', () => {
+  const probe = buildDevEnvBridgeProbeCommand({ port: 4300 })
+  const cleanup = buildDevEnvBridgeCleanupCommand()
+  assert.match(probe, /\[d\]ev-env-bridge\\\.mjs 4300 /)
+  assert.match(cleanup, /\[d\]ev-env-bridge\\\.mjs/)
+  assert.equal(probe.includes('dev-env-bridge.mjs'), false)
+  assert.equal(cleanup.includes('dev-env-bridge.mjs'), false)
+  assert.throws(() => buildDevEnvBridgeProbeCommand({ port: 0 }), /Invalid dev-env bridge port/)
+  assert.throws(
+    () => buildDevEnvBridgeProbeCommand({ port: 70000 }),
+    /Invalid dev-env bridge port/
+  )
+})
+
+test('dev-env bridge probes, proxies, leaves unrelated ports alone, and cleans up safely', async (t) => {
+  const dir = makeTempWorktree(t)
+  const scriptPath = path.join(dir, 'dev-env-bridge.mjs')
+  fs.writeFileSync(scriptPath, buildDevEnvBridgeScript(), { mode: 0o700 })
+
+  const upstream = net.createServer((socket) => socket.end('org-dev-env-ok'))
+  await new Promise((resolve, reject) => {
+    upstream.once('error', reject)
+    upstream.listen(0, '127.0.0.1', resolve)
+  })
+  t.after(() => upstream.close())
+  const upstreamPort = upstream.address().port
+
+  const bridgePort = await getFreeLoopbackPort()
+  const otherPort = await getFreeLoopbackPort()
+  const probeCommand = buildDevEnvBridgeProbeCommand({ port: bridgePort })
+  const probeOtherCommand = buildDevEnvBridgeProbeCommand({ port: otherPort })
+  const cleanupCommand = buildDevEnvBridgeCleanupCommand()
+
+  const probeBefore = spawnSync('sh', ['-eu', '-c', probeCommand], { encoding: 'utf8' })
+  assert.notEqual(probeBefore.status, 0, 'probe must not match its own sh -c command line')
+  const cleanupBefore = spawnSync('sh', ['-eu', '-c', cleanupCommand], { encoding: 'utf8' })
+  assert.equal(cleanupBefore.status, 0, 'cleanup must not signal its own shell')
+
+  const child = spawn(
+    'node',
+    [scriptPath, String(bridgePort), '127.0.0.1', String(upstreamPort)],
+    { stdio: ['ignore', 'pipe', 'pipe'] }
+  )
+  t.after(() => {
+    if (child.exitCode === null && child.signalCode === null) child.kill('SIGKILL')
+  })
+  await waitForChildOutput(child, /dev-env bridge 127\.0\.0\.1:/)
+
+  const probeRunning = spawnSync('sh', ['-eu', '-c', probeCommand], { encoding: 'utf8' })
+  assert.equal(probeRunning.status, 0, probeRunning.stderr)
+  const probeOther = spawnSync('sh', ['-eu', '-c', probeOtherCommand], { encoding: 'utf8' })
+  assert.notEqual(probeOther.status, 0, 'probe must be specific to the configured port')
+
+  const response = await new Promise((resolve, reject) => {
+    const client = net.connect({ host: '127.0.0.1', port: bridgePort })
+    let data = ''
+    client.setEncoding('utf8')
+    client.setTimeout(5000, () => client.destroy(new Error('bridge client timed out')))
+    client.on('data', (chunk) => {
+      data += chunk
+    })
+    client.on('end', () => resolve(data))
+    client.on('error', reject)
+  })
+  assert.equal(response, 'org-dev-env-ok')
+
+  const cleanupRunning = spawnSync('sh', ['-eu', '-c', cleanupCommand], { encoding: 'utf8' })
+  assert.equal(cleanupRunning.status, 0, cleanupRunning.stderr)
+  await waitForChildExit(child)
+  const probeAfter = spawnSync('sh', ['-eu', '-c', probeCommand], { encoding: 'utf8' })
+  assert.notEqual(probeAfter.status, 0, 'probe should fail after cleanup')
 })

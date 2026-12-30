@@ -382,6 +382,21 @@ export function resolveDevEnvHost(env = process.env) {
   return raw || DEFAULT_DEV_ENV_HOST
 }
 
+export function buildDevEnvBridgeProbeCommand({ port }) {
+  const parsedPort = Number(port)
+  if (!Number.isInteger(parsedPort) || parsedPort < 1 || parsedPort > 65535) {
+    throw new Error(`Invalid dev-env bridge port: ${port}`)
+  }
+  // Bracket the first character so the shell command line itself cannot match
+  // the pgrep pattern when running under `sh -c`.
+  return `pgrep -f '[d]ev-env-bridge\\.mjs ${parsedPort} ' >/dev/null 2>&1`
+}
+
+export function buildDevEnvBridgeCleanupCommand() {
+  // Same bracket trick for pkill so cleanup cannot signal its own shell.
+  return "pkill -f '[d]ev-env-bridge\\.mjs ' >/dev/null 2>&1 || true"
+}
+
 export function buildDevEnvBridgeScript() {
   return `import net from 'node:net'
 

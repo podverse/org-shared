@@ -49,7 +49,10 @@ import {
 } from '../src/container-plan.mjs'
 import { computeSlotEnv } from '../../worktree-env/src/ports.mjs'
 import {
+  DEFAULT_DEV_ENV_BRIDGE_SCRIPT_PATH,
   buildDepsInstallShellCommand,
+  buildDevEnvBridgeCleanupCommand,
+  buildDevEnvBridgeProbeCommand,
   buildDevEnvBridgeScript,
   buildDevLogPath,
   buildDevPidPath,
@@ -819,7 +822,7 @@ async function ensureDevEnvBridge(containerName, { repo }) {
   if (!['podverse', 'metaboost'].includes(repo)) return null
   const port = resolveDevEnvPort(process.env)
   const host = resolveDevEnvHost(process.env)
-  const scriptPath = '/tmp/org-sandbox-bin/dev-env-bridge.mjs'
+  const scriptPath = DEFAULT_DEV_ENV_BRIDGE_SCRIPT_PATH
   await dockerWriteFile(containerName, scriptPath, buildDevEnvBridgeScript(), '0700')
   const probe = runDocker(
     [
@@ -828,7 +831,7 @@ async function ensureDevEnvBridge(containerName, { repo }) {
       'sh',
       '-eu',
       '-c',
-      `pgrep -f "dev-env-bridge.mjs ${port} " >/dev/null 2>&1`,
+      buildDevEnvBridgeProbeCommand({ port }),
     ],
     { allowFailure: true }
   )
@@ -840,7 +843,7 @@ async function ensureDevEnvBridge(containerName, { repo }) {
       'sh',
       '-eu',
       '-c',
-      "pkill -f 'dev-env-bridge.mjs' >/dev/null 2>&1 || true",
+      buildDevEnvBridgeCleanupCommand(),
     ],
     { allowFailure: true }
   )
