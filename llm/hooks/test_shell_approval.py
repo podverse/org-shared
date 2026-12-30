@@ -353,15 +353,33 @@ class CommandTableTest(unittest.TestCase):
         self.assertEqual(effects.count("deny"), len(shell_approval.DENY_PATTERNS))
         self.assertEqual(effects[-1], "deny")
 
-    def test_opencode_asks_for_web_tools(self):
+    def test_opencode_web_tool_rules(self):
         rules = shell_approval.opencode_config()["permissions"]
-        for action in ("websearch", "webfetch"):
-            matches = [rule for rule in rules if rule["action"] == action]
-            self.assertEqual(
-                matches,
-                [{"action": action, "resource": "*", "effect": "ask"}],
-                action,
-            )
+        websearch = [rule for rule in rules if rule["action"] == "websearch"]
+        self.assertEqual(
+            websearch,
+            [{"action": "websearch", "resource": "*", "effect": "ask"}],
+        )
+        webfetch = [rule for rule in rules if rule["action"] == "webfetch"]
+        self.assertEqual(
+            webfetch,
+            [
+                {"action": "webfetch", "resource": "*", "effect": "ask"},
+                *shell_approval.WEB_TOOL_ALLOW_RULES,
+            ],
+        )
+        self.assertEqual(
+            [rule["resource"] for rule in shell_approval.WEB_TOOL_ALLOW_RULES],
+            [
+                "https://api.github.com/repos/podverse/*",
+                "https://api.github.com/orgs/podverse/*",
+                "https://api.github.com/users/podverse/*",
+            ],
+        )
+        self.assertNotIn(
+            {"action": "webfetch", "resource": "https://api.github.com/*", "effect": "allow"},
+            rules,
+        )
 
     def test_checked_in_opencode_json_matches_renderer(self):
         rendered = shell_approval.render_opencode_config()

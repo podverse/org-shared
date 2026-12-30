@@ -3,7 +3,8 @@
 # Exact hostnames only (no wildcards). For one-off live debugging, pass
 # --allow-domain <host> for a single session instead of expanding this file.
 # Operator-approved documentation domains belong here as exact hostnames,
-# paired with exact webfetch URL allow rules in each repo's opencode.json.
+# paired with scoped webfetch URL allow rules in each repo's opencode.json.
+# Domain wildcards are not allowed; OpenCode URL rules may wildcard paths only.
 
 # --- GitHub (git, gh CLI, releases, container registry) ---
 github.com

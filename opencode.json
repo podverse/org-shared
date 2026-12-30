@@ -1257,6 +1257,21 @@
       "effect": "ask"
     },
     {
+      "action": "webfetch",
+      "resource": "https://api.github.com/repos/podverse/*",
+      "effect": "allow"
+    },
+    {
+      "action": "webfetch",
+      "resource": "https://api.github.com/orgs/podverse/*",
+      "effect": "allow"
+    },
+    {
+      "action": "webfetch",
+      "resource": "https://api.github.com/users/podverse/*",
+      "effect": "allow"
+    },
+    {
       "action": "shell",
       "resource": "git add *",
       "effect": "allow"

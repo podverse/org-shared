@@ -317,9 +317,12 @@ For current external documentation (a new framework, library, API, or release), 
 `web-docs-allowlist`: use existing knowledge and repo docs first; if those are insufficient, stop
 and ask the operator what specific docs would help and whether to allowlist exact URLs or domains
 instead of broadly searching the web. Approved documentation domains can be persisted so they
-work out of the box: put exact `webfetch` URL allow rules after the `ask` rules in `opencode.json`
+work out of the box: put scoped `webfetch` URL allow rules after the `ask` rules in `opencode.json`
 (rendered from `llm/hooks/shell_approval.py`) and add exact hostnames to
-`sandbox/egress-proxy/allowlist.base.txt`. No wildcards or unapproved domains.
+`sandbox/egress-proxy/allowlist.base.txt`. OpenCode URL rules may use a path wildcard (the shared
+config pre-approves public Podverse GitHub API reads at `https://api.github.com/repos/podverse/*`,
+`/orgs/podverse/*`, and `/users/podverse/*`), but the sandbox network allowlist is exact-hostname
+only with no domain wildcards. No unapproved domains.
 
 Start and stop the default base-allowlist proxy:
 

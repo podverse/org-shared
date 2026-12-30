@@ -51,8 +51,9 @@ standard: [docs/AGENT-SANDBOX.md](../../docs/AGENT-SANDBOX.md). Implementation a
 6. **Egress allowlist by default.** Outbound traffic goes through the per-session proxy. Never
    expand the allowlist with wildcards. Use the RSS fixture workflow for third-party feeds, or an
    explicit operator-approved `--allow-domain <host>` session flag with no persistence. Keep
-   OpenCode `websearch` and `webfetch` human-gated (`ask`), pin one approved search provider when
-   search is needed, and follow `web-docs-allowlist` for external docs: use existing knowledge
+   OpenCode `websearch` and other `webfetch` URLs human-gated (`ask`); the shared config only
+   pre-approves scoped public Podverse GitHub API `webfetch` URLs. Pin one approved search provider
+   when search is needed, and follow `web-docs-allowlist` for external docs: use existing knowledge
    first, then ask the operator which docs would help and whether to allowlist their exact URLs or
    domains instead of broadly searching the web.
 7. **Final local harness lockdown.** Follow the inventory, force-through-sandbox,

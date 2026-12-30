@@ -22,12 +22,15 @@ or vendor change, or when local docs are insufficient:
 When the operator approves a persistent domain, add it to the repo allowlists through a reviewed
 change:
 
-- **OpenCode:** add an exact URL allow rule after the default `webfetch` `ask` rules in
-  `opencode.json`, for example `https://docs.example.com/*`. The last matching rule wins. Keep
-  `websearch` human-gated and never make `webfetch` a blanket `allow`. `opencode.json` is rendered
-  from `llm/hooks/shell_approval.py`; update the shared rule list and rerender each repo's config
-  together.
-- **Sandbox network:** add the exact hostname (no scheme, path, port, IP, or wildcard) to
+- **OpenCode:** add a scoped URL allow rule after the default `webfetch` `ask` rules in
+  `opencode.json`, for example `https://docs.example.com/*`. Path wildcards are allowed; the host
+  must still be an approved exact hostname. The last matching rule wins. Keep `websearch`
+  human-gated and never make `webfetch` a blanket `allow`. The shared config already allows
+  public Podverse GitHub API reads at `https://api.github.com/repos/podverse/*`,
+  `https://api.github.com/orgs/podverse/*`, and `https://api.github.com/users/podverse/*`.
+  `opencode.json` is rendered from `llm/hooks/shell_approval.py`; update the shared rule list and
+  rerender each repo's config together.
+- **Sandbox network:** add the exact hostname (no scheme, path, port, IP, or domain wildcard) to
   `sandbox/egress-proxy/allowlist.base.txt` in org-shared for the reviewed base allowlist, then
   rebuild the proxy and sandbox image. For a one-session exception, the operator can start
   `org-sandbox up --allow-domain <host>`; it is not persisted.

@@ -19,8 +19,9 @@ and PR/issue operations are allowed; merges are denied; protected branch pushes,
 --admin, force pushes, deletes, and destructive commands ask.
 
 OpenCode cannot run this script. opencode_config() is the same policy as
-permission patterns. OpenCode's websearch and webfetch tools also ask by default.
-Patterns cannot see the current git branch.
+permission patterns. OpenCode's websearch and webfetch tools also ask by default,
+except scoped public Podverse GitHub API webfetch URLs. Patterns cannot see the
+current git branch.
 """
 
 from __future__ import annotations
@@ -283,10 +284,29 @@ ASK_PATTERNS = (
 )
 
 # OpenCode web tools ask by default. The sandbox egress proxy still enforces
-# its domain allowlist after approval.
+# its domain allowlist after approval. Scoped public Podverse GitHub API reads
+# are safe to allow after the ask rules; keep websearch and all other URLs
+# human-gated.
 WEB_TOOL_ASK_RULES = (
     {"action": "websearch", "resource": "*", "effect": "ask"},
     {"action": "webfetch", "resource": "*", "effect": "ask"},
+)
+WEB_TOOL_ALLOW_RULES = (
+    {
+        "action": "webfetch",
+        "resource": "https://api.github.com/repos/podverse/*",
+        "effect": "allow",
+    },
+    {
+        "action": "webfetch",
+        "resource": "https://api.github.com/orgs/podverse/*",
+        "effect": "allow",
+    },
+    {
+        "action": "webfetch",
+        "resource": "https://api.github.com/users/podverse/*",
+        "effect": "allow",
+    },
 )
 
 READONLY_ALLOW_PATTERNS = (
@@ -419,6 +439,7 @@ def opencode_config():
     ]
     rules.extend({"action": "shell", "resource": pattern, "effect": "ask"} for pattern in ASK_PATTERNS)
     rules.extend(WEB_TOOL_ASK_RULES)
+    rules.extend(WEB_TOOL_ALLOW_RULES)
     rules.extend(
         {"action": "shell", "resource": pattern, "effect": "allow"} for pattern in ALLOW_PATTERNS
     )
