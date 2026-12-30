@@ -148,7 +148,8 @@ Creation rules:
     ingress proxy + `opencode serve`, seeds the prompt into a new session on that server, and
     returns `pairUrl`
     (5-minute one-time link) and `opencodeSessionId`. Always display the clickable `pairUrl` in
-    your reply as the H1 session-entry heading per § Reply.
+    your reply below a normal-sized summary line and as the H1 session-entry heading per
+    § Reply.
   - **Refresh an expired pairing link:** `POST $ORG_SANDBOX_BROKER_URL/sandboxes/<id>/pair` mints a
     fresh 5-minute `pairUrl` without restarting the sandbox.
   - **Tear down and clean up a sandbox:** `POST $ORG_SANDBOX_BROKER_URL/sandboxes/<id>/down`
@@ -876,10 +877,15 @@ sections:
    slot-capacity and 5-prompt limits per § Auto-creating sessions before replying, keep the
    operator-visible prompt text for each created session, and mark each created prompt section
    with its open-session link, title, session ID, directory, model, and CLI resume command.
-   Each open-session link (`pairUrl` or GUI pairing link) must be the first line of its
-   session entry formatted as a **top-level Markdown heading using H1**, for example:
+   Start each session entry with a **normal-sized one-line summary/label** (plain or bold
+   body text, not a heading; bold is recommended for scannability) that plainly says what
+   the session is doing or what comes next, then put its open-session link (`pairUrl` or GUI
+   pairing link) on the next line formatted as a **top-level Markdown heading using H1**, for
+   example:
 
    ```markdown
+   **Summary:** <one-line summary of what this session is doing or what comes next>
+
    # [Open session →](http://127.0.0.1:48000/auth/connect/<token>)
 
    **<session title>** — session `<session-id>`, directory `<checkout-dir>`,
@@ -888,9 +894,11 @@ sections:
 
    Use the H1 heading link so OpenCode renders it one size larger/more prominent than H2; do
    not use a plain bullet or inline prose link for the main session-opening link. Keep the
-   session title, ID, directory, model, and resume command below the heading. OpenCode
-   Markdown does not support arbitrary CSS/font-size inline styles; heading levels are the
-   supported way to make open-session links prominent. For a prompt you did not create
+   summary line above it and the session title, ID, directory, model, and resume command
+   below it in normal-sized body text—not another heading—so the H1 open-session link is the
+   only font-size outlier. OpenCode Markdown does not support arbitrary CSS/font-size inline
+   styles; heading levels are the supported way to make open-session links prominent. For a
+   prompt you did not create
    because it needs confirmation, say what needs confirming and ask the operator. When a
    discovery prompt is needed, include the
    bold header `**Creative unblocking — open questions to move draft work forward:**`,
