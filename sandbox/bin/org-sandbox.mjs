@@ -82,6 +82,7 @@ import {
   dockerReadFile,
   dockerRemoveForce,
   dockerRemoveVolume,
+  dockerEnsureVolumeOwnership,
   dockerVolumeCreate,
   dockerWriteFile,
   getImageUserIds,
@@ -980,6 +981,14 @@ async function cmdUp(opts, internal = {}) {
   for (const spec of nodeModuleSpecs) {
     dockerVolumeCreate(spec.volumeName, spec.labels)
   }
+  if (nodeModuleSpecs.length > 0) {
+    dockerEnsureVolumeOwnership({
+      image,
+      uid,
+      gid,
+      volumes: nodeModuleSpecs.map((spec) => spec.volumeName),
+    })
+  }
   const nodeModulesMounts = buildNodeModulesMounts(nodeModuleSpecs)
 
   let devSecrets = {}
@@ -1231,6 +1240,14 @@ async function ensureDevContainer({ repo, worktreePath, opts = {} }) {
     Array.isArray(existing.nodeModules) &&
     existing.nodeModules.length > 0
   ) {
+    const image = getSandboxImageName(process.env)
+    const { uid, gid } = getImageUserIds(image)
+    const volumes = existing.nodeModules
+      .map((entry) => entry?.volumeName)
+      .filter((volumeName) => Boolean(volumeName))
+    if (volumes.length > 0) {
+      dockerEnsureVolumeOwnership({ image, uid, gid, volumes })
+    }
     await ensureDevEnvBridge(existing.containerName, { repo: resolvedRepo })
     return { state: existing, gitInfo, repo: resolvedRepo }
   }

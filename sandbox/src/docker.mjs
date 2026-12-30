@@ -35,8 +35,11 @@ export function dockerRunSync(
   })
 }
 
-export function runDocker(args, { input, extraEnv = {}, allowFailure = false } = {}) {
-  const result = dockerRunSync(args, { input, extraEnv })
+export function runDocker(
+  args,
+  { input, extraEnv = {}, allowFailure = false, spawnSyncImpl = spawnSync } = {}
+) {
+  const result = dockerRunSync(args, { input, extraEnv, spawnSyncImpl })
   if (result.error) {
     if (result.error.code === 'ENOENT') {
       throw new Error('Docker CLI is not available on the host')
@@ -48,6 +51,96 @@ export function runDocker(args, { input, extraEnv = {}, allowFailure = false } =
     throw new Error(detail ? `docker ${args[0]} failed: ${detail}` : `docker ${args[0]} failed`)
   }
   return result
+}
+
+const VOLUME_OWNERSHIP_INIT_SCRIPT = [
+  'set -eu',
+  'target_uid="$1"',
+  'target_gid="$2"',
+  'shift 2',
+  'for path in "$@"; do',
+  '  owner="$(stat -c "%u:%g" "$path")"',
+  '  if [ "$owner" != "${target_uid}:${target_gid}" ]; then',
+  '    chown -R "${target_uid}:${target_gid}" "$path"',
+  '    chmod -R u+rwX "$path"',
+  '  else',
+  '    chmod u+rwx "$path"',
+  '  fi',
+  'done',
+].join('\n')
+
+export function buildVolumeOwnershipInitArgs({ image, uid, gid, volumes }) {
+  const imageName = String(image || '').trim()
+  if (!imageName) throw new Error('image is required for volume ownership init')
+  const parsedUid = Number(uid)
+  const parsedGid = Number(gid)
+  if (!Number.isInteger(parsedUid) || parsedUid < 0) {
+    throw new Error(`Invalid volume ownership uid: ${uid}`)
+  }
+  if (!Number.isInteger(parsedGid) || parsedGid < 0) {
+    throw new Error(`Invalid volume ownership gid: ${gid}`)
+  }
+  if (!Array.isArray(volumes) || volumes.length === 0) {
+    throw new Error('At least one volume is required for volume ownership init')
+  }
+  const names = volumes.map((volume) => String(volume || '').trim())
+  for (const name of names) {
+    if (!/^[A-Za-z0-9][A-Za-z0-9_.-]*$/.test(name)) {
+      throw new Error(`Invalid volume name for ownership init: ${name || '(empty)'}`)
+    }
+  }
+  const uniqueNames = [...new Set(names)]
+  const targets = uniqueNames.map((_, index) => `/volumes/${index}`)
+  const args = [
+    'run',
+    '--rm',
+    '--network',
+    'none',
+    '--read-only',
+    '--cap-drop=ALL',
+    '--cap-add=CHOWN',
+    '--cap-add=DAC_OVERRIDE',
+    '--cap-add=FOWNER',
+    '--security-opt=no-new-privileges:true',
+    '--user',
+    '0:0',
+    '--entrypoint',
+    'sh',
+    '--label',
+    'org.podverse.sandbox.volume-init=1',
+  ]
+  for (const [index, name] of uniqueNames.entries()) {
+    args.push('--mount', `type=volume,source=${name},target=${targets[index]}`)
+  }
+  args.push(
+    imageName,
+    '-eu',
+    '-c',
+    VOLUME_OWNERSHIP_INIT_SCRIPT,
+    'sh',
+    String(parsedUid),
+    String(parsedGid),
+    ...targets
+  )
+  return args
+}
+
+/**
+ * Idempotently initializes/reparents existing Docker named volumes to the
+ * sandbox agent UID:GID. The one-shot helper sees only the target volumes, has
+ * no network or Docker socket, and runs read-only with only CHOWN/DAC/FOWNER
+ * capabilities so the long-lived sandbox container stays non-root.
+ */
+export function dockerEnsureVolumeOwnership({
+  image,
+  uid,
+  gid,
+  volumes,
+  spawnSyncImpl = spawnSync,
+}) {
+  const args = buildVolumeOwnershipInitArgs({ image, uid, gid, volumes })
+  runDocker(args, { spawnSyncImpl })
+  return true
 }
 
 export function dockerImageExists(image) {

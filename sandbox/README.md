@@ -230,8 +230,12 @@ published by sandbox dev flow; they stay on the shared backing network via Docke
 
 `dev up` and `deps` create one Docker named volume per root/workspace/mobile `node_modules` path
 (including Podverse standalone `apps/mobile/node_modules`) and mount those volumes over the
-worktree paths only inside the container. Volumes are labeled with the repo and canonical
-worktree path; `status` reports container ownership. `org-sandbox down` stops the container but
+worktree paths only inside the container. Before the sandbox container starts (and when reusing
+an existing running dev session), a hardened one-shot helper mounts only those volumes and
+idempotently chowns them to the sandbox image's agent UID:GID, repairing fresh or pre-existing
+root-owned volumes without adding Docker socket access to the non-root sandbox container. Volumes
+are labeled with the repo and canonical worktree path; `status` reports container ownership.
+`org-sandbox down` stops the container but
 keeps the volumes so a recreate reuses the Linux install; `remove-worktree.sh` removes the
 worktree's node_modules volumes by default (pass `--keep-sandbox-volumes` to keep them). Empty
 mount-point directories left on the host are removed on `down`; non-empty standalone mobile
