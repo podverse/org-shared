@@ -477,7 +477,13 @@ on port `3128`. Agent containers set:
 
 The proxy enforces `sandbox/egress-proxy/allowlist.base.txt` (GitHub, configured LLM APIs, package
 and Playwright registries), restricts destination ports to `80`/`443`, and blocks private,
-loopback, link-local, and cloud metadata IP ranges to prevent SSRF / DNS rebinding.
+loopback, link-local, and cloud metadata IP ranges to prevent SSRF / DNS rebinding. The container
+runs read-only as the non-root `squid` user under a `128m` memory limit with no capabilities.
+`sandbox/egress-proxy/squid.conf.template` bounds Squid 7.8 startup memory explicitly
+(`max_filedescriptors 1024`, `cache_mem 16 MB`) because Squid sizes its file-descriptor tables
+from Docker's very high default `nofile` limit and would otherwise be OOM-killed at startup; the
+template also omits obsolete directives such as `dns_v4_first`, and the entrypoint validates the
+rendered config with `squid -k parse` before starting Squid.
 
 OpenCode's `websearch` and `webfetch` tools are also human-gated with `ask` rules in `opencode.json`.
 Do not change them to blanket `allow` or enable a random search provider. When search is needed,
