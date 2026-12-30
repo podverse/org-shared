@@ -82,12 +82,38 @@ function writeRegistry(file, data) {
   fs.renameSync(tmp, file)
 }
 
+function isGitFileValid(worktreePath, gitFilePath) {
+  let contents
+  try {
+    contents = fs.readFileSync(gitFilePath, 'utf8')
+  } catch {
+    return false
+  }
+  const gitdirLine = contents
+    .split(/\r?\n/)
+    .find((line) => line.trim().startsWith('gitdir:'))
+  if (!gitdirLine) return false
+  const rawTarget = gitdirLine.slice(gitdirLine.indexOf(':') + 1).trim()
+  if (!rawTarget) return false
+  const target = path.isAbsolute(rawTarget)
+    ? rawTarget
+    : path.resolve(worktreePath, rawTarget)
+  try {
+    return fs.statSync(target).isDirectory()
+  } catch {
+    return false
+  }
+}
+
 function isGitCheckout(worktreePath) {
   if (!worktreePath) return false
   try {
     if (!fs.statSync(worktreePath).isDirectory()) return false
-    const dotGit = fs.statSync(path.join(worktreePath, '.git'))
-    return dotGit.isDirectory() || dotGit.isFile()
+    const dotGitPath = path.join(worktreePath, '.git')
+    const dotGit = fs.statSync(dotGitPath)
+    if (dotGit.isDirectory()) return true
+    if (!dotGit.isFile()) return false
+    return isGitFileValid(worktreePath, dotGitPath)
   } catch {
     return false
   }

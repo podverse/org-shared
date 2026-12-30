@@ -246,6 +246,18 @@ export function buildBindMounts({
         readonly: true,
       })
     }
+    const gitFile = path.join(canonicalWorktree, '.git')
+    const hasGitFile = isRegularFile(gitFile)
+    if (hasGitFile) {
+      // Keep the host gitdir pointer read-only so container-side git cannot
+      // rewrite it with a container-only /run/git/common path.
+      mounts.push({
+        type: 'bind',
+        source: gitFile,
+        target: '/workspace/.git',
+        readonly: true,
+      })
+    }
     const aliases = submoduleAliasPaths({ canonicalWorktree, gitInfo })
     if (aliases) {
       // Submodule .git files use paths relative to the host layout; mirror only those
@@ -264,6 +276,14 @@ export function buildBindMounts({
           readonly: false,
         }
       )
+      if (hasGitFile) {
+        mounts.push({
+          type: 'bind',
+          source: gitFile,
+          target: `/${aliases.worktreeName}/.git`,
+          readonly: true,
+        })
+      }
       if (hasCommonConfig) {
         mounts.push({
           type: 'bind',
