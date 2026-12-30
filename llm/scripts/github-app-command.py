@@ -255,12 +255,18 @@ def command_env(token, base_env=None):
     env["GH_TOKEN"] = token
     env["GH_PROMPT_DISABLED"] = "1"
     env["GIT_TERMINAL_PROMPT"] = "0"
-    env["GIT_CONFIG_COUNT"] = "1"
-    env["GIT_CONFIG_KEY_0"] = "http.extraHeader"
     credentials = base64.b64encode(
         ("x-access-token:" + token).encode("ascii")
     ).decode("ascii")
-    env["GIT_CONFIG_VALUE_0"] = "Authorization: Basic " + credentials
+    entries = [
+        ("http.extraHeader", "Authorization: Basic " + credentials),
+        ("url.https://github.com/.insteadOf", "git@github.com:"),
+        ("url.https://github.com/.insteadOf", "ssh://git@github.com/"),
+    ]
+    env["GIT_CONFIG_COUNT"] = str(len(entries))
+    for index, (key, value) in enumerate(entries):
+        env["GIT_CONFIG_KEY_%d" % index] = key
+        env["GIT_CONFIG_VALUE_%d" % index] = value
     return env
 
 
