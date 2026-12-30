@@ -74,9 +74,8 @@ Do not commit on `main`.
 
 Podverse and MetaBoost each get one worktree from `origin/develop` and one pull request
 into `develop`. Do not edit either primary checkout. The implementing agent commits,
-pushes, and merges with a merge commit. No force push. No `--admin` while a required
-check is failing. `validate` runs only after a maintainer comments `/test`. When that
-check is absent, merge with `--admin`. Do not comment `/test`. Do not squash.
+pushes, and opens the pull request. The operator merges it with a merge commit; agents do not
+merge. No force push. Do not comment `/test`. Do not squash.
 
 A swap that keeps the same value is not a behavior change. Do not file a GitHub issue
 and do not add a release scratchpad entry. If the moved value would change what a person

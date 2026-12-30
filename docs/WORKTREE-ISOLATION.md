@@ -1,5 +1,10 @@
 # Org-Wide Parallel Worktree Isolation
 
+Primary checkouts live at the top level of the repos root (for example `~/repos/pv/podverse`);
+linked worktrees live under `<repos-root>/worktrees/<repo>_<branch_slug>`, and workspace files
+live under `<repos-root>/workspaces/`. See
+[REPOSITORY-LAYOUT.md](REPOSITORY-LAYOUT.md) for the layout and migration command.
+
 This document defines the Podverse organization standard for running parallel git worktrees
 (humans or AI coding agents) side-by-side on a single workstation without port, database, cache,
 queue, or container collisions — while keeping workstation RAM and CPU usage bounded.
@@ -22,9 +27,11 @@ infrastructure stack** and isolates each worktree **logically** via a managed **
      - `metaboost_local_valkey` (`valkey`, `:6479`, `--databases 32`) — logical DB index per slot
      - `metaboost_e2e_mailpit` (`mailpit`, `:1026` SMTP / `:8026` HTTP — separated from Podverse)
    - **Separate monorepos never share databases or Valkey containers.**
-   - **Host app processes** (`npm run dev:*`, Vitest, Playwright) run on the host against the shared
-     backing containers on deterministic slot-specific ports. Coding agents (and containerized dev
-     work) run inside `org-sandbox` containers against the same shared backing containers; see
+   - **Host and container app processes:** host app processes (`npm run dev:*`, Vitest,
+     Playwright) use the shared backing containers on deterministic slot-specific ports when
+     explicitly used on the host. Coding agents and containerized checks/dev work run inside
+     `org-sandbox` containers against the same shared backing containers with image-installed
+     Playwright Chromium and no host Playwright or Docker socket; see
      [Containerized worktrees](#containerized-worktrees-org-sandbox) and
      [AGENT-SANDBOX.md](AGENT-SANDBOX.md).
 
@@ -49,7 +56,7 @@ infrastructure stack** and isolates each worktree **logically** via a managed **
 | MQ queue prefix (Podverse) | *(none)* | `s<N>-` |
 | Meilisearch index prefix (Podverse) | *(none)* | `s<N>_` |
 | Podverse port block | Legacy defaults (`3000..3102`, `4030..4230`, `2111`) | `13000 + N*100` (`13100..13199`, `13200..13299`, ...) |
-| MetaBoost port block | Legacy defaults (`4000..4102`, `4010..4120`) | `14000 + N*100` (`14100..14199`, `14200..14299`, ...) |
+| MetaBoost port block | Legacy defaults (`4000..4102`, `4010..4120`, Storybook `6006`) | `14000 + N*100` (`14100..14199`, `14200..14299`, ...) |
 | Future next-gen repos | Repo defaults | Reserve `15000+` (`15000`, `16000`, ...) in `worktree-env/src/config.mjs` |
 
 4. **Slot port offsets (`base = slotBasePort + N * 100`):**
@@ -72,6 +79,7 @@ infrastructure stack** and isolates each worktree **logically** via a managed **
    - `+60`: Test assets server (Podverse)
    - `+70`: Vitest API integration port
    - `+71`: Vitest management-API integration port
+   - `+80`: Storybook (MetaBoost `packages/ui`)
 
 ## Workstation Resource Limits
 
@@ -121,8 +129,23 @@ keeps the same managed slot model:
   defaults; linked worktrees use the slot-specific names, ports, and Vault/Valkey DB indices.
 - Consumer repos provide `make sandbox_up`, `make sandbox_exec CMD="..."`,
   `make sandbox_refresh_env`, and `make sandbox_down` wrappers around the shared launcher.
+- Normal human dev flow uses `org-sandbox dev up --repo <repo> --worktree <path> --profile <...>`
+  (slot-isolated host loopback port publishing, container-wide dev process, `/workspace`
+  node_modules volumes owned by the container), `org-sandbox dev status|logs|ports|down`, and
+  `org-sandbox deps` for lockfile-strict Linux `node_modules` without populating host
+  `node_modules`. Slot ports are published only on `127.0.0.1`; backing services stay on the
+  shared Docker network via service DNS names while browser-facing URLs use
+  `http://localhost:<slot-port>`.
+- Headless Playwright and repo test make targets run inside the container using the image's
+  pinned Playwright Chromium at `/opt/ms-playwright` (`PLAYWRIGHT_BROWSERS_PATH`). Agents run
+  narrow API integration and web/management-web Playwright E2E themselves inside `org-sandbox`
+  when the container test stack supports it, instead of deferring those checks to the operator;
+  a missing sandbox or consumer test-stack capability is a setup gap to fix/report.
 
 ## Day-to-Day Commands
+
+Run these from a primary checkout. From a worktree under `worktrees/`, the primary
+`org-shared` checkout is `../../org-shared` (or use the worktree's `org-shared` submodule).
 
 ```bash
 # Inspect active worktree slots across all repos
@@ -138,7 +161,7 @@ node ../org-shared/worktree-env/bin/worktree-slot.mjs prune
 make local_env_worktree_setup
 
 # Standard worktree removal (drops slot DBs, flushes Valkey DBs, releases slot)
-../org-shared/llm/scripts/remove-worktree.sh --delete-branch ../podverse_feature_example
+../org-shared/llm/scripts/remove-worktree.sh --delete-branch ../worktrees/podverse_feature_example
 ```
 
 ## Onboarding Future Next-Gen Repos

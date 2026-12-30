@@ -35,17 +35,25 @@ From your `org-shared` checkout:
 ./sandbox/ingress-proxy/ingress-proxy.sh build
 ```
 
-Link the OpenCode Desktop workflow plugins into the host OpenCode config once per computer:
+Link the OpenCode Desktop workflow plugins into the host OpenCode config once per computer, and
+re-run the script after pulling a release that adds a desktop plugin (then relaunch OpenCode
+Desktop once so it discovers newly added plugin folders):
 
 ```bash
 ./sandbox/link-global-desktop-plugins.sh
 ```
 
-Log in to OpenBao first (run this command by itself so it can prompt for your password):
+Log in to OpenBao first with your daily workstation user (`workstation-<handle>`) that can read
+`secret/infra/github/agents/<handle>` and, when granted, `secret/dev/sandbox/*` (run this command
+by itself so it can prompt for your password):
 
 ```bash
-bao login -no-print -method=userpass username=operator
+bao login -no-print -method=userpass username=workstation-<handle>
 ```
+
+OpenBao administration, `configure.sh`/policy changes, secret rotation/metadata, snapshots,
+break-glass, and admin-only deploy helpers keep the `operator` login (or a per-person admin user
+with the `openbao-operator` policy) and are labelled admin/break-glass.
 
 Then verify your handle and persist `AGENT_GITHUB_APP_PATH` once in Fish (do not hardcode a personal handle in a shared Nix flake):
 
@@ -88,7 +96,7 @@ Start `opencode serve` inside that sandbox, verify host-side reachability throug
 
 `org-sandbox serve` returns to your terminal prompt once the server is verified reachable on `http://127.0.0.1:4096` (the detached `opencode serve` process stays running inside the container). Open the printed `http://127.0.0.1:4096/auth/connect/<code>` pairing link in **OpenCode Desktop** (or your browser) within 5 minutes. To generate a fresh pairing link later without restarting the server, re-run the same `org-sandbox serve` command.
 
-Enable the `Org Pair Link` plugin under **Settings > Extensions > Plugins** and approve its `network` and `servers` capabilities. With it active, left-clicking a pairing link in OpenCode chat redeems the one-time token, registers the sandbox as an ephemeral server, and opens its session directly as a native top-level tab. When you close its last tab, the server entry is removed and the session is archived (hidden from recent search, still under **Show archived sessions**). You can still paste the URL into the server address field manually.
+Enable the `Org Pair Link` and `Org Archive Tab Close` plugins under **Settings > Extensions > Plugins** and approve `Org Pair Link`'s `network` and `servers` capabilities (`Org Archive Tab Close` needs no privileged capabilities). With `Org Pair Link` active, left-clicking a pairing link in OpenCode chat redeems the one-time token, registers the sandbox as an ephemeral server, and opens its session directly as a native top-level tab. When you close its last tab, the server entry is removed and the session is archived (hidden from recent search, still under **Show archived sessions**). With `Org Archive Tab Close` active, archiving a session (including via `@abcarchive`) closes its Desktop tab automatically. You can still paste the URL into the server address field manually.
 
 In that GUI session, invoke `@abcagentmanager` to scan active PRs, plans, and running sandboxes.
 
@@ -133,7 +141,7 @@ You can also invoke the exact same command directly on the host:
 
 Each `spawn` command:
 
-1. Fetches `origin` and creates the sibling worktree (`../podverse_feat_podcast-search-filter` and `../metaboost_fix_invoice-tax-rounding`).
+1. Fetches `origin` and creates the worktree under `worktrees/` (`../worktrees/podverse_feat_podcast_search_filter` and `../worktrees/metaboost_fix_invoice_tax_rounding`).
 2. Starts a dedicated `org-sandbox` container + egress proxy for each worktree.
 3. Starts `opencode serve` on `127.0.0.1:4097` and `127.0.0.1:4098` and prints each pairing link.
 4. Starts the initial OpenCode session with your prompt.
@@ -158,5 +166,5 @@ Check all running sandboxes at any time from the host:
 2. From the host, stop the container and remove the worktree:
 
 ```bash
-./sandbox/bin/org-sandbox down --worktree ../podverse_feat_podcast-search-filter
+./sandbox/bin/org-sandbox down --worktree ../worktrees/podverse_feat_podcast_search_filter
 ```

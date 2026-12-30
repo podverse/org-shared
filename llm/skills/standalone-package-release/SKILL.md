@@ -38,9 +38,10 @@ above that floor. That version is what publishes, as `X.Y.Z-staging.0` from
 
 From a clean `develop` that matches `origin/develop`, the operator runs
 `./scripts/publish/open-release-pr.sh`. It opens the pull request into `main`
-and does not merge.
+and does not merge. The operator merges that pull request with a merge commit;
+agents do not merge it.
 
-Merge that pull request with a merge commit. Write `release-notes/X.Y.Z.md` on
+Write `release-notes/X.Y.Z.md` on
 `develop` first when that text should be the GitHub release body. When the file
 is missing, the release uses generated notes. A notes-only commit does not
 publish a prerelease.

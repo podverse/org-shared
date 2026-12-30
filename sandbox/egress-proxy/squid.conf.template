@@ -12,7 +12,12 @@ cache_log stdio:/dev/stderr
 cache_store_log none
 cache deny all
 
-dns_v4_first on
+# Keep Squid 7.8 startup memory small under the 128m container limit.
+# Squid sizes its startup fd tables from RLIMIT_NOFILE (Docker's default is
+# very high), so bound the descriptor table and in-memory cache explicitly.
+max_filedescriptors 1024
+cache_mem 16 MB
+
 via off
 forwarded_for delete
 httpd_suppress_version_string on

@@ -11,8 +11,12 @@ The workstation-agent App has Contents, Pull requests, and Issues read/write
 plus Metadata read. It must not have Workflows write, Administration, or
 Ruleset bypass.
 
-Requires a logged-in operator OpenBao session:
-  bao login -no-print -method=userpass username=operator
+Requires a logged-in OpenBao session for the daily workstation user (`workstation-<handle>`) that
+can read the configured App path:
+  bao login -no-print -method=userpass username=workstation-<handle>
+
+Admin and break-glass actions use the `operator` login (or a per-person admin with the
+`openbao-operator` policy) instead.
 """
 
 from __future__ import annotations
@@ -82,7 +86,8 @@ def load_app_credentials(path=None, runner=None):
                     f"OpenBao path not found ({path}); run bao kv list secret/infra/github/agents to verify your handle"
                 )
             raise HelperError(
-                "OpenBao credential is unavailable; run bao login -no-print first"
+                "OpenBao credential is unavailable; log in with your workstation user "
+                "(workstation-<handle>) that can read this path, then run bao login -no-print first"
             )
         raw = out.stdout
     else:
@@ -250,12 +255,18 @@ def command_env(token, base_env=None):
     env["GH_TOKEN"] = token
     env["GH_PROMPT_DISABLED"] = "1"
     env["GIT_TERMINAL_PROMPT"] = "0"
-    env["GIT_CONFIG_COUNT"] = "1"
-    env["GIT_CONFIG_KEY_0"] = "http.extraHeader"
     credentials = base64.b64encode(
         ("x-access-token:" + token).encode("ascii")
     ).decode("ascii")
-    env["GIT_CONFIG_VALUE_0"] = "Authorization: Basic " + credentials
+    entries = [
+        ("http.extraHeader", "Authorization: Basic " + credentials),
+        ("url.https://github.com/.insteadOf", "git@github.com:"),
+        ("url.https://github.com/.insteadOf", "ssh://git@github.com/"),
+    ]
+    env["GIT_CONFIG_COUNT"] = str(len(entries))
+    for index, (key, value) in enumerate(entries):
+        env["GIT_CONFIG_KEY_%d" % index] = key
+        env["GIT_CONFIG_VALUE_%d" % index] = value
     return env
 
 

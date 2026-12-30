@@ -11,6 +11,7 @@ import { spawn, spawnSync } from 'node:child_process';
 import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { worktreePath as layoutWorktreePath } from '../../worktree-env/src/layout.mjs';
 
 const RUNNER_FILE = fileURLToPath(import.meta.url);
 const RUNNER_DIR = path.dirname(RUNNER_FILE);
@@ -364,8 +365,12 @@ const readyWorktrees = new Set();
 const readySetup = new Set();
 
 function worktreeDirectory(branch) {
-  const slug = branch.replaceAll('/', '_').replaceAll('-', '_');
-  return path.resolve(REPO_ROOT, '..', `${path.basename(REPO_ROOT)}_${slug}`);
+  const commonDir = gitRun(
+    ['rev-parse', '--path-format=absolute', '--git-common-dir'],
+    REPO_ROOT
+  ).trim();
+  const primaryRoot = path.dirname(commonDir);
+  return layoutWorktreePath(path.dirname(primaryRoot), primaryRoot, branch);
 }
 
 function gitRun(args, cwd) {
@@ -415,6 +420,7 @@ function ensureWorktree(branch) {
       spawnSync('git', ['show-ref', '--verify', '--quiet', `refs/remotes/origin/${branch}`], {
         cwd: REPO_ROOT,
       }).status === 0;
+    mkdirSync(path.dirname(dir), { recursive: true });
     if (hasLocal) gitRun(['worktree', 'add', dir, branch], REPO_ROOT);
     else if (hasRemote) {
       gitRun(['worktree', 'add', '--track', '-b', branch, dir, `origin/${branch}`], REPO_ROOT);

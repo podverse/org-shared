@@ -68,7 +68,7 @@ function makeHarness({
         if (req.url.endsWith('/api/session/ses_latest') && req.method === 'PATCH') {
           return { ok: true, status: 204, text: '' }
         }
-        if (req.url.endsWith('/api/session')) {
+        if (req.url.endsWith('/api/session?archived=false')) {
           return {
             ok: true,
             status: 200,
@@ -223,6 +223,7 @@ test('pickLatestSession selects newest non-archived session', () => {
     pickLatestSession({
       data: [
         { id: 'ses_arch', title: 'archived', archived: true, time: { updated: 999 } },
+        { id: 'ses_arch_time', title: 'archived by time', time: { updated: 998, archived: 998 } },
         { id: 'ses_1', title: 'first', time: { updated: 10 } },
         { id: 'ses_2', title: 'second', time: { updated: 20 } },
       ],

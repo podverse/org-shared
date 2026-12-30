@@ -2,6 +2,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { getHostOverridesDir, getSandboxProfile } from './profiles.mjs'
+import { getSlotPortEnvMap } from './dev-flow.mjs'
 
 const SENSITIVE_FILENAME_PATTERNS = [
   /(?:^|[._-])v4-database-url(?:[._-]|$)/i,
@@ -35,13 +36,36 @@ function mappedPort(value, profile) {
 }
 
 /**
- * Rewrites container-side backing-service hosts in an env file without touching
- * unrelated localhost references (for example local web/API dev URLs).
+ * Rewrites container-side backing-service hosts in an env file while keeping
+ * browser-facing localhost origins host-reachable at the worktree slot ports.
  */
-export function rewriteHostsForContainer(content, profile) {
+export function rewriteHostsForContainer(content, profile, { slotEnv } = {}) {
   const portMap = profile.hostPortMap || {}
   const hostEnvKeys = profile.hostEnvKeys || {}
   const portEnvKeys = profile.portEnvKeys || new Set()
+  const appPortMap = new Map()
+  const appServiceMap = new Map()
+  const cookieKeys = new Set(['COOKIE_DOMAIN', 'API_COOKIE_DOMAIN'])
+
+  if (slotEnv && typeof slotEnv === 'object') {
+    for (const entry of getSlotPortEnvMap(profile)) {
+      const rawPort = slotEnv[entry.envKey]
+      if (rawPort === undefined || rawPort === null || rawPort === '') continue
+      const slotPort = Number(rawPort)
+      if (!Number.isInteger(slotPort) || slotPort <= 0 || slotPort > 65535) continue
+      if (slotPort !== entry.legacyPort) {
+        appPortMap.set(String(entry.legacyPort), String(slotPort))
+      }
+    }
+    for (const [serviceName, envKey] of Object.entries(profile.appServiceNames || {})) {
+      const rawPort = slotEnv[envKey]
+      if (rawPort === undefined || rawPort === null || rawPort === '') continue
+      const slotPort = Number(rawPort)
+      if (!Number.isInteger(slotPort) || slotPort <= 0 || slotPort > 65535) continue
+      appServiceMap.set(serviceName, `localhost:${slotPort}`)
+    }
+  }
+
   const lines = String(content).split('\n')
 
   const rewritten = lines.map((line) => {
@@ -77,6 +101,46 @@ export function rewriteHostsForContainer(content, profile) {
         if (nextPort !== portMatch[2]) {
           value = `${portMatch[1]}${nextPort}${portMatch[3]}`
         }
+      }
+    }
+
+    if (slotEnv && typeof slotEnv === 'object') {
+      // Browser-facing URLs must never use container-only service names.
+      for (const [serviceName, replacement] of appServiceMap) {
+        const escaped = serviceName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+        const pattern = new RegExp(
+          `(?<![A-Za-z0-9._-])${escaped}(?::\\d{2,5})?(?![A-Za-z0-9._-])`,
+          'g'
+        )
+        value = value.replace(pattern, replacement)
+      }
+
+      // Host-browser URLs use the slot port derived from the legacy port.
+      if (appPortMap.size > 0) {
+        const appPortPattern = new RegExp(
+          `(?<![A-Za-z0-9._-])${LOCAL_HOST_TOKEN}:(\\d{2,5})(?!\\d)`,
+          'g'
+        )
+        value = value.replace(appPortPattern, (whole, port) => {
+          const mapped = appPortMap.get(port)
+          return mapped ? `localhost:${mapped}` : whole
+        })
+      }
+
+      // Bare slot-port assignments (for example API_PORT, NEXT_PUBLIC_API_PORT).
+      if (appPortMap.size > 0) {
+        const portMatch = value.match(/^(\s*["']?)(\d{2,5})(["']?\s*(?:#.*)?)$/)
+        if (portMatch) {
+          const mapped = appPortMap.get(portMatch[2])
+          if (mapped) {
+            value = `${portMatch[1]}${mapped}${portMatch[3]}`
+          }
+        }
+      }
+
+      if (cookieKeys.has(key)) {
+        const quote = /^["']/.test(value.trimStart()) ? '"' : ''
+        value = quote ? `"localhost"` : 'localhost'
       }
     }
 
@@ -152,7 +216,7 @@ function writeRegularFileAtomic(destPath, content) {
   fs.chmodSync(destPath, 0o600)
 }
 
-function collectOverrideFiles(sourceDir, profile, logger) {
+function collectOverrideFiles(sourceDir, profile, slotEnv, logger) {
   const entries = fs.readdirSync(sourceDir, { withFileTypes: true }).sort((a, b) =>
     a.name.localeCompare(b.name)
   )
@@ -200,7 +264,7 @@ function collectOverrideFiles(sourceDir, profile, logger) {
     }
     files.push({
       name,
-      content: rewriteHostsForContainer(content, profile),
+      content: rewriteHostsForContainer(content, profile, { slotEnv }),
     })
   }
   return { files, skipped }
@@ -217,6 +281,7 @@ export function materializeWorktreeEnv({
   profile,
   homeDir = os.homedir(),
   overridesDir,
+  slotEnv,
   logger = () => {},
 }) {
   const canonicalWorktree = fs.realpathSync(worktreePath)
@@ -249,7 +314,7 @@ export function materializeWorktreeEnv({
 
   // Validate all candidates before writing anything so a blocked file cannot
   // leave a partially materialized worktree.
-  const { files, skipped } = collectOverrideFiles(sourceDir, repoProfile, logger)
+  const { files, skipped } = collectOverrideFiles(sourceDir, repoProfile, slotEnv, logger)
   const targetDir = ensureDestinationDirInsideWorktree(
     canonicalWorktree,
     repoProfile.overrideRelativeDir

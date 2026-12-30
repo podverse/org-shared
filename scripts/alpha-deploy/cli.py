@@ -52,7 +52,7 @@ def main(argv=None):
     pre.add_argument("--no-preflight", action="store_true", help=argparse.SUPPRESS)
 
     notes = sub.add_parser(
-        "prepare-notes", help="create a sibling develop worktree for release notes"
+        "prepare-notes", help="create a develop worktree under worktrees/ for release notes"
     )
     notes.add_argument("--product", required=True, choices=list(PRODUCT_ORDER))
     notes.add_argument("--dry-run", action="store_true")

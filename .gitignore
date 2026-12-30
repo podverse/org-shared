@@ -6,3 +6,4 @@ storybook-static/
 .artifacts/
 __pycache__/
 *.pyc
+sandbox/image/core-AGENTS.md

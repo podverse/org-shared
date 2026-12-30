@@ -1,9 +1,6 @@
 ---
 name: agent-github-identity
-description: >-
-  Read when setting up or verifying a local coding agent identity or sandbox, or whenever a Git
-  push or gh command needs GitHub authentication, so agents use the per-operator GitHub App helper
-  via OpenBao instead of gh auth login or the human GitHub identity.
+description: Read when setting up or verifying agent GitHub identity, or when a Git push or gh command needs auth; use the per-operator OpenBao GitHub App helper, not gh auth login.
 ---
 
 # Local agent GitHub identity isolation
@@ -30,8 +27,9 @@ Workflows write, or Ruleset bypass. Workflow-file edits remain an operator hando
 ## Operator setup: org-sandbox container
 
 Run coding agents and worktrees inside `org-sandbox`. Do not run coding agents directly in the
-operator's login session. The host operator session still logs in to OpenBao and launches the
-container; the container never receives the OpenBao token or the App private key.
+daily workstation login session. The host session still logs in to OpenBao with the daily
+`workstation-<handle>` user and launches the container; the container never receives the OpenBao
+token or the App private key.
 
 1. Build or update the shared sandbox, egress proxy, and ingress proxy images from `org-shared`:
 
@@ -41,19 +39,24 @@ container; the container never receives the OpenBao token or the App private key
    ./sandbox/ingress-proxy/ingress-proxy.sh build
    ```
 
-2. On the host, log in to OpenBao with the operator userpass account and keep the token on the
-   host only. Always pass `-no-print` so the token is never printed:
+2. On the host, log in to OpenBao with your daily workstation user (`workstation-<handle>`) that
+   can read `secret/infra/github/agents/<handle>` and, when granted, `secret/dev/sandbox/*`. Keep
+   the token on the host only. Always pass `-no-print` so the token is never printed:
 
    ```bash
-   bao login -no-print -method=userpass username=operator
+   bao login -no-print -method=userpass username=workstation-mitchdowney
    ```
+
+   Admin-only actions such as OpenBao administration, `configure.sh`/policy changes, secret
+   rotation/metadata, snapshots, break-glass, and admin-only deploy helpers keep the `operator`
+   login (or a per-person admin user with the `openbao-operator` policy).
 
 3. Configure the per-operator App path on the host, using the exact `<handle>` listed by
    `bao kv list secret/infra/github/agents`:
 
    ```bash
    # Fish (persists across all terminals without committing to a shared flake):
-   set -Ux AGENT_GITHUB_APP_PATH secret/infra/github/agents/<handle>
+   set -Ux AGENT_GITHUB_APP_PATH secret/infra/github/agents/mitchdowney
    ```
 
    Do not hardcode a personal handle in a shared Nix flake; keep it in your Fish universal
@@ -62,35 +65,36 @@ container; the container never receives the OpenBao token or the App private key
    The host launcher reads the App credentials from OpenBao, discovers the installation for
    `--repo`, mints a short-lived (1-hour) `ghs_` installation token, and writes only that
    ephemeral token into the container's RAM-only `/run/secrets/gh-token`. The App private key and
-   OpenBao operator token never enter the container.
+   host OpenBao token never enter the container.
 
-4. Start the container for the sibling worktree and run agent commands inside it:
+4. Start the container for the linked worktree under `worktrees/` and run agent commands inside it:
 
    ```bash
-   ./sandbox/bin/org-sandbox up --repo podverse --worktree ../podverse_feat_example
-   ./sandbox/bin/org-sandbox exec --worktree ../podverse_feat_example -- \
+   ./sandbox/bin/org-sandbox up --repo podverse --worktree ../worktrees/podverse_feat_example
+   ./sandbox/bin/org-sandbox exec --worktree ../worktrees/podverse_feat_example -- \
      python3 org-shared/llm/scripts/github-app-command.py --repo podverse/podverse -- gh pr view 123
-   ./sandbox/bin/org-sandbox exec --worktree ../podverse_feat_example -- \
+   ./sandbox/bin/org-sandbox exec --worktree ../worktrees/podverse_feat_example -- \
      git push origin feat/example
    ```
 
    Inside the container, `gh` and git wrappers read the injected `ghs_` token from
    `/run/secrets/gh-token`. The host refresh hook replaces the token after 50 minutes. If the host
-   OpenBao login is renewed or was unavailable, run `bao login -no-print -method=userpass
-   username=operator` and then `./sandbox/bin/org-sandbox refresh-token --worktree <path>` to
-   inject a fresh token without restarting the container; the background retry loop also picks up
-   the current host token store automatically. Never pass tokens on a command line or print them.
+   OpenBao login is renewed or was unavailable, log in with the daily workstation user
+   `bao login -no-print -method=userpass username=workstation-<handle>` and then run
+   `./sandbox/bin/org-sandbox refresh-token --worktree <path>` to inject a fresh token without
+   restarting the container; the background retry loop also picks up the current host token store
+   automatically. Never pass tokens on a command line or print them.
 
 5. Keep the host `gh` login, Keychain, `~/.ssh`, `~/.gitconfig`, OpenBao token, and
    `~/.config/*` out of the container. The launcher never mounts them; `~` and `~/.config/*`
    mounts are rejected. Agents use only the injected per-operator App token for GitHub.
 
 `--openbao-path` overrides `AGENT_GITHUB_APP_PATH` for host-side helper commands. Host-side
-one-command tooling (outside a container) is operator-only and must never be run by an agent with
-host shell access:
+one-command tooling (outside a container) is human-only and uses the daily workstation login; it
+must never be run by an agent with host shell access:
 
 ```bash
-python3 llm/scripts/github-app-command.py --repo <owner>/<repo> -- <command> [args...]
+python3 llm/scripts/github-app-command.py --repo podverse/org-shared -- gh pr view 267
 ```
 
 ## Host network Git commands
@@ -104,21 +108,22 @@ through the App helper: `git clone`, `git fetch`, `git pull`, `git ls-remote`, `
 python3 ~/repos/pv/org-shared/llm/scripts/github-app-command.py --repo podverse/pv-nixos-flake -- git -C ~/repos/pv/pv-nixos-flake fetch origin
 ```
 
-Then create the worktree locally from the fetched ref; `git worktree add` itself does not need
-the helper. A `Username for 'https://github.com':` prompt means the command bypassed the helper:
+Then create the worktree locally from the fetched ref under the repos root's `worktrees/`;
+`git worktree add` itself does not need the helper. A `Username for 'https://github.com':` prompt means the command bypassed the helper:
 press Ctrl-C, do not enter a username and do not switch the remote to SSH, and rerun the command
-wrapped with `github-app-command.py` after `bao login -no-print -method=userpass username=operator`
-if needed. The Fish `orgpull` helper wraps only `git pull --ff-only` for the current branch; it is
+wrapped with `github-app-command.py` after logging in with the daily workstation user
+(`bao login -no-print -method=userpass username=workstation-<handle>`) if needed. The Fish
+`orgpull` helper wraps only `git pull --ff-only` for the current branch; it is
 not a replacement for wrapping `fetch`, `clone`, `ls-remote`, or `push`. Operator command blocks
 must give the wrapped command, not plain `git fetch`.
 
-Agents inside `org-sandbox` must never run `bao login`, `github-app-command.py`,
-`github-app-token.py`, `org-sandbox refresh-token`, or the Fish `orgpull` helper on the host.
-Those commands use your host OpenBao access and can read the App private key. Inside a container
-the agent has only the injected 1-hour installation token in `/run/secrets/gh-token`, used by the
-`gh` and git wrappers. That token is readable by the sandbox `agent` user by design; treat it as
-a short-lived secret and never print it, copy it into repo files/chat/PRs, or use it outside the
-sandbox.
+Agents inside `org-sandbox` must never run `bao login` (for the daily workstation user or admin),
+`github-app-command.py`, `github-app-token.py`, `org-sandbox refresh-token`, or the Fish `orgpull`
+helper on the host. Those commands use host OpenBao access and can read the App private key.
+Inside a container the agent has only the injected 1-hour installation token in
+`/run/secrets/gh-token`, used by the `gh` and git wrappers. That token is readable by the sandbox
+`agent` user by design; treat it as a short-lived secret and never print it, copy it into repo
+files/chat/PRs, or use it outside the sandbox.
 
 ### Keep the personal `gh` auth and Keychain out
 
@@ -136,7 +141,7 @@ operator instead.
 ## Verification inside org-sandbox
 
 Run these checks through `org-sandbox exec --worktree <path> -- ...` so they execute as the
-unprivileged container `agent` user, not the operator.
+unprivileged container `agent` user, not the host user.
 
 1. Confirm the container has no human login and no ambient host token:
 
@@ -177,8 +182,10 @@ unprivileged container `agent` user, not the operator.
      `git push origin develop`) is refused by the local pre-push hook and, if the hook is skipped,
      by the GitHub ruleset. The workstation-agent App is not a bypass actor. Never use
      `--no-verify`, `--force`, or `--admin` to get around this.
-   - An unapproved merge (for example `gh pr merge <number>`) is refused by GitHub while a
-     required review or check is missing. Never pass `--admin` or use human credentials.
+   - Merging a pull request is denied by the agent hook/OpenCode permissions, including
+     `gh pr merge` and GitHub API merge calls. Do not attempt a merge to test branch
+     protection; never pass `--admin`, use human credentials, or merge a pull request. Hand
+     off to the operator.
    - Confirm no app private key, OpenBao token, `podverse-alpha-deploy` credential, or host admin
      credential is present in the container environment or mounts.
 
@@ -186,9 +193,9 @@ unprivileged container `agent` user, not the operator.
 
 The `admins` and `reviewers` teams remain human Ruleset bypass actors for manual review, merge,
 and break-glass work. Use the operator's own browser session or human `gh` CLI for those actions.
-Agents must never use human bypass, `gh pr merge --admin`, or the operator's GitHub identity, and
-automation Apps must not be added as bypass actors. If an agent needs a manual merge, review, or
-break-glass action, it stops and hands off to the operator.
+Agents must never merge pull requests, use human bypass, `gh pr merge --admin`, or the operator's
+GitHub identity, and automation Apps must not be added as bypass actors. If an agent needs a
+manual merge, review, or break-glass action, it stops and hands off to the operator.
 
 The final local coding-harness lockdown standard in
 [docs/AGENT-SANDBOX.md](../../docs/AGENT-SANDBOX.md) requires every local harness to be forced

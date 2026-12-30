@@ -18,8 +18,9 @@ created from `origin/main`. Do not commit on `main`.
 
 ## What the operator is asking
 
-abc worktree PR. The plan in this chat is approved. Finish it in a new sibling worktree,
-run the lint and build gate, commit, push that branch, and open a pull request. The base
+abc worktree PR. The plan in this chat is approved. Finish it in a new linked worktree
+under `worktrees/`, run the lint and build gate, commit, push that branch, and open a pull
+request. The base
 is `develop`, or `main` when the repo has no `develop`.
 
 Do this in the invoking chat. Do not start plan-runner, do not write a new plan set, and
@@ -35,6 +36,8 @@ Invoking `abcwtpr` authorizes, on the new branch only:
 - `git add` and `git commit` of this plan's changes
 - `git push -u origin <branch>` with the real branch name, no force
 - `gh pr create` with base `develop`, or `main` when the repo has no `develop`
+- `gh pr edit`, `gh pr ready`, `gh pr checks`, and `gh pr view` to update the PR, mark a safe
+  PR ready, and inspect checks
 - `gh issue create` for the change, before the first edit. Create, update, comment on,
   close, and reopen issues as **github** describes. Never delete an issue.
 - When the operator asks to fix merge conflicts: merge the pull request's base into this branch,
@@ -67,15 +70,16 @@ Follow **git-worktree-sibling**. The agent runs the commands.
 
 1. Name the branch from the plan, per **branch-naming** (`feature/`, `fix/`, `chore/`,
    `docs/`, `hotfix/`, or `llm/`). One kebab-case slug. Do not ask the operator to name it.
-2. The directory is `<repo>_<branch_slug>` beside the primary checkout. Replace each `/`
-   and each `-` in the branch name with `_`.
+2. The directory is `../worktrees/<repo>_<branch_slug>` from the primary checkout
+   (under the repos root `worktrees/`). Replace each `/` and each `-` in the branch name
+   with `_`.
 3. From the primary checkout, create the worktree from the remote trunk. That is
    `origin/develop`, or `origin/main` when the repo has no `develop`. Do not switch the
    primary checkout's branch.
 
 ```bash
 git fetch origin develop
-git worktree add -b <type>/<slug> ../<repo>_<type>_<slug_underscored> origin/develop
+git worktree add -b <type>/<slug> ../worktrees/<repo>_<type>_<slug_underscored> origin/develop
 ```
 
 org-shared uses `origin/main` in place of `origin/develop` in those two commands.
@@ -117,6 +121,11 @@ the failure and run it again until it exits 0. Do not commit or open the pull re
 while it is failing.
 
 - **podverse** and **metaboost:** `npm run lint:build:fix`
+- When the change touches `AGENTS.md`, skills, rules, `opencode.json` instructions, or other
+  always-on guidance, also run the guidance check:
+  `node org-shared/agent-tools/guidance-inventory/check.mjs --name <repo>` in a consumer
+  after submodule init, or `node agent-tools/guidance-inventory/check.mjs --name org-shared`
+  in org-shared. Fix failures in the same change and update docs/reference splits as needed.
 
 ## Commit and pull request
 
@@ -133,5 +142,13 @@ After the gate exits 0:
    includes plan changes whose plan has not been merged yet. Mark it ready as soon as it is
    safe to merge; do not leave a safe PR in draft. End the title with the issue numbers from
    the `branch-naming` skill: `(#621)` or `(#621, #622)`. Return the pull request URL.
-5. Stop there. Do not merge. Say what to wait for after merge when this repo's pipeline
+5. After pushing, opening, or updating the PR, inspect checks with `gh pr checks` or
+   `gh pr view --json statusCheckRollup`. Fix agent-fixable failing checks (guidance, lint,
+   type, test, labels where relevant) before reporting complete or marking ready. Never
+   report done while a fixable required check fails or a guidance check is unrun. If truly
+   blocked on pending CI or an operator step, record pending/failing check names and exact
+   follow-up in the PR `## Handoff` and top `> **Blocked:**` line. Verify a clean worktree,
+   pushed commits, current handoff, and open questions or operator steps before declaring
+   complete. This is normal safe work, not `@abcrunbyagent`; `abcarchive` stays read-only.
+6. Stop there. Do not merge. Say what to wait for after merge when this repo's pipeline
    has a next step (CI, image publish).

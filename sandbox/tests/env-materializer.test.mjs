@@ -225,3 +225,101 @@ test('refuses a destination directory symlink escaping the worktree', (t) => {
   )
   assert.equal(fs.existsSync(path.join(outsideDir, 'api.env')), false)
 })
+
+test('container slot mode keeps browser URLs on localhost slot ports and backing services on DNS', () => {
+  const profile = getSandboxProfile('podverse')
+  const slotEnv = {
+    API_PORT: '13200',
+    WEB_SIDECAR_PORT: '13201',
+    WEB_PORT: '13202',
+    MANAGEMENT_API_PORT: '13210',
+    MANAGEMENT_WEB_SIDECAR_PORT: '13211',
+    MANAGEMENT_WEB_PORT: '13212',
+    MCP_HTTP_PORT: '13220',
+    TEST_ASSETS_PORT: '13260',
+    E2E_WEB_API_PORT: '13230',
+    E2E_WEB_SIDECAR_PORT: '13231',
+    E2E_WEB_PORT: '13232',
+    E2E_MANAGEMENT_API_PORT: '13240',
+    E2E_MANAGEMENT_SIDECAR_PORT: '13241',
+    E2E_MANAGEMENT_WEB_PORT: '13242',
+    E2E_MOBILE_API_PORT: '13250',
+    VITEST_API_PORT: '13270',
+    VITEST_MANAGEMENT_API_PORT: '13271',
+  }
+  const input = [
+    'DB_HOST=localhost',
+    'DB_PORT=5432',
+    'KEYVALDB_HOST=localhost',
+    'MESSAGE_QUEUE_PORT=5684',
+    'API_PUBLIC_BASE_URL=http://localhost:3000',
+    'API_ALLOWED_CORS_ORIGINS=http://localhost:3002',
+    'COOKIE_DOMAIN=localhost',
+    'RUNTIME_CONFIG_URL=http://localhost:3001',
+    'API_SERVER_BASE_URL=http://podverse_local_api:3000',
+    'RUNTIME_CONFIG_URL_DOCKER=http://podverse_local_web_runtime_config:3001',
+    'NEXT_PUBLIC_API_PORT=3000',
+    'NEXT_PUBLIC_SSR_API_PORT=3001',
+    'MCP_HTTP_PORT=3010',
+    'MCP_API_BASE_URL=http://localhost:3000/api/v2',
+    'TEST_ASSETS_URL=http://localhost:2111/themes',
+    'NEXT_PUBLIC_CUSTOM_THEMES_URL=http://localhost:2111/themes/theme.json',
+    'ORG_DEV_ENV_DIRECTORY_URL=http://localhost:4300/api/1.0',
+  ].join('\n')
+
+  const out = rewriteHostsForContainer(input, profile, { slotEnv })
+  assert.match(out, /^DB_HOST=podverse_local_db$/m)
+  assert.match(out, /^MESSAGE_QUEUE_PORT=5672$/m)
+  assert.match(out, /^API_PUBLIC_BASE_URL=http:\/\/localhost:13200$/m)
+  assert.match(out, /^API_ALLOWED_CORS_ORIGINS=http:\/\/localhost:13202$/m)
+  assert.match(out, /^COOKIE_DOMAIN=localhost$/m)
+  assert.match(out, /^RUNTIME_CONFIG_URL=http:\/\/localhost:13201$/m)
+  assert.match(out, /^API_SERVER_BASE_URL=http:\/\/localhost:13200$/m)
+  assert.match(out, /^RUNTIME_CONFIG_URL_DOCKER=http:\/\/localhost:13201$/m)
+  assert.match(out, /^NEXT_PUBLIC_API_PORT=13200$/m)
+  assert.match(out, /^NEXT_PUBLIC_SSR_API_PORT=13201$/m)
+  assert.match(out, /^MCP_HTTP_PORT=13220$/m)
+  assert.match(out, /^MCP_API_BASE_URL=http:\/\/localhost:13200\/api\/v2$/m)
+  assert.match(out, /^TEST_ASSETS_URL=http:\/\/localhost:13260\/themes$/m)
+  assert.match(out, /^NEXT_PUBLIC_CUSTOM_THEMES_URL=http:\/\/localhost:13260\/themes\/theme\.json$/m)
+  assert.match(out, /^ORG_DEV_ENV_DIRECTORY_URL=http:\/\/localhost:4300\/api\/1\.0$/m)
+  assert.doesNotMatch(out, /podverse_local_(api|web_runtime_config):/)
+})
+
+test('metaboost slot mode maps Storybook and API cookie/URL values to localhost slot origins', () => {
+  const profile = getSandboxProfile('metaboost')
+  const slotEnv = {
+    API_PORT: '14100',
+    WEB_SIDECAR_PORT: '14101',
+    WEB_PORT: '14102',
+    MANAGEMENT_API_PORT: '14110',
+    MANAGEMENT_WEB_SIDECAR_PORT: '14111',
+    MANAGEMENT_WEB_PORT: '14112',
+    STORYBOOK_PORT: '14180',
+  }
+  const input = [
+    'DB_HOST=localhost',
+    'DB_PORT=5532',
+    'KEYVALDB_HOST=localhost',
+    'KEYVALDB_PORT=6479',
+    'API_COOKIE_DOMAIN="localhost"',
+    'API_PUBLIC_BASE_URL=http://localhost:4000',
+    'API_CORS_ORIGINS=http://localhost:4002',
+    'RUNTIME_CONFIG_URL=http://metaboost_local_web_sidecar:4001',
+    'API_SERVER_BASE_URL=http://metaboost_local_api:4000',
+    'STORYBOOK_PORT=6006',
+    'STORYBOOK_URL=http://localhost:6006',
+  ].join('\n')
+
+  const out = rewriteHostsForContainer(input, profile, { slotEnv })
+  assert.match(out, /^DB_HOST=metaboost_local_postgres$/m)
+  assert.match(out, /^DB_PORT=5432$/m)
+  assert.match(out, /^KEYVALDB_PORT=6379$/m)
+  assert.match(out, /^API_COOKIE_DOMAIN="localhost"$/m)
+  assert.match(out, /^API_PUBLIC_BASE_URL=http:\/\/localhost:14100$/m)
+  assert.match(out, /^API_CORS_ORIGINS=http:\/\/localhost:14102$/m)
+  assert.match(out, /^RUNTIME_CONFIG_URL=http:\/\/localhost:14101$/m)
+  assert.match(out, /^API_SERVER_BASE_URL=http:\/\/localhost:14100$/m)
+  assert.match(out, /^STORYBOOK_PORT=14180$/m)
+  assert.match(out, /^STORYBOOK_URL=http:\/\/localhost:14180$/m)
+})

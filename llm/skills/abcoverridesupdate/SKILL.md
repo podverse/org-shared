@@ -32,7 +32,6 @@ Live next-generation Podverse repositories, MetaBoost, and org-shared:
 - `podverse/renovate-config`
 - `podverse/agent-tools`
 - `podverse/pv-nixos-flake`
-- `podverse/podverse-feed-examples`
 - `podverse/metaboost`
 - `v4v-io/metaboost-registry`
 - `podverse/metaboost.cc`
@@ -153,8 +152,12 @@ A Podverse dependency-only removal does not need a new GitHub issue. When suppor
 code changes alter behavior, follow that repository's issue rule before the first
 product edit.
 
-Do not run API integration, web E2E, or mobile Maestro. Name those in the pull request
-test plan when the load check cannot cover a runtime path the override affected.
+Run the narrow API integration and headless web/management-web Playwright E2E make targets
+inside `org-sandbox` yourself when the load check cannot cover a runtime path the override
+affected and the container test stack supports them; do not defer them to the operator by
+default. Do not run mobile Maestro on host devices. Name only genuinely operator-only or
+unsupported checks in the pull request test plan and report the exact missing capability when
+the sandbox or consumer container test stack lacks support as a setup gap.
 
 ## Git
 
@@ -162,7 +165,7 @@ This command authorizes, on a new `chore/<slug>` branch in each repository that 
 safe removal:
 
 - `git fetch` of the trunk, then a branch from `origin/<trunk>`
-- a sibling worktree in every repository that changes; the primary checkout stays read-only
+- a linked worktree under `worktrees/` in every repository that changes; the primary checkout stays read-only
 - `git add` and `git commit` of this removal only
 - `git push -u origin <branch>` with the real branch name, no force
 - `gh pr create` with base `develop`, or `main` when the repository has no `develop`

@@ -40,7 +40,10 @@ python3 <org-shared>/scripts/alpha-deploy/cli.py ship --product <name> [--notes-
 once, early, then runs all deploy writes internally. Do not hand-edit permissions, use raw
 `git push`/`gh pr merge`, or invoke any separate GitHub App helper.
 
-If `preflight` reports OpenBao is not logged in, ask the operator to run:
+This admin-only deploy helper reads `secret/infra/github/alpha-deploy` and still requires an admin
+OpenBao login (`operator`, or a per-person admin user with the `openbao-operator` policy), not the
+daily `workstation-<handle>` login. If `preflight` reports OpenBao is not logged in, ask the
+operator to run the admin/break-glass login:
 
 ```bash
 bao login -no-print -method=userpass username=operator
@@ -64,7 +67,7 @@ Then rerun preflight. Do not use operator GitHub credentials.
      publish, or update consumer locks. Tell the operator the package/version and the
      `org-packages-release` or `standalone-package-release` process to run.
 3. For each `clear` product whose report shows release notes are needed:
-   - Run `prepare-notes --product <name>` and use the returned sibling worktree path.
+   - Run `prepare-notes --product <name>` and use the returned worktree path under `worktrees/`.
    - Follow `abcreleasenotes` (Podverse also writes required mobile/web files when those
      surfaces changed). Never invent a change.
    - In that worktree, delete consumed scratchpad entries and commit locally:
@@ -90,7 +93,7 @@ Then rerun preflight. Do not use operator GitHub credentials.
 
 ## Never bypass the CLI
 
-The CLI enforces: sibling worktrees only (primary checkouts are never edited), same-product
+The CLI enforces: linked worktrees under `worktrees/` only (primary checkouts are never edited), same-product
 order before starting the next product's sync, no force pushes, no `--admin`, no production
 refs, no package publishes, migrations once per pending file with `APPLY` evidence, and a
 structured log `/tmp/abcpodversemetaboostalphadeploy/<YYYYMMDD-HHMM>.md`.

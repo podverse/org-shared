@@ -1,6 +1,6 @@
 ---
 name: org-worktree-isolation
-description: Use when adding or modifying local Docker infra, local .env generation, test databases, Valkey/MQ/Meilisearch config, or Playwright/Vitest ports in Podverse, MetaBoost, or any future org monorepo. Enforces shared per-repo backing infra with slot-based worktree isolation.
+description: Use when changing local Docker infra, .env generation, test DBs, Valkey/MQ/Meilisearch, or Playwright/Vitest ports in Podverse, MetaBoost, or future org repos.
 ---
 
 # Org-Wide Parallel Worktree Isolation
@@ -10,6 +10,10 @@ worktrees using **shared per-repo backing infrastructure** + **managed slot allo
 `org-shared/worktree-env/`.
 
 Full architecture and port maps: [docs/WORKTREE-ISOLATION.md](../../docs/WORKTREE-ISOLATION.md).
+Directory layout and migration: [docs/REPOSITORY-LAYOUT.md](../../docs/REPOSITORY-LAYOUT.md).
+
+Linked worktrees live under the repos root's `worktrees/` directory, not beside the primary
+checkouts at the top level.
 
 ## Non-Negotiable Rules
 

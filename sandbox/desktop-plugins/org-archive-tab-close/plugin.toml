@@ -1,0 +1,7 @@
+id = "org-archive-tab-close"
+name = "Org Archive Tab Close"
+version = "1.0.0"
+contract = "1.22"
+entry = "init.js"
+description = "Close a session's OpenCode Desktop tab when the session is archived."
+license = "AGPL-3.0-only"

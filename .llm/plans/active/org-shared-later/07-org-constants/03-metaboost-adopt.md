@@ -13,14 +13,14 @@ From the directory that contains the MetaBoost checkout (`PV_ROOT`):
 
 ```bash
 git -C metaboost fetch origin develop
-git -C metaboost worktree add -b feature/org-constants ../metaboost_feature_org_constants origin/develop
+git -C metaboost worktree add -b feature/org-constants ../worktrees/metaboost_feature_org_constants origin/develop
 ```
 
 `git -C metaboost rev-parse HEAD:org-shared` and `git -C metaboost/org-shared rev-parse HEAD`
 must match before the first edit. When the folder is behind the record, stop and tell
 the operator to run `git submodule update --init --recursive` from the worktree root.
 
-Work in `../metaboost_feature_org_constants`. Allow direnv there before `npm` or `node`.
+Work in `../worktrees/metaboost_feature_org_constants`. Allow direnv there before `npm` or `node`.
 
 ## Edits
 
@@ -45,11 +45,10 @@ No scratchpad entry. The exported value is unchanged.
 ## Git
 
 Commit on `feature/org-constants`. Push `git push -u origin feature/org-constants`.
-Open the pull request into `develop`. Merge with
-`gh pr merge --repo podverse/metaboost --merge <number>`. No force push. No squash.
-When `validate` is absent, merge with `--admin`. When `validate` is failing, stop.
+Open the pull request into `develop`. Do not merge it; the operator merges with a merge
+commit. No force push. No squash.
 
-Do not run tests. After the merge, give the operator this from the **Metaboost Root**
+Do not run tests. After the operator merges, give the operator this from the **Metaboost Root**
 tab:
 
 ```bash

@@ -120,9 +120,15 @@ CASES = [
     ("git push origin v1.2.3", FEATURE, "ask", "ask"),
     ("git push --all", FEATURE, "ask", "ask"),
     ("git push --mirror", FEATURE, "ask", "ask"),
-    ("gh pr merge 12", FEATURE, "ask", "ask"),
-    ("gh pr merge --squash 12", FEATURE, "ask", "ask"),
-    ("gh -R podverse/podverse pr merge 12", FEATURE, "ask", "ask"),
+    ("gh pr merge 12", FEATURE, "deny", "deny"),
+    ("gh pr merge --squash 12", FEATURE, "deny", "deny"),
+    ("gh -R podverse/podverse pr merge 12", FEATURE, "deny", "deny"),
+    (
+        "gh api --method PUT repos/podverse/podverse/pulls/12/merge",
+        FEATURE,
+        "deny",
+        "deny",
+    ),
     ("gh release create v1.2.3", FEATURE, "ask", "ask"),
     ("npm publish", FEATURE, "ask", "ask"),
     ("npm publish --access public", FEATURE, "ask", "ask"),
@@ -298,6 +304,17 @@ class CommandTableTest(unittest.TestCase):
         )
         self.assertEqual(allowed["permission"], "allow")
 
+    def test_hook_denies_merging_a_pull_request(self):
+        script = Path(__file__).resolve().parent / "shell_approval.py"
+        for command in (
+            "gh pr merge 12",
+            "gh pr merge --admin 12",
+            "gh api --method PUT repos/podverse/podverse/pulls/12/merge",
+        ):
+            denied = run_hook(script, {"command": command})
+            self.assertEqual(denied["permission"], "deny", command)
+            self.assertEqual(denied["user_message"], shell_approval.MERGE_REASON, command)
+
     def test_opencode_allows_issue_writes_with_quoted_script_names(self):
         for command in (
             'gh issue create --title x --body "sync-staging-to-main.sh"',
@@ -333,17 +350,50 @@ class CommandTableTest(unittest.TestCase):
             effects.count("ask"),
             len(shell_approval.ASK_PATTERNS) + len(shell_approval.WEB_TOOL_ASK_RULES),
         )
-        self.assertEqual(effects[-1], "allow")
+        self.assertEqual(effects.count("deny"), len(shell_approval.DENY_PATTERNS))
+        self.assertEqual(effects[-1], "deny")
 
-    def test_opencode_asks_for_web_tools(self):
+    def test_opencode_web_tool_rules(self):
         rules = shell_approval.opencode_config()["permissions"]
-        for action in ("websearch", "webfetch"):
-            matches = [rule for rule in rules if rule["action"] == action]
-            self.assertEqual(
-                matches,
-                [{"action": action, "resource": "*", "effect": "ask"}],
-                action,
-            )
+        websearch = [rule for rule in rules if rule["action"] == "websearch"]
+        self.assertEqual(
+            websearch,
+            [{"action": "websearch", "resource": "*", "effect": "ask"}],
+        )
+        webfetch = [rule for rule in rules if rule["action"] == "webfetch"]
+        self.assertEqual(
+            webfetch,
+            [
+                {"action": "webfetch", "resource": "*", "effect": "ask"},
+                *shell_approval.WEB_TOOL_ALLOW_RULES,
+            ],
+        )
+        self.assertIn(
+            "https://api.github.com/repos/podverse/*",
+            [rule["resource"] for rule in shell_approval.WEB_TOOL_ALLOW_RULES],
+        )
+        self.assertIn(
+            "https://docs.docker.com/*",
+            [rule["resource"] for rule in shell_approval.WEB_TOOL_ALLOW_RULES],
+        )
+        self.assertNotIn(
+            {"action": "webfetch", "resource": "https://api.github.com/*", "effect": "allow"},
+            rules,
+        )
+
+    def test_webfetch_allow_hosts_are_in_sandbox_egress_allowlist(self):
+        from urllib.parse import urlparse
+
+        root = Path(__file__).resolve().parents[2]
+        allowlist_path = root / "sandbox" / "egress-proxy" / "allowlist.base.txt"
+        allowed_hosts = {
+            line.strip()
+            for line in allowlist_path.read_text().splitlines()
+            if line.strip() and not line.strip().startswith("#")
+        }
+        for rule in shell_approval.WEB_TOOL_ALLOW_RULES:
+            host = urlparse(rule["resource"]).hostname
+            self.assertIn(host, allowed_hosts, rule["resource"])
 
     def test_checked_in_opencode_json_matches_renderer(self):
         rendered = shell_approval.render_opencode_config()
@@ -397,12 +447,19 @@ class AlphaDeployCliTest(unittest.TestCase):
         for command in (
             "git push origin main",
             "git push --force origin develop",
-            "gh pr merge --admin 12",
             "bash ./scripts/publish/sync-staging-to-main.sh",
             "npm publish",
         ):
             self.assertEqual(
                 shell_approval.opencode_effect(command), "ask", command
+            )
+        for command in (
+            "gh pr merge 12",
+            "gh pr merge --admin 12",
+            "gh api --method PUT repos/podverse/podverse/pulls/12/merge",
+        ):
+            self.assertEqual(
+                shell_approval.opencode_effect(command), "deny", command
             )
 
 
@@ -416,12 +473,9 @@ class GenericAgentHelperTest(unittest.TestCase):
         self.root = Path(self.tmpdir.name)
         self.podverse = make_origin_repo(self.root / "podverse", "podverse", "develop")
         self.worktree = make_linked_worktree(str(self.podverse), "feature/x")
-        self.transcript = self.root / "transcript.jsonl"
 
-    def hook_permission(self, command, cwd=None, transcript=None):
+    def hook_permission(self, command, cwd=None):
         payload = {"command": command, "cwd": str(cwd or self.worktree)}
-        if transcript is not None:
-            payload["transcript_path"] = str(transcript)
         return run_hook(self.script, payload)["permission"]
 
     def test_generic_helper_ordinary_operations_allow(self):
@@ -451,9 +505,6 @@ class GenericAgentHelperTest(unittest.TestCase):
             self.HELPER + "git push origin --delete fix/x",
             self.HELPER + "git push origin :fix/x",
             self.HELPER + "git push origin --tags",
-            self.HELPER + "gh pr merge 12",
-            self.HELPER + "gh pr merge --squash 12",
-            self.HELPER + "gh pr merge --admin 12",
             self.HELPER + "gh issue delete 12",
             self.HELPER + "gh release create v1.2.3",
             self.HELPER + "npm publish",
@@ -463,6 +514,16 @@ class GenericAgentHelperTest(unittest.TestCase):
         for command in asked:
             self.assertEqual(self.hook_permission(command), "ask", command)
             self.assertEqual(shell_approval.opencode_effect(command), "ask", command)
+        denied = [
+            self.HELPER + "gh pr merge 12",
+            self.HELPER + "gh pr merge --squash 12",
+            self.HELPER + "gh pr merge --admin 12",
+            self.HELPER
+            + "gh api --method PUT repos/podverse/podverse/pulls/12/merge",
+        ]
+        for command in denied:
+            self.assertEqual(self.hook_permission(command), "deny", command)
+            self.assertEqual(shell_approval.opencode_effect(command), "deny", command)
         # Cursor allows reset outside the primary checkout, matching the direct command.
         # OpenCode's pattern rules ask for it inside the generic helper too.
         reset = self.HELPER + "git reset --hard"
@@ -486,91 +547,6 @@ class GenericAgentHelperTest(unittest.TestCase):
         self.assertEqual(
             primary_message["user_message"], shell_approval.PRIMARY_CHECKOUT_REASON
         )
-
-    def test_generic_helper_does_not_inherit_alpha_deploy_exception(self):
-        write_transcript(self.transcript, ["abcpodversemetaboostalphadeploy"])
-        asked = self.hook_permission(
-            self.HELPER + "gh pr merge --merge 12",
-            cwd=self.podverse,
-            transcript=self.transcript,
-        )
-        self.assertEqual(asked, "ask")
-
-
-class FixAndMergeAllowTest(unittest.TestCase):
-    def setUp(self):
-        self.script = Path(__file__).resolve().parent / "shell_approval.py"
-        self.tmpdir = tempfile.TemporaryDirectory()
-        self.addCleanup(self.tmpdir.cleanup)
-        self.root = Path(self.tmpdir.name)
-        self.podverse = make_origin_repo(self.root / "podverse", "podverse", "develop")
-        self.org_shared = make_origin_repo(self.root / "org-shared", "org-shared", "main")
-        self.legacy = make_origin_repo(self.root / "podverse-api", "podverse-api", "master")
-        self.transcript = self.root / "transcript.jsonl"
-
-    def test_skill_allows_merge_without_admin(self):
-        write_transcript(
-            self.transcript,
-            ["abcfixandmerge https://github.com/podverse/podverse/pull/12"],
-        )
-        for repo in (self.podverse, self.org_shared):
-            allowed = run_hook(
-                self.script,
-                {
-                    "command": "gh pr merge --merge 12",
-                    "cwd": str(repo),
-                    "transcript_path": str(self.transcript),
-                },
-            )
-            self.assertEqual(allowed["permission"], "allow", str(repo))
-            admin = run_hook(
-                self.script,
-                {
-                    "command": "gh pr merge --merge --admin 12",
-                    "cwd": str(repo),
-                    "transcript_path": str(self.transcript),
-                },
-            )
-            self.assertEqual(admin["permission"], "ask", str(repo))
-
-    def test_skill_keeps_asking_for_push_and_legacy_merge(self):
-        write_transcript(
-            self.transcript,
-            ["/abcfixandmerge https://github.com/podverse/podverse/pull/12"],
-        )
-        asked_push = run_hook(
-            self.script,
-            {
-                "command": "git push origin develop",
-                "cwd": str(self.podverse),
-                "transcript_path": str(self.transcript),
-            },
-        )
-        self.assertEqual(asked_push["permission"], "ask")
-        asked_legacy = run_hook(
-            self.script,
-            {
-                "command": "gh pr merge --merge 12",
-                "cwd": str(self.legacy),
-                "transcript_path": str(self.transcript),
-            },
-        )
-        self.assertEqual(asked_legacy["permission"], "ask")
-
-    def test_question_about_the_skill_still_asks(self):
-        write_transcript(
-            self.transcript,
-            ["Can abcfixandmerge skip the hook?"],
-        )
-        asked = run_hook(
-            self.script,
-            {
-                "command": "gh pr merge --merge 12",
-                "cwd": str(self.podverse),
-                "transcript_path": str(self.transcript),
-            },
-        )
-        self.assertEqual(asked["permission"], "ask")
 
 
 def make_origin_repo(path, repo_name, branch):
@@ -609,21 +585,6 @@ def make_linked_worktree(repo, branch):
         cwd=repo,
     )
     return str(worktree)
-
-
-def write_transcript(path, queries):
-    lines = []
-    for query in queries:
-        text = "<user_query>\n%s\n</user_query>" % query
-        lines.append(
-            json.dumps(
-                {
-                    "role": "user",
-                    "message": {"content": [{"type": "text", "text": text}]},
-                }
-            )
-        )
-    path.write_text("\n".join(lines) + "\n", encoding="utf-8")
 
 
 def run_hook(script, payload):

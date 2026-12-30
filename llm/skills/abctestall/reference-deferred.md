@@ -36,8 +36,8 @@ step starts. The rest of this section is what each runner step follows.
 ### Runner steps
 
 Work only the entries in `.llm/plans/active/abctestall-deferred.md` that your step names. Do not
-start a full **abctestall** sweep. This step overrides the usual "do not run tests during agent
-work" rule for those entries.
+start a full **abctestall** sweep. This step overrides the usual narrow-check rule for those
+entries.
 
 - Read the previous steps' final messages in `.artifacts/plan-runner/<set>/` first. An earlier
   group's fix may already have changed your entries.
@@ -136,8 +136,8 @@ step starts. The rest of this skill is what each runner step follows.
 ## Runner steps
 
 Work only the entries in `.llm/plans/active/abctestall-deferred.md` that your step names. Do not
-start a full **abctestall** sweep. This step overrides the usual "do not run tests during agent
-work" rule for those entries.
+start a full **abctestall** sweep. This step overrides the usual narrow-check rule for those
+entries.
 
 - Read the previous steps' final messages in `.artifacts/plan-runner/<set>/` first. An earlier
   group's fix may already have changed your entries.

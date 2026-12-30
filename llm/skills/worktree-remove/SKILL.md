@@ -12,10 +12,12 @@ registrations. It does not remove the worktree.
 ## Do
 
 When a linked worktree should be removed, the operator command is
-`../org-shared/llm/scripts/remove-worktree.sh`. That path is the org-shared checkout beside
-the primary checkout, and the command runs from there. A checkout cannot remove
-itself. The script checks the worktree, removes one that has a submodule checked out, and
-prunes registrations. It leaves the primary checkout and that checkout's submodules in place.
+`../org-shared/llm/scripts/remove-worktree.sh` from the primary checkout (or
+`llm/scripts/remove-worktree.sh` when already in org-shared). That path is the org-shared
+checkout beside the primary checkout. A checkout cannot remove itself. Worktrees live under
+the repos root's `worktrees/` directory. The script checks the worktree, removes one that has
+a submodule checked out, and prunes registrations. It leaves the primary checkout and that
+checkout's submodules in place.
 
 - Put every worktree path on that one command.
 - Pass `--delete-branch` only when the local branch should be deleted. The script uses

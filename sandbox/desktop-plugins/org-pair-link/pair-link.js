@@ -40,7 +40,9 @@ function pickLatestSession(payload) {
     : Array.isArray(payload?.data)
       ? payload.data
       : []
-  const candidates = list.filter((item) => item && typeof item.id === 'string' && !item.archived)
+  const candidates = list.filter(
+    (item) => item && typeof item.id === 'string' && !item.archived && !item.time?.archived
+  )
   if (candidates.length === 0) return null
   candidates.sort((a, b) => {
     const aTime = Number(a?.time?.updated || a?.updatedAt || 0)
@@ -275,7 +277,7 @@ function registerPairLinkHandler(ctx, runtime = {}) {
         let serverName = `Sandbox :${parsed.port}`
         try {
           const sessionsRes = await Http.FetchAsync({
-            url: `${parsed.baseUrl}/api/session`,
+            url: `${parsed.baseUrl}/api/session?archived=false`,
             method: 'GET',
             basicAuth: { user: 'opencode', password: token },
             headers: { accept: 'application/json' },

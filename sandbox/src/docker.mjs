@@ -1,4 +1,5 @@
 import { spawnSync } from 'node:child_process'
+import { SANDBOX_DEFAULT_PATH } from './container-plan.mjs'
 
 const BASE_ENV_KEYS = [
   'PATH',
@@ -22,8 +23,11 @@ export function baseDockerEnv(sourceEnv = process.env, extraEnv = {}) {
   return env
 }
 
-export function dockerRunSync(args, { input, inherit = false, extraEnv = {} } = {}) {
-  return spawnSync('docker', args, {
+export function dockerRunSync(
+  args,
+  { input, inherit = false, extraEnv = {}, spawnSyncImpl = spawnSync } = {}
+) {
+  return spawnSyncImpl('docker', args, {
     encoding: 'utf8',
     input,
     stdio: inherit ? 'inherit' : 'pipe',
@@ -31,8 +35,11 @@ export function dockerRunSync(args, { input, inherit = false, extraEnv = {} } = 
   })
 }
 
-export function runDocker(args, { input, extraEnv = {}, allowFailure = false } = {}) {
-  const result = dockerRunSync(args, { input, extraEnv })
+export function runDocker(
+  args,
+  { input, extraEnv = {}, allowFailure = false, spawnSyncImpl = spawnSync } = {}
+) {
+  const result = dockerRunSync(args, { input, extraEnv, spawnSyncImpl })
   if (result.error) {
     if (result.error.code === 'ENOENT') {
       throw new Error('Docker CLI is not available on the host')
@@ -44,6 +51,96 @@ export function runDocker(args, { input, extraEnv = {}, allowFailure = false } =
     throw new Error(detail ? `docker ${args[0]} failed: ${detail}` : `docker ${args[0]} failed`)
   }
   return result
+}
+
+const VOLUME_OWNERSHIP_INIT_SCRIPT = [
+  'set -eu',
+  'target_uid="$1"',
+  'target_gid="$2"',
+  'shift 2',
+  'for path in "$@"; do',
+  '  owner="$(stat -c "%u:%g" "$path")"',
+  '  if [ "$owner" != "${target_uid}:${target_gid}" ]; then',
+  '    chown -R "${target_uid}:${target_gid}" "$path"',
+  '    chmod -R u+rwX "$path"',
+  '  else',
+  '    chmod u+rwx "$path"',
+  '  fi',
+  'done',
+].join('\n')
+
+export function buildVolumeOwnershipInitArgs({ image, uid, gid, volumes }) {
+  const imageName = String(image || '').trim()
+  if (!imageName) throw new Error('image is required for volume ownership init')
+  const parsedUid = Number(uid)
+  const parsedGid = Number(gid)
+  if (!Number.isInteger(parsedUid) || parsedUid < 0) {
+    throw new Error(`Invalid volume ownership uid: ${uid}`)
+  }
+  if (!Number.isInteger(parsedGid) || parsedGid < 0) {
+    throw new Error(`Invalid volume ownership gid: ${gid}`)
+  }
+  if (!Array.isArray(volumes) || volumes.length === 0) {
+    throw new Error('At least one volume is required for volume ownership init')
+  }
+  const names = volumes.map((volume) => String(volume || '').trim())
+  for (const name of names) {
+    if (!/^[A-Za-z0-9][A-Za-z0-9_.-]*$/.test(name)) {
+      throw new Error(`Invalid volume name for ownership init: ${name || '(empty)'}`)
+    }
+  }
+  const uniqueNames = [...new Set(names)]
+  const targets = uniqueNames.map((_, index) => `/volumes/${index}`)
+  const args = [
+    'run',
+    '--rm',
+    '--network',
+    'none',
+    '--read-only',
+    '--cap-drop=ALL',
+    '--cap-add=CHOWN',
+    '--cap-add=DAC_OVERRIDE',
+    '--cap-add=FOWNER',
+    '--security-opt=no-new-privileges:true',
+    '--user',
+    '0:0',
+    '--entrypoint',
+    'sh',
+    '--label',
+    'org.podverse.sandbox.volume-init=1',
+  ]
+  for (const [index, name] of uniqueNames.entries()) {
+    args.push('--mount', `type=volume,source=${name},target=${targets[index]}`)
+  }
+  args.push(
+    imageName,
+    '-eu',
+    '-c',
+    VOLUME_OWNERSHIP_INIT_SCRIPT,
+    'sh',
+    String(parsedUid),
+    String(parsedGid),
+    ...targets
+  )
+  return args
+}
+
+/**
+ * Idempotently initializes/reparents existing Docker named volumes to the
+ * sandbox agent UID:GID. The one-shot helper sees only the target volumes, has
+ * no network or Docker socket, and runs read-only with only CHOWN/DAC/FOWNER
+ * capabilities so the long-lived sandbox container stays non-root.
+ */
+export function dockerEnsureVolumeOwnership({
+  image,
+  uid,
+  gid,
+  volumes,
+  spawnSyncImpl = spawnSync,
+}) {
+  const args = buildVolumeOwnershipInitArgs({ image, uid, gid, volumes })
+  runDocker(args, { spawnSyncImpl })
+  return true
 }
 
 export function dockerImageExists(image) {
@@ -67,6 +164,47 @@ export function dockerNetworkExists(network) {
 
 export function dockerConnectNetwork(container, network) {
   runDocker(['network', 'connect', network, container])
+}
+
+export function dockerCreateNetworkIfMissing(network) {
+  if (dockerNetworkExists(network)) return false
+  runDocker(['network', 'create', network])
+  return true
+}
+
+export function dockerVolumeExists(volume) {
+  return dockerRunSync(['volume', 'inspect', volume]).status === 0
+}
+
+export function dockerVolumeCreate(volume, labels = {}) {
+  if (dockerVolumeExists(volume)) return false
+  const args = ['volume', 'create']
+  for (const [key, value] of Object.entries(labels)) {
+    args.push('--label', `${key}=${value}`)
+  }
+  args.push(volume)
+  runDocker(args)
+  return true
+}
+
+export function dockerListVolumesByLabels(filters = {}) {
+  const args = ['volume', 'ls', '-q']
+  for (const [key, value] of Object.entries(filters)) {
+    args.push('--filter', `label=${key}${value === undefined ? '' : `=${value}`}`)
+  }
+  const result = runDocker(args)
+  return String(result.stdout || '')
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter(Boolean)
+}
+
+export function dockerRemoveVolume(volume) {
+  return dockerRunSync(['volume', 'rm', volume]).status === 0
+}
+
+export function dockerExecDetached(container, command) {
+  runDocker(['exec', '-d', '-e', `PATH=${SANDBOX_DEFAULT_PATH}`, container, ...command])
 }
 
 export function dockerContainerExists(container) {
@@ -106,12 +244,23 @@ export function dockerReadFile(container, filePath) {
   return String(result.stdout || '')
 }
 
-export function dockerExecInteractive(container, command) {
-  const interactive = Boolean(process.stdin.isTTY && process.stdout.isTTY)
+export function buildDockerExecArgs(container, command, { interactive = false } = {}) {
   const args = ['exec']
   if (interactive) args.push('-it')
-  args.push(container, ...command)
-  const result = dockerRunSync(args, { inherit: true })
+  args.push('-e', `PATH=${SANDBOX_DEFAULT_PATH}`, container, ...command)
+  return args
+}
+
+export function dockerExecInteractive(
+  container,
+  command,
+  {
+    interactive = Boolean(process.stdin.isTTY && process.stdout.isTTY),
+    spawnSyncImpl = spawnSync,
+  } = {}
+) {
+  const args = buildDockerExecArgs(container, command, { interactive: Boolean(interactive) })
+  const result = dockerRunSync(args, { inherit: true, spawnSyncImpl })
   if (result.error) {
     throw new Error(`Could not run docker exec: ${result.error.message}`)
   }

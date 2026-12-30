@@ -17,7 +17,8 @@ Archiving stays with the operator.
 ## What to check
 
 Read this chat. Then check the working trees and pull requests it touched, with read-only
-git and gh. Trust those over memory.
+git and gh. Trust those over memory. This skill stays read-only; it reports a fixable
+failure as the next step, not something to fix or archive over.
 
 The chat is complete and safe to archive only when all of these are true:
 
@@ -27,6 +28,10 @@ The chat is complete and safe to archive only when all of these are true:
 - No question this chat asked is still waiting on the operator.
 - No operator step this chat handed over is still undone. A merge, an install, or a
   command block counts until this chat shows it was done.
+- No PR this chat owns has a failing agent-fixable check or an unrun required guidance
+  check after a guidance edit. Inspect with `gh pr checks` / `gh pr view --json
+  statusCheckRollup`. Pending CI or operator-only checks are named with exact follow-up in
+  the handoff or blocked line.
 - Every remaining operator step, decision, blocker, and open question is recorded in the
   PR body or plan handoff, not only in this chat; plan-only draft PRs remain draft.
 - No worktree this chat touched has uncommitted, untracked, or unpushed work.

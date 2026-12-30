@@ -1,9 +1,6 @@
 ---
 name: org-agent-sandbox
-description: >-
-  Use when running coding agents or local dev checks in Podverse org repositories, wiring
-  `.devcontainer` or sandbox Make targets in consumers, choosing a mobile testing lane, debugging
-  third-party RSS feeds, or locking down local agent harnesses.
+description: Use when running coding agents or local dev checks in Podverse org repos, wiring devcontainer/sandbox targets, applying the minimum-permissions standard, choosing a mobile test lane, debugging RSS feeds, or locking down local harnesses.
 ---
 
 # Org agent sandbox
@@ -16,7 +13,7 @@ standard: [docs/AGENT-SANDBOX.md](../../docs/AGENT-SANDBOX.md). Implementation a
 ## Non-negotiables
 
 1. **Containers only for agents.** Start work with
-   `./sandbox/bin/org-sandbox up --repo <repo> --worktree <sibling-worktree>` from an
+   `./sandbox/bin/org-sandbox up --repo <repo> --worktree <worktree-under-worktrees/>` from an
    `org-shared` checkout, and run agent commands through
    `./sandbox/bin/org-sandbox exec --worktree <path> -- <command>`. Stop with `down` when done.
 2. **OpenCode CLI is the canonical harness.** Run OpenCode CLI inside the container; do not
@@ -31,36 +28,68 @@ standard: [docs/AGENT-SANDBOX.md](../../docs/AGENT-SANDBOX.md). Implementation a
    mounted. Never mount `~`, `~/.config/*`, `~/.ssh`, `~/.gitconfig`, cloud admin paths, or
    `/var/run/docker.sock`. Host override files under `~/.config/<repo>/local-env-overrides/` are
    materialized as real `.env` files into the worktree; secrets stay out.
-4. **Per-operator GitHub App only.** Host `org-sandbox` reads
+4. **Minimum permissions everywhere.** Prefer the least privilege that works across the main
+   container, helper containers/processes, and host-side implementation choices; never add
+   permissions, mounts, capabilities, or network access without a concrete need. Never run the
+   main long-lived agent/sandbox container as root or use root `docker exec` inside it; it stays
+   non-root (`agent`) with dropped capabilities, `no-new-privileges`, and a read-only rootfs. If a
+   narrowly scoped helper truly needs elevated privileges to initialize a resource, isolate it to
+   an ephemeral minimal helper with only the required target resources: no worktree or host home
+   mounts, no Docker socket, no network unless required, read-only rootfs, `--cap-drop=ALL` plus
+   only the specific capabilities it needs, and `no-new-privileges:true`. The main long-lived agent
+   container stays non-root with dropped capabilities. Avoid over-engineering when no real security
+   risk exists, but never silently broaden the sandbox. Full standard:
+   [docs/AGENT-SANDBOX.md](../../docs/AGENT-SANDBOX.md#minimum-permissions-standard).
+5. **Per-operator GitHub App only.** Host `org-sandbox` reads
    `secret/infra/github/agents/<handle>` from OpenBao and injects only a 1-hour `ghs_` token into
-   the container's RAM-only `/run/secrets/gh-token`. Never use the operator's human `gh` login,
-   SSH key, git credential helper, Keychain, or OpenBao admin/operator token for agent work.
-   Host OpenBao/token helpers (`bao login`, `github-app-command.py`, `github-app-token.py`,
-   `org-sandbox refresh-token`, and `orgpull`) are operator-only; agents never run them on the
-   host. Inside the container `/run/secrets/gh-token` is readable by the sandbox `agent` user by
-   design; never print or copy it. `podverse-alpha-deploy` and its bypass stay host/CI-only and
-   outside coding containers.
-5. **Backing services use slot DNS names.** Containers join the repo's shared backing network
+   the container's RAM-only `/run/secrets/gh-token`. Never use a human `gh` login, SSH key, git
+   credential helper, Keychain, or OpenBao admin/operator token for agent work. Host
+   OpenBao/token helpers (`bao login`, `github-app-command.py`, `github-app-token.py`,
+   `org-sandbox refresh-token`, and `orgpull`) are human-only; agents never run them on the host.
+   Routine helper calls, sandbox token minting, `--with-dev-secrets`, and `orgpull` use the daily
+   `workstation-<handle>` login; OpenBao administration, `configure.sh`/policy changes, secret
+   rotation/metadata, snapshots, break-glass, and admin-only deploy helpers keep `operator` (or a
+   per-person admin user with `openbao-operator`) and are labelled admin/break-glass. Inside the
+   container `/run/secrets/gh-token` is readable by the sandbox `agent` user by design; never
+   print or copy it. `podverse-alpha-deploy` and its bypass stay host/CI-only and outside coding
+   containers.
+6. **Backing services use slot DNS names.** Containers join the repo's shared backing network
    (`podverse_local_network` or `metaboost_local_network`) on the worktree's managed slot. Use
    container-side service hostnames (`podverse_local_db`, `podverse_local_keyvaldb`,
    `podverse_local_mq`, `podverse_local_directory_filter`, `podverse_e2e_mailpit`; or
    `metaboost_local_postgres`, `metaboost_local_valkey`, `metaboost_e2e_mailpit`) and the
    slot-isolated env from `org-shared/worktree-env`. Never start duplicate per-worktree backing
    containers.
-6. **Egress allowlist by default.** Outbound traffic goes through the per-session proxy. Never
+7. **Egress allowlist by default.** Outbound traffic goes through the per-session proxy. Never
    expand the allowlist with wildcards. Use the RSS fixture workflow for third-party feeds, or an
    explicit operator-approved `--allow-domain <host>` session flag with no persistence. Keep
-   OpenCode `websearch` and `webfetch` human-gated (`ask`), and pin one approved search provider
-   when search is needed.
-7. **Final local harness lockdown.** Follow the inventory, force-through-sandbox,
+   OpenCode `websearch` and other `webfetch` URLs human-gated (`ask`); the shared config only
+   pre-approves scoped public Podverse GitHub API `webfetch` URLs. Pin one approved search provider
+   when search is needed, and follow `web-docs-allowlist` for external docs: use existing knowledge
+   first, then ask the operator which docs would help and whether to allowlist their exact URLs or
+   domains instead of broadly searching the web.
+8. **Final local harness lockdown.** Follow the inventory, force-through-sandbox,
    host-credential removal, human-only break-glass, and live-verification gate in
    [docs/AGENT-SANDBOX.md](../../docs/AGENT-SANDBOX.md#local-coding-harness-lockdown). Do not
    report a harness or the plan set complete on documentation alone.
-8. **Bot host stays human-only.** Hermes bots run on the dedicated bot host (Air), not on the
+9. **Container test flows.** Run narrow API integration and headless web/management-web
+   Playwright E2E yourself inside `org-sandbox`, using the repo make targets, whenever the
+   container test stack supports it; do not defer to the operator by default. The image includes
+   Playwright Chromium pinned to the repo lockfile at `/opt/ms-playwright`
+   (`PLAYWRIGHT_BROWSERS_PATH`) with no host Playwright or Docker socket. Hand off only genuinely
+   operator-only steps (host hardware/devices/Maestro, BrowserStack/cloud, secrets/credentials, or
+   an environment gap outside the agent's control) and report the exact missing capability instead
+   of claiming operator-only. If the sandbox lacks support for a narrow check, treat it as a
+   setup gap to fix/report, not an automatic operator handoff.
+10. **Bot host stays human-only.** Hermes bots run on the dedicated bot host (Air), not on the
    operator workstation. Coding agents never SSH to the bot host or hold its credentials. Interact
    with Hermes through Matrix/Element, change bot files through reviewed PRs, and hand maintenance
    steps to the operator as copy-pasteable commands or narrow reviewed scripts. The operator uses
-   break-glass/operator SSH for host maintenance.
+   break-glass/operator SSH for host maintenance. Always-on bots run one hardened container per
+   Hermes profile/role with no host home, SSH, config, Keychain, or Docker socket mounts; a per-bot
+   data volume, `--internal` network, and egress allowlist proxy; memory/CPU limits and a
+   `launchd`/Compose restart wrapper; and model containers separated from deterministic publisher
+   credentials. Follow `hermes-one-job` and `org-pr-bots`.
 
 ## Consumer repo wiring
 
@@ -101,8 +130,9 @@ BrowserStack is CI / explicit `--local-opt-in` only, never the workstation or re
   them as `GIT_AUTHOR_*`/`GIT_COMMITTER_*` without mounting host `.gitconfig`.
 - Recommend contributors enable GitHub **"Keep my email addresses private"** and set host git
   email to `<id>+<username>@users.noreply.github.com` so commits do not expose a personal email.
-- Use the per-operator App helper/container wrappers for `gh`/git writes. Protected-branch pushes,
-  merges, `--admin`, force pushes, and bypass attempts stay refused or handed to the operator.
+- Use the per-operator App helper/container wrappers for `gh`/git writes. Agents never merge pull
+  requests; merge attempts are denied. Protected-branch pushes, `--admin`, force pushes, and
+  bypass attempts stay refused or handed to the operator.
   Remove or disable personal `gh`/SSH/git/OpenBao admin paths from harness reach per the lockdown
   standard.
 
@@ -120,6 +150,7 @@ never persisted. See `sandbox/README.md` for the full workflow.
 - Smoke: `./sandbox/tests/smoke-test.sh`.
 - Integration: `./sandbox/tests/integration-test.sh` (live token check:
   `ORG_SANDBOX_LIVE_VERIFY=1 ./sandbox/tests/integration-test.sh`).
-- Confirm inside the container that lint, type-check, and targeted unit tests pass, host
+- Confirm inside the container that lint, type-check, targeted unit tests, supported API
+  integration, and headless Playwright E2E pass without host Playwright or a Docker socket, host
   `~/.config/<repo>`, `~/.ssh`, and personal `gh` config are unreachable, feature-branch push via
   the App token works, and protected-branch pushes are rejected.

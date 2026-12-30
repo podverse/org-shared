@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Ask before a shell command that pushes, merges, publishes, or deletes an issue.
+"""Allow, ask, or deny shell commands that push, merge, publish, or delete.
 
 Cursor runs this on beforeShellExecution. Stdin is a JSON object with
-"command". Stdout is {"permission":"ask","user_message":...,"agent_message":...}
+"command". Stdout is {"permission":"ask"|"deny","user_message":...,"agent_message":...}
 or {"permission":"allow"}. A command that does not match is allowed. A payload
 that is not JSON is allowed, so a harness change does not stop every command.
 
@@ -10,18 +10,18 @@ The alpha deploy CLI (`scripts/alpha-deploy/cli.py`) is the one approval
 boundary: read-only `preflight` and local `prepare-notes` are allowed; `ship`
 asks once and then runs its deterministic writes internally with the
 podverse-alpha-deploy App token, never the operator's GitHub credentials.
-When the current conversation invoked abcfixandmerge, Cursor allows that
-skill's pull request merge without --admin. Every other ask stays. A missing
-transcript keeps the ask. OpenCode cannot see the skill.
+Merging a pull request is denied. There is no transcript or skill exception for
+`gh pr merge`; agents do not merge pull requests.
 
 The generic workstation-agent helper (github-app-command.py) is unwrapped and
 its inner command is classified with the normal rules: ordinary branch pushes
-and PR/issue operations are allowed; protected branch pushes, merges, --admin,
-force pushes, deletes, and destructive commands ask.
+and PR/issue operations are allowed; merges are denied; protected branch pushes,
+--admin, force pushes, deletes, and destructive commands ask.
 
 OpenCode cannot run this script. opencode_config() is the same policy as
-permission patterns. OpenCode's websearch and webfetch tools also ask by default.
-Patterns cannot see the current git branch.
+permission patterns. OpenCode's websearch and webfetch tools also ask by default,
+except scoped public Podverse GitHub API webfetch URLs. Patterns cannot see the
+current git branch.
 """
 
 from __future__ import annotations
@@ -33,30 +33,13 @@ import subprocess
 import sys
 
 PROTECTED_BRANCHES = frozenset({"main", "master", "develop", "staging"})
+MERGE_REASON = "This merges a pull request."
 
 VERSION_REF = re.compile(r"^v?\d+\.\d+\.\d+")
 SYNC_SCRIPT = re.compile(r"^sync-.+-to-.+\.sh$")
-USER_QUERY = re.compile(r"<user_query>\s*(.*?)\s*</user_query>", re.DOTALL)
 
-FIX_AND_MERGE_SKILL = "abcfixandmerge"
-SKILL_CONTINUATIONS = frozenset({"next"})
 ALPHA_DEPLOY_CLI_SUFFIX = "alpha-deploy/cli.py"
 AGENT_HELPER_SCRIPT = "github-app-command.py"
-FIX_AND_MERGE_REPOS = frozenset(
-    {
-        "podverse",
-        "org-shared",
-        "partytime",
-        "k.podcastdj.com",
-        "renovate-config",
-        "agent-tools",
-        "pv-nixos-flake",
-        "podverse-feed-examples",
-        "metaboost",
-        "metaboost-registry",
-        "metaboost.cc",
-    }
-)
 STAGING_SYNC_SCRIPT = "sync-develop-to-staging.sh"
 
 PUBLISHERS = frozenset({"npm", "pnpm", "yarn", "bun"})
@@ -234,8 +217,6 @@ BASE_ASK_PATTERNS = (
     "git * push *:develop *",
     "git * push *:staging *",
     "git * push *:master *",
-    "gh pr merge *",
-    "gh * pr merge *",
     "gh issue delete *",
     "gh * issue delete *",
     "gh release create *",
@@ -264,6 +245,32 @@ BASE_ASK_PATTERNS = (
 AGENT_HELPER_ASK_PATTERNS = tuple(
     "*%s* %s" % (AGENT_HELPER_SCRIPT, pattern) for pattern in BASE_ASK_PATTERNS
 )
+DENY_PATTERNS = (
+    "gh pr merge *",
+    "gh -R * pr merge *",
+    "gh --repo * pr merge *",
+    "gh --repo=* pr merge *",
+    "%s gh pr merge *" % ("*" + AGENT_HELPER_SCRIPT + "*"),
+    "%s gh -R * pr merge *" % ("*" + AGENT_HELPER_SCRIPT + "*"),
+    "%s gh --repo * pr merge *" % ("*" + AGENT_HELPER_SCRIPT + "*"),
+    "%s gh --repo=* pr merge *" % ("*" + AGENT_HELPER_SCRIPT + "*"),
+    "gh api *pulls/*/merge*",
+    "gh -R * api *pulls/*/merge*",
+    "gh --repo * api *pulls/*/merge*",
+    "gh --repo=* api *pulls/*/merge*",
+    "%s gh api *pulls/*/merge*" % ("*" + AGENT_HELPER_SCRIPT + "*"),
+    "%s gh -R * api *pulls/*/merge*" % ("*" + AGENT_HELPER_SCRIPT + "*"),
+    "%s gh --repo * api *pulls/*/merge*" % ("*" + AGENT_HELPER_SCRIPT + "*"),
+    "%s gh --repo=* api *pulls/*/merge*" % ("*" + AGENT_HELPER_SCRIPT + "*"),
+    "gh api *mergePullRequest*",
+    "gh -R * api *mergePullRequest*",
+    "gh --repo * api *mergePullRequest*",
+    "gh --repo=* api *mergePullRequest*",
+    "%s gh api *mergePullRequest*" % ("*" + AGENT_HELPER_SCRIPT + "*"),
+    "%s gh -R * api *mergePullRequest*" % ("*" + AGENT_HELPER_SCRIPT + "*"),
+    "%s gh --repo * api *mergePullRequest*" % ("*" + AGENT_HELPER_SCRIPT + "*"),
+    "%s gh --repo=* api *mergePullRequest*" % ("*" + AGENT_HELPER_SCRIPT + "*"),
+)
 ALPHA_CLI_ASK_PATTERNS = ("*%s ship*" % ALPHA_DEPLOY_CLI_SUFFIX,)
 ALPHA_CLI_ALLOW_PATTERNS = (
     "*%s preflight*" % ALPHA_DEPLOY_CLI_SUFFIX,
@@ -277,10 +284,123 @@ ASK_PATTERNS = (
 )
 
 # OpenCode web tools ask by default. The sandbox egress proxy still enforces
-# its domain allowlist after approval.
+# its domain allowlist after approval. Scoped public Podverse GitHub API reads
+# and curated official documentation for the org stack are safe to allow after
+# the ask rules; keep websearch and all other URLs human-gated.
 WEB_TOOL_ASK_RULES = (
     {"action": "websearch", "resource": "*", "effect": "ask"},
     {"action": "webfetch", "resource": "*", "effect": "ask"},
+)
+WEB_TOOL_ALLOW_RULES = (
+    # Podverse GitHub API (public org/repo metadata)
+    {
+        "action": "webfetch",
+        "resource": "https://api.github.com/repos/podverse/*",
+        "effect": "allow",
+    },
+    {
+        "action": "webfetch",
+        "resource": "https://api.github.com/orgs/podverse/*",
+        "effect": "allow",
+    },
+    {
+        "action": "webfetch",
+        "resource": "https://api.github.com/users/podverse/*",
+        "effect": "allow",
+    },
+    # Core runtimes and languages
+    {
+        "action": "webfetch",
+        "resource": "https://nodejs.org/api/*",
+        "effect": "allow",
+    },
+    {
+        "action": "webfetch",
+        "resource": "https://nodejs.org/docs/*",
+        "effect": "allow",
+    },
+    {
+        "action": "webfetch",
+        "resource": "https://www.typescriptlang.org/docs/*",
+        "effect": "allow",
+    },
+    {
+        "action": "webfetch",
+        "resource": "https://docs.python.org/*",
+        "effect": "allow",
+    },
+    {
+        "action": "webfetch",
+        "resource": "https://developer.mozilla.org/en-US/docs/*",
+        "effect": "allow",
+    },
+    # Frontend, mobile, and testing
+    {
+        "action": "webfetch",
+        "resource": "https://nextjs.org/docs/*",
+        "effect": "allow",
+    },
+    {
+        "action": "webfetch",
+        "resource": "https://react.dev/reference/*",
+        "effect": "allow",
+    },
+    {
+        "action": "webfetch",
+        "resource": "https://react.dev/learn/*",
+        "effect": "allow",
+    },
+    {
+        "action": "webfetch",
+        "resource": "https://reactnative.dev/docs/*",
+        "effect": "allow",
+    },
+    {
+        "action": "webfetch",
+        "resource": "https://docs.expo.dev/*",
+        "effect": "allow",
+    },
+    {
+        "action": "webfetch",
+        "resource": "https://playwright.dev/docs/*",
+        "effect": "allow",
+    },
+    {
+        "action": "webfetch",
+        "resource": "https://vitest.dev/*",
+        "effect": "allow",
+    },
+    # Infrastructure, containers, GitOps, and data
+    {
+        "action": "webfetch",
+        "resource": "https://docs.docker.com/*",
+        "effect": "allow",
+    },
+    {
+        "action": "webfetch",
+        "resource": "https://kubernetes.io/docs/*",
+        "effect": "allow",
+    },
+    {
+        "action": "webfetch",
+        "resource": "https://argo-cd.readthedocs.io/*",
+        "effect": "allow",
+    },
+    {
+        "action": "webfetch",
+        "resource": "https://openbao.org/docs/*",
+        "effect": "allow",
+    },
+    {
+        "action": "webfetch",
+        "resource": "https://www.postgresql.org/docs/*",
+        "effect": "allow",
+    },
+    {
+        "action": "webfetch",
+        "resource": "https://docs.github.com/*",
+        "effect": "allow",
+    },
 )
 
 READONLY_ALLOW_PATTERNS = (
@@ -341,7 +461,7 @@ ALLOW_PATTERNS = (
 )
 
 PRIMARY_CHECKOUT_REASON = (
-    "This changes the primary checkout. Create or use a sibling worktree instead."
+    "This changes the primary checkout. Create or use a linked worktree under worktrees/ instead."
 )
 PRIMARY_WRITE_SUBCOMMANDS = frozenset(
     {
@@ -413,8 +533,12 @@ def opencode_config():
     ]
     rules.extend({"action": "shell", "resource": pattern, "effect": "ask"} for pattern in ASK_PATTERNS)
     rules.extend(WEB_TOOL_ASK_RULES)
+    rules.extend(WEB_TOOL_ALLOW_RULES)
     rules.extend(
         {"action": "shell", "resource": pattern, "effect": "allow"} for pattern in ALLOW_PATTERNS
+    )
+    rules.extend(
+        {"action": "shell", "resource": pattern, "effect": "deny"} for pattern in DENY_PATTERNS
     )
     return {"$schema": "https://opencode.ai/config.json", "permissions": rules}
 
@@ -456,6 +580,8 @@ def opencode_effect(command):
         for pattern, rule_effect in _opencode_rules():
             if shell_match(pattern, segment):
                 segment_effect = rule_effect
+        if segment_effect == "deny":
+            return "deny"
         if segment_effect == "ask":
             effect = "ask"
     return effect
@@ -468,15 +594,24 @@ def _opencode_rules():
         yield pattern, "ask"
     for pattern in ALLOW_PATTERNS:
         yield pattern, "allow"
+    for pattern in DENY_PATTERNS:
+        yield pattern, "deny"
 
 
 def decide(command, branch, cwd=None):
     """Return (permission, reason). branch is the checkout name, or None."""
+    permission = "allow"
+    reason = None
     for segment in split_segments(command):
-        reason = classify_segment(segment, branch, is_primary_segment(segment, cwd))
-        if reason is not None:
-            return "ask", reason
-    return "allow", None
+        segment_reason = classify_segment(segment, branch, is_primary_segment(segment, cwd))
+        if segment_reason is None:
+            continue
+        if segment_reason == MERGE_REASON:
+            return "deny", segment_reason
+        if permission == "allow":
+            permission = "ask"
+            reason = segment_reason
+    return permission, reason
 
 
 def is_primary_segment(segment, cwd):
@@ -698,11 +833,15 @@ def classify_gh(argv):
     tokens = argv[1:]
     for index in range(len(tokens) - 1):
         if tokens[index] == "pr" and tokens[index + 1] == "merge":
-            return "This merges a pull request."
+            return MERGE_REASON
         if tokens[index] == "issue" and tokens[index + 1] == "delete":
             return "This deletes a GitHub issue."
         if tokens[index] == "release" and tokens[index + 1] == "create":
             return "This creates a GitHub release."
+    if "api" in tokens:
+        joined = " ".join(tokens)
+        if re.search(r"/pulls/\d+/merge\b", joined) or "mergePullRequest" in joined:
+            return MERGE_REASON
     return None
 
 
@@ -1021,36 +1160,6 @@ def read_branch(cwd):
     return name
 
 
-def repo_name_from_url(url):
-    text = url.strip()
-    if text.endswith(".git"):
-        text = text[:-4]
-    text = text.rstrip("/")
-    if text.startswith("git@") and ":" in text:
-        text = text.split(":", 1)[1]
-    return os.path.basename(text.replace("\\", "/"))
-
-
-def read_origin_repo(cwd):
-    try:
-        result = subprocess.run(
-            ["git", "remote", "get-url", "origin"],
-            cwd=cwd or None,
-            check=False,
-            capture_output=True,
-            text=True,
-            timeout=2,
-        )
-    except (OSError, subprocess.TimeoutExpired):
-        return None
-    if result.returncode != 0:
-        return None
-    name = repo_name_from_url(result.stdout)
-    if name == "":
-        return None
-    return name
-
-
 def git_dash_c(argv):
     index = 1
     while index < len(argv):
@@ -1074,32 +1183,6 @@ def git_dash_c(argv):
             continue
         break
     return None
-
-
-def gh_repo_name(argv):
-    tokens = argv[1:]
-    index = 0
-    while index < len(tokens):
-        arg = tokens[index]
-        if arg in ("-R", "--repo") and index + 1 < len(tokens):
-            return tokens[index + 1].rstrip("/").split("/")[-1]
-        if arg.startswith("--repo="):
-            return arg.split("=", 1)[1].rstrip("/").split("/")[-1]
-        index += 1
-    return None
-
-
-def command_repo(argv, cwd):
-    base = os.path.basename(argv[0]) if argv else ""
-    if base == "git":
-        named_cwd = git_dash_c(argv)
-        if named_cwd:
-            return read_origin_repo(named_cwd)
-    if base in ("gh", "gh.exe"):
-        named = gh_repo_name(argv)
-        if named:
-            return named
-    return read_origin_repo(cwd)
 
 
 def staging_sync_invocation(argv):
@@ -1144,15 +1227,6 @@ def develop_push_allowed(argv, branch):
         return branch == "develop"
     return saw_develop
 
-
-def merge_allowed(argv):
-    tokens = argv[1:]
-    if "--admin" in tokens:
-        return False
-    for index in range(len(tokens) - 1):
-        if tokens[index] == "pr" and tokens[index + 1] == "merge":
-            return True
-    return False
 
 
 def helper_parts(argv, script_name):
@@ -1215,114 +1289,10 @@ def helper_inner_argv(argv):
     return parts[1] if parts else None
 
 
-def message_text(entry):
-    message = entry.get("message") if isinstance(entry, dict) else None
-    if not isinstance(message, dict):
-        return ""
-    content = message.get("content")
-    if isinstance(content, str):
-        return content
-    if not isinstance(content, list):
-        return ""
-    parts = []
-    for item in content:
-        if isinstance(item, dict) and item.get("type") == "text" and isinstance(item.get("text"), str):
-            parts.append(item["text"])
-    return "\n".join(parts)
-
-
-def user_query_text(text):
-    match = USER_QUERY.search(text)
-    if match:
-        return match.group(1).strip()
-    return text.strip()
-
-
-def invokes_skill(query, skill):
-    text = query.strip()
-    if text.startswith("/"):
-        text = text[1:].lstrip()
-    if text == skill:
-        return True
-    return (
-        text.startswith(skill + " ")
-        or text.startswith(skill + "\n")
-        or text.startswith(skill + "\t")
-    )
-
-
-def conversation_queries(path):
-    if not path:
-        return None
-    try:
-        with open(path, encoding="utf-8") as handle:
-            lines = handle.readlines()
-    except OSError:
-        return None
-    queries = []
-    for line in lines:
-        stripped = line.strip()
-        if stripped == "":
-            continue
-        try:
-            entry = json.loads(stripped)
-        except json.JSONDecodeError:
-            continue
-        if not isinstance(entry, dict) or entry.get("role") != "user":
-            continue
-        queries.append(user_query_text(message_text(entry)))
-    return queries
-
-
-def conversation_invokes_skill(path, skill):
-    queries = conversation_queries(path)
-    if queries is None:
-        return False
-    for query in reversed(queries):
-        if query.strip() in SKILL_CONTINUATIONS:
-            continue
-        return invokes_skill(query, skill)
-    return False
-
-
-def conversation_allows_fix_and_merge(path):
-    return conversation_invokes_skill(path, FIX_AND_MERGE_SKILL)
-
-
-def fix_and_merge_covers(command, cwd):
-    asked = False
-    for segment in split_segments(command):
-        reason = classify_segment(segment, None)
-        if reason is None:
-            continue
-        asked = True
-        argv = strip_wrappers(tokenize(segment))
-        if not argv:
-            return False
-        base = os.path.basename(argv[0])
-        if base not in ("gh", "gh.exe") or not merge_allowed(argv):
-            return False
-        repo = command_repo(argv, cwd)
-        if repo not in FIX_AND_MERGE_REPOS:
-            return False
-    return asked
-
-
-def transcript_path_from(payload):
-    if isinstance(payload, dict):
-        value = payload.get("transcript_path")
-        if isinstance(value, str) and value != "":
-            return value
-    env = os.environ.get("CURSOR_TRANSCRIPT_PATH")
-    if isinstance(env, str) and env != "":
-        return env
-    return None
-
-
 def respond(permission, reason):
-    if permission == "ask":
+    if permission in ("ask", "deny"):
         payload = {
-            "permission": "ask",
+            "permission": permission,
             "user_message": reason,
             "agent_message": reason,
         }
@@ -1352,14 +1322,6 @@ def main():
     if command and needs_current_branch(command):
         branch = read_branch(cwd)
     permission, reason = decide(command, branch, cwd)
-    transcript_path = transcript_path_from(payload)
-    if (
-        permission == "ask"
-        and reason != PRIMARY_CHECKOUT_REASON
-        and conversation_allows_fix_and_merge(transcript_path)
-        and fix_and_merge_covers(command, cwd)
-    ):
-        permission, reason = "allow", None
     respond(permission, reason)
     return 0
 

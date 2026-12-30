@@ -27,7 +27,6 @@ Live v5:
 - `podverse/renovate-config`
 - `podverse/agent-tools`
 - `podverse/pv-nixos-flake`
-- `podverse/podverse-feed-examples`
 
 Split-era v5, replaced by the monorepo:
 
