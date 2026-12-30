@@ -29,8 +29,7 @@ const DEV_PROFILE_COMMANDS = {
       description: 'Podverse worker parser consumers',
     },
     web: {
-      command:
-        './node_modules/.bin/concurrently --kill-others --names web-sc,web --prefix-colors cyan,green "npm run dev:web-sidecar" "sleep 4 && npm run dev:web:watch"',
+      command: `./node_modules/.bin/concurrently --kill-others --names web-sc,web --prefix-colors cyan,green "npm run dev:web-sidecar" "sh -c 'curl -fsS --max-time 2 --retry 60 --retry-connrefused --retry-delay 1 http://127.0.0.1:\${WEB_SIDECAR_PORT:-3001}/runtime-config >/dev/null 2>&1 || { echo web runtime-config sidecar failed to start >&2; exit 1; }; exec npm run dev:web:watch'"`,
       description:
         'Podverse test-assets + web runtime-config sidecar + web watch stack',
     },

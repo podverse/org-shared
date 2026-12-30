@@ -63,6 +63,8 @@ test('Podverse web profile includes the runtime-config sidecar and keeps process
   assert.match(web.command, /dev:web-sidecar/)
   assert.match(web.command, /dev:web:watch/)
   assert.match(web.command, /--kill-others/)
+  assert.match(web.command, /runtime-config/)
+  assert.match(web.command, /--retry-connrefused/)
   assert.match(web.description, /runtime-config sidecar/)
 
   const start = buildDevStartShellCommand({

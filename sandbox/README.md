@@ -211,8 +211,9 @@ Every `up` enforces the single-worktree boundary:
   host overrides, starts a loopback-only multi-port ingress relay for the worktree slot, and
   starts the repo's normal dev/watch command inside the container (`npm run dev:all:watch` for
   both repos by default; MetaBoost `--profile storybook` uses its slot-isolated Storybook port).
-  Podverse `--profile web` runs test-assets, the web runtime-config sidecar, and web watch
-  together so Next web always has `/runtime-config` available on `WEB_SIDECAR_PORT`.
+  Podverse `--profile web` runs test-assets and the web runtime-config sidecar, waits for
+  `/runtime-config` on `WEB_SIDECAR_PORT`, and then starts web watch; the profile stops all
+  three together if the sidecar or web exits.
   `--command <cmd>` overrides the repo command; `--detach` returns after starting and logs to
   `/tmp/org-sandbox-dev.log` in the container.
 - `dev logs|status|ports|down --worktree <path>` tails the dev log, prints status, prints
