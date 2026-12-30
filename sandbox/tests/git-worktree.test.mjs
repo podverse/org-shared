@@ -200,3 +200,37 @@ test('assessMergedWorktreeCleanup allows only clean, merged linked worktrees', (
     fs.rmSync(tmp, { recursive: true, force: true })
   }
 })
+
+test('assessMergedWorktreeCleanup allows clean origin-branch worktrees and refuses unpushed commits', () => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'org-sandbox-cleanup-origin-branch-'))
+  try {
+    const primary = path.join(tmp, 'repo')
+    fs.mkdirSync(primary, { recursive: true })
+    runGit(primary, ['init', '-b', 'main'])
+    runGit(primary, ['config', 'user.name', 'Test'])
+    runGit(primary, ['config', 'user.email', 'test@example.com'])
+    fs.writeFileSync(path.join(primary, 'a.txt'), 'v1\n')
+    runGit(primary, ['add', 'a.txt'])
+    runGit(primary, ['commit', '-m', 'init'])
+    runGit(primary, ['update-ref', 'refs/remotes/origin/main', 'main'])
+
+    const wt = path.join(tmp, 'repo_feat_origin')
+    runGit(primary, ['worktree', 'add', '-b', 'feat/origin-only', wt, 'main'])
+    fs.writeFileSync(path.join(wt, 'b.txt'), 'on origin branch\n')
+    runGit(wt, ['add', 'b.txt'])
+    runGit(wt, ['commit', '-m', 'origin branch commit'])
+    runGit(primary, ['update-ref', 'refs/remotes/origin/feat/origin-only', 'feat/origin-only'])
+
+    const originBranchCheck = assessMergedWorktreeCleanup(wt, { baseRef: 'origin/main' })
+    assert.equal(originBranchCheck.safe, true)
+
+    fs.writeFileSync(path.join(wt, 'c.txt'), 'unpushed\n')
+    runGit(wt, ['add', 'c.txt'])
+    runGit(wt, ['commit', '-m', 'unpushed local commit'])
+    const unpushedCheck = assessMergedWorktreeCleanup(wt, { baseRef: 'origin/main' })
+    assert.equal(unpushedCheck.safe, false)
+    assert.match(unpushedCheck.reason, /unpushed/i)
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true })
+  }
+})

@@ -141,12 +141,23 @@ grep -qx 'API_PUBLIC_BASE_URL=http://localhost:3000' "${WT}/dev/env-overrides/lo
 pass "host overrides materialized as real files with container-side service hosts"
 
 echo "=== 3. Container mounts only worktree + narrow git metadata and cannot see host config ==="
-docker inspect "${CONTAINER}" --format '{{json .Mounts}}' | HOME_FAKE="${HOME_FAKE}" node -e '
+MOUNT_JSON="$(docker inspect "${CONTAINER}" --format '{{json .Mounts}}')"
+
+printf '%s' "${MOUNT_JSON}" | node -e '
+const fs = require("fs");
+const mounts = JSON.parse(fs.readFileSync(0, "utf8"));
+const binds = mounts.filter((m) => m.Type === "bind");
+if (binds.length !== 5) {
+  console.error("expected 5 linked-worktree bind mounts, found " + binds.length);
+  process.exit(1);
+}
+' || fail "container mounts do not match the expected 5 linked-worktree bind mounts"
+
+printf '%s' "${MOUNT_JSON}" | HOME_FAKE="${HOME_FAKE}" node -e '
 const fs = require("fs");
 const mounts = JSON.parse(fs.readFileSync(0, "utf8"));
 const home = process.env.HOME_FAKE;
-const sources = mounts.map((m) => m.Source);
-if (sources.length !== 3) process.exit(1);
+const sources = mounts.filter((m) => m.Type === "bind").map((m) => m.Source);
 const bad = sources.some((s) =>
   s === home ||
   s.startsWith(home + "/.config") ||
@@ -157,6 +168,20 @@ const bad = sources.some((s) =>
 );
 if (bad) process.exit(1);
 ' || fail "container mounts include a sensitive host path"
+
+printf '%s' "${MOUNT_JSON}" | node -e '
+const fs = require("fs");
+const mounts = JSON.parse(fs.readFileSync(0, "utf8"));
+const readonly = mounts
+  .filter((m) => m.Type === "bind" && m.RW === false)
+  .map((m) => m.Destination);
+for (const target of ["/run/git/common/config", "/workspace/.git"]) {
+  if (!readonly.includes(target)) {
+    console.error("expected read-only mount at " + target);
+    process.exit(1);
+  }
+}
+' || fail "container git config and .git gitfile mounts are not read-only"
 
 docker inspect "${CONTAINER}" --format '{{json .Config.Env}}' | node -e '
 const fs = require("fs");
