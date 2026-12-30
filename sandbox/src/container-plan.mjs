@@ -11,7 +11,7 @@ import {
 } from './profiles.mjs'
 import { assertSafeDevSecretKeys } from './secrets.mjs'
 
-const DEFAULT_PATH =
+export const SANDBOX_DEFAULT_PATH =
   '/tmp/org-sandbox-bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin'
 
 export function getSandboxImageName(env = process.env) {
@@ -380,7 +380,7 @@ export function buildContainerRunPlan({
     XDG_DATA_HOME: '/home/agent/.local/share',
     npm_config_cache: '/home/agent/.npm',
     PLAYWRIGHT_BROWSERS_PATH: '/home/agent/.cache/ms-playwright',
-    PATH: DEFAULT_PATH,
+    PATH: SANDBOX_DEFAULT_PATH,
     TERM: 'xterm-256color',
     LANG: 'C.UTF-8',
     WORKTREE_STATE_DIR: '/run/secrets/worktree-env',
