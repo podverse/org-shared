@@ -1,5 +1,14 @@
 # Plan 02: Host Launcher, Materialized `.env`, Tiered OpenBao & GitHub App Wiring
 
+> **Status:** Merged in `podverse/org-shared#190` (issue `#189`). OpenBao workstation-role
+> alignment: daily host helper/launcher use is the per-person `workstation-<handle>` user (or
+> `org-sandbox-broker-<handle>` AppRole for broker flows), with `operator` admin/break-glass only.
+> The canonical `dev-sandbox` policy lives in
+> `k.podcastdj.com/scripts/openbao/policies/dev-sandbox.hcl` (read-only on
+> `secret/data/dev/sandbox/*`); the legacy shared `dev-sandbox` userpass user is being retired
+> (keep the policy for per-person `--dev-secrets` users and broker AppRoles). Owner:
+> `.llm/plans/active/openbao-workstation-roles/` (draft PR `#268`).
+
 ## Goal
 
 Create the host-side `org-sandbox` launcher in `podverse/org-shared` that binds a single git

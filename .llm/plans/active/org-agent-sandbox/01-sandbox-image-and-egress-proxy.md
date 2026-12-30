@@ -1,5 +1,7 @@
 # Plan 01: Hardened Org OCI Sandbox Image & Egress Allowlist Proxy
 
+> **Status:** Merged in `podverse/org-shared#184` (closing `#182`).
+
 ## Goal
 
 Build the reusable, hardened Linux OCI container image and lightweight local egress allowlist proxy

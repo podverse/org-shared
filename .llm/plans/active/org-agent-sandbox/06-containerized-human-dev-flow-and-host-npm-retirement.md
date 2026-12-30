@@ -1,5 +1,11 @@
 # Plan 06: Containerized Human Dev Flow & Mac-Host npm Workaround Retirement
 
+> **Status:** Phase 1 core merged in `podverse/org-shared#315` (merge commit `3f4897a4`, issue
+> `#314`). Consumer PRs `podverse/podverse#1231` (head `ed1915269`) and
+> `podverse/metaboost#273` (head `0607d582`) are open drafts. Phase 2 cleanup PRs
+> `podverse/podverse#1203`, `podverse/org-shared#194`, and `podverse/metaboost#245` remain open and
+> blocked on the Phase 1 matrix/Phase 2 gate.
+
 ## Goal
 
 Make the **normal human app development flow**—not only agent coding—run inside Linux `org-sandbox`

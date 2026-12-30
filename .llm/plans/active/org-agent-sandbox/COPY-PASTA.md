@@ -1,11 +1,19 @@
 # COPY-PASTA Prompts: Org-Wide Containerized Agent Sandbox
 
-Run these prompts in dependency order; Prompts 04, 05, and 06 may proceed once their listed plan
-dependencies are merged. Prompts 01–03 are complete; the next prompts are **04** (Plan 04), **05**
-(resume the paused Plan 05 branches recorded in `podverse/org-shared#211` and `podverse/bots#55`),
-and **06 Phase 1** (Plan 06; Phase 2 waits on its feature-parity matrix). Each prompt creates its own
-GitHub issue (for behavior changes), works in a fresh sibling worktree, runs checks, and opens its
-own PR. Keep the plan-only draft PR (`llm/org-agent-sandbox`) unmerged until all plans are complete.
+Prompts 01–06 are already implemented, merged, or in open PRs; do not run them as fresh-branch
+prompts. Current status (2026-12-30):
+
+- Plan 04 is implemented in open draft PR `podverse/org-shared#221` (issue `#216`); it needs a
+  conflict refresh/review and operator live cloud rollout, not a fresh Prompt 04 branch.
+- Plan 05 implementation merged in `podverse/bots#57` and `podverse/org-shared#318`; the paused
+  branches are gone and `podverse/bots#55` remains for MacBook Air operator verification.
+- Plan 06 Phase 1 core merged in `podverse/org-shared#315`; consumer PRs `podverse/podverse#1231`
+  and `podverse/metaboost#273` are open drafts, and Phase 2 cleanup PRs `podverse/podverse#1203`,
+  `podverse/org-shared#194`, and `podverse/metaboost#245` remain blocked on the Phase 1
+  matrix/Phase 2 gate.
+
+Use the `## Handoff` in `00-INDEX.md` for current next steps and operator actions. Keep the
+plan-only draft PR (`llm/org-agent-sandbox`) draft and unmerged until all plans are complete.
 
 ---
 
@@ -63,56 +71,29 @@ own PR. Keep the plan-only draft PR (`llm/org-agent-sandbox`) unmerged until all
 
 ## Prompt 04 — Local-First Capacity Router & Cloud Burst (`org-shared`)
 
-> Read `.llm/plans/active/org-agent-sandbox/00-INDEX.md` and `04-local-first-cloud-burst.md` in
-> `podverse/org-shared` (after Plan 03 is merged). Create a GitHub issue in `podverse/org-shared`,
-> create a sibling worktree from `origin/main` on branch `feat/org-sandbox-cloud-burst`, and
-> implement Plan 04 (`--target auto|local|cloud` local-first routing, provider-agnostic adapter
-> interface, Coder OSS + AWS EC2 Spot Terraform/OpenTofu template, Tailscale + OpenBao wiring,
-> idle auto-stop, and budget guardrails). Run unit tests and template validation, commit, push, and
-> open a PR into `main`.
+> **Already implemented — do not run as a fresh branch.** Plan 04 is implemented in open draft PR
+> `podverse/org-shared#221` (issue `#216`, branch `feat/org-sandbox-cloud-burst`, head `2983fd9`).
+> Remaining work is refreshing/reviewing `#221` and the operator live cloud rollout/smoke test in
+> `sandbox/cloud/coder-aws/README.md`; see `00-INDEX.md` Handoff.
 
 ---
 
 ## Prompt 05 — MacBook Air Always-On Bot Isolation (`podverse/bots` & `org-shared`)
 
-> Read `.llm/plans/active/org-agent-sandbox/00-INDEX.md` and `05-macbook-air-bot-isolation.md`
-> (after Plans 01 and 02 are merged). Resume the paused Plan 05 work recorded in
-> `podverse/org-shared#211` and `podverse/bots#55` instead of creating fresh branches: rebase
-> `docs/org-pr-bots-container-isolation` (`89bdcce`) on current `origin/main` in `org-shared`, push,
-> and open a draft PR; resume `feat/containerized-bot-runners` (`5eea1e8`) in `podverse/bots` using
-> the worktree `HANDOFF.md` for implementation details and MacBook Air verification steps, then run
-> all checks and open/update PRs. Scope remains Plan 05 (per-bot hardened containers extending the
-> Plan 01 OCI image, egress allowlist proxy, strict model-vs-publisher credential boundary with
-> per-bot OpenBao policies, MacBook Air resource limits, `launchd`/Compose wrapper, and migration
-> checklist), including `podverse/org-shared` if skill docs change.
+> **Already implemented — do not resume paused branches or run as a fresh branch.** Plan 05
+> implementation merged in `podverse/bots#57` (merge commit `c41f12c`) and
+> `podverse/org-shared#318` (merge commit `deafcd6`, closing `#211`); the paused branches are gone.
+> Remaining work is MacBook Air operator verification tracked in `podverse/bots#55` (images/policies,
+> migration, launchd, isolation/egress/credential checks, and dry-run triage/passive PR-bot runs);
+> see `00-INDEX.md` Handoff.
 
 ---
 
 ## Prompt 06 — Containerized Human Dev Flow & Host npm Workaround Retirement (`org-shared`, `podverse`, `metaboost`)
 
-> Read `.llm/plans/active/org-agent-sandbox/00-INDEX.md` and
-> `06-containerized-human-dev-flow-and-host-npm-retirement.md` (after Plans 02 and 03 are merged).
-> Create GitHub issues as needed and work in fresh sibling worktrees. **Phase 1:** implement the
-> containerized normal human dev flow for Podverse and MetaBoost inside Linux `org-sandbox`
-> containers—`org-sandbox dev` lifecycle with slot-isolated loopback port publishing, host-browser
-> access with working URLs/redirects/cookies/runtime-config sidecars/test-assets/MCP, containerized
-> Podverse `dev:all:watch` + worker parser consumers + sidecars + MCP and MetaBoost `dev:all`/
-> `dev:all:watch` + Storybook with hot reload, containerized `org-dev-env` seed/serve, headless
-> Playwright/unit/integration tests, container-owned Linux `node_modules` with no host root
-> `node_modules` or Mac npm installs, and the $0 single-flight host mobile lock (concurrency = 1,
-> reusing `org-shared/worktree-env`'s atomic directory-lock pattern with stale-PID reclamation)
-> around Podverse local mobile dev/Maestro scripts so a second local worktree fails fast naming the
-> owning worktree instead of colliding on the host simulator/emulator/Metro port (preserving the
-> three-lane mobile model: Linux `org-sandbox` for agents/non-native mobile dev, macOS host
-> simulators/emulators/devices as interactive/native default, BrowserStack for CI + explicit
-> `--local-opt-in` only—not the workstation/repo default—with 4 of 5 Open Source sessions used by
-> Nightly E2E and 1 reserved; standalone mobile dependencies on macOS host as required). Prove the
-> full feature-parity/acceptance matrix in both repos and record evidence. **Phase 2 (only after the
-> matrix passes):** retire the Mac-host npm/lockfile workaround in Podverse/MetaBoost/org-shared
-> (`LOCKFILE-LINUX.md` Mac troubleshooting/dependency steps, `native-deps-platform-mismatch`,
-> `reinstall-node-modules-after-linux-npm`, host `deps-init`/`start_feature_worktree` npm install
-> guidance, `dev-env/README.md` and `WORKTREE-ISOLATION.md` host app process docs, org-shared skills
-> referencing `update-lockfile-linux`/host npm-deps flow), keeping the Linux-canonical lockfile rule
-> for CI, keeping `update-lockfile-linux.sh` only for release/bump internal use, and keeping the
-> mobile-native host exception; run cleanup grep checks and a fresh-worktree smoke test. Commit,
-> push, and open each repo's PRs.
+> **Phase 1 core merged; do not start a fresh Phase 1 or Phase 2 branch.** Phase 1 core merged in
+> `podverse/org-shared#315` (merge commit `3f4897a4`, issue `#314`). Consumer PRs
+> `podverse/podverse#1231` (head `ed1915269`) and `podverse/metaboost#273` (head `0607d582`) are
+> open drafts with remaining consumer verification/sync recorded in their handoffs. Phase 2 cleanup
+> PRs `podverse/podverse#1203`, `podverse/org-shared#194`, and `podverse/metaboost#245` are already
+> drafted and remain blocked on the Phase 1 matrix/Phase 2 gate; see `00-INDEX.md` Handoff.

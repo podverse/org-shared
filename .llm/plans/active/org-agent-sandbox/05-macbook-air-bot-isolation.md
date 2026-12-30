@@ -1,5 +1,9 @@
 # Plan 05: MacBook Air Always-On Bot Isolation (`podverse/bots`)
 
+> **Status:** Implementation merged in `podverse/bots#57` (merge commit `c41f12c`) and
+> `podverse/org-shared#318` (merge commit `deafcd6`, closing `#211`); the paused branches are gone.
+> Remaining gate: MacBook Air operator verification tracked in `podverse/bots#55`.
+
 ## Goal
 
 Bring the always-on bots running on the MacBook Air (`podverse/bots`—Hermes triage bots, passive

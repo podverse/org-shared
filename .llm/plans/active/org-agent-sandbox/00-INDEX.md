@@ -19,12 +19,13 @@ plan set completes.
 - **Plan 02 merged:** `podverse/org-shared#190` (issue `#189`, branch `feat/org-sandbox-launcher`,
   confined to `sandbox/`) implements and live-verifies the `org-sandbox` host launcher, `.env`
   materialization, `dev-sandbox` OpenBao policy + `--with-dev-secrets` injection, and
-  `podverse-agent-<handle>` token injection. Operator setup is complete: scoped `dev-sandbox`
-  userpass user with `dev-sandbox` policy (no default policy, TTL 3600/max 7200), temporary
-  break-glass root token revoked, `operator` login restored, and safe
-  `secret/dev/sandbox/podverse` keys populated. Unit tests, non-live Docker integration,
-  `ORG_SANDBOX_LIVE_VERIFY=1` token injection, live `--with-dev-secrets`, and the Linux-prepared
-  `npm run lint` smoke passed. (`podverse` `origin/develop` has unrelated pre-existing lint drift
+  `podverse-agent-<handle>` token injection. Operator setup completed with the then-scoped
+  `dev-sandbox` userpass user (no default policy, TTL 3600/max 7200), temporary break-glass root
+  token revoked, `operator` login restored, and safe `secret/dev/sandbox/podverse` keys populated;
+  the OpenBao workstation-role alignment (`#268`) now uses per-person `workstation-<handle>` (or
+  broker AppRole) and retires the legacy shared `dev-sandbox` user. Unit tests, non-live Docker
+  integration, `ORG_SANDBOX_LIVE_VERIFY=1` token injection, live `--with-dev-secrets`, and the
+  Linux-prepared `npm run lint` smoke passed. (`podverse` `origin/develop` has unrelated pre-existing lint drift
   and the mobile npm cache exceeds the sandbox's 512MB `/home/agent/.npm` tmpfs; the smoke used
   pre-drift commit `1eedbedf0` and a temporary workspace cache.)
 - **Operator guidance follow-up merged:** `podverse/org-shared#198` (closing `#197`) requires
@@ -34,9 +35,9 @@ plan set completes.
   `agent-github-identity/SKILL.md`, and `docs/WORKTREE-ISOLATION.md`) plus launcher submodule
   git-mount and container GitHub SSH-to-HTTPS fixes. Consumer adoption merged in
   `podverse/podverse#1205` and `podverse/metaboost#249` (`.devcontainer/devcontainer.json`,
-  `sandbox.config.json`, and `make sandbox_*` targets). Podverse `develop`'s `org-shared`
-  submodule pointer is synced to current `org-shared` `main`; confirm MetaBoost auto-sync and
-  update the submodule-pointer evidence in `#204`.
+  `sandbox.config.json`, and `make sandbox_*` targets). Consumer submodule pointers are synced
+  (Podverse `#1222`, MetaBoost `#265` per the OpenBao workstation-role alignment in `#268`); the
+  final gate still awaits operator closure in `#204`.
 - **OpenCode v2 sandbox image fix merged (`#209`/`#210`):** `podverse/org-shared#210` (issue
   `#209`) switches the sandbox image to `@opencode/cli` v2 and preserves `/tmp/org-sandbox-bin`
   on PATH in login shells; verified `opencode v2.6.7` and `opencode run "Reply with exactly OK"`
@@ -50,30 +51,57 @@ plan set completes.
   the 1-hour Agent Mitch token at `/run/secrets/gh-token`; admin API access is HTTP 403, Rulesets
   have no bypass actors and protected pushes are refused, while normal feature-branch
   commit/push/PR work succeeds as `app/podverse-agent-mitch` inside `org-sandbox` (commits to
-  `#210`, plus PRs `#1205`/`#249`).
+  `#210`, plus PRs `#1205`/`#249`). The gate still awaits operator closure in `#204`.
+- **Plan 04 implemented in open draft PR:** `podverse/org-shared#221` (issue `#216`, branch
+  `feat/org-sandbox-cloud-burst`, head `2983fd9`, draft) implements local-first `--target
+  auto|local|cloud` routing, the provider-agnostic adapter contract (`local-docker` + `coder`),
+  the Coder OSS + AWS EC2 Spot OpenTofu/Terraform template, Tailscale/OpenBao wiring, 20-minute
+  idle auto-stop, 7-day/merged-PR teardown, and `$25/$50/$100` AWS Budgets guardrails. Unit tests
+  (`118` Node + `10` Python) and `tofu validate` passed. The PR currently conflicts with `main`
+  (`CONFLICTING`/`DIRTY`) and live cloud rollout/smoke verification remains operator-gated.
+- **Plan 05 implementation merged:** `podverse/org-shared#318` (merge commit `deafcd6`, closing
+  `#211`) documents the shared per-bot isolation guidance, and `podverse/bots#57` (merge commit
+  `c41f12c`) lands the hardened `podverse-bots` image layer, 22-profile per-container/volume/
+  internal-network/egress-proxy topology, exact-FQDN allowlists, model-vs-publisher credential
+  separation with per-profile OpenBao policies, resource limits, `botctl`/launchd/Compose
+  lifecycle, migration checklist, and isolation smoke test. The stale paused branches are gone;
+  `podverse/bots#55` remains open only for MacBook Air operator verification.
+- **Plan 06 Phase 1 core merged; consumer PRs open:** `podverse/org-shared#315` (merge commit
+  `3f4897a4`, issue `#314`) adds the `org-sandbox dev` lifecycle, slot-isolated loopback port
+  publishing, container-owned Linux `node_modules`, host-browser URL/cookie/redirect/sidecar
+  correctness, containerized `org-dev-env`, in-container Playwright/tests, and the $0 single-flight
+  host mobile lock. Consumer integration remains in draft PRs `podverse/podverse#1231` (head
+  `ed1915269`) and `podverse/metaboost#273` (head `0607d582`), both open with Phase 1 matrix
+  evidence and remaining handoff items. Phase 2 cleanup drafts `podverse/podverse#1203`,
+  `podverse/org-shared#194`, and `podverse/metaboost#245` remain open and blocked on the Phase 1
+  matrix/Phase 2 gate.
 - **Plan set drafted:** Plans 01–06, `COPY-PASTA.md`, and locked decisions 1–8 are on
   `llm/org-agent-sandbox` in draft PR `podverse/org-shared#180` (plan-only; keep draft, never
   merge).
 
 ### Next agent work
 
-- **Plan 04 (unblocked):** Run **Prompt 04** from `COPY-PASTA.md`: create the issue, work in a
-  sibling worktree from `origin/main` on `feat/org-sandbox-cloud-burst`, implement local-first
-  capacity routing, the provider-agnostic cloud adapter, Coder OSS + AWS EC2 Spot template,
-  Tailscale/OpenBao wiring, idle auto-stop, and budget guardrails; run unit tests and template
-  validation, then open a PR.
-- **Plan 05 (unblocked; resume paused branches):** Run **Prompt 05**, resuming the paused work
-  recorded in `podverse/org-shared#211` and `podverse/bots#55` instead of creating fresh
-  branches. In `org-shared`, rebase branch `docs/org-pr-bots-container-isolation` (at `89bdcce`,
-  files `llm/skills/org-pr-bots/SKILL.md` and `llm/skills/hermes-one-job/SKILL.md`; no PR yet) on
-  current `origin/main`, push, and open a draft PR. In `podverse/bots`, resume branch
-  `feat/containerized-bot-runners` (at `5eea1e8`; implementation details and MacBook Air
-  verification steps are in the worktree's `HANDOFF.md` because the App could not comment on
-  `#55` at pause), run checks, and open/update its PR.
-- **Plan 06 (Phase 1 unblocked; Phase 2 gated):** Run **Prompt 06** Phase 1 from `COPY-PASTA.md`:
-  implement the containerized normal human dev flow and single-flight host mobile lock, and prove
-  the feature-parity/acceptance matrix in both `podverse` and `metaboost`. Do **not** start Phase
-  2 host-npm cleanup until that matrix passes in both repos.
+- **Plan 03:** no implementation work remains; wait for the operator closure steps in
+  `podverse/org-shared#204` (final gate).
+- **Plan 04:** already implemented in open draft PR `podverse/org-shared#221` (issue `#216`) — do
+  not start a fresh Prompt 04 branch. Refresh/rebase `#221` against current `main` to clear its
+  current conflicts, address review feedback, and update its stale `dev-sandbox` host-login wording
+  to the per-person `workstation-<handle>` / broker AppRole flow per the OpenBao workstation-role
+  alignment (`#268`). Live cloud rollout/smoke remains operator-gated.
+- **Plan 05:** implementation is merged (`podverse/bots#57`, `podverse/org-shared#318`); the paused
+  branches are gone and `#211` is closed — do not resume them or run a fresh Prompt 05 branch. No
+  agent implementation remains; MacBook Air operator verification in `podverse/bots#55` is the
+  remaining gate.
+- **Plan 06 Phase 1:** core merged in `podverse/org-shared#315`; consumer PRs
+  `podverse/podverse#1231` (head `ed1915269`) and `podverse/metaboost#273` (head `0607d582`) remain
+  open drafts. Finish the remaining consumer verification/sync items recorded in their handoffs
+  (MetaBoost `#273` still lists operator/host-Docker live re-verification against merged/pinned
+  `org-shared` `3f4897a4` and cleanup; Podverse `#1231` reports the merged/pinned live
+  re-verification sequence complete) and merge them when their gates clear.
+- **Plan 06 Phase 2:** cleanup PRs `podverse/podverse#1203`, `podverse/org-shared#194`, and
+  `podverse/metaboost#245` are already drafted and remain blocked on the Phase 1 matrix/Phase 2
+  gate; do not start fresh cleanup work or merge them before both Phase 1 consumer PRs/gates clear.
+  Leave them untouched from this plan-only PR.
 - No remaining implementation work on Plans 01–03; Plan 03 only needs the operator closure steps
   in `#204`.
 
@@ -82,39 +110,78 @@ plan set completes.
 - None open. Plan 02 settled per-session proxy containers as ephemeral/removed by `down`, and maps
   the MQ example to the real in-network port (`podverse_local_mq:5672`, host `5684`). Plans 04–06
   proceed under the locked decisions in `00-INDEX.md`.
+- OpenBao workstation-role alignment (owned by `.llm/plans/active/openbao-workstation-roles/`,
+  draft PR `podverse/org-shared#268`): daily host helper/launcher use is the per-person
+  `workstation-<handle>` user (or `org-sandbox-broker-<handle>` AppRole for broker flows), with
+  `operator` admin/break-glass only. The canonical `dev-sandbox` policy lives in
+  `k.podcastdj.com/scripts/openbao/policies/dev-sandbox.hcl` (read-only on
+  `secret/data/dev/sandbox/*`). The legacy shared `dev-sandbox` userpass user is being retired
+  after audit (keep the `dev-sandbox` policy for per-person `--dev-secrets` users and broker
+  AppRoles).
 
 ### Operator actions
 
 - **Plan 03 final gate closure (`podverse/org-shared#204`):** restore the OpenBao launcher token
-  with `bao login -no-print -method=userpass username=operator` followed by
-  `~/.local/bin/org-sandbox-token-store`; close the old pre-lockdown OpenCode desktop window/process
-  (and its Rune service child), launch `opencode` from a repo worktree so the PATH wrapper enters
-  `org-sandbox`, and verify `gh` and git push via Agent Mitch; keep `ORG_SANDBOX_BIN` in
-  `~/.local/share/org-sandbox-lockdown/config.env` updated to the primary `org-shared` launcher
-  after pull; confirm MetaBoost `org-shared` submodule auto-sync and update `#204` submodule-pointer
-  evidence; then comment on/close `#204` to complete the final gate.
-- **Plan 05 resume (`podverse/bots`):** confirm the Agent GitHub App/OpenBao access needed to push
-  and comment on `podverse/bots#55` (the App could not comment there at pause).
-- **Plan 04 live cloud rollout (when due):** deploy the Coder OSS control plane, configure the AWS
-  Spot IAM role and AWS Budgets alerts, add Tailscale `tag:agent-sandbox` ACLs restricted to OpenBao
-  `dev-sandbox`, and run the live cloud smoke test.
-- **Plan 05 MacBook Air verification (when due):** verify container isolation, blocked egress, and
-  dry-run triage/passive PR-bot runs.
-- **Plan 06 Phase 2 (when due):** confirm the Phase 1 feature-parity matrix passes in both
-  `podverse` and `metaboost` before approving host-npm cleanup.
+  using the daily per-person `workstation-<handle>` login (or broker AppRole; `operator` is
+  admin/break-glass only) followed by `~/.local/bin/org-sandbox-token-store`; close the old
+  pre-lockdown OpenCode desktop window/process (and its Rune service child), launch `opencode`
+  from a repo worktree so the PATH wrapper enters `org-sandbox`, and verify `gh` and git push via
+  Agent Mitch; keep `ORG_SANDBOX_BIN` in `~/.local/share/org-sandbox-lockdown/config.env` updated
+  to the primary `org-shared` launcher after pull; update `#204` with current submodule-pointer
+  evidence (consumer pointers are synced per `#268` alignment); then comment on/close `#204` to
+  complete the final gate.
+- **OpenBao workstation-role alignment (`podverse/org-shared#268` / owner plan
+  `.llm/plans/active/openbao-workstation-roles/`):** audit and retire the legacy shared
+  `dev-sandbox` userpass user as `operator` (keep the `dev-sandbox` policy attached to per-person
+  `workstation-<handle>` users and `org-sandbox-broker-<handle>` AppRoles), and clean remaining
+  stale `dev-sandbox` host-login wording in operator-local docs and open draft `#221`.
+- **Plan 04 live cloud rollout (`podverse/org-shared#221` / issue `#216`):** publish the Plan 01
+  `org-sandbox` and `org-sandbox-egress-proxy` images to a registry reachable by EC2; deploy the
+  Coder OSS control plane (homelab/Tailscale `$0/mo` or `t4g.nano` ~`$3/mo`) and create the
+  `agent-sandbox-aws-spot` template; apply `sandbox/cloud/coder-aws/bootstrap/` for the AWS Spot
+  role and `$25/$50/$100` Budgets alerts; add Tailscale `tag:agent-sandbox` ACLs restricted only to
+  OpenBao `dev-sandbox`; set `SANDBOX_CLOUD_BURST=1` and `SANDBOX_CLOUD_ADAPTER=coder` in
+  `~/.config/podverse-org/workstation.env`; run the live smoke test in
+  `sandbox/cloud/coder-aws/README.md` (`org-sandbox up ... --target cloud`, lint + unit tests via
+  `exec`, idle auto-stop, clean `down`) and record evidence. Local Docker smoke/integration tests
+  may also be run on a Docker-enabled host.
+- **Plan 05 MacBook Air verification (`podverse/bots#55` / merged `podverse/bots#57`):** on the
+  MacBook Air, build the Plan 01 base + egress proxy images and `python3 containers/botctl.py
+  build`; apply one OpenBao policy per profile from
+  `containers/openbao/bot-profile-policy.hcl.template` and store per-profile publisher material
+  at `secret/bots/<profile>/runner`; follow `docs/bot-containers.md` migration per profile (pause
+  host schedule, back up/sanitize state, keep `private-findings.md` on the publisher side, wrap
+  schedules with `publisher-run`, install launchd); verify host/cross-volume isolation, blocked
+  egress through the proxy, no publisher credentials in the model container, the isolation smoke
+  test, and dry-run triage/passive PR-bot runs end to end; record evidence on `#55`.
+- **Plan 06 consumer/host verification (`podverse/metaboost#273`, `podverse/podverse#1231`):** on a
+  Docker-enabled host, complete MetaBoost `#273` operator/host-Docker live re-verification at head
+  `0607d582` against merged/pinned `org-shared` `3f4897a4` (container deps/dev stack, `test_deps`,
+  API integration/unit/lint, Playwright E2E, `org-dev-env` lifecycle) and record evidence; Podverse
+  `#1231` reports the merged/pinned live re-verification complete and remains draft pending its
+  recorded blockers.
+- **Plan 06 Phase 2 (when due):** confirm the Phase 1 feature-parity matrix/consumer gates clear in
+  both `podverse` and `metaboost` before approving or merging host-npm cleanup PRs `#1203`, `#194`,
+  and `#245`.
 
 ### Open questions and blockers
 
-- Plan 03's executed lockdown evidence is in `#204`, but the final gate remains open until the
-  operator closure steps above are confirmed; the plan set stays active/not complete until then.
-- Plan 04 is unblocked; only its live cloud rollout prerequisites (operator actions above) remain.
-- Plan 05 is unblocked; the paused `org-shared` docs branch needs rebasing on current
-  `origin/main`, the `podverse/bots` branch needs App access/PR continuation, and MacBook Air
-  verification is still owed.
-- Plan 06 Phase 1 can start now; Phase 2 cleanup is blocked on the Phase 1 feature-parity matrix
-  passing in both `podverse` and `metaboost`. Draft `podverse/org-shared#194` (refs `#193`)
-  remains blocked on Plan 06 Phase 1/feature-parity and merge-conflict resolution; leave it
-  untouched from this plan-only PR.
+- Plan 03's implementation and executed lockdown evidence are complete, but the final gate remains
+  open until the operator closure steps above are confirmed in `#204`; the plan set stays
+  active/not complete until then. OpenBao workstation-role alignment is tracked separately in
+  `.llm/plans/active/openbao-workstation-roles/` (draft PR `#268`).
+- Plan 04 is implemented in open draft `podverse/org-shared#221` (head `2983fd9`), not a fresh
+  Prompt 04 branch. `#221` currently conflicts with `main` (`CONFLICTING`/`DIRTY`) and needs a
+  refresh/review; live cloud rollout/smoke verification remains owed by the operator.
+- Plan 05 implementation merged in `podverse/bots#57` (merge commit `c41f12c`) and
+  `podverse/org-shared#318` (merge commit `deafcd6`); paused branches are gone and `#211` is
+  closed. Only MacBook Air operator verification in `podverse/bots#55` remains.
+- Plan 06 Phase 1 core merged in `podverse/org-shared#315` (merge commit `3f4897a4`); consumer PRs
+  `podverse/podverse#1231` (head `ed1915269`, draft, mergeable/blocked) and
+  `podverse/metaboost#273` (head `0607d582`, draft, mergeable/blocked) remain open. Phase 2 cleanup
+  drafts `podverse/podverse#1203` (`BEHIND`), `podverse/org-shared#194` (`CONFLICTING`/`DIRTY`),
+  and `podverse/metaboost#245` (`BEHIND`) stay blocked on the Phase 1 matrix/Phase 2 gate; leave
+  them untouched from this plan-only PR.
 - Keep plan-only PR `#180` draft until all plans are implemented, merged, and live-verified; never
   merge it.
 
@@ -221,14 +288,14 @@ plan set completes.
 
 ## Phase Order
 
-| Plan | File | Scope | Depends on |
-| ---- | ---- | ----- | ---------- |
-| 01 | `01-sandbox-image-and-egress-proxy.md` | Hardened org OCI sandbox image, optional `.devcontainer/`, local egress allowlist proxy, `--allow-domain` | None |
-| 02 | `02-host-launcher-env-and-openbao.md` | Host launcher (`org-sandbox`), slot + materialized `.env`, tiered OpenBao `dev-sandbox` policy + RAM injection, `podverse-agent-<handle>` token injection, Docker network wiring | Plan 01 merged |
-| 03 | `03-consumer-adoption-and-policy.md` | `podverse` + `metaboost` adoption, update `agent-github-identity/SKILL.md`, org-wide enforcement policy, GitHub noreply email guidance, final local harness inventory/admin-credential lockdown and live verification gate (Mitch's workstation) | Plan 02 merged + operator OpenBao `dev-sandbox` policy created + `podverse-agent-mitch` App rollout complete for final gate |
-| 04 | `04-local-first-cloud-burst.md` | Local-first capacity routing, provider-agnostic cloud adapter, Coder OSS + AWS EC2 Spot reference template, Tailscale + OpenBao wiring, idle auto-stop & budget guardrails | Plan 03 merged |
-| 05 | `05-macbook-air-bot-isolation.md` | Containerize `podverse/bots` Hermes/PR-bot/triage runners on MacBook Air with per-bot containers, egress proxy, and per-bot OpenBao policies | Plan 01 & Plan 02 merged |
-| 06 | `06-containerized-human-dev-flow-and-host-npm-retirement.md` | Containerized normal human dev flow in `org-sandbox` for `podverse` + `metaboost` (dev/watch stacks, host-browser slot ports, `org-dev-env`, tests, container-owned Linux `node_modules`), $0 single-flight host mobile lock (concurrency = 1) around Podverse local mobile dev/Maestro scripts, then retire Mac-host npm/lockfile workaround docs/scripts/skills once the parity matrix passes | Plan 02 & Plan 03 merged; cleanup phase gated on Plan 06 feature-parity matrix pass |
+| Plan | File | Scope | Depends on | Status |
+| ---- | ---- | ----- | ---------- | ------ |
+| 01 | `01-sandbox-image-and-egress-proxy.md` | Hardened org OCI sandbox image, optional `.devcontainer/`, local egress allowlist proxy, `--allow-domain` | None | Merged (`#184`, closing `#182`) |
+| 02 | `02-host-launcher-env-and-openbao.md` | Host launcher (`org-sandbox`), slot + materialized `.env`, tiered OpenBao `dev-sandbox` policy + RAM injection, `podverse-agent-<handle>` token injection, Docker network wiring | Plan 01 merged | Merged (`#190`, issue `#189`); OpenBao workstation-role alignment tracked in `#268` |
+| 03 | `03-consumer-adoption-and-policy.md` | `podverse` + `metaboost` adoption, update `agent-github-identity/SKILL.md`, org-wide enforcement policy, GitHub noreply email guidance, final local harness inventory/admin-credential lockdown and live verification gate (Mitch's workstation) | Plan 02 merged + operator OpenBao `dev-sandbox` policy created + `podverse-agent-mitch` App rollout complete for final gate | Policy/consumer adoption merged (`#205`, `#1205`, `#249`, `#210`); lockdown evidence in `#204`; awaiting operator closure in `#204` |
+| 04 | `04-local-first-cloud-burst.md` | Local-first capacity routing, provider-agnostic cloud adapter, Coder OSS + AWS EC2 Spot reference template, Tailscale + OpenBao wiring, idle auto-stop & budget guardrails | Plan 03 merged | Implemented in open draft PR `#221` (issue `#216`, head `2983fd9`); awaiting refresh/review and operator cloud rollout |
+| 05 | `05-macbook-air-bot-isolation.md` | Containerize `podverse/bots` Hermes/PR-bot/triage runners on MacBook Air with per-bot containers, egress proxy, and per-bot OpenBao policies | Plan 01 & Plan 02 merged | Merged (`podverse/bots#57`, `org-shared#318`, closing `#211`); awaiting MacBook Air operator verification in `podverse/bots#55` |
+| 06 | `06-containerized-human-dev-flow-and-host-npm-retirement.md` | Containerized normal human dev flow in `org-sandbox` for `podverse` + `metaboost` (dev/watch stacks, host-browser slot ports, `org-dev-env`, tests, container-owned Linux `node_modules`), $0 single-flight host mobile lock (concurrency = 1) around Podverse local mobile dev/Maestro scripts, then retire Mac-host npm/lockfile workaround docs/scripts/skills once the parity matrix passes | Plan 02 & Plan 03 merged; cleanup phase gated on Plan 06 feature-parity matrix pass | Phase 1 core merged (`#315`, commit `3f4897a4`); consumer PRs `podverse#1231` (head `ed1915269`) and `metaboost#273` (head `0607d582`) open drafts; Phase 2 cleanup PRs `podverse#1203`, `org-shared#194`, `metaboost#245` blocked on Phase 1 matrix/Phase 2 gate |
 
 ## Final Exit Gate
 

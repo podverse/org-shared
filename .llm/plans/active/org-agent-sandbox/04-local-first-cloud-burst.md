@@ -1,5 +1,10 @@
 # Plan 04: Local-First Capacity Routing & Ephemeral Cloud Burst (Coder OSS + AWS)
 
+> **Status:** Implemented in open draft PR `podverse/org-shared#221` (issue `#216`, branch
+> `feat/org-sandbox-cloud-burst`, head `2983fd9`), not a fresh Prompt 04 branch. Unit tests and
+> OpenTofu validation passed; `#221` currently conflicts with `main` and awaits refresh/review,
+> while live cloud rollout/smoke verification remains operator-gated.
+
 ## Goal
 
 Extend `org-sandbox` so coding agents **always run locally ($0/mo)** whenever the workstation has

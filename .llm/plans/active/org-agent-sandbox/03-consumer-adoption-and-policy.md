@@ -1,5 +1,12 @@
 # Plan 03: Consumer Adoption (`podverse`, `metaboost`) & Org-Wide Policy Enforcement
 
+> **Status:** Policy and consumer adoption merged (`podverse/org-shared#205`,
+> `podverse/podverse#1205`, `podverse/metaboost#249`, `podverse/org-shared#210`). Final local
+> harness lockdown executed with sanitized evidence recorded in open issue
+> `podverse/org-shared#204`; the final gate remains open pending operator closure in `#204`.
+> OpenBao workstation-role alignment is tracked in `.llm/plans/active/openbao-workstation-roles/`
+> (draft PR `#268`).
+
 > Normal human app development inside `org-sandbox` containers (beyond agent coding) and the final
 > retirement of the Mac-host npm/lockfile workaround are defined in Plan 06.
 
