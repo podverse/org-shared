@@ -49,11 +49,10 @@ No scratchpad entry. No GitHub issue. The exported value is unchanged.
 ## Git
 
 Commit on `feature/org-constants`. Push `git push -u origin feature/org-constants`.
-Open the pull request into `develop`. Merge with
-`gh pr merge --repo podverse/podverse --merge <number>`. No force push. No squash.
-When `validate` is absent, merge with `--admin`. When `validate` is failing, stop.
+Open the pull request into `develop`. Do not merge it; the operator merges with a merge
+commit. No force push. No squash.
 
-Do not run tests. After the merge, give the operator this from the **Root** tab:
+Do not run tests. After the operator merges, give the operator this from the **Root** tab:
 
 ```bash
 git checkout develop

@@ -24,9 +24,9 @@ must show the operator the full wrapped command; inside `org-sandbox`, use `/run
 Routine OpenBao login is `workstation-<handle>`, admin/break-glass is `operator`; agents never run
 `bao login` (ask the operator). See **agent-github-identity**.
 
-Never merge/publish/push a protected branch unless the message or skill says so. Protected:
-`develop`, `staging`, `main`, `master`, and each repo's default branch; see
-`/docs/BRANCH-PROTECTION.md`.
+Never merge a pull request, publish, or push a protected branch. Only the operator-invoked
+`abcpodversemetaboostalphadeploy` flow may merge; other agents hand off. Protected: `develop`,
+`staging`, `main`, `master`, and each repo's default branch; see `/docs/BRANCH-PROTECTION.md`.
 
 ## Operator shorthand
 

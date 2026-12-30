@@ -88,9 +88,8 @@ Do not commit on `main`.
 
 Podverse gets one worktree from `origin/develop` and one pull request into `develop`.
 Do not edit the primary Podverse checkout. The implementing agent commits, pushes, and
-merges that pull request with a merge commit. No force push. No `--admin` while a
-required check is failing. `validate` runs only after a maintainer comments `/test`.
-When that check is absent, merge with `--admin`. Do not comment `/test`. Do not squash.
+opens that pull request. The operator merges it with a merge commit; agents do not merge.
+No force push. Do not comment `/test`. Do not squash.
 
 This adoption does not change what a person sees. Do not file a GitHub issue. Do not
 add a release scratchpad entry. If the dark screen or pane sheet colors cannot stay

@@ -40,7 +40,7 @@ stay protected by process only until the plan or visibility changes.
 ## Agent merge exception
 
 Passive PR bots and automation Apps never merge and must never be Ruleset bypass actors. Local
-coding agents do not receive a general merge override: do not use `gh pr merge --admin` or push
+coding agents never merge pull requests: do not use `gh pr merge`, `gh pr merge --admin`, or push
 directly to a protected branch. Per-operator workstation-agent Apps
 (`podverse-agent-<handle>`, used through `llm/scripts/github-app-command.py`) have no bypass,
 and their helper commands follow the normal shell rules: ordinary branch pushes and PR/issue

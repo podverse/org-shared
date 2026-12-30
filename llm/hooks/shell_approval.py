@@ -10,9 +10,8 @@ The alpha deploy CLI (`scripts/alpha-deploy/cli.py`) is the one approval
 boundary: read-only `preflight` and local `prepare-notes` are allowed; `ship`
 asks once and then runs its deterministic writes internally with the
 podverse-alpha-deploy App token, never the operator's GitHub credentials.
-When the current conversation invoked abcfixandmerge, Cursor allows that
-skill's pull request merge without --admin. Every other ask stays. A missing
-transcript keeps the ask. OpenCode cannot see the skill.
+Merging a pull request asks. There is no transcript or skill exception for
+`gh pr merge`; agents do not merge pull requests.
 
 The generic workstation-agent helper (github-app-command.py) is unwrapped and
 its inner command is classified with the normal rules: ordinary branch pushes
@@ -36,27 +35,9 @@ PROTECTED_BRANCHES = frozenset({"main", "master", "develop", "staging"})
 
 VERSION_REF = re.compile(r"^v?\d+\.\d+\.\d+")
 SYNC_SCRIPT = re.compile(r"^sync-.+-to-.+\.sh$")
-USER_QUERY = re.compile(r"<user_query>\s*(.*?)\s*</user_query>", re.DOTALL)
 
-FIX_AND_MERGE_SKILL = "abcfixandmerge"
-SKILL_CONTINUATIONS = frozenset({"next"})
 ALPHA_DEPLOY_CLI_SUFFIX = "alpha-deploy/cli.py"
 AGENT_HELPER_SCRIPT = "github-app-command.py"
-FIX_AND_MERGE_REPOS = frozenset(
-    {
-        "podverse",
-        "org-shared",
-        "partytime",
-        "k.podcastdj.com",
-        "renovate-config",
-        "agent-tools",
-        "pv-nixos-flake",
-        "podverse-feed-examples",
-        "metaboost",
-        "metaboost-registry",
-        "metaboost.cc",
-    }
-)
 STAGING_SYNC_SCRIPT = "sync-develop-to-staging.sh"
 
 PUBLISHERS = frozenset({"npm", "pnpm", "yarn", "bun"})
@@ -1021,36 +1002,6 @@ def read_branch(cwd):
     return name
 
 
-def repo_name_from_url(url):
-    text = url.strip()
-    if text.endswith(".git"):
-        text = text[:-4]
-    text = text.rstrip("/")
-    if text.startswith("git@") and ":" in text:
-        text = text.split(":", 1)[1]
-    return os.path.basename(text.replace("\\", "/"))
-
-
-def read_origin_repo(cwd):
-    try:
-        result = subprocess.run(
-            ["git", "remote", "get-url", "origin"],
-            cwd=cwd or None,
-            check=False,
-            capture_output=True,
-            text=True,
-            timeout=2,
-        )
-    except (OSError, subprocess.TimeoutExpired):
-        return None
-    if result.returncode != 0:
-        return None
-    name = repo_name_from_url(result.stdout)
-    if name == "":
-        return None
-    return name
-
-
 def git_dash_c(argv):
     index = 1
     while index < len(argv):
@@ -1074,32 +1025,6 @@ def git_dash_c(argv):
             continue
         break
     return None
-
-
-def gh_repo_name(argv):
-    tokens = argv[1:]
-    index = 0
-    while index < len(tokens):
-        arg = tokens[index]
-        if arg in ("-R", "--repo") and index + 1 < len(tokens):
-            return tokens[index + 1].rstrip("/").split("/")[-1]
-        if arg.startswith("--repo="):
-            return arg.split("=", 1)[1].rstrip("/").split("/")[-1]
-        index += 1
-    return None
-
-
-def command_repo(argv, cwd):
-    base = os.path.basename(argv[0]) if argv else ""
-    if base == "git":
-        named_cwd = git_dash_c(argv)
-        if named_cwd:
-            return read_origin_repo(named_cwd)
-    if base in ("gh", "gh.exe"):
-        named = gh_repo_name(argv)
-        if named:
-            return named
-    return read_origin_repo(cwd)
 
 
 def staging_sync_invocation(argv):
@@ -1144,15 +1069,6 @@ def develop_push_allowed(argv, branch):
         return branch == "develop"
     return saw_develop
 
-
-def merge_allowed(argv):
-    tokens = argv[1:]
-    if "--admin" in tokens:
-        return False
-    for index in range(len(tokens) - 1):
-        if tokens[index] == "pr" and tokens[index + 1] == "merge":
-            return True
-    return False
 
 
 def helper_parts(argv, script_name):
@@ -1215,110 +1131,6 @@ def helper_inner_argv(argv):
     return parts[1] if parts else None
 
 
-def message_text(entry):
-    message = entry.get("message") if isinstance(entry, dict) else None
-    if not isinstance(message, dict):
-        return ""
-    content = message.get("content")
-    if isinstance(content, str):
-        return content
-    if not isinstance(content, list):
-        return ""
-    parts = []
-    for item in content:
-        if isinstance(item, dict) and item.get("type") == "text" and isinstance(item.get("text"), str):
-            parts.append(item["text"])
-    return "\n".join(parts)
-
-
-def user_query_text(text):
-    match = USER_QUERY.search(text)
-    if match:
-        return match.group(1).strip()
-    return text.strip()
-
-
-def invokes_skill(query, skill):
-    text = query.strip()
-    if text.startswith("/"):
-        text = text[1:].lstrip()
-    if text == skill:
-        return True
-    return (
-        text.startswith(skill + " ")
-        or text.startswith(skill + "\n")
-        or text.startswith(skill + "\t")
-    )
-
-
-def conversation_queries(path):
-    if not path:
-        return None
-    try:
-        with open(path, encoding="utf-8") as handle:
-            lines = handle.readlines()
-    except OSError:
-        return None
-    queries = []
-    for line in lines:
-        stripped = line.strip()
-        if stripped == "":
-            continue
-        try:
-            entry = json.loads(stripped)
-        except json.JSONDecodeError:
-            continue
-        if not isinstance(entry, dict) or entry.get("role") != "user":
-            continue
-        queries.append(user_query_text(message_text(entry)))
-    return queries
-
-
-def conversation_invokes_skill(path, skill):
-    queries = conversation_queries(path)
-    if queries is None:
-        return False
-    for query in reversed(queries):
-        if query.strip() in SKILL_CONTINUATIONS:
-            continue
-        return invokes_skill(query, skill)
-    return False
-
-
-def conversation_allows_fix_and_merge(path):
-    return conversation_invokes_skill(path, FIX_AND_MERGE_SKILL)
-
-
-def fix_and_merge_covers(command, cwd):
-    asked = False
-    for segment in split_segments(command):
-        reason = classify_segment(segment, None)
-        if reason is None:
-            continue
-        asked = True
-        argv = strip_wrappers(tokenize(segment))
-        if not argv:
-            return False
-        base = os.path.basename(argv[0])
-        if base not in ("gh", "gh.exe") or not merge_allowed(argv):
-            return False
-        repo = command_repo(argv, cwd)
-        if repo not in FIX_AND_MERGE_REPOS:
-            return False
-    return asked
-
-
-def transcript_path_from(payload):
-    if isinstance(payload, dict):
-        value = payload.get("transcript_path")
-        if isinstance(value, str) and value != "":
-            return value
-    env = os.environ.get("CURSOR_TRANSCRIPT_PATH")
-    if isinstance(env, str) and env != "":
-        return env
-    return None
-
-
 def respond(permission, reason):
     if permission == "ask":
         payload = {
@@ -1352,14 +1164,6 @@ def main():
     if command and needs_current_branch(command):
         branch = read_branch(cwd)
     permission, reason = decide(command, branch, cwd)
-    transcript_path = transcript_path_from(payload)
-    if (
-        permission == "ask"
-        and reason != PRIMARY_CHECKOUT_REASON
-        and conversation_allows_fix_and_merge(transcript_path)
-        and fix_and_merge_covers(command, cwd)
-    ):
-        permission, reason = "allow", None
     respond(permission, reason)
     return 0
 

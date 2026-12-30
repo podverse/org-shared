@@ -48,7 +48,8 @@ An OpenBao-live or similar completion gate only blocks plan completion. If part 
 can be implemented before that gate, keep that slice in **Next agent work** and say exactly
 where the session must stop.
 
-Never merge a PR or ask the operator to merge one. Mark a safe implementation PR ready
+Never merge a PR or ask the operator to merge one. Only the explicit
+`abcpodversemetaboostalphadeploy` flow may merge. Mark a safe implementation PR ready
 yourself (`gh pr ready`) once its remaining work is done; never ask the operator to mark it
 ready. Plan-only draft PRs stay draft and are never marked ready or merged; when plan content
 is needed in another draft PR, move the plans into that PR instead of merging the plan draft.

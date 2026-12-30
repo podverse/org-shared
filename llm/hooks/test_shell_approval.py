@@ -416,12 +416,9 @@ class GenericAgentHelperTest(unittest.TestCase):
         self.root = Path(self.tmpdir.name)
         self.podverse = make_origin_repo(self.root / "podverse", "podverse", "develop")
         self.worktree = make_linked_worktree(str(self.podverse), "feature/x")
-        self.transcript = self.root / "transcript.jsonl"
 
-    def hook_permission(self, command, cwd=None, transcript=None):
+    def hook_permission(self, command, cwd=None):
         payload = {"command": command, "cwd": str(cwd or self.worktree)}
-        if transcript is not None:
-            payload["transcript_path"] = str(transcript)
         return run_hook(self.script, payload)["permission"]
 
     def test_generic_helper_ordinary_operations_allow(self):
@@ -487,92 +484,6 @@ class GenericAgentHelperTest(unittest.TestCase):
             primary_message["user_message"], shell_approval.PRIMARY_CHECKOUT_REASON
         )
 
-    def test_generic_helper_does_not_inherit_alpha_deploy_exception(self):
-        write_transcript(self.transcript, ["abcpodversemetaboostalphadeploy"])
-        asked = self.hook_permission(
-            self.HELPER + "gh pr merge --merge 12",
-            cwd=self.podverse,
-            transcript=self.transcript,
-        )
-        self.assertEqual(asked, "ask")
-
-
-class FixAndMergeAllowTest(unittest.TestCase):
-    def setUp(self):
-        self.script = Path(__file__).resolve().parent / "shell_approval.py"
-        self.tmpdir = tempfile.TemporaryDirectory()
-        self.addCleanup(self.tmpdir.cleanup)
-        self.root = Path(self.tmpdir.name)
-        self.podverse = make_origin_repo(self.root / "podverse", "podverse", "develop")
-        self.org_shared = make_origin_repo(self.root / "org-shared", "org-shared", "main")
-        self.legacy = make_origin_repo(self.root / "podverse-api", "podverse-api", "master")
-        self.transcript = self.root / "transcript.jsonl"
-
-    def test_skill_allows_merge_without_admin(self):
-        write_transcript(
-            self.transcript,
-            ["abcfixandmerge https://github.com/podverse/podverse/pull/12"],
-        )
-        for repo in (self.podverse, self.org_shared):
-            allowed = run_hook(
-                self.script,
-                {
-                    "command": "gh pr merge --merge 12",
-                    "cwd": str(repo),
-                    "transcript_path": str(self.transcript),
-                },
-            )
-            self.assertEqual(allowed["permission"], "allow", str(repo))
-            admin = run_hook(
-                self.script,
-                {
-                    "command": "gh pr merge --merge --admin 12",
-                    "cwd": str(repo),
-                    "transcript_path": str(self.transcript),
-                },
-            )
-            self.assertEqual(admin["permission"], "ask", str(repo))
-
-    def test_skill_keeps_asking_for_push_and_legacy_merge(self):
-        write_transcript(
-            self.transcript,
-            ["/abcfixandmerge https://github.com/podverse/podverse/pull/12"],
-        )
-        asked_push = run_hook(
-            self.script,
-            {
-                "command": "git push origin develop",
-                "cwd": str(self.podverse),
-                "transcript_path": str(self.transcript),
-            },
-        )
-        self.assertEqual(asked_push["permission"], "ask")
-        asked_legacy = run_hook(
-            self.script,
-            {
-                "command": "gh pr merge --merge 12",
-                "cwd": str(self.legacy),
-                "transcript_path": str(self.transcript),
-            },
-        )
-        self.assertEqual(asked_legacy["permission"], "ask")
-
-    def test_question_about_the_skill_still_asks(self):
-        write_transcript(
-            self.transcript,
-            ["Can abcfixandmerge skip the hook?"],
-        )
-        asked = run_hook(
-            self.script,
-            {
-                "command": "gh pr merge --merge 12",
-                "cwd": str(self.podverse),
-                "transcript_path": str(self.transcript),
-            },
-        )
-        self.assertEqual(asked["permission"], "ask")
-
-
 def make_origin_repo(path, repo_name, branch):
     path.mkdir()
     subprocess.check_call(["git", "init", "-q", "-b", branch], cwd=path)
@@ -609,21 +520,6 @@ def make_linked_worktree(repo, branch):
         cwd=repo,
     )
     return str(worktree)
-
-
-def write_transcript(path, queries):
-    lines = []
-    for query in queries:
-        text = "<user_query>\n%s\n</user_query>" % query
-        lines.append(
-            json.dumps(
-                {
-                    "role": "user",
-                    "message": {"content": [{"type": "text", "text": text}]},
-                }
-            )
-        )
-    path.write_text("\n".join(lines) + "\n", encoding="utf-8")
 
 
 def run_hook(script, payload):

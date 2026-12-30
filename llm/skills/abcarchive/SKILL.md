@@ -39,7 +39,8 @@ Collect what is true now, not what an earlier step planned:
   consistent with what has since merged or is still blocked?
 - Each worktree and branch this session touched: `git status --short`, unpushed commits
   (`git log @{u}..HEAD`), and open PRs (`gh pr list --head <branch> --state open` or
-  `gh pr view`) with draft state, failing checks, and whether it can merge. Check that the
+  `gh pr view`) with draft state, failing checks, and whether it is ready for the operator to
+  merge. Check that the
   branch belongs to the PR/plan that records its work; list any worktree retained for the
   operator to remove.
 - Decisions or remaining work that exist only in this chat, not in plan files, code, commit

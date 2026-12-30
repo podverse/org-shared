@@ -57,7 +57,7 @@ Auto-create a session when the prompt is unambiguous and non-destructive:
 
 - a ready plan or unblocked slice from an open draft PR;
 - actionable non-plan work on an open draft PR;
-- a team non-draft PR fix, conflict resolution, or review/merge handoff;
+- a team non-draft PR fix, conflict resolution, or review handoff;
 - an official Renovate PR that is not deferred or blocked on another open PR;
 - a stale `org-shared` submodule sync;
 - a missing or stale handoff update; or
@@ -546,7 +546,7 @@ Show work in this order:
 5. Operator decisions that block open draft PRs or plans (`abconeatatime` prompts).
 6. Operator-only actions that block open draft PRs or plans (concrete steps and optional
    `abconeatatime` walkthrough prompts).
-7. Other team non-draft PRs ready for review, fixes, and merge.
+7. Other team non-draft PRs ready for review and fixes.
 8. Official Renovate PRs that are not deferred or blocked on another open PR.
 9. External PRs in their own "Needs your call" section.
 
@@ -591,8 +591,8 @@ Before offering a Renovate PR:
 3. Otherwise give the Renovate prompt in § Prompt templates.
 
 Never edit the Dependency Dashboard, check its boxes, comment `/test`, or approve a major
-update. The prompt tells the new agent to verify the update before merging; the agent
-must not merge a PR just because it is open.
+update. The prompt tells the new agent to verify the update and hand it off; agents never
+merge pull requests. The operator reviews and merges.
 
 ## External pull requests
 
@@ -606,35 +606,24 @@ For an external-author PR that is not in progress:
 - Ask exactly whether the operator wants to proceed and whether they want a prompt to
   work on it. Do not provide the prompt until they answer yes.
 - When the operator says yes, give the read-only external-review prompt in § Prompt
-  templates. Do not suggest merging it. Only give a work prompt if the operator
-  explicitly authorizes edits or a merge after that review.
+  templates. Do not suggest merging it; the operator handles any merge. Only give a work
+  prompt if the operator explicitly authorizes edits after that review.
 
 ## Prompt templates
 
 Fill in `OWNER/REPO`, `N`, `<trunk>`, `<branch>`, and `<plan path>` exactly. Keep the
 prompt in a `text` fence so the operator can copy it as one message.
 
-### Team non-draft PR using `abcfixandmerge`
-
-Use the short prompt when the repository appears in the current `abcfixandmerge`
-Repositories list:
+### Team non-draft PR
 
 ```text
-abcfixandmerge https://github.com/OWNER/REPO/pull/N
-```
-
-### Team non-draft PR in another repository
-
-Use this when `abcfixandmerge` does not cover the repository:
-
-```text
-Review and finish pull request https://github.com/OWNER/REPO/pull/N in OWNER/REPO. Follow AGENTS.md and branch/worktree rules: use the matching local checkout, work on the PR head branch in a sibling worktree, resolve conflicts with the base branch, fix failing checks and anything unsafe in the diff, run the repository's lint, type-check, and narrow unit checks, commit and push only that PR branch without force, and merge into <trunk> only when it is safe. Do not edit protected branches or touch unrelated worktrees.
+Review and finish pull request https://github.com/OWNER/REPO/pull/N in OWNER/REPO. Follow AGENTS.md and branch/worktree rules: use the matching local checkout, work on the PR head branch in a sibling worktree, resolve conflicts with the base branch, fix failing checks and anything unsafe in the diff, run the repository's lint, type-check, and narrow unit checks, commit and push only that PR branch without force, and leave the pull request ready for operator review. Do not merge it, edit protected branches, or touch unrelated worktrees. Report the PR URL and what remains for the operator.
 ```
 
 ### Official Renovate PR
 
 ```text
-Verify and finish Renovate pull request https://github.com/OWNER/REPO/pull/N in OWNER/REPO. Confirm the author is the official Renovate app (renovate[bot], id 29139614, type Bot). Read the repository's Renovate guidance and scripts/abcrenovate/deferred.md when present. If the branch is deferred, or another open Renovate PR must land first, stop and report why. Otherwise inspect the diff and files, make any required code updates, run lint, type-check, build, and narrow unit tests, commit and push only the renovate branch without force, and merge only when the update is verified safe. Follow AGENTS.md and branch/worktree rules. Never edit the Dependency Dashboard or comment /test.
+Verify and finish Renovate pull request https://github.com/OWNER/REPO/pull/N in OWNER/REPO. Confirm the author is the official Renovate app (renovate[bot], id 29139614, type Bot). Read the repository's Renovate guidance and scripts/abcrenovate/deferred.md when present. If the branch is deferred, or another open Renovate PR must land first, stop and report why. Otherwise inspect the diff and files, make any required code updates, run lint, type-check, build, and narrow unit tests, commit and push only the renovate branch without force, and leave the pull request ready for operator review. Do not merge it. Follow AGENTS.md and branch/worktree rules. Never edit the Dependency Dashboard or comment /test.
 ```
 
 ### Stale `org-shared` submodule
@@ -707,7 +696,7 @@ Read draft pull request https://github.com/OWNER/REPO/pull/N in OWNER/REPO (head
 ### External PR after the operator says yes
 
 ```text
-Review external pull request https://github.com/OWNER/REPO/pull/N in OWNER/REPO (author `<login>`). Read the body, diff, checks, and linked issue. Summarize what it changes, its risks, and whether it is safe to merge. Do not edit, push, comment, or merge unless the operator explicitly authorizes it in a later message.
+Review external pull request https://github.com/OWNER/REPO/pull/N in OWNER/REPO (author `<login>`). Read the body, diff, checks, and linked issue. Summarize what it changes, its risks, and whether it is ready for the operator to merge. Do not edit, push, comment, or merge; the operator handles any follow-up edits or merge.
 ```
 
 ## Reply
@@ -764,7 +753,7 @@ Review external pull request https://github.com/OWNER/REPO/pull/N in OWNER/REPO 
 - Format each prompt as its own section separated from the others by a horizontal rule
   (`---`): start with the repository, linked PR number, title, and a short reason
   (conflict, failing check names, draft plan, open questions / discovery, decision,
-  operator step, Renovate, or review/merge), then the prompt in a `text` fence.
+  operator step, Renovate, or review), then the prompt in a `text` fence.
 - After the prompt, operator-action, and close-out sections, put another horizontal rule
   and the bold header `**Do not start another session for these — already in progress:**`
   followed by the in-progress PRs/plans, with the running or still-working session title.

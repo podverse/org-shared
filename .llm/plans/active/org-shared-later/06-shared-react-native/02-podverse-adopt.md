@@ -89,11 +89,9 @@ and say so. That is no longer this plan.
 
 Commit on `feature/org-react-native`. Push
 `git push -u origin feature/org-react-native`. Open the pull request into `develop`.
-Merge with `gh pr merge --repo podverse/podverse --merge <number>`. No force push. No
-squash. When `validate` is absent, merge with `--admin`. When `validate` is failing,
-stop.
+Do not merge it; the operator merges with a merge commit. No force push. No squash.
 
-Do not run tests. After the merge, give the operator this from the **Mobile** tab:
+Do not run tests. After the operator merges, give the operator this from the **Mobile** tab:
 
 ```bash
 git checkout develop

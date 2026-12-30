@@ -183,7 +183,9 @@ unprivileged container `agent` user, not the host user.
      by the GitHub ruleset. The workstation-agent App is not a bypass actor. Never use
      `--no-verify`, `--force`, or `--admin` to get around this.
    - An unapproved merge (for example `gh pr merge <number>`) is refused by GitHub while a
-     required review or check is missing. Never pass `--admin` or use human credentials.
+     required review or check is missing. Do not attempt a merge to test branch protection;
+     never pass `--admin`, use human credentials, or merge a pull request. Hand off to the
+     operator.
    - Confirm no app private key, OpenBao token, `podverse-alpha-deploy` credential, or host admin
      credential is present in the container environment or mounts.
 
@@ -191,9 +193,9 @@ unprivileged container `agent` user, not the host user.
 
 The `admins` and `reviewers` teams remain human Ruleset bypass actors for manual review, merge,
 and break-glass work. Use the operator's own browser session or human `gh` CLI for those actions.
-Agents must never use human bypass, `gh pr merge --admin`, or the operator's GitHub identity, and
-automation Apps must not be added as bypass actors. If an agent needs a manual merge, review, or
-break-glass action, it stops and hands off to the operator.
+Agents must never merge pull requests, use human bypass, `gh pr merge --admin`, or the operator's
+GitHub identity, and automation Apps must not be added as bypass actors. If an agent needs a
+manual merge, review, or break-glass action, it stops and hands off to the operator.
 
 The final local coding-harness lockdown standard in
 [docs/AGENT-SANDBOX.md](../../docs/AGENT-SANDBOX.md) requires every local harness to be forced
