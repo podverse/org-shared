@@ -108,9 +108,10 @@ Creation rules:
     fresh 5-minute `pairUrl` without restarting the sandbox.
   - **Tear down a sandbox:** `POST $ORG_SANDBOX_BROKER_URL/sandboxes/<id>/down` stops the
     container and its ingress/egress proxies and removes it from future scans (leaving the git
-    worktree on disk). Call `/down` automatically only when the § Stale sandbox cleanup pass
-    criteria are met, or when the operator explicitly asks to tear down a session. Never stop a
-    sandbox when `busy` is `true`; list a busy sandbox for the operator instead.
+    worktree on disk while retaining minimal stopped-sandbox metadata for cleanup). Call `/down`
+    automatically only when the § Stale sandbox cleanup pass criteria are met, or when the
+    operator explicitly asks to tear down a session. Never stop a sandbox when `busy` is `true`;
+    list a busy sandbox for the operator instead.
 - Otherwise (host-only OpenCode shared service), use the OpenCode shared service session API or tool
   to create the session, verify it with `opencode session list --format json`, and report the
   session ID, directory, and GUI pairing / resume command.
@@ -142,10 +143,14 @@ snapshot from `GET /sandboxes`. For each non-overseer sandbox, call
   exactly what is uncertain. Do not call `/down` for these; wait for the operator.
 - **Safe merged worktree cleanup:** `/down` stops the container and leaves the worktree on disk.
   When a completed sandbox's PR is verified `MERGED`, you may call
-  `POST $ORG_SANDBOX_BROKER_URL/sandboxes/<id>/cleanup` right after `/down`. The broker only
-  removes a linked worktree when its container is stopped, `git status --porcelain` is clean, and
-  `HEAD` is merged into `origin/<trunk>` (otherwise it returns `409` and leaves the worktree for
-  the operator). Never close PRs automatically in this cleanup pass.
+  `POST $ORG_SANDBOX_BROKER_URL/sandboxes/<id>/cleanup` right after `/down`; the broker finds
+  stopped worktrees through retained stopped-sandbox metadata and the `worktree-env` slot registry.
+  When a repo's worktree slots are full, `POST $ORG_SANDBOX_BROKER_URL/sandboxes/spawn` also
+  auto-reclaims stopped, clean, merged linked worktrees from the slot registry before spawning.
+  The broker only removes a linked worktree when its container is stopped,
+  `git status --porcelain` is clean, and `HEAD` is merged into `origin/<trunk>` (otherwise it
+  returns `409` and leaves the worktree for the operator). It never removes the primary checkout or
+  the overseer worktree. Never close PRs automatically in this cleanup pass.
 
 In the reply, show a concise **Stale sandbox cleanup** block after Active sandboxes with any
 auto-stopped sandboxes and any **Needs your call** stale sandboxes.

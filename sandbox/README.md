@@ -122,6 +122,15 @@ applied only to that session's ephemeral proxy container) and `--with-dev-secret
 OpenBao dev-tier secret injection). `status` reports each session's container status, repo, slot,
 mode (`local`/`cloud`), and worktree.
 
+`down` stops the container and proxies and removes the session from `status` and broker scans, but
+retains minimal stopped-sandbox metadata and the `worktree-env` slot registry entry so
+`POST /sandboxes/<id>/cleanup` can still reclaim the worktree after `/down`. Cleanup only removes a
+linked worktree when its container is stopped, `git status --porcelain` is clean, and `HEAD` is
+merged into `origin/<trunk>` (otherwise it returns `409` and leaves the worktree in place). It never
+removes the primary checkout or the overseer worktree. When a repo's worktree slots are full,
+`POST /sandboxes/spawn` scans the `worktree-env` slot registry and stopped-session metadata and
+auto-reclaims stopped, clean, merged linked worktrees before spawning.
+
 Every `up` enforces the single-worktree boundary:
 
 - Only the canonical `--worktree` directory is mounted at `/workspace` (read-write).
@@ -140,7 +149,9 @@ Every `up` enforces the single-worktree boundary:
 
 The launcher acquires/reuses the worktree's managed slot through `org-shared/worktree-env` and
 writes the slot registry into RAM-only `/run/secrets/worktree-env` for container-side setup
-scripts.
+scripts. `worktree-env` treats a registered slot as stale when its worktree directory is missing or
+is no longer a git checkout (missing `.git` file/dir), so leftover non-git directories do not pin
+slots.
 
 Before starting the container, `up` (and `refresh-env`) reads non-secret defaults from
 `~/.config/<repo>/local-env-overrides/*.env` on the host and writes real (non-symlink) files into
