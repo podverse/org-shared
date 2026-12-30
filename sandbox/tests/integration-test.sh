@@ -174,7 +174,10 @@ run_launcher_no_token exec --worktree "${WT}" -- sh -eu -c '
   test ! -e "$HOME/.config/gh"
   test ! -e "$HOME/.config/podverse"
   test ! -d /Users
-' || fail "container hardening or host isolation check failed"
+  test "$PLAYWRIGHT_BROWSERS_PATH" = "/opt/ms-playwright"
+  test -d "$PLAYWRIGHT_BROWSERS_PATH"
+  playwright --version >/dev/null
+' || fail "container hardening, Playwright runtime, or host isolation check failed"
 run_launcher_no_token exec --worktree "${WT}" -- sh -eu -c 'test ! -e "$1"' sh \
   "${HOME_FAKE}/.config/podverse/v4-database-url" || fail "host v4-database-url path is visible"
 run_launcher_no_token exec --worktree "${WT}" -- sh -eu -c 'test ! -e "$1"' sh \

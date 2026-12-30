@@ -83,9 +83,12 @@ issue number stays in the plan folder. The branch slug leaves it out.
 - `COPY-PASTA.md`, one prompt per plan, for pasting into a chat in the plan's worktree. Each
   prompt starts with `Read and execute .llm/plans/active/<slug>/<plan>.md`, then: if a product
   choice is still open, stop and ask; draft the ticket reply; do not post it or close the issue
-  until the change is merged into `develop`; do not run tests. The prompt
-  ends with the operator verify commands (**response-ending-make-verify**). The plan's
-  `## Tests` names the specs and has no command block.
+  until the change is merged into `develop`; run the applicable narrow checks inside
+  `org-sandbox` (lint, type-check, unit, and supported API integration/Playwright E2E for the
+  change) instead of deferring those to the operator. The prompt ends with only genuinely
+  operator-only or unsupported verification commands with the exact missing capability when the
+  container test stack lacks support (**response-ending-make-verify**). The plan's `## Tests`
+  names the specs and has no command block.
 
 Follow
 [reference-model-policy.md](/.agents/skills/plan-runner/reference-model-policy.md),

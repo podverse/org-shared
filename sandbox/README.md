@@ -17,8 +17,8 @@ unrestricted outbound internet access.
 | `sandbox/desktop-plugins/` | OpenCode Desktop GUI plugins hosted by org-shared |
 | `sandbox/link-global-desktop-plugins.sh` | Links the desktop GUI plugins into the host OpenCode config directory |
 | `.devcontainer/devcontainer.json` | Optional Dev Container template sharing the same OCI image |
-| `sandbox/tests/smoke-test.sh` | Automated Docker smoke test covering Plan 01 security and proxy invariants |
-| `sandbox/tests/*.test.mjs`, `test_*.py` | Unit tests for env materialization, container planning, ingress/serve readiness, secrets, and token wrapper |
+| `sandbox/tests/smoke-test.sh` | Automated Docker smoke test covering Plan 01 security and proxy invariants plus headless Playwright Chromium |
+| `sandbox/tests/*.test.mjs`, `test_*.py` | Unit tests for image Playwright pinning, env materialization, container planning, ingress/serve readiness, secrets, and token wrapper |
 | `sandbox/tests/integration-test.sh` | Docker integration test for host isolation, backing-service reachability, and token injection |
 | `sandbox/tests/gui-ingress-integration-test.sh` | Docker integration test for per-session GUI ingress proxy, host pairing, multi-session isolation, and port collisions |
 
@@ -34,8 +34,8 @@ Every sandbox container runs with these defaults (enforced by the host launcher 
 - **No sensitive host mounts:** Never mount `/var/run/docker.sock`, `~`, `~/.ssh`, `~/.aws`,
   `~/.kube`, or `~/.config/*`.
 - **Toolchain parity:** Node 26, `git`, `gh`, Python 3, `ripgrep`, `jq`, `make`, `openssl`,
-  `sqlite3`, `postgresql-client`, Playwright Chromium runtime dependencies, and OpenCode v2
-  (`@opencode/cli`) as `opencode`.
+  `sqlite3`, `postgresql-client`, Playwright Chromium runtime dependencies and a pinned Playwright
+  browser install, and OpenCode v2 (`@opencode/cli`) as `opencode`.
   Optional Cursor CLI installation is available via `--build-arg INSTALL_CURSOR_CLI=true` and
   `--build-arg CURSOR_CLI_INSTALL_CMD="..."`.
 
@@ -81,6 +81,35 @@ do not need to be recreated just for ingress — running `org-sandbox serve --wo
 automatically creates the per-session ingress proxy and starts an authenticated `opencode serve`
 instance — though recreating with `org-sandbox down` + `org-sandbox up` removes any unused legacy
 `-p` port-binding metadata from the agent container.
+
+The image build defaults `PLAYWRIGHT_VERSION` to `1.66.1`, matched to the current
+Podverse/MetaBoost `@playwright/test` lockfile resolution. Override it for a dependency bump with
+`PLAYWRIGHT_VERSION=<version> ./sandbox/image/build.sh`, then rebuild the host image and rerun
+`./sandbox/tests/smoke-test.sh`; the smoke test checks the pinned CLI version and launches
+Chromium headless. Existing running sandboxes keep the old image until recreated.
+
+## Headless Playwright and container test flows
+
+The image installs the pinned `playwright` CLI and Chromium at `/opt/ms-playwright`
+(`PLAYWRIGHT_BROWSERS_PATH=/opt/ms-playwright`), outside `/home/agent/.cache` so read-only rootfs
+tmpfs mounts do not hide the browser. The launcher injects the same path into each container.
+
+Run repo lint, type-check, builds, unit tests, API integration tests, and headless
+web/management-web Playwright E2E inside the container with the repo's make targets, for example:
+
+```bash
+./sandbox/bin/org-sandbox exec --worktree ../worktrees/podverse_feat_example -- make test_deps
+./sandbox/bin/org-sandbox exec --worktree ../worktrees/podverse_feat_example -- npm run test:e2e:api
+./sandbox/bin/org-sandbox exec --worktree ../worktrees/podverse_feat_example -- make e2e_test_web_report_spec SPEC=apps/web/e2e/smoke.spec.ts
+```
+
+Agents run narrow API integration and web/management-web E2E themselves inside `org-sandbox`
+whenever the container test stack supports it, using the repo make targets; do not defer to the
+operator by default. Tests must not depend on host Playwright or `/var/run/docker.sock` (which is
+never mounted). If a consumer make target or test service cannot run in the container, report the
+exact missing capability as a setup gap to fix, not an operator-only handoff. Genuine operator-only
+checks are host devices/Maestro, BrowserStack/cloud, secrets/credentials, or an environment gap
+outside the container.
 
 ## Host Launcher (`org-sandbox`)
 

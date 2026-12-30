@@ -349,9 +349,13 @@ the set, per **parallel-plan-execution** and
   npm run test:unit
   ```
 
-  That last prompt overrides the usual "do not run tests during agent work" rule for those
-  commands only. The cumulative verification it hands the operator then lists only API, E2E, and
-  Maestro (when the repo has them).
+  It also runs the narrow API integration and headless web/management-web Playwright E2E make
+  targets inside `org-sandbox` for the areas the set touched whenever the container test stack
+  supports them, without host Playwright or a Docker socket. Do not defer those checks to the
+  operator by default. The cumulative verification it hands the operator then lists only genuinely
+  operator-only or unsupported checks (for example mobile Maestro on host devices,
+  BrowserStack/cloud, secrets/credentials, or an environment gap) and reports the exact missing
+  capability when the sandbox or consumer container test stack lacks support as a setup gap.
 
 - When the request has a Ticket reply section, that last prompt also writes `proposed-reply.md`
   in the set and repeats it in a fenced `text` block. It does not post the comment or close the
@@ -385,10 +389,13 @@ the first planning pass, and so on.
 
 `./scripts/abcplan/run.sh run <slug> --harness cursor` (or `--harness opencode`) runs the set's
 `COPY-PASTA.md` with plan-runner, in parallel by phase when prompts have Worktree branches. Its
-prompts are ordinary plan-set prompts: they follow the plans, do not run tests, and append
-release-note entries, except in a phase with several prompts (§ Assemble).
-The last prompt is the exception: it runs the lint, type-check, build, and unit gate (§ Assemble)
-and fixes until it passes before it archives. The first action of a bug fix, feature, or other
+prompts are ordinary plan-set prompts: they follow the plans, run the narrow container checks for
+the change they make (lint, type-check, builds/unit as needed, and supported API integration and
+Playwright E2E for touched areas inside `org-sandbox`), and append release-note entries, except in
+a phase with several prompts (§ Assemble).
+The last prompt is the exception: it runs the cumulative lint, type-check, build, unit, and
+supported container API integration/Playwright E2E gate (§ Assemble) and fixes until it passes
+before it archives. The first action of a bug fix, feature, or other
 behavior-change prompt is **plan-github-issue**: search again, and create the issue when the
 plan has none, before product edits. Commit messages for that work include the issue number. Do
 not post a comment or close the issue yet; posting and closing wait until the change is merged

@@ -399,7 +399,7 @@ export function buildContainerRunPlan({
     XDG_CONFIG_HOME: '/home/agent/.config',
     XDG_DATA_HOME: '/home/agent/.local/share',
     npm_config_cache: '/home/agent/.npm',
-    PLAYWRIGHT_BROWSERS_PATH: '/home/agent/.cache/ms-playwright',
+    PLAYWRIGHT_BROWSERS_PATH: '/opt/ms-playwright',
     PATH: SANDBOX_DEFAULT_PATH,
     TERM: 'xterm-256color',
     LANG: 'C.UTF-8',
