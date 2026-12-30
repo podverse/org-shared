@@ -1,4 +1,4 @@
-# syntax=docker/dockerfile:1.7
+# syntax=docker/dockerfile:1.29
 FROM alpine:3.21
 
 LABEL org.opencontainers.image.title="org-sandbox-ingress-proxy" \
