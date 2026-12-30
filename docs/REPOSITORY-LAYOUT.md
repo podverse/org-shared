@@ -58,9 +58,11 @@ their own subdirectories.
 ## Migrating an existing workstation
 
 The one-time migration moves linked worktrees that are direct children of the repos root
-into `worktrees/`, moves top-level `*.code-workspace` files into `workspaces/` while
-fixing their relative folder paths, and updates `worktree-env` slot registry and sandbox
-session paths. It uses `git worktree repair` and fixes submodule gitdir/worktree links.
+into `worktrees/`—including linked worktrees owned by submodule git directories such as
+`podverse/.git/modules/org-shared`—moves top-level `*.code-workspace` files into
+`workspaces/` while fixing their relative folder paths, and updates `worktree-env` slot
+registry and sandbox session paths. It uses `git worktree repair` and fixes submodule
+gitdir/worktree links. Unregistered leftover directories are not moved.
 
 Stop running `org-sandbox` containers before running it. Preview first, then apply:
 
