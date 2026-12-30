@@ -73,10 +73,16 @@ Do not invent another verdict. If unsure, do not archive.
 Only when the outcome is **Ready to be archived**:
 
 1. **OpenCode.** If `OPENCODE_SESSION_ID` is set in the shell environment, archive this
-   session yourself:
+   session yourself. Inside `org-sandbox` (when `ORG_SANDBOX_SERVE_PORT` is set), target the
+   sandbox's `opencode serve` instance with `--server` so `session.archived` is emitted on the
+   server OpenCode Desktop is connected to rather than the local `--service` background server:
 
    ```bash
-   opencode api patch "/api/session/$OPENCODE_SESSION_ID" --data '{"archived":true}'
+   if [ -n "${ORG_SANDBOX_SERVE_PORT:-}" ]; then
+     opencode api --server "http://127.0.0.1:$ORG_SANDBOX_SERVE_PORT" patch "/api/session/$OPENCODE_SESSION_ID" --data '{"archived":true}'
+   else
+     opencode api patch "/api/session/$OPENCODE_SESSION_ID" --data '{"archived":true}'
+   fi
    ```
 
    If the shell asks for permission, ask the operator once and retry. Do not say the session
