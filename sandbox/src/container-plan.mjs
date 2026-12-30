@@ -15,6 +15,8 @@ export const SANDBOX_DEFAULT_PATH =
   '/tmp/org-sandbox-bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin'
 
 export const SANDBOX_GIT_COMMON_OVERLAY = '/tmp/org-sandbox-git/common'
+export const SANDBOX_CONTAINER_PLAN_REVISION = '1'
+export const SANDBOX_NPM_CACHE_TMPFS_SIZE = '4g'
 
 export const SANDBOX_GIT_COMMON_OVERLAY_INIT_SCRIPT = [
   'set -eu',
@@ -518,6 +520,7 @@ export function buildContainerRunPlan({
     ORG_SANDBOX_REPO: profile.repo,
     ORG_SANDBOX_WORKTREE: '/workspace',
     ORG_SANDBOX_CONTAINER: '1',
+    ORG_SANDBOX_PLAN_REVISION: SANDBOX_CONTAINER_PLAN_REVISION,
     HTTP_PROXY: proxyUrl,
     HTTPS_PROXY: proxyUrl,
     http_proxy: proxyUrl,
@@ -594,7 +597,7 @@ export function buildContainerRunPlan({
     '--mount',
     `type=volume,source=${opencodeDataVolumeName(profile.repo, slot)},target=/home/agent/.local/share/opencode`,
     '--tmpfs',
-    `/home/agent/.npm:rw,nosuid,nodev,exec,size=512m,uid=${uid},gid=${gid}`,
+    `/home/agent/.npm:rw,nosuid,nodev,exec,size=${SANDBOX_NPM_CACHE_TMPFS_SIZE},uid=${uid},gid=${gid}`,
     '--label',
     'org.podverse.sandbox=1',
     '--label',

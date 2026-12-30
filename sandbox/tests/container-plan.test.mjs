@@ -4,7 +4,9 @@ import os from 'node:os'
 import path from 'node:path'
 import test from 'node:test'
 import {
+  SANDBOX_CONTAINER_PLAN_REVISION,
   SANDBOX_GIT_COMMON_OVERLAY,
+  SANDBOX_NPM_CACHE_TMPFS_SIZE,
   assertSafeMountSource,
   buildContainerRunPlan,
   containerNameForSession,
@@ -365,6 +367,13 @@ test('container hardening flags, proxy/network env, git identity, and slot env a
   assert.equal(plan.env.BAO_TOKEN, undefined)
   assert.equal(plan.env.VAULT_TOKEN, undefined)
   assert.equal(plan.env.GH_TOKEN, undefined)
+  assert.equal(plan.env.ORG_SANDBOX_PLAN_REVISION, SANDBOX_CONTAINER_PLAN_REVISION)
+  assert.ok(
+    plan.args.includes(
+      `/home/agent/.npm:rw,nosuid,nodev,exec,size=${SANDBOX_NPM_CACHE_TMPFS_SIZE},uid=501,gid=1000`
+    )
+  )
+  assert.equal(SANDBOX_NPM_CACHE_TMPFS_SIZE, '4g')
 })
 
 test('dev secrets are injected by env name only, never by value in argv', () => {

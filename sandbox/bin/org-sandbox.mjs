@@ -30,6 +30,7 @@ import {
   withoutOpenBaoTokenEnv,
 } from '../src/github-token.mjs'
 import {
+  SANDBOX_CONTAINER_PLAN_REVISION,
   SANDBOX_GIT_COMMON_OVERLAY,
   SANDBOX_GIT_COMMON_OVERLAY_INIT_SCRIPT,
   brokerBridgeNameForSession,
@@ -735,7 +736,7 @@ function initializeGitCommonOverlay(containerName, gitInfo) {
   ])
 }
 
-function containerGitCommonOverlayReady(containerName, gitInfo) {
+function containerDevRuntimeReady(containerName, gitInfo) {
   if (!gitInfo) return true
   const sourceDir = gitInfo.isPrimary ? '/workspace/.git' : '/run/git/common'
   const result = runDocker(
@@ -745,10 +746,16 @@ function containerGitCommonOverlayReady(containerName, gitInfo) {
       'sh',
       '-eu',
       '-c',
-      'test "$GIT_COMMON_DIR" = "$1" && test "$ORG_SANDBOX_GIT_COMMON_SOURCE" = "$2" && test -d "$1"',
+      [
+        'test "$GIT_COMMON_DIR" = "$1"',
+        'test "$ORG_SANDBOX_GIT_COMMON_SOURCE" = "$2"',
+        'test -d "$1"',
+        'test "$ORG_SANDBOX_PLAN_REVISION" = "$3"',
+      ].join(' && '),
       'sh',
       SANDBOX_GIT_COMMON_OVERLAY,
       sourceDir,
+      SANDBOX_CONTAINER_PLAN_REVISION,
     ],
     { allowFailure: true }
   )
@@ -1280,7 +1287,7 @@ async function ensureDevContainer({ repo, worktreePath, opts = {} }) {
     dockerContainerRunning(existing.containerName) &&
     Array.isArray(existing.nodeModules) &&
     existing.nodeModules.length > 0 &&
-    containerGitCommonOverlayReady(existing.containerName, gitInfo)
+    containerDevRuntimeReady(existing.containerName, gitInfo)
   ) {
     const image = getSandboxImageName(process.env)
     const { uid, gid } = getImageUserIds(image)

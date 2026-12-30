@@ -31,6 +31,8 @@ Every sandbox container runs with these defaults (enforced by the host launcher 
 - **Dropped privileges:** `--cap-drop=ALL` and `--security-opt=no-new-privileges:true`.
 - **Read-only root filesystem:** `--read-only` with writable `tmpfs` mounts for `/tmp`,
   `/run/secrets` (`0700`, RAM-only), and agent cache/config directories under `/home/agent/`.
+  The npm cache tmpfs is sized at `4g` so full monorepo root plus standalone mobile installs do
+  not run out of cache space.
 - **No sensitive host mounts:** Never mount `/var/run/docker.sock`, `~`, `~/.ssh`, `~/.aws`,
   `~/.kube`, or `~/.config/*`.
 - **Toolchain parity:** Node 26, `git`, `gh`, Python 3, `ripgrep`, `jq`, `make`, `openssl`,
