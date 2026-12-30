@@ -306,6 +306,75 @@ test('broker /cleanup after /down still returns 409 for a worktree with an unpus
   })
 })
 
+test('broker /cleanup returns 409 with repair guidance for a broken .git gitfile', async () => {
+  await withTempStateEnvAsync(async ({ temp, stateDir, sandboxStateDir }) => {
+    const { worktree } = createLinkedWorktree({ temp })
+    const env = baseEnv({ stateDir, sandboxStateDir })
+    const acquired = acquireSlot({
+      cwd: worktree,
+      repoName: 'org-shared',
+      isPrimary: false,
+      branch: 'feat/merged',
+      env,
+    })
+    const sessionId = makeSessionId({
+      repo: 'org-shared',
+      slot: acquired.slot,
+      worktreePath: worktree,
+    })
+    saveSessionState(
+      {
+        version: 1,
+        id: sessionId,
+        containerName: containerNameForSession(sessionId),
+        repo: 'org-shared',
+        slot: acquired.slot,
+        branch: 'feat/merged',
+        worktreePath: worktree,
+        servePort: null,
+        brokerPort: null,
+      },
+      env
+    )
+
+    const handlers = createBrokerHandlers({
+      env,
+      isContainerRunning: () => false,
+      spawnImpl: async () => {
+        throw new Error('spawn should not be called during cleanup')
+      },
+    })
+    const broker = await startBroker(handlers)
+    try {
+      const down = await fetch(`${broker.baseUrl}/sandboxes/${sessionId}/down`, {
+        method: 'POST',
+        headers: broker.headers,
+      })
+      assert.equal(down.status, 200)
+
+      fs.writeFileSync(
+        path.join(worktree, '.git'),
+        `gitdir: ${path.join(temp, 'missing-gitdir')}\n`
+      )
+
+      const cleanup = await fetch(`${broker.baseUrl}/sandboxes/${sessionId}/cleanup`, {
+        method: 'POST',
+        headers: broker.headers,
+      })
+      assert.equal(cleanup.status, 409)
+      const body = await cleanup.json()
+      assert.match(body.error, /Broken \.git gitfile/)
+      assert.match(body.error, /git worktree prune/)
+      assert.match(body.error, /rm -rf/)
+      assert.equal(fs.existsSync(worktree), true)
+      assert.notEqual(loadStoppedSessionState(sessionId, env), null)
+      assert.notEqual(listSlotStatus({ repoName: 'org-shared', env }).repos['org-shared'], undefined)
+    } finally {
+      await broker.close()
+    }
+  })
+})
+
 test('broker spawnSandbox auto-reclaims a stopped merged worktree from the slot registry when slots are full', async () => {
   await withTempStateEnvAsync(async ({ temp, stateDir, sandboxStateDir }) => {
     const { worktree } = createLinkedWorktree({ temp })

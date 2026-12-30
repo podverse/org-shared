@@ -36,8 +36,9 @@ and pull requests immediately before replying.
 Do not edit files, create worktrees, fetch branches, commit, push, comment, open or close
 pull requests, approve, merge, or send follow-up messages to existing sessions. Creating
 new sessions for clear prompts is allowed and expected as described in § Auto-creating
-sessions. Another exception is stale sandbox cleanup: you may call the broker `/down`
-endpoint for completed sandboxes when the § Stale sandbox cleanup pass criteria are met.
+sessions. Another exception is stale sandbox cleanup: you may call the broker `/down` and
+`/cleanup` endpoints for completed sandboxes when the § Stale sandbox cleanup pass criteria
+are met.
 The final exception is metadata-only on open draft PRs: when re-checking a blocked draft
 PR, you may add, update, or remove the `blocked` label and its top
 `> **Blocked:** ...` description line when the blocker changed or cleared. Do not edit any
@@ -124,9 +125,12 @@ Creation rules:
     your reply.
   - **Refresh an expired pairing link:** `POST $ORG_SANDBOX_BROKER_URL/sandboxes/<id>/pair` mints a
     fresh 5-minute `pairUrl` without restarting the sandbox.
-  - **Tear down a sandbox:** `POST $ORG_SANDBOX_BROKER_URL/sandboxes/<id>/down` stops the
-    container and its ingress/egress proxies and removes it from future scans (leaving the git
-    worktree on disk while retaining minimal stopped-sandbox metadata for cleanup). Call `/down`
+  - **Tear down and clean up a sandbox:** `POST $ORG_SANDBOX_BROKER_URL/sandboxes/<id>/down`
+    stops the container and its ingress/egress proxies and removes it from future scans
+    (non-destructively leaving the git worktree and commits on disk while retaining minimal
+    stopped-sandbox metadata for cleanup). `POST $ORG_SANDBOX_BROKER_URL/sandboxes/<id>/cleanup`
+    removes the stopped linked worktree only when it is clean and merged or has zero unpushed
+    commits; otherwise it returns `409` and preserves the worktree. Call `/down` and `/cleanup`
     automatically only when the § Stale sandbox cleanup pass criteria are met, or when the
     operator explicitly asks to tear down a session. Never stop a sandbox when `busy` is `true`;
     list a busy sandbox for the operator instead.
@@ -148,41 +152,38 @@ Run this cleanup pass on every scan (`prompt`, `next`, `more`, etc.) using the f
 snapshot from `GET /sandboxes`. For each non-overseer sandbox, call
 `GET /sandboxes/<id>/summary` and classify it:
 
-- **Safe to stop automatically:** `status` is `running`, `busy` is `false`, `activeCount` is
-  `0`, `isOverseer` is not true, and one of these completed-work cases holds:
-  - The summary shows a clearly completed handoff: the newest assistant reply records a
-    finished task/PR, and any PR it opened is merged or closed (verify with `gh pr view`/`gh pr
-    list` when a PR URL is present). If it has no PR, the summary must unambiguously say the
-    work is done with no follow-up or uncommitted/unpushed work.
+- **Safe to stop and clean up automatically:** `status` is `running`, `busy` is `false`,
+  `activeCount` is `0`, `isOverseer` is not true, and one of these completed-work cases holds:
   - There are no non-archived sessions (`sessionCount: 0`) and there is archived-session
     evidence (`archivedCount > 0` with `latestArchivedSession` present), even when the session
     summary is otherwise empty. Archiving is the operator's explicit closure of that work.
-    Verify any branch or PR named by the archived evidence is merged or closed before automatic
-    `/down` and before merged-worktree `/cleanup`.
-  The operator has explicitly authorized automatic `/down` in these safe cases.
-- **Needs operator decision (do not stop):** any sandbox that has an open PR, an active/busy
-  session, an archived-only summary missing archived-session evidence, a dirty/unmerged
-  worktree, still has uncommitted/unpushed work mentioned, has an ambiguous/missing summary, is
-  `starting`/`failed`/`incompatible`, or is stale but one of the safe criteria cannot be
-  verified. List the sandbox id, repo, branch, status, session summary evidence, and exactly
-  what is uncertain. Do not call `/down` for these; wait for the operator.
-- **Safe merged worktree cleanup:** `/down` stops the container and leaves the worktree on disk.
-  When a completed sandbox's PR is verified `MERGED`, you may call
-  `POST $ORG_SANDBOX_BROKER_URL/sandboxes/<id>/cleanup` right after `/down`; the broker finds
-  stopped worktrees through retained stopped-sandbox metadata and the `worktree-env` slot registry.
-  When a repo's worktree slots are full, `POST $ORG_SANDBOX_BROKER_URL/sandboxes/spawn` also
-  auto-reclaims stopped, clean, merged linked worktrees from the slot registry before spawning.
-  The broker only removes a linked worktree when its container is stopped,
-  `git status --porcelain` is clean, and either `HEAD` is merged into `origin/<trunk>` or
-  `HEAD` has zero unpushed commits (it is reachable from a remote-tracking ref under
-  `refs/remotes/origin/*`); otherwise it returns `409` and leaves the worktree for the
-  operator. For archived-only evidence, verify
-  any branch or PR named by `latestArchivedSession` is merged or closed before `/cleanup`. It
-  never removes the primary checkout or the overseer worktree. Never close PRs automatically in
-  this cleanup pass.
+  - The non-archived idle session(s) show a durable completed handoff: the newest assistant
+    reply confirms the work is committed/pushed or that there are no repository changes, with
+    only operator, CI, merge, or another-PR steps left. An open linked PR does not block
+    automatic `/down` or `/cleanup`.
+  The operator has explicitly authorized automatic `/down` and `/cleanup` in these safe cases.
+  `/down` is non-destructive: it stops the container and proxies and leaves the git worktree
+  and commits on disk. Call `POST $ORG_SANDBOX_BROKER_URL/sandboxes/<id>/cleanup` right after
+  `/down`; broker `/cleanup` removes a linked worktree only when its container is stopped,
+  `git status --porcelain` is clean, and `HEAD` is merged into `origin/<trunk>` or has zero
+  unpushed commits (reachable from a remote-tracking ref under `refs/remotes/origin/*`). If
+  anything is dirty or unpushed, broker `/cleanup` returns `409` and preserves the worktree for
+  the operator. Removing a pushed local worktree never closes its open PR; never close PRs
+  automatically in this cleanup pass.
+- **Needs operator decision (do not clean up automatically):** any sandbox that is busy/active
+  (`busy: true` or `activeCount > 0`), has a missing or ambiguous session summary with no
+  archived-session evidence, has a dirty/unpushed worktree (including when broker `/cleanup`
+  returns `409`), or is `starting`/`failed`/`incompatible`. List the sandbox id, repo, branch,
+  status, session summary evidence, and exactly what is uncertain. Do not call `/down` or
+  `/cleanup` for these; wait for the operator.
+- **Worktree cleanup mechanics:** `/cleanup` finds stopped worktrees through retained
+  stopped-sandbox metadata and the `worktree-env` slot registry. When a repo's worktree slots are
+  full, `POST $ORG_SANDBOX_BROKER_URL/sandboxes/spawn` also auto-reclaims stopped, clean,
+  merged-or-zero-unpushed linked worktrees from the slot registry before spawning. It never
+  removes the primary checkout or the overseer worktree.
 
 In the reply, show a concise **Stale sandbox cleanup** block before the created-session
-prompts and **Active sandboxes** per § Reply, with any auto-stopped sandboxes and any
+prompts and **Active sandboxes** per § Reply, with any auto-stopped/cleaned sandboxes and any
 **Needs your call** stale sandboxes.
 
 ## Repository scope

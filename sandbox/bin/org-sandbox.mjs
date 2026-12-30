@@ -2336,9 +2336,14 @@ function reclaimMergedWorktreesForRepo({
   for (const candidate of candidates.values()) {
     if (candidate.skip) continue
     if ([...candidate.containerNames].some((name) => isContainerRunning(name))) continue
-    const res = removeWorktree(candidate.worktreePath, {
-      baseRef: defaultBaseRefForRepo(repo),
-    })
+    let res
+    try {
+      res = removeWorktree(candidate.worktreePath, {
+        baseRef: defaultBaseRefForRepo(repo),
+      })
+    } catch {
+      continue
+    }
     if (!res || !res.removed) continue
     for (const id of candidate.sessionIds) {
       deleteSessionState(id, env)
@@ -2482,11 +2487,19 @@ export function createBrokerHandlers({
       if (isContainerRunning(containerName)) {
         throw new BrokerHttpError(409, `Sandbox container ${containerName} is still running; stop it first`)
       }
-      const res = removeWorktree(target.worktreePath, {
-        baseRef: defaultBaseRefForRepo(target.repo),
-      })
-      if (!res.removed) {
-        throw new BrokerHttpError(409, res.reason || 'Worktree is not safe to remove')
+      let res
+      try {
+        res = removeWorktree(target.worktreePath, {
+          baseRef: defaultBaseRefForRepo(target.repo),
+        })
+      } catch (error) {
+        throw new BrokerHttpError(
+          409,
+          error?.message || 'Worktree is not safe to remove'
+        )
+      }
+      if (!res || !res.removed) {
+        throw new BrokerHttpError(409, res?.reason || 'Worktree is not safe to remove')
       }
       const targetId = target.id || sessionId
       deleteSessionState(targetId, env)
