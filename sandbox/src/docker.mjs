@@ -1,4 +1,5 @@
 import { spawnSync } from 'node:child_process'
+import { SANDBOX_DEFAULT_PATH } from './container-plan.mjs'
 
 const BASE_ENV_KEYS = [
   'PATH',
@@ -22,8 +23,11 @@ export function baseDockerEnv(sourceEnv = process.env, extraEnv = {}) {
   return env
 }
 
-export function dockerRunSync(args, { input, inherit = false, extraEnv = {} } = {}) {
-  return spawnSync('docker', args, {
+export function dockerRunSync(
+  args,
+  { input, inherit = false, extraEnv = {}, spawnSyncImpl = spawnSync } = {}
+) {
+  return spawnSyncImpl('docker', args, {
     encoding: 'utf8',
     input,
     stdio: inherit ? 'inherit' : 'pipe',
@@ -106,12 +110,23 @@ export function dockerReadFile(container, filePath) {
   return String(result.stdout || '')
 }
 
-export function dockerExecInteractive(container, command) {
-  const interactive = Boolean(process.stdin.isTTY && process.stdout.isTTY)
+export function buildDockerExecArgs(container, command, { interactive = false } = {}) {
   const args = ['exec']
   if (interactive) args.push('-it')
-  args.push(container, ...command)
-  const result = dockerRunSync(args, { inherit: true })
+  args.push('-e', `PATH=${SANDBOX_DEFAULT_PATH}`, container, ...command)
+  return args
+}
+
+export function dockerExecInteractive(
+  container,
+  command,
+  {
+    interactive = Boolean(process.stdin.isTTY && process.stdout.isTTY),
+    spawnSyncImpl = spawnSync,
+  } = {}
+) {
+  const args = buildDockerExecArgs(container, command, { interactive: Boolean(interactive) })
+  const result = dockerRunSync(args, { inherit: true, spawnSyncImpl })
   if (result.error) {
     throw new Error(`Could not run docker exec: ${result.error.message}`)
   }

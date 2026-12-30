@@ -116,6 +116,8 @@ COPY --chmod=0755 entrypoint.sh /usr/local/bin/sandbox-entrypoint.sh
 COPY plugins /usr/local/share/org-sandbox/opencode/plugins
 COPY core-AGENTS.md /usr/local/share/org-sandbox/opencode/AGENTS.md
 
+ENV PATH=/tmp/org-sandbox-bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+
 ENV HOME=/home/agent \
     XDG_CACHE_HOME=/home/agent/.cache \
     XDG_CONFIG_HOME=/home/agent/.config \
