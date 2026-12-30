@@ -15,9 +15,9 @@ silently ignored: recommend closing or consolidating it with the close-out promp
 stale draft pull requests do not hang around. While any open draft pull request or plan
 remains, there is always a next step for the operator: never report that nothing is left.
 
-The workspace changes quickly in parallel. Other sessions can start, finish, open, or merge
-pull requests between scans. Take a fresh snapshot on every invocation and recheck active
-sessions and pull requests immediately before replying.
+The workspace changes quickly in parallel. Other sessions can start, finish, or open pull
+requests between scans. Take a fresh snapshot on every invocation and recheck active sessions
+and pull requests immediately before replying.
 
 Do not edit files, create worktrees, fetch branches, commit, push, comment, open or close
 pull requests, approve, merge, or send follow-up messages to existing sessions. Creating
