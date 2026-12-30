@@ -1,23 +1,28 @@
 # Plan 06: Containerized Human Dev Flow & Mac-Host npm Workaround Retirement
 
 > **Status:** Phase 1 core merged in `podverse/org-shared#315` (merge commit `3f4897a4`, issue
-> `#314`); org-shared `main` is `cdb524f2` (including merged `#327`/`#329`). Operator live
+> `#314`); org-shared `main` is `7de668c` (including merged `#327`/`#329` and `#331` sandbox
+> lifecycle metadata/cleanup policy, closing `#330`, merged `2026-12-30T23:23:59Z`). Operator live
 > verification of the Phase 1 feature-parity matrix passed in both repos (MetaBoost at branch head
 > `0607d582` against merged/pinned `org-shared` `3f4897a4`), and the operator opened the Phase 2
 > host-npm cleanup gate on 2026-12-30. Consumer PRs: `podverse/podverse#1231` is draft at
 > `9ed31c7ba`, which cleanly merged `origin/develop` (`14d25dcec`, podverse#1238 syncing `org-shared`
 > to `cdb524f2`) and verified the `org-shared` submodule pointer/HEAD at
-> `cdb524f23a9954f318cbb8c2a15ff475dbf52646` (no longer at `ed1915269` pinning `3f4897a4`) and
-> waits on operator confirmation or live re-verification of the `3f4897a4..cdb524f2` runtime delta
-> (`#327` docs alignment + `#329` stale-sandbox cleanup/broker-gitfile hardening) before
+> `cdb524f23a9954f318cbb8c2a15ff475dbf52646` (no longer at `ed1915269` pinning `3f4897a4`); Podverse
+> `develop` remains `14d25dcec` at `cdb524f2` with no newer Podverse sync PR to `7de668c` merged or
+> opened, and `#1231` waits on operator confirmation or live re-verification of the
+> `3f4897a4..cdb524f2` runtime delta (`#327` docs alignment + `#329` stale-sandbox
+> cleanup/broker-gitfile hardening; current `main` `7de668c` additionally includes `#331`) before
 > ready/merge. `podverse/metaboost#273` is merged at `4e2ca39d` (`2026-12-30T23:21:19Z`, merge
-> commit `5347c75d`) after operator acceptance/merge and is no longer an open dependency. Phase 2
-> cleanup PRs: `podverse/podverse#1203` (open draft at `5cd5a487`; `guidance`/`label` passing;
-> after `#1231`), `podverse/org-shared#194` (open draft at `ed5e2f76`; `check` passing; after
-> consumer merge state), and `podverse/metaboost#245` (open draft at `541aa4cc`;
-> `guidance`/`label` passing; `mergeStateStatus` `DIRTY` at check time with branch refresh
-> possibly in progress by another session and not duplicated; waits only on operator live Docker
-> fresh-worktree smoke).
+> commit `5347c75d`) after operator acceptance/merge and is no longer an open dependency;
+> `podverse/metaboost#281` synced the MetaBoost consumer `org-shared` pointer to `7de668c` on
+> `develop` (`4e5cfcda`). Phase 2 cleanup PRs: `podverse/podverse#1203` (open draft at `5cd5a487`;
+> `guidance`/`label` passing; after `#1231`), `podverse/org-shared#194` (open draft at `ed5e2f76`;
+> `check` passing; `BEHIND` current `main` `7de668c`; after consumer merge state), and
+> `podverse/metaboost#245` (open draft at `6e752a4d`; refreshed by merging current `develop`
+> `5347c75d`; no longer `541aa4cc` or `DIRTY`; `guidance`/`label` passing; clean/mergeable
+> `MERGEABLE`, `BEHIND` current `develop` `4e5cfcda` after `#281`; no branch refresh in progress;
+> waits only on operator live Docker fresh-worktree smoke).
 
 ## Goal
 

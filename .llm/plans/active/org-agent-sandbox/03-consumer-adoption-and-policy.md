@@ -10,7 +10,8 @@
 > per-person `workstation-<handle>` user (or `org-sandbox-broker-<handle>` AppRole for broker
 > flows) with `operator` admin/break-glass only; the canonical read-only `dev-sandbox` policy
 > remains and the legacy shared `dev-sandbox` userpass user was retired. Plan 03 docs cleanup
-> merged in `#327` (`4c66220`) and `#329` (`cdb524f2`, org-shared `main`).
+> merged in `#327` (`4c66220`) and `#329` (`cdb524f2`), and `#331` (`7de668c`) merged on
+> org-shared `main`.
 
 > Normal human app development inside `org-sandbox` containers (beyond agent coding) and the final
 > retirement of the Mac-host npm/lockfile workaround are defined in Plan 06.

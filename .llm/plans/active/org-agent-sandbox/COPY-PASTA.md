@@ -4,32 +4,38 @@ Prompts 01–06 are already implemented, merged, or in open PRs; do not run them
 prompts. Current status (2026-12-30):
 
 - Plan 03 is complete: policy/consumer adoption and docs cleanup merged (`#205`, `#327` `4c66220`,
-  `#329` `cdb524f2`); final lockdown/live verification gate evidence is in closed `#204`; the
-  OpenBao workstation-role plan set is archived under
+  `#329` `cdb524f2`, `#331` `7de668c` on org-shared `main`); final lockdown/live verification gate
+  evidence is in closed `#204`; the OpenBao workstation-role plan set is archived under
   `.llm/plans/completed/openbao-workstation-roles/` after `#268` closed without merge with a
   completion comment.
 - Plan 04 is implemented in open draft PR `podverse/org-shared#221` (issue `#216`, head
-  `7ccc13e`, `BEHIND` current `main`, `check` passing, `blocked` label); conflicts with current
-  `main` are resolved and wording is aligned to the per-person `workstation-<handle>` /
-  `org-sandbox-broker-<handle>` flow. The only remaining blocker is operator-only live cloud
-  rollout/smoke verification, not a fresh Prompt 04 branch.
+  `7ccc13e`, `check` passing, `blocked` label, `mergeStateStatus` `DIRTY`/`CONFLICTING` against
+  current `main` `7de668c` after `#331`); earlier conflicts with `main` were resolved and wording
+  is aligned to the per-person `workstation-<handle>` / `org-sandbox-broker-<handle>` flow. The
+  only remaining blocker is operator-only live cloud rollout/smoke verification, not a fresh
+  Prompt 04 branch, with a future refresh needed before merge.
 - Plan 05 implementation merged in `podverse/bots#57` and `podverse/org-shared#318`; the paused
   branches are gone and open `podverse/bots#55` remains for MacBook Air operator verification.
-- Plan 06 Phase 1 core merged in `podverse/org-shared#315` (`3f4897a4`); the Phase 1 matrix live
-  verification passed in both repos at MetaBoost `0607d582`/`3f4897a4`, and the operator opened
-  the Phase 2 cleanup gate. `podverse/metaboost#273` is merged at `4e2ca39d`
-  (`2026-12-30T23:21:19Z`, merge commit `5347c75d`) after operator acceptance/merge and is no
-  longer an open dependency. `podverse/podverse#1231` remains draft at `9ed31c7ba` (cleanly merged
+- Plan 06 Phase 1 core merged in `podverse/org-shared#315` (`3f4897a4`); org-shared `main` is
+  `7de668c` (`#327`/`#329`/`#331` merged; `#331` lifecycle metadata/cleanup policy closes `#330`);
+  the Phase 1 matrix live verification passed in both repos at MetaBoost `0607d582`/`3f4897a4`,
+  and the operator opened the Phase 2 cleanup gate. `podverse/metaboost#273` is merged at
+  `4e2ca39d` (`2026-12-30T23:21:19Z`, merge commit `5347c75d`) after operator acceptance/merge and
+  is no longer an open dependency; `podverse/metaboost#281` synced MetaBoost `develop` to
+  `7de668c` (`4e5cfcda`). `podverse/podverse#1231` remains draft at `9ed31c7ba` (cleanly merged
   `origin/develop` `14d25dcec`, podverse#1238; `org-shared` submodule pointer/HEAD verified at
   `cdb524f2`; no longer at `ed1915269` pinning `3f4897a4`) and waits on operator confirmation or
   live re-verification of the `3f4897a4..cdb524f2` runtime delta (`#327` docs alignment + `#329`
-  stale-sandbox cleanup/broker-gitfile hardening) before ready/merge. Cleanup PRs
+  stale-sandbox cleanup/broker-gitfile hardening; current `main` `7de668c` additionally includes
+  `#331`) before ready/merge; Podverse `develop` remains `14d25dcec` at `cdb524f2` with no newer
+  Podverse sync PR to `7de668c` merged or opened. Cleanup PRs
   `podverse/podverse#1203` (open draft at `5cd5a487`; `guidance`/`label` passing; after `#1231`),
-  `podverse/org-shared#194` (open draft at `ed5e2f76`; `check` passing; after consumer merge
-  state), and `podverse/metaboost#245` (open draft at `541aa4cc`; `guidance`/`label` passing;
-  merged `#273` is no longer a dependency; `mergeStateStatus` `DIRTY` at check time with branch
-  refresh possibly in progress by another session and not duplicated; waits only on operator
-  live Docker fresh-worktree smoke) remain pending.
+  `podverse/org-shared#194` (open draft at `ed5e2f76`; `check` passing; `BEHIND` current `main`
+  `7de668c`; after consumer merge state), and `podverse/metaboost#245` (open draft at `6e752a4d`;
+  refreshed by merging current `develop` `5347c75d`; no longer `541aa4cc` or `DIRTY`;
+  `guidance`/`label` passing; clean/mergeable `MERGEABLE`, `BEHIND` current `develop` `4e5cfcda`
+  after `#281`; no branch refresh in progress; waits only on operator live Docker fresh-worktree
+  smoke) remain pending.
 
 Use the `## Handoff` in `00-INDEX.md` for current next steps and operator actions. Keep the
 plan-only draft PR (`llm/org-agent-sandbox`) draft and unmerged until all plans are complete.
@@ -119,17 +125,22 @@ plan-only draft PR (`llm/org-agent-sandbox`) draft and unmerged until all plans 
 
 > **Phase 1 core merged; Phase 2 gate open; do not start a fresh Phase 1 or Phase 2 branch.**
 > Phase 1 core merged in `podverse/org-shared#315` (merge commit `3f4897a4`, issue `#314`);
-> `org-shared` `main` is `cdb524f2` (`#327`/`#329`). The Phase 1 matrix live verification passed in
-> both repos (MetaBoost `0607d582` against pinned `3f4897a4`) and the operator opened the Phase 2
-> host-npm cleanup gate on 2026-12-30. `podverse/metaboost#273` is merged at `4e2ca39d`
-> (`2026-12-30T23:21:19Z`, merge commit `5347c75d`) after operator acceptance/merge and is no
-> longer an open dependency. `podverse/podverse#1231` remains draft at `9ed31c7ba` (cleanly merged
-> `origin/develop` `14d25dcec`, podverse#1238; `org-shared` submodule pointer/HEAD verified at
-> `cdb524f2`; no longer at `ed1915269` pinning `3f4897a4`) and waits on operator confirmation or
-> live re-verification of the `3f4897a4..cdb524f2` runtime delta (`#327` docs alignment + `#329`
-> stale-sandbox cleanup/broker-gitfile hardening) before ready/merge. Phase 2 cleanup PRs
+> `org-shared` `main` is `7de668c` (`#327`/`#329`/`#331`; `#331` lifecycle metadata/cleanup policy
+> closes `#330`). The Phase 1 matrix live verification passed in both repos (MetaBoost
+> `0607d582` against pinned `3f4897a4`) and the operator opened the Phase 2 host-npm cleanup gate
+> on 2026-12-30. `podverse/metaboost#273` is merged at `4e2ca39d` (`2026-12-30T23:21:19Z`, merge
+> commit `5347c75d`) after operator acceptance/merge and is no longer an open dependency;
+> `podverse/metaboost#281` synced MetaBoost `develop` to `7de668c` (`4e5cfcda`).
+> `podverse/podverse#1231` remains draft at `9ed31c7ba` (cleanly merged `origin/develop`
+> `14d25dcec`, podverse#1238; `org-shared` submodule pointer/HEAD verified at `cdb524f2`; no
+> longer at `ed1915269` pinning `3f4897a4`) and waits on operator confirmation or live
+> re-verification of the `3f4897a4..cdb524f2` runtime delta (`#327` docs alignment + `#329`
+> stale-sandbox cleanup/broker-gitfile hardening; current `main` `7de668c` additionally includes
+> `#331`) before ready/merge; Podverse `develop` remains `14d25dcec` at `cdb524f2` with no newer
+> Podverse sync PR to `7de668c` merged or opened. Phase 2 cleanup PRs
 > `podverse/podverse#1203` (after `#1231`), `podverse/org-shared#194` (after consumer merge
-> state), and `podverse/metaboost#245` (open draft at `541aa4cc`; `guidance`/`label` passing;
-> `DIRTY` at check time with branch refresh possibly in progress by another session and not
-> duplicated; waits only on operator live Docker fresh-worktree smoke) remain pending; see
-> `00-INDEX.md` Handoff.
+> state), and `podverse/metaboost#245` (open draft at `6e752a4d`; refreshed by merging current
+> `develop` `5347c75d`; no longer `541aa4cc` or `DIRTY`; `guidance`/`label` passing; clean/mergeable
+> `MERGEABLE`, `BEHIND` current `develop` `4e5cfcda` after `#281`; no branch refresh in progress;
+> waits only on operator live Docker fresh-worktree smoke) remain pending; see `00-INDEX.md`
+> Handoff.
