@@ -1257,6 +1257,111 @@
       "effect": "ask"
     },
     {
+      "action": "webfetch",
+      "resource": "https://api.github.com/repos/podverse/*",
+      "effect": "allow"
+    },
+    {
+      "action": "webfetch",
+      "resource": "https://api.github.com/orgs/podverse/*",
+      "effect": "allow"
+    },
+    {
+      "action": "webfetch",
+      "resource": "https://api.github.com/users/podverse/*",
+      "effect": "allow"
+    },
+    {
+      "action": "webfetch",
+      "resource": "https://nodejs.org/api/*",
+      "effect": "allow"
+    },
+    {
+      "action": "webfetch",
+      "resource": "https://nodejs.org/docs/*",
+      "effect": "allow"
+    },
+    {
+      "action": "webfetch",
+      "resource": "https://www.typescriptlang.org/docs/*",
+      "effect": "allow"
+    },
+    {
+      "action": "webfetch",
+      "resource": "https://docs.python.org/*",
+      "effect": "allow"
+    },
+    {
+      "action": "webfetch",
+      "resource": "https://developer.mozilla.org/en-US/docs/*",
+      "effect": "allow"
+    },
+    {
+      "action": "webfetch",
+      "resource": "https://nextjs.org/docs/*",
+      "effect": "allow"
+    },
+    {
+      "action": "webfetch",
+      "resource": "https://react.dev/reference/*",
+      "effect": "allow"
+    },
+    {
+      "action": "webfetch",
+      "resource": "https://react.dev/learn/*",
+      "effect": "allow"
+    },
+    {
+      "action": "webfetch",
+      "resource": "https://reactnative.dev/docs/*",
+      "effect": "allow"
+    },
+    {
+      "action": "webfetch",
+      "resource": "https://docs.expo.dev/*",
+      "effect": "allow"
+    },
+    {
+      "action": "webfetch",
+      "resource": "https://playwright.dev/docs/*",
+      "effect": "allow"
+    },
+    {
+      "action": "webfetch",
+      "resource": "https://vitest.dev/*",
+      "effect": "allow"
+    },
+    {
+      "action": "webfetch",
+      "resource": "https://docs.docker.com/*",
+      "effect": "allow"
+    },
+    {
+      "action": "webfetch",
+      "resource": "https://kubernetes.io/docs/*",
+      "effect": "allow"
+    },
+    {
+      "action": "webfetch",
+      "resource": "https://argo-cd.readthedocs.io/*",
+      "effect": "allow"
+    },
+    {
+      "action": "webfetch",
+      "resource": "https://openbao.org/docs/*",
+      "effect": "allow"
+    },
+    {
+      "action": "webfetch",
+      "resource": "https://www.postgresql.org/docs/*",
+      "effect": "allow"
+    },
+    {
+      "action": "webfetch",
+      "resource": "https://docs.github.com/*",
+      "effect": "allow"
+    },
+    {
       "action": "shell",
       "resource": "git add *",
       "effect": "allow"

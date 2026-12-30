@@ -19,8 +19,9 @@ and PR/issue operations are allowed; merges are denied; protected branch pushes,
 --admin, force pushes, deletes, and destructive commands ask.
 
 OpenCode cannot run this script. opencode_config() is the same policy as
-permission patterns. OpenCode's websearch and webfetch tools also ask by default.
-Patterns cannot see the current git branch.
+permission patterns. OpenCode's websearch and webfetch tools also ask by default,
+except scoped public Podverse GitHub API webfetch URLs. Patterns cannot see the
+current git branch.
 """
 
 from __future__ import annotations
@@ -283,10 +284,123 @@ ASK_PATTERNS = (
 )
 
 # OpenCode web tools ask by default. The sandbox egress proxy still enforces
-# its domain allowlist after approval.
+# its domain allowlist after approval. Scoped public Podverse GitHub API reads
+# and curated official documentation for the org stack are safe to allow after
+# the ask rules; keep websearch and all other URLs human-gated.
 WEB_TOOL_ASK_RULES = (
     {"action": "websearch", "resource": "*", "effect": "ask"},
     {"action": "webfetch", "resource": "*", "effect": "ask"},
+)
+WEB_TOOL_ALLOW_RULES = (
+    # Podverse GitHub API (public org/repo metadata)
+    {
+        "action": "webfetch",
+        "resource": "https://api.github.com/repos/podverse/*",
+        "effect": "allow",
+    },
+    {
+        "action": "webfetch",
+        "resource": "https://api.github.com/orgs/podverse/*",
+        "effect": "allow",
+    },
+    {
+        "action": "webfetch",
+        "resource": "https://api.github.com/users/podverse/*",
+        "effect": "allow",
+    },
+    # Core runtimes and languages
+    {
+        "action": "webfetch",
+        "resource": "https://nodejs.org/api/*",
+        "effect": "allow",
+    },
+    {
+        "action": "webfetch",
+        "resource": "https://nodejs.org/docs/*",
+        "effect": "allow",
+    },
+    {
+        "action": "webfetch",
+        "resource": "https://www.typescriptlang.org/docs/*",
+        "effect": "allow",
+    },
+    {
+        "action": "webfetch",
+        "resource": "https://docs.python.org/*",
+        "effect": "allow",
+    },
+    {
+        "action": "webfetch",
+        "resource": "https://developer.mozilla.org/en-US/docs/*",
+        "effect": "allow",
+    },
+    # Frontend, mobile, and testing
+    {
+        "action": "webfetch",
+        "resource": "https://nextjs.org/docs/*",
+        "effect": "allow",
+    },
+    {
+        "action": "webfetch",
+        "resource": "https://react.dev/reference/*",
+        "effect": "allow",
+    },
+    {
+        "action": "webfetch",
+        "resource": "https://react.dev/learn/*",
+        "effect": "allow",
+    },
+    {
+        "action": "webfetch",
+        "resource": "https://reactnative.dev/docs/*",
+        "effect": "allow",
+    },
+    {
+        "action": "webfetch",
+        "resource": "https://docs.expo.dev/*",
+        "effect": "allow",
+    },
+    {
+        "action": "webfetch",
+        "resource": "https://playwright.dev/docs/*",
+        "effect": "allow",
+    },
+    {
+        "action": "webfetch",
+        "resource": "https://vitest.dev/*",
+        "effect": "allow",
+    },
+    # Infrastructure, containers, GitOps, and data
+    {
+        "action": "webfetch",
+        "resource": "https://docs.docker.com/*",
+        "effect": "allow",
+    },
+    {
+        "action": "webfetch",
+        "resource": "https://kubernetes.io/docs/*",
+        "effect": "allow",
+    },
+    {
+        "action": "webfetch",
+        "resource": "https://argo-cd.readthedocs.io/*",
+        "effect": "allow",
+    },
+    {
+        "action": "webfetch",
+        "resource": "https://openbao.org/docs/*",
+        "effect": "allow",
+    },
+    {
+        "action": "webfetch",
+        "resource": "https://www.postgresql.org/docs/*",
+        "effect": "allow",
+    },
+    {
+        "action": "webfetch",
+        "resource": "https://docs.github.com/*",
+        "effect": "allow",
+    },
 )
 
 READONLY_ALLOW_PATTERNS = (
@@ -419,6 +533,7 @@ def opencode_config():
     ]
     rules.extend({"action": "shell", "resource": pattern, "effect": "ask"} for pattern in ASK_PATTERNS)
     rules.extend(WEB_TOOL_ASK_RULES)
+    rules.extend(WEB_TOOL_ALLOW_RULES)
     rules.extend(
         {"action": "shell", "resource": pattern, "effect": "allow"} for pattern in ALLOW_PATTERNS
     )
