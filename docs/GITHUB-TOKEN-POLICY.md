@@ -9,8 +9,11 @@ rare exception with a documented reason and expiry.
 - **No credential first.** Prefer public container packages that pull anonymously. Do not add
   `imagePullSecrets` to workloads that only use public images.
 - **Automation and deploys:** use a GitHub App installation token minted per operation (for
-  example the `podverse-alpha-deploy` App used by the alpha deploy CLI). Keep the App private
-  key in OpenBao and grant only the permissions and repositories the job needs.
+  example the `podverse-alpha-deploy` App used by the operator-only alpha deploy host script
+  in [ALPHA-DEPLOY.md](ALPHA-DEPLOY.md)). Keep the App private key in OpenBao at
+  `secret/infra/github/alpha-deploy` with owner, purpose, rotation/expiry, and verification
+  metadata, and grant only the permissions and repositories the job needs. Deploy credentials
+  stay host/CI-only and out of coding containers.
 - **Private Git/API access:** use a fine-grained PAT scoped to the specific repository and
   read-only permission (for example Argo CD GitOps repository credentials use `Contents:
   Read-only`). Store the token in OpenBao as the source of truth with `owner`, `purpose`,

@@ -49,8 +49,8 @@ their own subdirectories.
   ```
 
 - `org-sandbox spawn` and `plan-runner --worktrees` create worktrees under
-  `<repos-root>/worktrees/` automatically. `scripts/alpha-deploy` also puts temporary
-  release-note and GitOps worktrees there.
+  `<repos-root>/worktrees/` automatically. The operator-run `scripts/alpha-deploy` flow also
+  puts temporary release-note and GitOps worktrees there.
 - The shared layout helpers are in `worktree-env/src/layout.mjs`. Scripts that need a
   worktree path use that module (or the same naming rule in Python) instead of hardcoding
   a path layout.

@@ -162,7 +162,7 @@ def _worktree_state(runner, product: Product) -> List[str]:
                     if not lines:
                         return []
             blockers.append(
-                "Dirty org-shared submodule in %s. Run the Dirty org-shared commands from abcdeploysteps."
+                "Dirty org-shared submodule in %s. Resolve it per docs/ALPHA-DEPLOY.md before deploying."
                 % product.display
             )
         else:
@@ -677,7 +677,8 @@ def run_preflight(
     token = runner.run(["bao", "token", "lookup", "-format=json"], check=False)
     if not token.ok:
         global_blockers.append(
-            "OpenBao is not logged in. Run: bao login -no-print -method=userpass username=operator"
+            "OpenBao is not logged in. On the host, log in with an identity that has the "
+            "openbao-operator or alpha-deploy policy; see docs/ALPHA-DEPLOY.md."
         )
         report["openbao"] = {"ok": False}
     else:
@@ -689,8 +690,8 @@ def run_preflight(
         report["openbao"] = {"ok": ttl >= MIN_OPENBAO_TTL_SECONDS, "ttl_seconds": ttl}
         if ttl < MIN_OPENBAO_TTL_SECONDS:
             global_blockers.append(
-                "OpenBao token TTL is %ds (< %ds). Ask the operator to run bao login again."
-                % (ttl, MIN_OPENBAO_TTL_SECONDS)
+                "OpenBao token TTL is %ds (< %ds). Renew the host operator login; see "
+                "docs/ALPHA-DEPLOY.md." % (ttl, MIN_OPENBAO_TTL_SECONDS)
             )
 
     kubectl = _kubectl_context(runner)
