@@ -230,14 +230,27 @@ org-shared change does not edit Podverse or MetaBoost guidance.
 
 ### What `ship` does
 
-For each clear product, the engine validates/pushes release notes, runs
-`npm run lint:build:fix`, the audit gate (with at most one lockfile-only fix), the develop
-push, `sync-develop-to-staging.sh`, waits for `Publish (staging)`, resolves the staging tag,
-rechecks env, creates and merges the GitOps pin pull request, runs Argo CD waits and bootstrap
-verification, applies pending migrations once each, waits for public apps, runs smoke checks
-and CronJob checks, and logs each phase. It mints the `podverse-alpha-deploy` App token in
-process from OpenBao `secret/infra/github/alpha-deploy` and rewrites SSH GitHub remotes to
-HTTPS for its pushes; it never uses operator `gh` or git credentials.
+For each clear product, the engine validates/pushes release notes, runs workspace lint
+and audit checks, the develop push, `sync-develop-to-staging.sh`, waits for
+`Publish (staging)`, resolves the staging tag, rechecks env, creates and merges the GitOps
+pin pull request, runs Argo CD waits and bootstrap verification, applies pending migrations
+once each, waits for public apps, runs smoke checks and CronJob checks, and logs each phase.
+It mints the `podverse-alpha-deploy` App token in process from OpenBao
+`secret/infra/github/alpha-deploy` and rewrites SSH GitHub remotes to HTTPS for its pushes;
+it never uses operator `gh` or git credentials.
+
+- Workspace npm/audit commands (`npm run lint:build:fix`, `npm run lint`,
+  `scripts/lib/check-audit-gate.sh`, and `npm audit fix --package-lock-only`) run inside an
+  ephemeral Linux `org-sandbox` container for the product ship worktree, not on the macOS
+  host. The engine provisions it with `sandbox/bin/org-sandbox up --repo <product>
+  --worktree <worktree>`, ensures container-owned Linux dependencies with
+  `sandbox/bin/org-sandbox deps --worktree <worktree>`, runs each command through
+  `sandbox/bin/org-sandbox exec --worktree <worktree> -- ...`, and always tears it down with
+  `sandbox/bin/org-sandbox down --worktree <worktree>` in a `finally` block without stopping
+  an existing unrelated sandbox. Changes made in the container are committed and pushed by
+  host git against the worktree. No host root `node_modules` is created and no host root
+  `npm ci`/`npm install` runs. Host-only concerns and credentials remain in the operator
+  wrapper and host-side git/kubectl/GitHub steps.
 
 - `ship` streams phase headings to stderr and prints the live log path on start.
 - Argo CD waits poll status and fail fast when a pod is stuck in a container waiting state

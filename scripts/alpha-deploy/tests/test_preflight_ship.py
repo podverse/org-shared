@@ -18,7 +18,7 @@ import cli  # noqa: E402
 import env_analysis  # noqa: E402
 import preflight  # noqa: E402
 import ship  # noqa: E402
-from command import Result, Runner  # noqa: E402
+from command import CommandError, Result, Runner  # noqa: E402
 from config import PRODUCTS  # noqa: E402
 
 GIT_LOCATION_ENV = (
@@ -549,6 +549,338 @@ class ShipHelpersTest(unittest.TestCase):
             )
             self.assertNotEqual(exists.returncode, 0)
             self.assertEqual(deployer.temp_branches, [])
+
+
+
+class SandboxRunner:
+    """Runs host git for real while faking the org-sandbox lifecycle."""
+
+    def __init__(
+        self,
+        worktree: Path,
+        sessions=None,
+        exec_results=None,
+        exec_handlers=None,
+        up_result=None,
+        deps_result=None,
+        down_result=None,
+    ):
+        self.worktree = Path(worktree)
+        self.sessions = sessions or []
+        self.exec_results = exec_results or {}
+        self.exec_handlers = exec_handlers or {}
+        self.up_result = up_result
+        self.deps_result = deps_result
+        self.down_result = down_result
+        self.commands = []
+        self.base_env = {"PATH": "/usr/bin:/bin"}
+
+    def run(self, argv, cwd=None, env=None, check=True, input_text=None, timeout=None, shell=False):
+        command = [str(part) for part in argv]
+        self.commands.append(command)
+        if command[0] == "git":
+            completed = subprocess.run(
+                command,
+                cwd=cwd,
+                env=clean_git_env(),
+                text=True,
+                capture_output=True,
+                check=False,
+            )
+            result = Result(completed.returncode, completed.stdout, completed.stderr)
+            if check and result.returncode != 0:
+                raise CommandError(command, result.returncode, result.stdout, result.stderr)
+            return result
+        if Path(command[0]).name == "org-sandbox":
+            op = command[1]
+            if op == "status":
+                return Result(0, json.dumps({"sessions": self.sessions}), "")
+            if op == "up":
+                return self._result(self.up_result, command, check)
+            if op == "deps":
+                return self._result(self.deps_result, command, check)
+            if op == "down":
+                return self._result(self.down_result, command, check)
+            if op == "exec":
+                inner = tuple(command[command.index("--") + 1 :])
+                if inner in self.exec_handlers:
+                    result = self.exec_handlers[inner]()
+                else:
+                    result = self.exec_results.get(inner, Result(0, "", ""))
+                return self._result(result, command, check)
+        raise AssertionError("unexpected command: %r" % (command,))
+
+    def _result(self, configured, command, check):
+        result = configured or Result(0, "", "")
+        if check and result.returncode != 0:
+            raise CommandError(command, result.returncode, result.stdout, result.stderr)
+        return result
+
+    def org_sandbox_ops(self):
+        return [
+            command[1]
+            for command in self.commands
+            if Path(command[0]).name == "org-sandbox"
+        ]
+
+    def exec_commands(self):
+        return [
+            tuple(command[command.index("--") + 1 :])
+            for command in self.commands
+            if Path(command[0]).name == "org-sandbox" and command[1] == "exec"
+        ]
+
+    def assert_no_host_workspace_commands(self, testcase):
+        for command in self.commands:
+            if command[0] in ("npm", "node"):
+                testcase.fail("host workspace command leaked: %r" % (command,))
+            if command[0] == "bash" and "scripts/lib/check-audit-gate.sh" in " ".join(command):
+                testcase.fail("host audit gate leaked: %r" % (command,))
+
+
+class AlphaDeploySandboxLintTest(unittest.TestCase):
+    def _repo(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        root = Path(tmp.name)
+        run_git(root, "init", "-q")
+        run_git(root, "config", "user.email", "t@example.com")
+        run_git(root, "config", "user.name", "T")
+        (root / "package.json").write_text(json.dumps({"name": "sample", "version": "1.0.0"}))
+        (root / "package-lock.json").write_text(json.dumps({"lockfileVersion": 3}))
+        (root / "src").mkdir()
+        (root / "src" / "index.js").write_text("const value = 1\n")
+        run_git(root, "add", ".")
+        run_git(root, "commit", "-qm", "init")
+        return root
+
+    def test_lint_and_audit_run_in_ephemeral_sandbox_and_commit_container_fix(self):
+        root = self._repo()
+        log = mock.Mock()
+
+        def lint_fix():
+            (root / "src" / "index.js").write_text("const value = 1;\n")
+            return Result(0, "autofixed\n", "")
+
+        runner = SandboxRunner(
+            root,
+            exec_handlers={("npm", "run", "lint:build:fix"): lint_fix},
+        )
+        deployer = ship.Deployer(runner, None, log)
+        deployer.push_develop = mock.Mock()
+        product = PRODUCTS["metaboost"]
+
+        deployer._lint_and_audit(product, root)
+
+        self.assertEqual(
+            runner.org_sandbox_ops(),
+            ["status", "up", "deps", "exec", "exec", "exec", "down"],
+        )
+        self.assertEqual(
+            runner.exec_commands(),
+            [
+                ("npm", "run", "lint:build:fix"),
+                ("npm", "run", "lint"),
+                ("bash", "scripts/lib/check-audit-gate.sh", "", "preflight alpha deploy"),
+            ],
+        )
+        runner.assert_no_host_workspace_commands(self)
+        up = next(c for c in runner.commands if c[1:2] == ["up"])
+        self.assertEqual(up[0], str(ship.ORG_SHARED_ROOT / "sandbox/bin/org-sandbox"))
+        self.assertIn("--repo", up)
+        self.assertIn(product.name, up)
+        self.assertIn(str(root), up)
+        down = next(c for c in runner.commands if c[1:2] == ["down"])
+        self.assertEqual(down[-2:], ["--worktree", str(root)])
+        deployer.push_develop.assert_called_once_with(product, root)
+        self.assertEqual(
+            subprocess.run(
+                ["git", "-C", str(root), "show", "HEAD:src/index.js"],
+                env=clean_git_env(),
+                text=True,
+                capture_output=True,
+                check=True,
+            ).stdout,
+            "const value = 1;\n",
+        )
+        self.assertEqual(
+            subprocess.run(
+                ["git", "-C", str(root), "status", "--porcelain"],
+                env=clean_git_env(),
+                text=True,
+                capture_output=True,
+                check=True,
+            ).stdout,
+            "",
+        )
+
+    def test_lint_failure_is_logged_ship_stop_and_starts_teardown(self):
+        root = self._repo()
+        log = mock.Mock()
+        runner = SandboxRunner(
+            root,
+            exec_results={
+                ("npm", "run", "lint:build:fix"): Result(
+                    1, "lint stdout", "lint stderr"
+                )
+            },
+        )
+        deployer = ship.Deployer(runner, None, log)
+
+        with self.assertRaises(ship.ShipStop) as raised:
+            deployer._lint_and_audit(PRODUCTS["metaboost"], root)
+
+        self.assertIsInstance(raised.exception, ship.ShipStop)
+        self.assertIn("npm run lint:build:fix failed in org-sandbox", str(raised.exception))
+        self.assertIn("lint stderr", str(raised.exception))
+        failure_labels = [call.args[0] for call in log.append.call_args_list]
+        self.assertIn("Lint failed", failure_labels)
+        payload = next(
+            call.args[1]
+            for call in log.append.call_args_list
+            if call.args[0] == "Lint failed"
+        )
+        self.assertEqual(payload["returncode"], 1)
+        self.assertEqual(payload["stdout_tail"], "lint stdout")
+        self.assertEqual(payload["stderr_tail"], "lint stderr")
+        self.assertEqual(runner.org_sandbox_ops()[-1], "down")
+        self.assertIn(str(root), runner.commands[-1])
+        runner.assert_no_host_workspace_commands(self)
+
+    def test_lint_command_error_is_converted_to_ship_stop_and_teardown(self):
+        root = self._repo()
+        log = mock.Mock()
+
+        def raise_command_error():
+            raise CommandError(
+                ["npm", "run", "lint:build:fix"], 1, "out", "raised stderr"
+            )
+
+        runner = SandboxRunner(
+            root,
+            exec_handlers={("npm", "run", "lint:build:fix"): raise_command_error},
+        )
+        deployer = ship.Deployer(runner, None, log)
+
+        with self.assertRaises(ship.ShipStop) as raised:
+            deployer._lint_and_audit(PRODUCTS["metaboost"], root)
+
+        self.assertIn("raised stderr", str(raised.exception))
+        self.assertEqual(runner.org_sandbox_ops()[-1], "down")
+
+    def test_sandbox_teardown_runs_when_deps_fails(self):
+        root = self._repo()
+        log = mock.Mock()
+        runner = SandboxRunner(
+            root,
+            deps_result=Result(1, "", "deps install failed"),
+        )
+        deployer = ship.Deployer(runner, None, log)
+
+        with self.assertRaises(ship.ShipStop) as raised:
+            deployer._lint_and_audit(PRODUCTS["metaboost"], root)
+
+        self.assertIn("deps install failed", str(raised.exception))
+        self.assertEqual(runner.org_sandbox_ops()[-1], "down")
+        self.assertNotIn("exec", runner.org_sandbox_ops())
+
+    def test_audit_gate_and_lockfile_fix_run_through_sandbox(self):
+        root = self._repo()
+        log = mock.Mock()
+        gate_calls = []
+
+        def gate():
+            gate_calls.append(len(gate_calls) + 1)
+            return Result(1, "advisory output", "npm audit failed")
+
+        def audit_fix():
+            (root / "package-lock.json").write_text(
+                json.dumps({"lockfileVersion": 3, "fixed": True})
+            )
+            return Result(0, "", "")
+
+        gate_key = (
+            "bash",
+            "scripts/lib/check-audit-gate.sh",
+            "",
+            "preflight alpha deploy",
+        )
+        runner = SandboxRunner(
+            root,
+            exec_handlers={
+                gate_key: gate,
+                ("npm", "audit", "fix", "--package-lock-only"): audit_fix,
+            },
+        )
+        deployer = ship.Deployer(runner, None, log)
+
+        with self.assertRaises(ship.ShipStop) as raised:
+            deployer._lint_and_audit(PRODUCTS["metaboost"], root)
+
+        self.assertIn("Audit gate still fails after one lockfile-only fix", str(raised.exception))
+        self.assertEqual(len(gate_calls), 2)
+        self.assertEqual(runner.org_sandbox_ops()[-1], "down")
+        self.assertIn(("npm", "audit", "fix", "--package-lock-only"), runner.exec_commands())
+        runner.assert_no_host_workspace_commands(self)
+        self.assertEqual((root / "package-lock.json").read_text(), json.dumps({"lockfileVersion": 3}))
+
+    def test_existing_unrelated_sandbox_is_left_alone(self):
+        root = self._repo()
+        log = mock.Mock()
+        runner = SandboxRunner(
+            root,
+            sessions=[
+                {
+                    "id": "other-session",
+                    "containerName": "org-sandbox-other",
+                    "worktreePath": "/tmp/some-other-worktree",
+                }
+            ],
+        )
+        deployer = ship.Deployer(runner, None, log)
+
+        deployer._lint_and_audit(PRODUCTS["metaboost"], root)
+
+        down = next(c for c in runner.commands if c[1:2] == ["down"])
+        self.assertEqual(down[-2:], ["--worktree", str(root)])
+        self.assertNotIn("/tmp/some-other-worktree", " ".join(down))
+
+    def test_existing_sandbox_for_ship_worktree_is_refused_without_down(self):
+        root = self._repo()
+        log = mock.Mock()
+        runner = SandboxRunner(
+            root,
+            sessions=[
+                {
+                    "id": "ship-session",
+                    "containerName": "org-sandbox-ship",
+                    "worktreePath": str(root),
+                }
+            ],
+        )
+        deployer = ship.Deployer(runner, None, log)
+
+        with self.assertRaises(ship.ShipStop) as raised:
+            deployer._lint_and_audit(PRODUCTS["metaboost"], root)
+
+        self.assertIn("does not clobber it", str(raised.exception))
+        self.assertEqual(runner.org_sandbox_ops(), ["status"])
+
+    def test_dry_run_does_not_touch_sandbox_or_workspace(self):
+        root = self._repo()
+        log = mock.Mock()
+        runner = SandboxRunner(root)
+        deployer = ship.Deployer(runner, None, log, dry_run=True)
+
+        deployer._lint_and_audit(PRODUCTS["metaboost"], root)
+
+        self.assertEqual(runner.commands, [])
+        labels = [call.args[0] for call in log.append.call_args_list]
+        self.assertIn(
+            "Would run workspace lint and audit in ephemeral org-sandbox (dry run)",
+            labels,
+        )
+        self.assertFalse((root / "node_modules").exists())
 
 
 if __name__ == "__main__":
