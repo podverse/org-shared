@@ -77,6 +77,19 @@ test('sandbox image build requires explicit tags when pushing', (t) => {
   assert.match(result.stderr, /EXTRA_TAGS/)
 })
 
+test('sandbox image publish workflow builds natively per architecture and creates manifests', () => {
+  const workflow = fs.readFileSync(
+    path.join(root, '.github/workflows/publish-sandbox-image.yml'),
+    'utf8'
+  )
+  assert.match(workflow, /ubuntu-24\.04-arm/)
+  assert.match(workflow, /platform: linux\/amd64/)
+  assert.match(workflow, /platform: linux\/arm64/)
+  assert.match(workflow, /docker buildx imagetools create/)
+  assert.match(workflow, /sha-\$\{short_sha\}-\$\{\{ matrix\.arch \}\}/)
+  assert.doesNotMatch(workflow, /setup-qemu-action/)
+})
+
 test('egress proxy build publishes tagged multi-arch images with buildx', (t) => {
   const { temp, log } = makeFakeDocker(t)
   const result = spawnSync('bash', ['sandbox/egress-proxy/egress-proxy.sh', 'build'], {
