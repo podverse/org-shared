@@ -167,7 +167,7 @@ class Deployer:
                 "entries, and run git add release-notes && git commit with the standard message. "
                 "Then the operator runs scripts/alpha-deploy/run-alpha-deploy.sh ship with "
                 "--notes-worktree %s=%s (see docs/ALPHA-DEPLOY.md)."
-                % (product.name, path)
+                % (product.name, product.name, path)
             ),
         }
 
