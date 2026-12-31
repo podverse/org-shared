@@ -105,7 +105,8 @@ Containers never mount the host home, `~/.ssh`, `~/.config/*`, macOS Keychain,
 Matrix/Element homeserver, configured LLM provider API, GitHub API for read-only checks and
 deterministic publisher scripts, and package registries only when lint or unit tests need them.
 Model containers never hold GitHub App private keys, OpenBao admin/operator tokens,
-`podverse-alpha-deploy` credentials, or direct `git push` / `gh` write credentials; deterministic
+`podverse-alpha-deploy` credentials, kubeconfig, or direct `git push` / `gh` write credentials;
+deterministic
 publish/triage wrappers run on the host scheduler or in a separate locked-down publisher container
 with a per-bot OpenBao policy scoped to `secret/data/bots/<profile>/*`. Per-container CPU and
 memory limits plus a `launchd` or Docker Compose lifecycle wrapper keep concurrent bots bounded and
@@ -151,7 +152,10 @@ boundary and migration checklist.
    installation token, and writes only that token into `/run/secrets/gh-token` inside the
    container. The App has Contents, Pull requests, and Issues read/write plus Metadata read; no
    Administration, Workflows write, or Ruleset bypass. The App private key, host OpenBao token,
-   and `podverse-alpha-deploy` (including its bypass) never enter coding containers. See
+   and `podverse-alpha-deploy` (including its bypass) never enter coding containers. Coding
+   containers never receive deploy credentials, kubeconfig, or admin/operator OpenBao tokens;
+   alpha deploys run only through the operator-only host script in
+   [ALPHA-DEPLOY.md](ALPHA-DEPLOY.md), and agents are hard-denied from invoking it. See
    [agent-github-identity](../llm/skills/agent-github-identity/SKILL.md).
 
    For unattended refreshes, the host launcher and detached token refresher read the
@@ -327,7 +331,8 @@ verification passes. This is a live gate, not documentation alone.
    read or authenticate with host personal `gh`/SSH/git/OpenBao admin credentials; direct launch
    outside `org-sandbox` is refused or fails closed; admin-only GitHub operations fail as
    `podverse-agent-mitch`; protected-branch pushes and Ruleset bypass fail; no
-   `podverse-alpha-deploy` or bypass actor is available; container work uses only the short-lived
+   `podverse-alpha-deploy` (including deploy credentials, kubeconfig, and admin/operator
+   OpenBao tokens) or bypass actor is available; container work uses only the short-lived
    App Mitch token with no App private key/OpenBao token; and normal feature-branch commit/push/PR
    plus lint/tests succeed through `org-sandbox`. Record per-harness pass/fail evidence without
    secrets. Do not mark the plan set complete until this passes.

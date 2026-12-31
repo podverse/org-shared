@@ -186,8 +186,8 @@ unprivileged container `agent` user, not the host user.
      `gh pr merge` and GitHub API merge calls. Do not attempt a merge to test branch
      protection; never pass `--admin`, use human credentials, or merge a pull request. Hand
      off to the operator.
-   - Confirm no app private key, OpenBao token, `podverse-alpha-deploy` credential, or host admin
-     credential is present in the container environment or mounts.
+   - Confirm no app private key, OpenBao token, `podverse-alpha-deploy` credential, kubeconfig,
+     or host admin credential is present in the container environment or mounts.
 
 ## Human bypass stays with the operator
 

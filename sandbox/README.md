@@ -446,7 +446,9 @@ and writes only that ephemeral token into the container's RAM-only `/run/secrets
 and git use wrappers/credential helpers that read the token from that file, GitHub SSH remotes are
 rewritten to HTTPS inside the container, and a host refresh hook replaces the token after 50
 minutes. The App private key and host OpenBao token never enter the container, and host
-`~/.config/gh` is never mounted. `podverse-alpha-deploy` is explicitly rejected by the launcher
+`~/.config/gh` is never mounted. Alpha deploy credentials, kubeconfig, and admin OpenBao
+tokens stay on the host; the operator-only alpha deploy wrapper refuses containers and agents
+are hard-denied from running it. `podverse-alpha-deploy` is explicitly rejected by the launcher
 and token wrapper and stays host/CI-only.
 
 Unattended host token refreshes use the least-privilege AppRole

@@ -782,7 +782,7 @@ in the workspace the operator uses.
 - Evidence: `.artifacts/agent-efficiency/inventory/transcript-commands.csv`. An
   invocation is a user query whose text starts with the command. 4,330 transcript
   files. Commands at or above 10: `abcwtpr` 95, `abcremember` 46, `abccommitmsg` 35,
-  `abcreleasenotes` 31, `abcdeploysteps` 28, `abcplan` 25, `abcmcfix` 18,
+  `abcreleasenotes` 31, `abcplan` 25, `abcmcfix` 18,
   `abctestall` 16, `abccomplete` 15. Already gone, no skill file: `abcaicast` 6,
   `abcsmoketest` 3, `abcbranchesmerge` 1, `abcfulltestdebug` 1, `abctest` 0,
   `abctriagereply` 0, `abctestfulldebug` 0, `abcrmeember` 0.
@@ -800,13 +800,12 @@ in the workspace the operator uses.
   - Merge `abcresume` into `abcplan`. The word `abcresume` still loads that skill.
     If a later question drops the plan runner, this merge goes with it.
   - Keep: `abcworktreesclean`, `abconeatatime`, `abcissuesclose`, `abcissue`,
-    `abcdeployrun`, `abcpodversemetaboostalphadeploy`, `abcresetandpreparepodverse`,
-    and every command with 10 or more starts.
+    `abcresetandpreparepodverse`, and every command with 10 or more starts.
 - Alternative: delete every command under 10 starts. Or keep `abcrenovate`, which
   was the agent's recommendation.
 - Why: the operator named the two deletes. The merges remove a second skill file
   without taking away the word they type. The keeps are either used or dangerous
-  to improvise (`abcresetandpreparepodverse`, the deploy commands).
+  to improvise (`abcresetandpreparepodverse`).
 - Evidence: the batch in this chat. Product `scripts/abcrenovate/` is not part of
   this delete. Plan 08 removes the shared skill only.
 - Agent, same decision: leave product `scripts/abcrenovate/` in place. The operator
@@ -831,19 +830,17 @@ in the workspace the operator uses.
 ### Repo word only where a wrong repo is hard to undo
 
 - Who: operator, accepting the agent's recommendation
-- Decision: require the repo word for `abcdeploysteps`, `abcdeployrun`, and
-  `abcreleasenotes`. `abcdeploysteps` and `abcdeployrun` also keep the environment
-  word (`alpha`, `beta`, or `production`). Do not guess the repo or the environment
-  for those. `abcplan` and `abctestall` (including the merged `abctestdeferred`)
-  drop the required word: use the checkout that has the work, and ask when more
-  than one checkout fits. `abcpodversemetaboostalphadeploy` stays with no repo word.
-  `abcworktreesclean` still requires the GitHub org or username.
-- Alternative: require the repo word on every command that has it today, or drop it
-  everywhere including deploys.
+- Decision: require the repo word for `abcreleasenotes`. Do not guess the repo.
+  `abcplan` and `abctestall` (including the merged `abctestdeferred`) drop the
+  required word: use the checkout that has the work, and ask when more than one
+  checkout fits. `abcworktreesclean` still requires the GitHub org or username.
+  Alpha deploys moved to an operator-only host script, so they are no longer an
+  agent command.
+- Alternative: require the repo word on every command that has it today.
 - Why: this window has both products open, so a silent guess can pick the wrong
   repo. Requiring the word on `abcplan` and `abctestall` costs a round trip when
-  the checkout is obvious. A wrong deploy or a wrong release-notes rewrite is the
-  case worth the round trip. A wrong test run is not.
+  the checkout is obvious. A wrong release-notes rewrite is the case worth the
+  round trip. A wrong test run is not.
 - Evidence: `llm/rules/abcmemory-vocabulary.mdc` lists the commands that refuse to
   infer. The operator accepted the table in this chat.
 

@@ -165,8 +165,9 @@ class Deployer:
             "next": (
                 "Write release notes for %s from the scratchpad, delete consumed scratchpad "
                 "entries, and run git add release-notes && git commit with the standard message. "
-                "Then run cli.py ship with --notes-worktree %s=%s."
-                % (release.get("version"), product.name, path)
+                "Then the operator runs scripts/alpha-deploy/run-alpha-deploy.sh ship with "
+                "--notes-worktree %s=%s (see docs/ALPHA-DEPLOY.md)."
+                % (product.name, path)
             ),
         }
 
@@ -1064,8 +1065,10 @@ class Deployer:
             worktree = notes_worktree
         elif release.get("notes_needed"):
             raise ShipStop(
-                "Release notes are needed for %s. Run: cli.py prepare-notes --product %s, "
-                "write the notes, commit, then rerun ship with --notes-worktree %s=<path>."
+                "Release notes are needed for %s. The operator runs "
+                "scripts/alpha-deploy/run-alpha-deploy.sh prepare-notes --product %s, "
+                "writes the notes in the prepared worktree, then reruns ship with "
+                "--notes-worktree %s=<path>; see docs/ALPHA-DEPLOY.md."
                 % (product.display, product.name, product.name)
             )
         else:

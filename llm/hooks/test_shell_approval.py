@@ -410,38 +410,78 @@ class CommandTableTest(unittest.TestCase):
                 self.assertEqual(path.read_text(), rendered, str(path))
 
 
-class AlphaDeployCliTest(unittest.TestCase):
+class AlphaDeployOperatorOnlyTest(unittest.TestCase):
     def setUp(self):
         self.script = Path(__file__).resolve().parent / "shell_approval.py"
         self.tmpdir = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmpdir.cleanup)
         self.root = Path(self.tmpdir.name)
         self.podverse = make_origin_repo(self.root / "podverse", "podverse", "develop")
+        self.worktree = make_linked_worktree(str(self.podverse), "feature/x")
         self.cli = "python3 ../org-shared/scripts/alpha-deploy/cli.py"
+        self.run_script = "./scripts/alpha-deploy/run-alpha-deploy.sh"
 
-    def test_preflight_and_prepare_notes_are_allowed(self):
-        for command in (
+    def test_cli_and_operator_script_are_hard_denied(self):
+        commands = (
             self.cli + " preflight --json",
             self.cli + " prepare-notes --product metaboost",
+            self.cli + " ship --product metaboost",
             self.cli + " ship --dry-run",
+            "env FOO=bar " + self.cli + " preflight",
+            self.run_script + " preflight",
+            self.run_script + " ship --product podverse",
+            "bash scripts/alpha-deploy/run-alpha-deploy.sh ship",
+            "env FOO=bar " + self.run_script + " prepare-notes --product podverse",
+        )
+        for command in commands:
+            denied = run_hook(
+                self.script,
+                {"command": command, "cwd": str(self.podverse)},
+            )
+            self.assertEqual(denied["permission"], "deny", command)
+            self.assertEqual(
+                denied["user_message"],
+                shell_approval.ALPHA_DEPLOY_OPERATOR_ONLY_REASON,
+                command,
+            )
+            self.assertEqual(
+                shell_approval.opencode_effect(command), "deny", command
+            )
+
+    def test_no_deploy_approval_or_allow_patterns_remain(self):
+        for pattern in shell_approval.ASK_PATTERNS + shell_approval.ALLOW_PATTERNS:
+            self.assertNotIn("alpha-deploy/cli.py", pattern)
+            self.assertNotIn("run-alpha-deploy.sh", pattern)
+        for pattern in shell_approval.ALPHA_DEPLOY_DENY_PATTERNS:
+            self.assertIn(pattern, shell_approval.DENY_PATTERNS)
+        rules = shell_approval.opencode_config()["permissions"]
+        for command in ("python3 scripts/alpha-deploy/cli.py preflight", self.run_script):
+            matching = [
+                rule["effect"]
+                for rule in rules
+                if shell_approval.shell_match(rule.get("resource", ""), command)
+                and rule["action"] == "shell"
+            ]
+            self.assertTrue(matching, command)
+            self.assertEqual(matching[-1], "deny", command)
+            self.assertNotIn("allow", matching, command)
+            self.assertNotIn("ask", matching, command)
+
+    def test_referencing_deploy_files_without_executing_is_allowed(self):
+        for command in (
+            "git add scripts/alpha-deploy/cli.py",
+            "git commit -m 'Update scripts/alpha-deploy/cli.py'",
+            "cat scripts/alpha-deploy/run-alpha-deploy.sh",
+            "git diff scripts/alpha-deploy/cli.py",
         ):
             allowed = run_hook(
                 self.script,
-                {"command": command, "cwd": str(self.podverse)},
+                {"command": command, "cwd": str(self.worktree)},
             )
             self.assertEqual(allowed["permission"], "allow", command)
             self.assertEqual(
                 shell_approval.opencode_effect(command), "allow", command
             )
-
-    def test_ship_asks_once(self):
-        command = self.cli + " ship --product metaboost"
-        asked = run_hook(
-            self.script,
-            {"command": command, "cwd": str(self.podverse)},
-        )
-        self.assertEqual(asked["permission"], "ask")
-        self.assertEqual(shell_approval.opencode_effect(command), "ask")
 
     def test_other_commands_still_ask(self):
         for command in (

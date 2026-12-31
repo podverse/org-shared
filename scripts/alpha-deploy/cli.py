@@ -1,10 +1,13 @@
 #!/usr/bin/env python3
-"""Deterministic alpha deploy preflight and ship CLI.
+"""Deterministic operator-only alpha deploy engine.
+
+Run it through the operator-only host wrapper `scripts/alpha-deploy/run-alpha-deploy.sh`
+(see docs/ALPHA-DEPLOY.md). Agents are hard-denied from invoking this engine.
 
 Usage:
-  python3 scripts/alpha-deploy/cli.py preflight [--product podverse|metaboost]... [--json]
-  python3 scripts/alpha-deploy/cli.py prepare-notes --product podverse|metaboost
-  python3 scripts/alpha-deploy/cli.py ship [--product ...] [--notes-worktree product=path]... [--dry-run]
+  scripts/alpha-deploy/run-alpha-deploy.sh preflight [--product podverse|metaboost]... [--json]
+  scripts/alpha-deploy/run-alpha-deploy.sh prepare-notes --product podverse|metaboost
+  scripts/alpha-deploy/run-alpha-deploy.sh ship [--product ...] [--notes-worktree product=path]... [--dry-run]
 """
 
 from __future__ import annotations
