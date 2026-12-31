@@ -7,6 +7,7 @@ Run it through the operator-only host wrapper `scripts/alpha-deploy/run-alpha-de
 Usage:
   scripts/alpha-deploy/run-alpha-deploy.sh preflight [--product podverse|metaboost]... [--json]
   scripts/alpha-deploy/run-alpha-deploy.sh prepare-notes --product podverse|metaboost
+  scripts/alpha-deploy/run-alpha-deploy.sh stitch-notes --product podverse|metaboost [--worktree PATH] [--dry-run]
   scripts/alpha-deploy/run-alpha-deploy.sh ship [--product ...] [--notes-worktree product=path]... [--dry-run]
 """
 
@@ -22,6 +23,7 @@ from config import PRODUCTS, PRODUCT_ORDER, products_for
 from github_app import AppClient
 from log_writer import RunLog
 from preflight import format_preflight, run_preflight
+from release_notes import ReleaseNotesError, stitch_release_notes
 from ship import Deployer, run_ship
 
 
@@ -59,6 +61,17 @@ def main(argv=None):
     )
     notes.add_argument("--product", required=True, choices=list(PRODUCT_ORDER))
     notes.add_argument("--dry-run", action="store_true")
+
+    stitch = sub.add_parser(
+        "stitch-notes",
+        help="deterministically stitch structured scratchpad fragments into release notes",
+    )
+    stitch.add_argument("--product", required=True, choices=list(PRODUCT_ORDER))
+    stitch.add_argument(
+        "--worktree",
+        help="product checkout/worktree to edit (default: product checkout path)",
+    )
+    stitch.add_argument("--dry-run", action="store_true")
 
     ship = sub.add_parser("ship", help="run the deterministic alpha deploy pipeline")
     ship.add_argument("--product", action="append", choices=list(PRODUCT_ORDER))
@@ -107,6 +120,17 @@ def main(argv=None):
             deployer.cleanup()
             raise
         result["log_path"] = str(log.path)
+        print(json.dumps(result, indent=2, sort_keys=True, default=str))
+        return 0
+
+    if args.command == "stitch-notes":
+        product = PRODUCTS[args.product]
+        root = Path(args.worktree).resolve() if args.worktree else product.repo_path
+        try:
+            result = stitch_release_notes(root, product.name, dry_run=args.dry_run)
+        except ReleaseNotesError as exc:
+            print("stitch-notes: %s" % exc, file=sys.stderr)
+            return 1
         print(json.dumps(result, indent=2, sort_keys=True, default=str))
         return 0
 

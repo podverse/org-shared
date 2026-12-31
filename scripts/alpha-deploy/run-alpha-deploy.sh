@@ -35,6 +35,7 @@ usage() {
     'Usage:' \
     '  scripts/alpha-deploy/run-alpha-deploy.sh preflight [--product podverse|metaboost]... [--json]' \
     '  scripts/alpha-deploy/run-alpha-deploy.sh prepare-notes --product podverse|metaboost' \
+    '  scripts/alpha-deploy/run-alpha-deploy.sh stitch-notes --product podverse|metaboost [--worktree PATH] [--dry-run]' \
     '  scripts/alpha-deploy/run-alpha-deploy.sh ship [--product ...] [--notes-worktree product=path]... [--dry-run]' \
     '  scripts/alpha-deploy/run-alpha-deploy.sh --help' \
     '' \
@@ -251,10 +252,10 @@ main() {
   fi
   check_host || return 1
   case "${command}" in
-    preflight|prepare-notes|ship)
+    preflight|prepare-notes|stitch-notes|ship)
       ;;
     *)
-      printf '%s\n' "alpha-deploy: expected subcommand preflight, prepare-notes, or ship (or --help); got: ${command:-<none>}" >&2
+      printf '%s\n' "alpha-deploy: expected subcommand preflight, prepare-notes, stitch-notes, or ship (or --help); got: ${command:-<none>}" >&2
       usage >&2
       return 2
       ;;
