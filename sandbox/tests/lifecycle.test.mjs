@@ -12,8 +12,10 @@ import {
   LIFECYCLE_LOG_FILENAME,
   appendLifecycleLog,
   loadSessionState,
+  loadStoppedSessionState,
   resolveLifecycleMetadata,
   saveSessionState,
+  saveStoppedSessionState,
   touchSessionState,
 } from '../src/session-store.mjs'
 
@@ -188,6 +190,58 @@ test('session state preserves lifecycle metadata and touchSessionState refreshes
       env
     )
     assert.equal(resaved.lastActivityAt, touchedAt.toISOString())
+  } finally {
+    cleanup()
+  }
+})
+
+test('saveStoppedSessionState preserves origin, purpose, and cleanupPolicy on stop', () => {
+  const { env, cleanup } = makeTempStateEnv()
+  try {
+    const stopped = saveStoppedSessionState(
+      {
+        id: 'org-shared-s2-manual',
+        repo: 'org-shared',
+        slot: 2,
+        branch: 'feat/keep-me',
+        worktreePath: '/tmp/worktrees/org-shared_feat_keep_me',
+        containerName: 'org-sandbox-org-shared-s2-manual',
+        origin: 'up',
+        purpose: 'keep for review',
+        cleanupPolicy: 'manual',
+        createdAt: '2026-12-30T00:00:00.000Z',
+        lastActivityAt: '2026-12-30T01:00:00.000Z',
+      },
+      env
+    )
+    assert.equal(stopped.origin, 'up')
+    assert.equal(stopped.purpose, 'keep for review')
+    assert.equal(stopped.cleanupPolicy, 'manual')
+    assert.match(stopped.stoppedAt, /^\d{4}-\d{2}-\d{2}T/)
+    assert.equal(loadStoppedSessionState('org-shared-s2-manual', env).origin, 'up')
+    assert.equal(loadStoppedSessionState('org-shared-s2-manual', env).purpose, 'keep for review')
+    assert.equal(
+      loadStoppedSessionState('org-shared-s2-manual', env).cleanupPolicy,
+      'manual'
+    )
+
+    const neverStopped = saveStoppedSessionState(
+      {
+        id: 'org-shared-s0-overseer',
+        repo: 'org-shared',
+        slot: 0,
+        branch: 'main',
+        worktreePath: '/tmp/org-shared',
+        brokerPort: 48210,
+        origin: 'overseer',
+        purpose: 'coordinate',
+        cleanupPolicy: 'never',
+      },
+      env
+    )
+    assert.equal(neverStopped.origin, 'overseer')
+    assert.equal(neverStopped.purpose, 'coordinate')
+    assert.equal(neverStopped.cleanupPolicy, 'never')
   } finally {
     cleanup()
   }
