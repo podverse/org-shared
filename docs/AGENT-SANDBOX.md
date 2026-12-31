@@ -90,6 +90,36 @@ when `tabs.mode` is `"auto"`.
 - **Host-only security boundary:** run Herdr strictly on the host for the human operator. Never
   mount Herdr's socket into `org-sandbox` or let agents drive Herdr panes/commands.
 
+## Local concurrency and host stability
+
+Each `org-sandbox`, backing stack, browser, dev server, and build shares the operator Mac's memory,
+CPU, disk, and Docker VM. Parallelism is limited by the host's aggregate capacity, not only by
+per-repo slot counts.
+
+- Treat E2E/Playwright/browser work, full dev stacks, and build- or lint-heavy sessions as
+  resource-heavy. Prefer narrow checks, run heavy E2E/browser jobs in small batches (for example
+  one or two at a time), and do not fill every per-repo slot with heavy work simultaneously.
+  `WORKTREE_MAX_SLOTS` and `WORKTREE_MAX_CONCURRENT_E2E` are ceilings, not targets.
+- Before starting a parallel batch, consider the host's aggregate free memory, CPU load, disk
+  space, and Docker VM usage. When in doubt, start a small batch, watch it, and add more only after
+  earlier work completes. Stop and clean up finished sandboxes and worktrees promptly instead of
+  leaving idle containers running.
+- If the host is under pressure or freezes, stop or reduce idle sandboxes and prioritize the
+  critical path. Do not blindly restart every interrupted session at once.
+
+### Cloud burst is not enabled yet
+
+Cloud burst (Plan 04: Coder OSS control plane + AWS EC2 Spot workspaces) is a future,
+operator-controlled fallback, not an agent capability. The `podverse/k.podcastdj.com` Coder
+control-plane deployment exists (PR #18 merged), but operator prerequisites and template/cloud
+rollout remain incomplete: Tailscale ACL, SOPS/OpenBao secrets, first admin login,
+`coder templates create agent-sandbox-aws-spot`, AWS bootstrap, and live smoke. Do not create AWS
+or Coder workspaces, start cloud resources, or assume burst capacity. The Plan 04 local-first
+guardrails (`SANDBOX_CLOUD_BURST` default off, `SANDBOX_MAX_CLOUD_WORKSPACES`,
+`SANDBOX_IDLE_TIMEOUT_MINUTES`, and idle/merged-PR teardown) only become usable after the
+operator completes setup and live verification. Cloud burst is never a reason to over-provision
+local containers.
+
 ## Bot-host boundary (Hermes on Air)
 
 Hermes bots run on the dedicated bot host (Air), not on the operator workstation. Coding agents
