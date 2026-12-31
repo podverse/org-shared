@@ -24,6 +24,64 @@ MetaBoost description line. After those entries are in the notes, delete that fi
 
 How entries get into a branch file: **release-notes-scratchpad**.
 
+## Structured fragments and scripted stitching
+
+Agents and humans should write structured scratchpad fragments so routine release notes do
+not need an LLM session. The deterministic stitcher in
+`scripts/alpha-deploy/release_notes.py` reads them through
+`run-alpha-deploy.sh stitch-notes --product <product>` and automatically during `ship` (see
+[ALPHA-DEPLOY](/docs/ALPHA-DEPLOY.md#release-notes-fragment-format)). Keep the free-form
+format below only as the manual fallback; the stitcher fails with an actionable message on
+legacy/free-form fragments instead of inventing notes.
+
+Format:
+
+```markdown
+---
+order: 20
+audiences: github, web
+category: added
+---
+
+## Short title
+
+Order: 30
+Audiences: github, web, mobile
+Category: fixed
+
+### GitHub
+- GitHub bullet text, with continuation lines indented.
+
+### Web
+- Web bullet text.
+
+### Mobile
+- Mobile bullet text.
+```
+
+- Frontmatter is required; all keys are optional. `order` is an integer (default `100`,
+  lower sorts first), `audiences` is `github`, `web`, `mobile`, or `none` (Podverse supports
+  all; MetaBoost supports `github` only), and `category` is `added`, `changed`, `fixed`,
+  `security`, `operator`, or `removed` (default `changed`).
+- A file may hold multiple `##` entries; a file without `##` is one implicit entry. Entry
+  lines `Order:`, `Audiences:`, and `Category:` override file defaults.
+- Plain `- ` bullets go to the entry's default audiences (so one entry can target multiple
+  audiences with the same text). `### GitHub`, `### Web`, and `### Mobile` sections target
+  exactly the named audience with audience-specific text; an entry that uses only sections
+  ignores the default audiences. `Audiences: none` is internal-only: consumed with no note.
+  Bullets outside sections mixed with sections still require a non-`none` default
+  `audiences` value.
+- The stitcher preserves existing bullets in `release-notes/X.Y.Z.md` (and
+  `release-notes/web/X.Y.Z.md` / `release-notes/mobile/X.Y.Z.md`), appends new bullets in
+  `(order, category, fragment path, document order)`, deduplicates exact bullets, enforces
+  the product bullet/character limits and required non-empty note files by failing clearly,
+  writes notes, then deletes consumed fragments. Keep `release-notes/scratchpad/README.md`;
+  failures change nothing.
+- Manual fallback: for legacy/free-form fragments, a non-empty leftover
+  `release-notes/scratchpad.md`, invalid structured fragments, or over-limit notes, either
+  convert/fix the fragments or run the manual steps below (or the operator uses
+  `prepare-notes` and `ship --notes-worktree <product>=<path>`).
+
 ## metaboost
 
 `abcreleasenotes metaboost` follows this section. Do not follow ## podverse. MetaBoost has no
@@ -62,8 +120,9 @@ holds what earlier cuts shipped. Add to it. Do not start a new file for a stagin
    - every `release-notes/scratchpad/*.md` except `README.md`
    - `release-notes/scratchpad.md` when it still exists and has more than the description line
      `Unreleased change entries. abcreleasenotes moves them into release notes and removes them.`
-   If there are no entries and the operator did not ask for a draft, report that there is
-   nothing to convert and stop.
+   If the fragments are structured, prefer the deterministic stitcher described above
+   instead of hand-merging. If there are no entries and the operator did not ask for a
+   draft, report that there is nothing to convert and stop.
 2. **Check each entry against the code** when an entry is vague. Read the diff or the commit it
    names. Never write a note the change does not support.
 3. **Sort each entry** into the GitHub file, or drop it:
@@ -146,8 +205,9 @@ It already holds what earlier cuts shipped. Add to it; do not start a new file f
 1. **Read every scratchpad entry source.** Collect entries from:
    - every `release-notes/scratchpad/*.md` except `README.md`
    - `release-notes/scratchpad.md` when it still exists and has non-whitespace
-   If there are no entries and the operator did not ask for a draft, report that there is
-   nothing to convert and stop.
+   If the fragments are structured, prefer the deterministic stitcher described above
+   instead of hand-merging. If there are no entries and the operator did not ask for a
+   draft, report that there is nothing to convert and stop.
 2. **Check each entry against the code** when an entry is vague. Read the diff or the commit it
    names. Never write a note the change does not support.
 3. **Sort each entry** into one or more destinations, or none:

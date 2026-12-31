@@ -32,8 +32,9 @@ Author a shared rule, skill, or prompt here. Repo-only guidance stays in that re
 - `scripts/github-app-command.py` runs one command with a per-operator workstation-agent
   GitHub App token. `scripts/alpha-deploy/` holds the deterministic Podverse+MetaBoost alpha
   deploy engine and its operator-only host wrapper `run-alpha-deploy.sh`. The wrapper checks
-  host prerequisites and runs `preflight`, `prepare-notes`, or `ship`; it mints the dedicated
-  `podverse-alpha-deploy` App token in process from `secret/infra/github/alpha-deploy`.
+  host prerequisites and runs `preflight`, `prepare-notes`, `stitch-notes`, or `ship`; it
+  mints the dedicated `podverse-alpha-deploy` App token in process from
+  `secret/infra/github/alpha-deploy`.
   Agents are hard-denied from invoking the wrapper or CLI; see
   [docs/ALPHA-DEPLOY.md](../docs/ALPHA-DEPLOY.md).
 

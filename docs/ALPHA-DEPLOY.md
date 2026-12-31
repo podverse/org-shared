@@ -104,6 +104,7 @@ cd ~/repos/pv/org-shared
 ./scripts/alpha-deploy/run-alpha-deploy.sh preflight --json
 ./scripts/alpha-deploy/run-alpha-deploy.sh prepare-notes --product podverse
 ./scripts/alpha-deploy/run-alpha-deploy.sh prepare-notes --product metaboost
+./scripts/alpha-deploy/run-alpha-deploy.sh stitch-notes --product podverse --dry-run
 ```
 
 `preflight` is read-only. It checks OpenBao, kubectl context and namespaces, repo origins and
@@ -111,13 +112,17 @@ cleanliness, fast-forward ancestry, pinned tags, owned packages, env diffs, clus
 history, release-notes scratchpads, and GitHub App authentication. The log is written under
 `/tmp/alpha-deploy/`.
 
-### Release-note worktrees
+### Release-note worktrees and manual fallback
 
-`prepare-notes` creates a worktree under `worktrees/` from `origin/develop` and prints its
-path and next step. Agents may author release notes (and code in their normal feature
-worktrees) inside the prepared release-notes worktree, but only the operator runs `ship`.
-The notes worktree may contain only `release-notes/` changes; the engine commits or accepts
-the notes commit and pushes it during `ship`. Example after an agent prepares notes:
+Routine structured release-note fragments are stitched automatically by `ship`; see
+[Release notes fragment format](#release-notes-fragment-format). `prepare-notes` still creates
+a worktree under `worktrees/` from `origin/develop` and prints its path and next step for the
+manual legacy/free-form path or a hand edit. Agents may author release notes (and code in
+their normal feature worktrees) inside the prepared release-notes worktree, but only the
+operator runs `ship`. The notes worktree may contain only `release-notes/` changes; the
+engine commits or accepts the notes commit and pushes it during `ship`. A manual
+`--notes-worktree` override disables automatic stitching for that product. Example after an
+agent prepares manual notes:
 
 ```bash
 cd ~/repos/pv/org-shared
@@ -132,6 +137,96 @@ reported. Run a dry run first when validating:
 cd ~/repos/pv/org-shared
 ./scripts/alpha-deploy/run-alpha-deploy.sh ship --dry-run
 ```
+
+### Release notes fragment format
+
+Structured fragments live in each product repo at `release-notes/scratchpad/<branch>.md`
+(`/` in the branch name becomes `-`). `release-notes/scratchpad/README.md` stays in git and
+is never an entry file. Each fragment starts with a small YAML frontmatter block so the
+deterministic stitcher can tell it apart from legacy/free-form text. One fragment may hold
+one or more `##` entries; each entry may override the file defaults with plain metadata
+lines before its bullets.
+
+```markdown
+---
+order: 20
+audiences: github, web
+category: added
+---
+
+## Playlist tags
+
+Order: 30
+Audiences: github, web, mobile
+Category: fixed
+
+### GitHub
+- Playlist owners can save tags on create and edit.
+
+### Web
+- Add and remove playlist tags.
+
+### Mobile
+- Add and remove playlist tags on the phone.
+
+## Internal-only cleanup
+
+Audiences: none
+- Refactor with no shipped behavior.
+```
+
+Schema rules:
+
+- Frontmatter keys are optional: `order` (integer, default `100`; lower sorts first),
+  `audiences` (comma-separated `github`, `web`, `mobile`, or `none`; Podverse supports all,
+  MetaBoost supports `github` only), and `category` (`added`, `changed`, `fixed`,
+  `security`, `operator`, or `removed`; default `changed`).
+- A file with no `##` entry heading is one implicit entry. Entry metadata lines
+  `Order:`, `Audiences:`, and `Category:` override the file defaults. Categories sort in the
+  order listed above within the same `order` number.
+- Plain `- ` bullets target the entry's default `audiences` (so one entry can target
+  multiple audiences with the same text). `### GitHub`, `### Web`, and `### Mobile`
+  sections target exactly the named audience with audience-specific text; an entry that
+  uses only sections ignores the default audiences and targets only the sections present.
+  An `Audiences: none` entry with no sections is internal-only: it is consumed and reported
+  without writing a note. Bullets outside sections mixed with sections still require a
+  non-`none` default `audiences` value.
+- `order` is the reorder control: raise or lower the number to move an entry before or after
+  peers. Ties break deterministically by category, fragment path, and document order.
+- Existing bullets in `release-notes/X.Y.Z.md` (and `release-notes/web/X.Y.Z.md` /
+  `release-notes/mobile/X.Y.Z.md` for Podverse) are preserved first. New bullets are
+  appended in sorted order; exact duplicate bullets are skipped.
+- Limits are enforced, not truncated: Podverse GitHub at most 6 bullets, web at most 6
+  bullets, mobile at most 4 bullets and 500 characters; MetaBoost GitHub at most 6 bullets.
+  Every product version note file must exist and be non-empty after stitching. An
+  over-limit or missing note result fails clearly before any file is written or fragment
+  deleted.
+- On success the stitcher writes the version note files, then deletes the consumed fragment
+  files. It leaves `release-notes/scratchpad/README.md` in place. On any failure nothing is
+  written or deleted.
+- Legacy/free-form fragments (no structured frontmatter) and a non-empty leftover
+  `release-notes/scratchpad.md` fail with an actionable message. Convert them to structured
+  fragments, or use the manual `abcreleasenotes` / `prepare-notes` + `--notes-worktree`
+  fallback; the stitcher never invents note text from free-form entries.
+
+`ship` automatically runs the stitcher for each clear product that has structured fragments
+and no legacy/invalid fragments: it creates its temporary worktree, stitches notes, commits
+`release-notes/`, and pushes that notes commit to `develop` before continuing. If a product
+has legacy/invalid fragments, or needs notes but has no structured fragments, `ship` stops
+with the manual fallback command. Supplying `--notes-worktree` uses the manual path and
+bypasses automatic stitching.
+
+An operator can inspect or run stitching without a full deploy:
+
+```bash
+cd ~/repos/pv/org-shared
+./scripts/alpha-deploy/run-alpha-deploy.sh stitch-notes --product podverse --dry-run
+./scripts/alpha-deploy/run-alpha-deploy.sh stitch-notes --product metaboost --worktree ~/repos/pv/worktrees/metaboost_alpha_notes_20261231-120000
+```
+
+Consumer repos must update their `release-notes/scratchpad/README.md` and release-notes
+guidance to document this structured format in separate consumer-repo changes; this
+org-shared change does not edit Podverse or MetaBoost guidance.
 
 ### What `ship` does
 

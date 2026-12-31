@@ -192,7 +192,7 @@ main "$@"
     def test_help_lists_supported_subcommands(self):
         result = self.run_direct(["--help"])
         self.assertEqual(result.returncode, 0, result.stderr)
-        for word in ("preflight", "prepare-notes", "ship", "operator-only"):
+        for word in ("preflight", "prepare-notes", "stitch-notes", "ship", "operator-only"):
             self.assertIn(word, result.stdout.lower())
 
     def test_refuses_org_sandbox_flag(self):
@@ -302,6 +302,27 @@ main "$@"
         self.assertTrue(lines[0].endswith("scripts/alpha-deploy/cli.py"), lines)
         self.assertEqual(lines[1:], args)
         self.assertNotIn(SECRET_SENTINEL, result.stdout + result.stderr)
+
+    def test_stitch_notes_hands_off_to_engine(self):
+        repos = make_repos(self.root)
+        log = self.root / "python-args.log"
+        args = [
+            "stitch-notes",
+            "--product",
+            "podverse",
+            "--worktree",
+            "/tmp/podverse-notes",
+            "--dry-run",
+        ]
+        result = self.run_sourced(
+            args,
+            repos,
+            env=self.base_env(FAKE_PYTHON_LOG=str(log)),
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        lines = log.read_text(encoding="utf-8").splitlines()
+        self.assertTrue(lines[0].endswith("scripts/alpha-deploy/cli.py"), lines)
+        self.assertEqual(lines[1:], args)
 
 
 if __name__ == "__main__":
