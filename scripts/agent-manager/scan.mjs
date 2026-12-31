@@ -182,7 +182,7 @@ async function fetchBrokerSnapshot() {
       summaries[sb.id] = { error: 'summary unreachable' }
     }
   }
-  return {
+  const snapshot = {
     sandboxes: sandboxes.map((sb) => ({
       id: sb.id,
       repo: sb.repo,
@@ -222,6 +222,20 @@ async function fetchBrokerSnapshot() {
     })),
     capacity: data.capacity || null,
   }
+  if (Array.isArray(data.stoppedWorktrees)) {
+    snapshot.stoppedWorktrees = data.stoppedWorktrees.map((wt) => ({
+      id: wt.id,
+      repo: wt.repo,
+      slot: wt.slot,
+      branch: wt.branch || '',
+      worktreePath: wt.worktreePath || null,
+      stoppedAt: wt.stoppedAt || null,
+      origin: wt.origin || 'unknown',
+      purpose: wt.purpose || null,
+      cleanupPolicy: wt.cleanupPolicy || 'ephemeral',
+    }))
+  }
+  return snapshot
 }
 
 function fetchRepoPrs(repo) {
@@ -298,6 +312,27 @@ export function formatCompactReport(report) {
           .join(', ')
         lines.push(`capacity (available/max): ${caps}`)
       }
+    }
+    lines.push('')
+  }
+
+  if (
+    Array.isArray(report.broker?.stoppedWorktrees) &&
+    report.broker.stoppedWorktrees.length > 0
+  ) {
+    lines.push('=== STOPPED WORKTREES ===')
+    for (const wt of report.broker.stoppedWorktrees) {
+      const lifecycle = [
+        `origin=${wt.origin || 'unknown'}`,
+        `cleanup=${wt.cleanupPolicy || 'ephemeral'}`,
+        wt.purpose ? `purpose=${wt.purpose}` : null,
+      ]
+        .filter(Boolean)
+        .join(' ')
+      lines.push(
+        `${wt.id} | ${wt.repo} | slot=${wt.slot} | ${wt.branch || '-'} | ` +
+          `stopped=${wt.stoppedAt || '-'} | ${lifecycle} | ${wt.worktreePath || '-'}`
+      )
     }
     lines.push('')
   }

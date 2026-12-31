@@ -120,16 +120,21 @@ Creation rules:
 - When `ORG_SANDBOX_BROKER_URL` and `/run/secrets/broker-token` are present in the overseer
   sandbox, use the host broker with `Authorization: Bearer $(cat /run/secrets/broker-token)`:
   - **List open sandboxes & capacity (on every scan / `next` / "open sessions"):**
-    `GET $ORG_SANDBOX_BROKER_URL/sandboxes` returns `{ sandboxes, capacity }`. Every sandbox
-    includes the #331 lifecycle fields `origin`, `purpose`, `cleanupPolicy`, `createdAt`,
-    `lastActivityAt`, `updatedAt`, and `devRunning` when the broker supplies them (with
-    legacy fallback values derived by the broker). `origin`/`cleanupPolicy` distinguish broker
-    `spawn` (`spawn`/`session`), plain `up` (`up`/`ephemeral`), `up --keep` (`up`/`manual`),
-    manual `serve` (`serve`/`session`), `dev` (`dev`/`manual`), and the overseer
-    (`overseer`/`never`). Always include an **Active sandboxes** section showing each
-    sandbox's `id`, `repo`, `branch`, `status`, `busy`/`idle`, `sessionCount`,
-    `archivedCount`, `latestSession`, `latestArchivedSession`, `serveUrl`, `origin`,
-    `purpose`, `cleanupPolicy`, `devRunning`, `createdAt`, and `lastActivityAt`, plus
+    `GET $ORG_SANDBOX_BROKER_URL/sandboxes` returns `{ sandboxes, stoppedWorktrees, capacity }`.
+    Every sandbox includes the #331 lifecycle fields `origin`, `purpose`, `cleanupPolicy`,
+    `createdAt`, `lastActivityAt`, `updatedAt`, and `devRunning` when the broker supplies them
+    (with legacy fallback values derived by the broker). `origin`/`cleanupPolicy` distinguish
+    broker `spawn` (`spawn`/`session`), plain `up` (`up`/`ephemeral`), `up --keep`
+    (`up`/`manual`), manual `serve` (`serve`/`session`), `dev` (`dev`/`manual`), and the
+    overseer (`overseer`/`never`). `stoppedWorktrees` lists linked worktrees that still hold a
+    `worktree-env` slot or stopped-session metadata after their container stopped (excluding
+    running containers and worktrees already in `sandboxes`); each entry has `id`, `repo`,
+    `slot`, `branch`, `worktreePath`, `stoppedAt`, `origin`, and `cleanupPolicy`, and its `id`
+    works directly with `POST $ORG_SANDBOX_BROKER_URL/sandboxes/<id>/cleanup`. Always inspect
+    `stoppedWorktrees` during § Stale sandbox cleanup pass. Always include an **Active
+    sandboxes** section showing each sandbox's `id`, `repo`, `branch`, `status`, `busy`/`idle`,
+    `sessionCount`, `archivedCount`, `latestSession`, `latestArchivedSession`, `serveUrl`,
+    `origin`, `purpose`, `cleanupPolicy`, `devRunning`, `createdAt`, and `lastActivityAt`, plus
     `capacity.repos.<repo>.availableSlots`. A sandbox with no non-archived sessions
     (`sessionCount: 0`) is inactive even when it has no archive, summary, or serve port. Check
     `capacity` before spawning; if a repo has `0` available slots, rank the ready work and
@@ -155,13 +160,16 @@ Creation rules:
   - **Tear down and clean up a sandbox:** `POST $ORG_SANDBOX_BROKER_URL/sandboxes/<id>/down`
     stops the container and its ingress/egress proxies and removes it from future scans
     (non-destructively leaving the git worktree and commits on disk while retaining minimal
-    stopped-sandbox metadata for cleanup). `POST $ORG_SANDBOX_BROKER_URL/sandboxes/<id>/cleanup`
-    removes the stopped linked worktree only when it is clean and merged or has zero unpushed
-    commits; otherwise it returns `409` and preserves the worktree. Call `/down` and `/cleanup`
+    stopped-sandbox metadata, including `origin`/`purpose`/`cleanupPolicy`, for cleanup).
+    `POST $ORG_SANDBOX_BROKER_URL/sandboxes/<id>/cleanup` removes the stopped linked worktree
+    only when it is clean and merged or has zero unpushed commits; otherwise it returns `409`
+    and preserves the worktree. For `stoppedWorktrees` entries the container is already
+    stopped, so call `/cleanup` directly without `/down`. Call `/down` and `/cleanup`
     automatically only for inactive sandboxes when the § Stale sandbox cleanup pass criteria
-    are met, or when the operator explicitly asks to tear down a session. Never stop a sandbox
-    that has any non-archived OpenCode session, in-flight work (`busy: true` or
-    `activeCount > 0`), or a protected origin/cleanup policy; list it for the operator instead.
+    are met, and call `/cleanup` automatically for unprotected `stoppedWorktrees` entries, or
+    when the operator explicitly asks to tear down a session. Never stop a sandbox that has
+    any non-archived OpenCode session, in-flight work (`busy: true` or `activeCount > 0`), or
+    a protected origin/cleanup policy; list it for the operator instead.
 - Otherwise (host-only OpenCode shared service), use the OpenCode shared service session API or tool
   to create the session, verify it with `opencode session list --format json`, and report the
   session ID, directory, GUI pairing link formatted per § Reply, and resume command.
@@ -184,7 +192,20 @@ legacy fallbacks derived by the broker when those fields are absent. Plain `up` 
 `cleanupPolicy: 'manual'`; use `up --keep` for long-lived ad-hoc sandboxes and
 `up --purpose <text>` to record intent. `cleanupPolicy: 'never'` is never auto-cleaned.
 
-Active work is defined OpenCode-centrically. The manager cannot see GUI window state, so treat
+- **Stopped linked worktrees — inspect and clean on every scan:** Also inspect
+  `stoppedWorktrees` from the fresh `GET /sandboxes` snapshot on every scan. These are linked
+  worktrees still occupying `worktree-env` slots from stopped/orphaned sandboxes or
+  stopped-session metadata, excluding containers still running and sandboxes already in
+  `sandboxes`. For every stopped worktree whose `cleanupPolicy` is neither `manual` nor
+  `never`, automatically call `POST $ORG_SANDBOX_BROKER_URL/sandboxes/<id>/cleanup` (the
+  container is already stopped, so no `/down` is needed). Report cleaned worktrees under
+  **Stale sandbox cleanup** with id, repo, branch, worktree path, and result. If `/cleanup`
+  returns `409` (dirty, unpushed commits, broken `.git` gitfile, or another safety refusal),
+  preserve the worktree and never force; report it under
+  **Needs your call — stale sandbox cleanup**, or route it to handoff triage when useful work
+  may exist, including the exact `409` response. Respect stopped entries protected by
+  `cleanupPolicy: 'manual'` or `'never'`: list them for the operator instead of cleaning them.
+- **Active work is defined OpenCode-centrically.** The manager cannot see GUI window state, so treat
 any non-archived OpenCode session as hidden/open active work. For each non-overseer sandbox,
 use the fresh snapshot and `GET /sandboxes/<id>/summary` when needed to classify it:
 
@@ -224,8 +245,10 @@ use the fresh snapshot and `GET /sandboxes/<id>/summary` when needed to classify
   and do not force. A sandbox that is `starting`/`failed`/`incompatible` also goes under
   **Needs your call — stale sandbox cleanup**; wait for the operator.
 - **Worktree cleanup mechanics:** `/cleanup` finds stopped worktrees through retained
-  stopped-sandbox metadata and the `worktree-env` slot registry. When a repo's worktree slots are
-  full, `POST $ORG_SANDBOX_BROKER_URL/sandboxes/spawn` also auto-reclaims stopped, clean,
+  stopped-sandbox metadata and the `worktree-env` slot registry, and `stoppedWorktrees` exposes
+  those entries with a directly usable `id`. Missing worktree directories are pruned from the
+  slot registry rather than leaving dead slots occupied. When a repo's worktree slots are full,
+  `POST $ORG_SANDBOX_BROKER_URL/sandboxes/spawn` also auto-reclaims stopped, clean,
   merged-or-zero-unpushed linked worktrees from the slot registry before spawning. It never
   removes the primary checkout or the overseer worktree.
 

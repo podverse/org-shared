@@ -14,7 +14,7 @@ import {
   getSandboxProfile,
   normalizeRepoName,
 } from '../src/profiles.mjs'
-import { listSlotStatus } from '../../worktree-env/src/slots.mjs'
+import { listSlotStatus, pruneSlots } from '../../worktree-env/src/slots.mjs'
 import { worktreePath as worktreePathForBranch } from '../../worktree-env/src/layout.mjs'
 import { materializeWorktreeEnv } from '../src/env-materializer.mjs'
 import {
@@ -119,6 +119,7 @@ import {
   findSessionByWorktree,
   getSandboxStateDir,
   listSessionStates,
+  listStoppedSessionStates,
   loadSessionState,
   loadStoppedSessionState,
   normalizeLifecyclePurpose,
@@ -2373,6 +2374,89 @@ function resolveCleanupTarget(sessionId, env = process.env) {
   return findStoppedSessionInSlotRegistry(sessionId, env)
 }
 
+function listStoppedWorktreeEntries({
+  states = [],
+  env = process.env,
+  isContainerRunning = dockerContainerRunning,
+} = {}) {
+  const slotStatus = listSlotStatus({ env })
+  const stoppedStates = listStoppedSessionStates(env)
+  const activeIds = new Set(states.map((state) => state?.id).filter(Boolean))
+  const activePaths = new Set(
+    states
+      .map((state) => state?.worktreePath)
+      .filter(Boolean)
+      .map((worktreePath) => path.resolve(worktreePath))
+  )
+  const stoppedById = new Map(
+    stoppedStates
+      .filter((state) => state && typeof state.id === 'string' && state.id)
+      .map((state) => [state.id, state])
+  )
+  const stoppedByPath = new Map()
+  for (const state of stoppedStates) {
+    if (!state || !state.worktreePath) continue
+    const key = path.resolve(state.worktreePath)
+    if (!stoppedByPath.has(key)) stoppedByPath.set(key, state)
+  }
+
+  const entries = new Map()
+  const addEntry = ({ repo, slot, worktreePath, state = null }) => {
+    if (!repo || !worktreePath) return
+    if (!Number.isInteger(slot) || slot <= 0) return
+    const id = makeSessionId({ repo, slot, worktreePath })
+    if (entries.has(id) || activeIds.has(id)) return
+    const resolvedPath = path.resolve(worktreePath)
+    if (activePaths.has(resolvedPath)) return
+    const stopped = state || stoppedById.get(id) || stoppedByPath.get(resolvedPath) || null
+    const derivedContainer = containerNameForSession(id)
+    if (
+      isContainerRunning(derivedContainer) ||
+      (stopped?.containerName && isContainerRunning(stopped.containerName))
+    ) {
+      return
+    }
+    entries.set(id, {
+      id,
+      repo,
+      slot,
+      branch: stopped?.branch || '',
+      worktreePath,
+      stoppedAt: stopped?.stoppedAt || null,
+      origin: stopped?.origin || 'unknown',
+      purpose: stopped?.purpose || null,
+      cleanupPolicy: stopped?.cleanupPolicy || 'ephemeral',
+    })
+  }
+
+  for (const [repo, slots] of Object.entries(slotStatus.repos || {})) {
+    for (const [slotKey, entry] of Object.entries(slots || {})) {
+      if (!entry || !entry.worktreePath) continue
+      const slot = Number(slotKey)
+      if (!Number.isInteger(slot) || slot <= 0) continue
+      addEntry({ repo, slot, worktreePath: entry.worktreePath })
+    }
+  }
+
+  for (const state of stoppedStates) {
+    if (!state) continue
+    const slot = Number(state.slot)
+    addEntry({
+      repo: state.repo,
+      slot,
+      worktreePath: state.worktreePath,
+      state,
+    })
+  }
+
+  return [...entries.values()].sort(
+    (a, b) =>
+      a.repo.localeCompare(b.repo) ||
+      a.slot - b.slot ||
+      a.worktreePath.localeCompare(b.worktreePath)
+  )
+}
+
 function reclaimMergedWorktreesForRepo({
   repo,
   env = process.env,
@@ -2492,6 +2576,11 @@ export function createBrokerHandlers({
       )
       return {
         sandboxes,
+        stoppedWorktrees: listStoppedWorktreeEntries({
+          states,
+          env,
+          isContainerRunning,
+        }),
         capacity: computeBrokerCapacity(states, env, isContainerRunning),
       }
     },
@@ -2589,6 +2678,24 @@ export function createBrokerHandlers({
           reason: 'container still running',
         })
         throw new BrokerHttpError(409, `Sandbox container ${containerName} is still running; stop it first`)
+      }
+      if (!target.worktreePath || !fs.existsSync(target.worktreePath)) {
+        if (target.repo) pruneSlots({ repoName: target.repo, env })
+        const targetId = target.id || sessionId
+        appendLifecycleLog('cleaned', target, { env, reason: 'worktree missing on disk' })
+        deleteSessionState(targetId, env)
+        deleteStoppedSessionState(targetId, env)
+        if (target.worktreePath) {
+          deleteStoppedSessionStatesForWorktree(target.worktreePath, env)
+        }
+        return {
+          cleaned: true,
+          pruned: true,
+          id: targetId,
+          repo: target.repo,
+          branch: target.branch || '',
+          worktreePath: target.worktreePath || null,
+        }
       }
       let res
       try {

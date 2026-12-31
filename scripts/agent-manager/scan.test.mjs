@@ -149,3 +149,43 @@ test('parseArgs handles flags and formatCompactReport renders compact output', (
   assert.match(out, /#10 \[DRAFT\] Draft plan/)
   assert.match(out, /total open PRs: 1/)
 })
+
+test('formatCompactReport includes stoppedWorktrees when present', () => {
+  const out = formatCompactReport({
+    broker: {
+      sandboxes: [],
+      stoppedWorktrees: [
+        {
+          id: 'org-shared-s2-abc123',
+          repo: 'org-shared',
+          slot: 2,
+          branch: 'feat/stopped-demo',
+          worktreePath: '/host/worktrees/org-shared_feat_stopped_demo',
+          stoppedAt: '2026-12-30T02:00:00.000Z',
+          origin: 'up',
+          purpose: 'cleanup test',
+          cleanupPolicy: 'ephemeral',
+        },
+        {
+          id: 'podverse-s1-def456',
+          repo: 'podverse',
+          slot: 1,
+          branch: '',
+          worktreePath: '/host/worktrees/podverse_slot_only',
+          stoppedAt: null,
+          origin: 'unknown',
+          purpose: null,
+          cleanupPolicy: 'manual',
+        },
+      ],
+      capacity: { repos: { 'org-shared': { availableSlots: 2, maxSlots: 4 } } },
+    },
+    repos: [],
+  })
+  assert.match(out, /=== STOPPED WORKTREES ===/)
+  assert.match(out, /org-shared-s2-abc123 \| org-shared \| slot=2 \| feat\/stopped-demo/)
+  assert.match(out, /origin=up cleanup=ephemeral purpose=cleanup test/)
+  assert.match(out, /podverse-s1-def456 \| podverse \| slot=1 \| - \| stopped=-/)
+  assert.match(out, /origin=unknown cleanup=manual/)
+  assert.match(out, /\/host\/worktrees\/podverse_slot_only/)
+})

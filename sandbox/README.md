@@ -232,16 +232,25 @@ cleanup metadata while `dev up` is persistent manual; use `--keep` for long-live
 sandboxes and `--purpose` to record intent.
 
 `down` stops the container and proxies and removes the session from `status` and broker scans, but
-retains minimal stopped-sandbox metadata and the `worktree-env` slot registry entry so
-`POST /sandboxes/<id>/cleanup` can still reclaim the worktree after `/down`. Cleanup only removes a
+retains minimal stopped-sandbox metadata (preserving `origin`, `purpose`, and `cleanupPolicy`) and
+the `worktree-env` slot registry entry so `POST /sandboxes/<id>/cleanup` can still reclaim the
+worktree after `/down`. Broker `GET /sandboxes` also returns `stoppedWorktrees`: linked worktrees
+with `slot > 0` that still hold a `worktree-env` slot or stopped-session metadata, excluding
+worktrees whose container is currently running or that are already listed in `sandboxes`. Each
+entry contains `id` (derived with `makeSessionId`, so `POST /sandboxes/<id>/cleanup` accepts it
+directly), `repo`, `slot`, `branch` (from stopped metadata, otherwise empty), `worktreePath`,
+`stoppedAt` (or `null`), `origin` (from stopped metadata, otherwise `unknown`), `purpose`, and
+`cleanupPolicy` (from stopped metadata, otherwise `ephemeral`), so managers can proactively reclaim
+stopped linked worktrees while respecting `manual`/`never` protections. Cleanup only removes a
 linked worktree when its container is stopped, `git status --porcelain` is clean, and `HEAD` is
 merged into `origin/<trunk>` or has zero unpushed commits (reachable from a remote-tracking ref
 under `refs/remotes/origin/*`); otherwise it returns `409` and leaves the worktree in place. A
 broken or missing `.git` gitfile also returns `409` with an exact host repair command instead of
-an unhandled `500`. It never removes the primary checkout or the overseer worktree. When a repo's
-worktree slots are full, `POST /sandboxes/spawn` scans the `worktree-env` slot registry and
-stopped-session metadata and auto-reclaims stopped, clean, merged-or-zero-unpushed linked
-worktrees before spawning.
+an unhandled `500`. A stopped slot entry whose worktree directory no longer exists is pruned from
+the slot registry instead of leaving a dead slot behind. It never removes the primary checkout or
+the overseer worktree. When a repo's worktree slots are full, `POST /sandboxes/spawn` scans the
+`worktree-env` slot registry and stopped-session metadata and auto-reclaims stopped, clean,
+merged-or-zero-unpushed linked worktrees before spawning.
 
 Every `up` enforces the single-worktree boundary:
 
