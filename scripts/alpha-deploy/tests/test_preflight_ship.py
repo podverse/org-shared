@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import json
+import os
 import subprocess
 import sys
 import tempfile
@@ -13,11 +14,46 @@ from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
+import cli  # noqa: E402
 import env_analysis  # noqa: E402
 import preflight  # noqa: E402
 import ship  # noqa: E402
 from command import Result, Runner  # noqa: E402
 from config import PRODUCTS  # noqa: E402
+
+GIT_LOCATION_ENV = (
+    "GIT_DIR",
+    "GIT_COMMON_DIR",
+    "GIT_WORK_TREE",
+    "GIT_INDEX_FILE",
+    "GIT_OBJECT_DIRECTORY",
+    "GIT_ALTERNATE_OBJECT_DIRECTORIES",
+    "GIT_PREFIX",
+)
+
+
+def clean_git_env():
+    env = os.environ.copy()
+    for name in GIT_LOCATION_ENV:
+        env.pop(name, None)
+    return env
+
+
+def clean_runner():
+    runner = Runner(clean_git_env())
+    # default_env() may refresh from direnv and copy inherited worktree pointers back.
+    for name in GIT_LOCATION_ENV:
+        runner.base_env.pop(name, None)
+    return runner
+
+
+def run_git(cwd, *args, check=True):
+    return subprocess.run(
+        ["git", *args],
+        cwd=cwd,
+        check=check,
+        env=clean_git_env(),
+    )
 
 
 class FakeRunner:
@@ -328,19 +364,17 @@ class ShipHelpersTest(unittest.TestCase):
     def test_replace_pin_updates_all_files(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
-            subprocess.run(["git", "init", "-q"], cwd=root, check=True)
-            subprocess.run(["git", "config", "user.email", "t@example.com"], cwd=root, check=True)
-            subprocess.run(["git", "config", "user.name", "T"], cwd=root, check=True)
+            run_git(root, "init", "-q")
+            run_git(root, "config", "user.email", "t@example.com")
+            run_git(root, "config", "user.name", "T")
             app = root / "apps" / "podverse-alpha"
             app.mkdir(parents=True)
             (app / "a.yaml").write_text("ref=old-tag\nother=OLD\n")
             (app / "b.env").write_text("API_RELEASE=old-tag\n")
-            subprocess.run(["git", "add", "."], cwd=root, check=True)
-            subprocess.run(["git", "commit", "-qm", "init"], cwd=root, check=True)
+            run_git(root, "add", ".")
+            run_git(root, "commit", "-qm", "init")
 
-            from command import Runner
-
-            deployer = ship.Deployer(Runner(), None, None)
+            deployer = ship.Deployer(clean_runner(), None, None)
             touched = deployer._replace_pin(
                 root, PRODUCTS["podverse"], "old-tag", "new-tag"
             )
@@ -354,6 +388,52 @@ class ShipHelpersTest(unittest.TestCase):
             (root / "package.json").write_text(json.dumps({"version": "5.6.0"}))
             deployer = ship.Deployer(None, None, None)
             self.assertEqual(deployer._version_at(PRODUCTS["podverse"], root), "5.6.0")
+
+    def test_prepare_notes_formats_next_step_with_product_and_path(self):
+        product = PRODUCTS["metaboost"]
+        deployer = ship.Deployer(FakeRunner(), None, None)
+        with tempfile.TemporaryDirectory() as tmp:
+            worktrees_root = Path(tmp) / "worktrees"
+            with mock.patch.object(
+                preflight, "_release_info", return_value={"notes_needed": True}
+            ), mock.patch.object(
+                ship, "WORKTREES_ROOT", worktrees_root
+            ), mock.patch.object(deployer, "add_worktree") as add_worktree:
+                result = deployer.prepare_notes(product)
+        path = result["worktree"]
+        add_worktree.assert_called_once_with(product.repo_path, Path(path), "origin/develop")
+        self.assertTrue(Path(path).is_relative_to(worktrees_root))
+        self.assertIn("Write release notes for metaboost", result["next"])
+        self.assertIn("--notes-worktree metaboost=%s" % path, result["next"])
+        self.assertIn("docs/ALPHA-DEPLOY.md", result["next"])
+        self.assertNotIn("%s", result["next"])
+
+    def test_cli_prepare_notes_cleans_up_worktree_on_failure(self):
+        deployer = mock.Mock()
+        deployer.prepare_notes.side_effect = RuntimeError("boom")
+        with mock.patch.object(cli, "Runner", return_value=mock.Mock()), mock.patch.object(
+            cli, "AppClient", return_value=mock.Mock()
+        ), mock.patch.object(cli, "RunLog", return_value=mock.Mock()), mock.patch.object(
+            cli, "Deployer", return_value=deployer
+        ):
+            with self.assertRaisesRegex(RuntimeError, "boom"):
+                cli.main(["prepare-notes", "--product", "metaboost"])
+        deployer.prepare_notes.assert_called_once_with(PRODUCTS["metaboost"])
+        deployer.cleanup.assert_called_once_with()
+
+    def test_cli_prepare_notes_keeps_worktree_on_success(self):
+        deployer = mock.Mock()
+        deployer.prepare_notes.return_value = {"product": "metaboost", "worktree": "/tmp/w"}
+        log = mock.Mock()
+        log.path = Path("/tmp/prepare-notes.md")
+        with mock.patch.object(cli, "Runner", return_value=mock.Mock()), mock.patch.object(
+            cli, "AppClient", return_value=mock.Mock()
+        ), mock.patch.object(cli, "RunLog", return_value=log), mock.patch.object(
+            cli, "Deployer", return_value=deployer
+        ), mock.patch("builtins.print"):
+            self.assertEqual(cli.main(["prepare-notes", "--product", "metaboost"]), 0)
+        deployer.prepare_notes.assert_called_once_with(PRODUCTS["metaboost"])
+        deployer.cleanup.assert_not_called()
 
     def test_pod_waiting_blocker_detects_image_pull_failure(self):
         class PodRunner(FakeRunner):
@@ -453,20 +533,19 @@ class ShipHelpersTest(unittest.TestCase):
     def test_cleanup_removes_temp_branches(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
-            subprocess.run(["git", "init", "-q"], cwd=root, check=True)
-            subprocess.run(["git", "config", "user.email", "t@example.com"], cwd=root, check=True)
-            subprocess.run(["git", "config", "user.name", "T"], cwd=root, check=True)
+            run_git(root, "init", "-q")
+            run_git(root, "config", "user.email", "t@example.com")
+            run_git(root, "config", "user.name", "T")
             (root / "a.txt").write_text("a\n")
-            subprocess.run(["git", "add", "."], cwd=root, check=True)
-            subprocess.run(["git", "commit", "-qm", "init"], cwd=root, check=True)
-            subprocess.run(["git", "branch", "chore/pin-test"], cwd=root, check=True)
+            run_git(root, "add", ".")
+            run_git(root, "commit", "-qm", "init")
+            run_git(root, "branch", "chore/pin-test")
 
-            deployer = ship.Deployer(Runner(), None, None)
+            deployer = ship.Deployer(clean_runner(), None, None)
             deployer.temp_branches.append((root, "chore/pin-test"))
             deployer.cleanup()
-            exists = subprocess.run(
-                ["git", "show-ref", "--verify", "--quiet", "refs/heads/chore/pin-test"],
-                cwd=root,
+            exists = run_git(
+                root, "show-ref", "--verify", "--quiet", "refs/heads/chore/pin-test", check=False
             )
             self.assertNotEqual(exists.returncode, 0)
             self.assertEqual(deployer.temp_branches, [])

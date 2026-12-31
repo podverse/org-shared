@@ -28,17 +28,17 @@ the operator the full wrapped command; inside `org-sandbox` use `/run/secrets/gh
 OpenBao login is `workstation-<handle>`, admin/break-glass `operator`; agents never run `bao
 login` (ask the operator). See **agent-github-identity**.
 
-Never merge a PR, publish, or push a protected branch. Only operator-invoked
-`abcpodversemetaboostalphadeploy` may merge; other agents hand off. Protected: `develop`,
-`staging`, `main`, `master`, each repo's default branch; see `/docs/BRANCH-PROTECTION.md`.
+Never merge a PR, publish, or push a protected branch. Alpha deploys are operator-only via
+`scripts/alpha-deploy/run-alpha-deploy.sh` on the host; agents never run it and hand off.
+Protected: `develop`, `staging`, `main`, `master`, each repo's default branch; see
+`/docs/BRANCH-PROTECTION.md`.
 
 ## Operator shorthand
 
 **next** = do what's next, do not ask again. Do not open another Cursor window or run abcplan
 unless asked. Worktrees are required for writes; `abcwtpr` only when named. Stop for
-missing words: `abcdeploysteps` needs repo plus env; `abcreleasenotes` needs repo;
-`abcparityreview` needs `podverse`; `abcworktreesclean` needs GitHub org/user;
-`abcplan`/`abctestall` need the checkout.
+missing words: `abcreleasenotes` needs repo; `abcparityreview` needs `podverse`;
+`abcworktreesclean` needs GitHub org/user; `abcplan`/`abctestall` need the checkout.
 
 Operator commands use fish-safe `bash` fences: no heredoc, `VAR=value` prefix, `[[ ]]`, arrays,
 or angle-bracket placeholders. Use concrete values, not single-use variables. Include a concrete

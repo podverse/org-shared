@@ -17,6 +17,24 @@ import shell_approval  # noqa: E402
 
 FEATURE = "fix/player-pause"
 
+GIT_LOCATION_ENV = (
+    "GIT_DIR",
+    "GIT_COMMON_DIR",
+    "GIT_WORK_TREE",
+    "GIT_INDEX_FILE",
+    "GIT_OBJECT_DIRECTORY",
+    "GIT_ALTERNATE_OBJECT_DIRECTORIES",
+    "GIT_PREFIX",
+)
+
+
+def clean_git_env():
+    env = os.environ.copy()
+    for name in GIT_LOCATION_ENV:
+        env.pop(name, None)
+    return env
+
+
 # command, branch, cursor permission, opencode permission
 CASES = [
     ("git status", FEATURE, "allow", "allow"),
@@ -218,7 +236,9 @@ class CommandTableTest(unittest.TestCase):
     def test_hook_uses_checkout_for_a_bare_push(self):
         script = Path(__file__).resolve().parent / "shell_approval.py"
         with tempfile.TemporaryDirectory() as repo:
-            subprocess.check_call(["git", "init", "-q", "-b", "develop"], cwd=repo)
+            subprocess.check_call(
+                ["git", "init", "-q", "-b", "develop"], cwd=repo, env=clean_git_env()
+            )
             make_commit(repo)
             worktree = make_linked_worktree(repo, "feature/x")
             allowed = run_hook(script, {"command": "git push", "cwd": worktree})
@@ -234,7 +254,9 @@ class CommandTableTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as base:
             repo = Path(base) / "repo"
             repo.mkdir()
-            subprocess.check_call(["git", "init", "-q", "-b", "develop"], cwd=repo)
+            subprocess.check_call(
+                ["git", "init", "-q", "-b", "develop"], cwd=repo, env=clean_git_env()
+            )
             make_commit(str(repo))
             worktree = make_linked_worktree(str(repo), "feature/x")
             for command in (
@@ -290,6 +312,7 @@ class CommandTableTest(unittest.TestCase):
             text=True,
             capture_output=True,
             check=False,
+            env=clean_git_env(),
         )
         self.assertEqual(result.returncode, 0)
         self.assertEqual(json.loads(result.stdout)["permission"], "allow")
@@ -410,38 +433,78 @@ class CommandTableTest(unittest.TestCase):
                 self.assertEqual(path.read_text(), rendered, str(path))
 
 
-class AlphaDeployCliTest(unittest.TestCase):
+class AlphaDeployOperatorOnlyTest(unittest.TestCase):
     def setUp(self):
         self.script = Path(__file__).resolve().parent / "shell_approval.py"
         self.tmpdir = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmpdir.cleanup)
         self.root = Path(self.tmpdir.name)
         self.podverse = make_origin_repo(self.root / "podverse", "podverse", "develop")
+        self.worktree = make_linked_worktree(str(self.podverse), "feature/x")
         self.cli = "python3 ../org-shared/scripts/alpha-deploy/cli.py"
+        self.run_script = "./scripts/alpha-deploy/run-alpha-deploy.sh"
 
-    def test_preflight_and_prepare_notes_are_allowed(self):
-        for command in (
+    def test_cli_and_operator_script_are_hard_denied(self):
+        commands = (
             self.cli + " preflight --json",
             self.cli + " prepare-notes --product metaboost",
+            self.cli + " ship --product metaboost",
             self.cli + " ship --dry-run",
+            "env FOO=bar " + self.cli + " preflight",
+            self.run_script + " preflight",
+            self.run_script + " ship --product podverse",
+            "bash scripts/alpha-deploy/run-alpha-deploy.sh ship",
+            "env FOO=bar " + self.run_script + " prepare-notes --product podverse",
+        )
+        for command in commands:
+            denied = run_hook(
+                self.script,
+                {"command": command, "cwd": str(self.podverse)},
+            )
+            self.assertEqual(denied["permission"], "deny", command)
+            self.assertEqual(
+                denied["user_message"],
+                shell_approval.ALPHA_DEPLOY_OPERATOR_ONLY_REASON,
+                command,
+            )
+            self.assertEqual(
+                shell_approval.opencode_effect(command), "deny", command
+            )
+
+    def test_no_deploy_approval_or_allow_patterns_remain(self):
+        for pattern in shell_approval.ASK_PATTERNS + shell_approval.ALLOW_PATTERNS:
+            self.assertNotIn("alpha-deploy/cli.py", pattern)
+            self.assertNotIn("run-alpha-deploy.sh", pattern)
+        for pattern in shell_approval.ALPHA_DEPLOY_DENY_PATTERNS:
+            self.assertIn(pattern, shell_approval.DENY_PATTERNS)
+        rules = shell_approval.opencode_config()["permissions"]
+        for command in ("python3 scripts/alpha-deploy/cli.py preflight", self.run_script):
+            matching = [
+                rule["effect"]
+                for rule in rules
+                if shell_approval.shell_match(rule.get("resource", ""), command)
+                and rule["action"] == "shell"
+            ]
+            self.assertTrue(matching, command)
+            self.assertEqual(matching[-1], "deny", command)
+            self.assertNotIn("allow", matching, command)
+            self.assertNotIn("ask", matching, command)
+
+    def test_referencing_deploy_files_without_executing_is_allowed(self):
+        for command in (
+            "git add scripts/alpha-deploy/cli.py",
+            "git commit -m 'Update scripts/alpha-deploy/cli.py'",
+            "cat scripts/alpha-deploy/run-alpha-deploy.sh",
+            "git diff scripts/alpha-deploy/cli.py",
         ):
             allowed = run_hook(
                 self.script,
-                {"command": command, "cwd": str(self.podverse)},
+                {"command": command, "cwd": str(self.worktree)},
             )
             self.assertEqual(allowed["permission"], "allow", command)
             self.assertEqual(
                 shell_approval.opencode_effect(command), "allow", command
             )
-
-    def test_ship_asks_once(self):
-        command = self.cli + " ship --product metaboost"
-        asked = run_hook(
-            self.script,
-            {"command": command, "cwd": str(self.podverse)},
-        )
-        self.assertEqual(asked["permission"], "ask")
-        self.assertEqual(shell_approval.opencode_effect(command), "ask")
 
     def test_other_commands_still_ask(self):
         for command in (
@@ -551,11 +614,14 @@ class GenericAgentHelperTest(unittest.TestCase):
 
 def make_origin_repo(path, repo_name, branch):
     path.mkdir()
-    subprocess.check_call(["git", "init", "-q", "-b", branch], cwd=path)
+    subprocess.check_call(
+        ["git", "init", "-q", "-b", branch], cwd=path, env=clean_git_env()
+    )
     make_commit(str(path))
     subprocess.check_call(
         ["git", "remote", "add", "origin", "git@github.com:podverse/%s.git" % repo_name],
         cwd=path,
+        env=clean_git_env(),
     )
     return path
 
@@ -575,6 +641,7 @@ def make_commit(repo):
             "init",
         ],
         cwd=repo,
+        env=clean_git_env(),
     )
 
 
@@ -583,12 +650,13 @@ def make_linked_worktree(repo, branch):
     subprocess.check_call(
         ["git", "worktree", "add", "-q", "-b", branch, str(worktree)],
         cwd=repo,
+        env=clean_git_env(),
     )
     return str(worktree)
 
 
 def run_hook(script, payload):
-    env = os.environ.copy()
+    env = clean_git_env()
     env.pop("CURSOR_TRANSCRIPT_PATH", None)
     result = subprocess.run(
         [sys.executable, str(script)],

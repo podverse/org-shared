@@ -106,6 +106,7 @@ run_in_sandbox() {
     --tmpfs "/home/agent/.cache:rw,nosuid,nodev,size=128m,uid=${SANDBOX_UID},gid=${SANDBOX_GID}" \
     --tmpfs "/home/agent/.config:rw,nosuid,nodev,size=32m,uid=${SANDBOX_UID},gid=${SANDBOX_GID}" \
     --tmpfs "/home/agent/.local:rw,nosuid,nodev,size=64m,uid=${SANDBOX_UID},gid=${SANDBOX_GID}" \
+    --tmpfs "/home/agent/.agents:rw,nosuid,nodev,size=4m,uid=${SANDBOX_UID},gid=${SANDBOX_GID}" \
     --tmpfs "/home/agent/.npm:rw,nosuid,nodev,size=64m,uid=${SANDBOX_UID},gid=${SANDBOX_GID}" \
     -e "HTTP_PROXY=http://${proxy_host}:3128" \
     -e "HTTPS_PROXY=http://${proxy_host}:3128" \
@@ -132,6 +133,7 @@ run_in_sandbox "${BASE_PROXY}" '
 
   touch /tmp/sandbox-tmp-ok
   touch /run/secrets/sandbox-secret-ok
+  touch /home/agent/.agents/sandbox-agents-tmp-ok
 
   [ ! -e /var/run/docker.sock ] || { echo "Docker socket present!"; exit 1; }
   [ ! -d /Users ] || { echo "Host /Users mounted!"; exit 1; }

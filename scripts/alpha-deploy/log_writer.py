@@ -23,7 +23,7 @@ class RunLog:
         self.path.parent.mkdir(parents=True, exist_ok=True)
         if not self.path.exists():
             self.path.write_text(
-                "# abcpodversemetaboostalphadeploy — %s\n\n"
+                "# alpha-deploy — %s\n\n"
                 % datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
                 encoding="utf-8",
             )

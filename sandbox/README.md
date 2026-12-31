@@ -42,11 +42,12 @@ Every sandbox container runs with these defaults (enforced by the host launcher 
   the sandbox. Full standard:
   [docs/AGENT-SANDBOX.md](../docs/AGENT-SANDBOX.md#minimum-permissions-standard).
 - **Read-only root filesystem:** `--read-only` with writable `tmpfs` mounts for `/tmp`,
-  `/run/secrets` (`0700`, RAM-only), and agent cache/config directories under `/home/agent/`.
-  The npm cache tmpfs is sized at `4g` so full monorepo root plus standalone mobile installs do
-  not run out of cache space.
+  `/run/secrets` (`0700`, RAM-only), and agent cache/config directories under `/home/agent/`
+  (including `/home/agent/.agents` for global ABC skill links). The npm cache tmpfs is sized at
+  `4g` so full monorepo root plus standalone mobile installs do not run out of cache space.
 - **No sensitive host mounts:** Never mount `/var/run/docker.sock`, `~`, `~/.ssh`, `~/.aws`,
-  `~/.kube`, or `~/.config/*`.
+  `~/.kube`, or `~/.config/*`. The only org-shared mount is the narrow, read-only
+  `llm/skills` directory at `/run/org-shared/llm/skills` for global `abc*` workflow skills.
 - **Toolchain parity:** Node 26, `git`, `gh`, Python 3, `ripgrep`, `jq`, `make`, `openssl`,
   `sqlite3`, `postgresql-client`, Playwright Chromium runtime dependencies and a pinned Playwright
   browser install, and OpenCode v2 (`@opencode/cli`) as `opencode`.
@@ -66,6 +67,19 @@ Bundled TUI plugins live in `sandbox/image/plugins/` and are copied to
 links them into the writable `~/.config/opencode/plugins` directory (the config directory is a
 tmpfs mount). `org-archive-tab-close` closes a session's CLI TUI tab when `session.archived`
 fires, including after `@abcarchive`.
+
+The launcher mounts only the org-shared checkout's `llm/skills` directory read-only at
+`/run/org-shared/llm/skills`. At container start, `entrypoint.sh` links every `abc*` directory
+that contains `SKILL.md` from that mount into `/home/agent/.agents/skills` (a tmpfs), matching
+`llm/link-global-abc-skills.sh`. Non-`abc` skills are not linked globally, explicit-only
+`metadata.opencode/autoinvoke: false` / `disable-model-invocation: true` stays in each skill, and
+a repository-local `.agents/skills/<name>` wins over the global link with the same ID. This gives
+non-consumer repositories such as `k.podcastdj.com` `@abcarchive` and the other ABC workflow
+skills without adding org-shared as a submodule. A new `abc*` skill in the mounted checkout needs
+a container restart/recreate to create its link; existing links read updated skill files through
+the read-only mount without an image rebuild. Because this wiring is in `entrypoint.sh`, adopting
+it on an existing host requires rebuilding/republishing the sandbox image and recreating existing
+sandboxes (`org-sandbox down` then `org-sandbox up`).
 
 OpenCode Desktop GUI plugins live in `sandbox/desktop-plugins/`. Run
 `./sandbox/link-global-desktop-plugins.sh` from the org-shared checkout whenever a desktop plugin
@@ -111,6 +125,12 @@ Podverse/MetaBoost `@playwright/test` lockfile resolution. Override it for a dep
 `PLAYWRIGHT_VERSION=<version> ./sandbox/image/build.sh`, then rebuild the host image and rerun
 `./sandbox/tests/smoke-test.sh`; the smoke test checks the pinned CLI version and launches
 Chromium headless. Existing running sandboxes keep the old image until recreated.
+
+When `entrypoint.sh` changes (including the global ABC skills links), rebuild the local image
+with `./sandbox/image/build.sh` and recreate existing sandboxes with `org-sandbox down --worktree`
+then `org-sandbox up`. On `main`, `.github/workflows/publish-sandbox-image.yml` publishes the new
+image automatically; use `workflow_dispatch` only for an intentional republish, then update the
+host image tag/pull and recreate sessions.
 
 ## Headless Playwright and container test flows
 
@@ -426,7 +446,9 @@ and writes only that ephemeral token into the container's RAM-only `/run/secrets
 and git use wrappers/credential helpers that read the token from that file, GitHub SSH remotes are
 rewritten to HTTPS inside the container, and a host refresh hook replaces the token after 50
 minutes. The App private key and host OpenBao token never enter the container, and host
-`~/.config/gh` is never mounted. `podverse-alpha-deploy` is explicitly rejected by the launcher
+`~/.config/gh` is never mounted. Alpha deploy credentials, kubeconfig, and admin OpenBao
+tokens stay on the host; the operator-only alpha deploy wrapper refuses containers and agents
+are hard-denied from running it. `podverse-alpha-deploy` is explicitly rejected by the launcher
 and token wrapper and stays host/CI-only.
 
 Unattended host token refreshes use the least-privilege AppRole

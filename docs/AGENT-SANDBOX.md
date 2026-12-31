@@ -64,7 +64,11 @@ URLs (`http://127.0.0.1:<port>`).
 
 The sandbox image bundles the `org.archive-tab-close` TUI plugin. It listens for
 `session.archived` and closes the archived session's CLI TUI tab, so `@abcarchive` closes the tab
-after the archive API call succeeds.
+after the archive API call succeeds. The same container-start wiring links the global explicit-only
+`abc*` skills from the read-only org-shared `llm/skills` mount into `/home/agent/.agents/skills`,
+so non-consumer repositories such as `k.podcastdj.com` can invoke `@abcarchive` and the other ABC
+workflow skills. The image entrypoint contains this wiring, so rebuild/republish the sandbox image
+and recreate existing containers when adopting it.
 
 Host OpenCode Desktop GUI plugins live in `sandbox/desktop-plugins/` and are linked into
 `~/.config/opencode/plugins` by `sandbox/link-global-desktop-plugins.sh`. `org-pair-link` redeems
@@ -101,7 +105,8 @@ Containers never mount the host home, `~/.ssh`, `~/.config/*`, macOS Keychain,
 Matrix/Element homeserver, configured LLM provider API, GitHub API for read-only checks and
 deterministic publisher scripts, and package registries only when lint or unit tests need them.
 Model containers never hold GitHub App private keys, OpenBao admin/operator tokens,
-`podverse-alpha-deploy` credentials, or direct `git push` / `gh` write credentials; deterministic
+`podverse-alpha-deploy` credentials, kubeconfig, or direct `git push` / `gh` write credentials;
+deterministic
 publish/triage wrappers run on the host scheduler or in a separate locked-down publisher container
 with a per-bot OpenBao policy scoped to `secret/data/bots/<profile>/*`. Per-container CPU and
 memory limits plus a `launchd` or Docker Compose lifecycle wrapper keep concurrent bots bounded and
@@ -131,18 +136,26 @@ boundary and migration checklist.
    Run agents, tests, and builds inside the container, not directly in the daily workstation login
    session.
 
-2. **Least-privilege host boundary.** Only the canonical worktree and narrow linked-worktree git
-   metadata are mounted. `~`, `~/.config/*`, `~/.ssh`, `~/.aws`, `~/.kube`, `~/.gitconfig`,
-   `/var/run/docker.sock`, and OpenBao tokens are never mounted or forwarded. The container runs as
-   non-root `agent` with dropped capabilities, `no-new-privileges`, a read-only root filesystem,
-   and RAM-only tmpfs for `/run/secrets` and caches.
+2. **Least-privilege host boundary.** Only the canonical worktree, narrow linked-worktree git
+   metadata, and the org-shared checkout's `llm/skills` directory (read-only at
+   `/run/org-shared/llm/skills` for global explicit-only `abc*` skills) are mounted. `~`,
+   `~/.config/*`, `~/.ssh`, `~/.aws`, `~/.kube`, `~/.gitconfig`, `/var/run/docker.sock`, and OpenBao
+   tokens are never mounted or forwarded. The container runs as non-root `agent` with dropped
+   capabilities, `no-new-privileges`, a read-only root filesystem, and RAM-only tmpfs for
+   `/run/secrets`, `/home/agent/.agents`, and caches. At container start the entrypoint links the
+   `abc*` skills with `SKILL.md` into `/home/agent/.agents/skills`; a consumer repository's own
+   `.agents/skills` link still wins. Existing sandboxes must be recreated (`org-sandbox down` +
+   `org-sandbox up`) to receive the new mount and entrypoint wiring.
 
 3. **Per-operator GitHub App identity.** The host launcher reads the App credentials from OpenBao
    at `secret/infra/github/agents/<handle>` (via `AGENT_GITHUB_APP_PATH`), mints a 1-hour `ghs_`
    installation token, and writes only that token into `/run/secrets/gh-token` inside the
    container. The App has Contents, Pull requests, and Issues read/write plus Metadata read; no
    Administration, Workflows write, or Ruleset bypass. The App private key, host OpenBao token,
-   and `podverse-alpha-deploy` (including its bypass) never enter coding containers. See
+   and `podverse-alpha-deploy` (including its bypass) never enter coding containers. Coding
+   containers never receive deploy credentials, kubeconfig, or admin/operator OpenBao tokens;
+   alpha deploys run only through the operator-only host script in
+   [ALPHA-DEPLOY.md](ALPHA-DEPLOY.md), and agents are hard-denied from invoking it. See
    [agent-github-identity](../llm/skills/agent-github-identity/SKILL.md).
 
    For unattended refreshes, the host launcher and detached token refresher read the
@@ -318,7 +331,8 @@ verification passes. This is a live gate, not documentation alone.
    read or authenticate with host personal `gh`/SSH/git/OpenBao admin credentials; direct launch
    outside `org-sandbox` is refused or fails closed; admin-only GitHub operations fail as
    `podverse-agent-mitch`; protected-branch pushes and Ruleset bypass fail; no
-   `podverse-alpha-deploy` or bypass actor is available; container work uses only the short-lived
+   `podverse-alpha-deploy` (including deploy credentials, kubeconfig, and admin/operator
+   OpenBao tokens) or bypass actor is available; container work uses only the short-lived
    App Mitch token with no App private key/OpenBao token; and normal feature-branch commit/push/PR
    plus lint/tests succeed through `org-sandbox`. Record per-harness pass/fail evidence without
    secrets. Do not mark the plan set complete until this passes.

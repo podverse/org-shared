@@ -52,7 +52,9 @@ standard: [docs/AGENT-SANDBOX.md](../../docs/AGENT-SANDBOX.md). Implementation a
    per-person admin user with `openbao-operator`) and are labelled admin/break-glass. Inside the
    container `/run/secrets/gh-token` is readable by the sandbox `agent` user by design; never
    print or copy it. `podverse-alpha-deploy` and its bypass stay host/CI-only and outside coding
-   containers.
+   containers. Coding containers never receive deploy credentials, kubeconfig, or admin/operator
+   OpenBao tokens; alpha deploys run only through the operator-only host script documented in
+   [docs/ALPHA-DEPLOY.md](/docs/ALPHA-DEPLOY.md), and agents are hard-denied from invoking it.
 6. **Backing services use slot DNS names.** Containers join the repo's shared backing network
    (`podverse_local_network` or `metaboost_local_network`) on the worktree's managed slot. Use
    container-side service hostnames (`podverse_local_db`, `podverse_local_keyvaldb`,

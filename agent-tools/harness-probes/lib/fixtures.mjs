@@ -26,7 +26,14 @@ function link(dir, rel, targetRel) {
 
 function gitInit(dir) {
   mkdirSync(dir, { recursive: true });
-  const result = spawnSync('git', ['init', '--quiet', '--initial-branch=probe'], { cwd: dir });
+  const env = { ...process.env };
+  delete env.GIT_DIR;
+  delete env.GIT_COMMON_DIR;
+  delete env.GIT_WORK_TREE;
+  const result = spawnSync('git', ['init', '--quiet', '--initial-branch=probe'], {
+    cwd: dir,
+    env,
+  });
   if (result.status !== 0) {
     throw new Error(`git init failed in ${dir}: ${result.stderr?.toString() ?? ''}`);
   }

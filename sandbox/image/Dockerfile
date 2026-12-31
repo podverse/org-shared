@@ -113,6 +113,7 @@ RUN if id -u node >/dev/null 2>&1; then userdel -r node; fi \
     && mkdir -p \
       /workspace \
       /run/secrets \
+      /home/agent/.agents \
       /home/agent/.cache \
       /home/agent/.config/opencode \
       /home/agent/.local/share/opencode \

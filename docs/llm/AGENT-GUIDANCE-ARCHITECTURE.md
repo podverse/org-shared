@@ -34,7 +34,12 @@ points at that worktree's own submodule.
 
 The explicit-only `abc*` workflow skills also link once per computer into `~/.agents/skills`
 for repositories that are not org-shared consumers and for future repos. A consumer's own
-`.agents/skills` link takes precedence over the global link with the same ID.
+`.agents/skills` link takes precedence over the global link with the same ID. Inside
+`org-sandbox`, where host `~/.agents/skills` is not mounted, the launcher mounts only the
+org-shared checkout's `llm/skills` directory read-only at `/run/org-shared/llm/skills` and the
+entrypoint links the same `abc*` directories with `SKILL.md` into
+`/home/agent/.agents/skills`. Repo-local `.agents/skills` still takes precedence, and existing
+sandboxes need to be recreated or restarted to get the new mount and links.
 
 Do not keep a second full tree for OpenCode. Each harness is billed for the bytes it reads.
 A copy of a large file still costs that size, and the two texts drift. Cursor also loads
@@ -110,12 +115,12 @@ small repos add no always-on file, so they add no copy. No `.cursorignore` chang
 
 Cursor: `beforeShellExecution` asks before a protected-branch push, a force push, a
 publish, or a tag, and denies a pull request merge. The script is `llm/hooks/shell_approval.py`.
-Each repo's `.cursor/hooks.json` points at it. The alpha deploy CLI
-(`scripts/alpha-deploy/cli.py`) is the one approval boundary: `preflight` and
-`prepare-notes` are allowed, and `ship` asks once early; the CLI performs its own writes
-with the `podverse-alpha-deploy` App token. There is no transcript-based merge exception:
-`gh pr merge` and GitHub API merge calls are denied; a `main` push, force-push, and
-`sync-staging-to-main.sh` ask. The probe saw
+Each repo's `.cursor/hooks.json` points at it. Alpha deploys are operator-only on the host;
+both the hook and OpenCode `opencode.json` hard-deny agent invocations of
+`scripts/alpha-deploy/cli.py` and `scripts/alpha-deploy/run-alpha-deploy.sh` with an
+operator-only reason and no approval prompt. There is no agent deploy approval boundary.
+There is no transcript-based merge exception: `gh pr merge` and GitHub API merge calls are
+denied; a `main` push, force-push, and `sync-staging-to-main.sh` ask. The probe saw
 `sessionStart`, `beforeSubmitPrompt`, and `beforeShellExecution` fire. OpenCode: the same
 commands are `permissions` rules set to `ask` in that repo's `opencode.json`, except that
 non-destructive `gh issue` and `gh pr` writes are explicitly allowed after the ask rules so
@@ -124,12 +129,10 @@ harnesses. Sync-script asks match direct paths and shell interpreters, not quote
 Read-only Git and GitHub query families are allowed after the ask rules, and push flags must
 be flag tokens rather than substrings. Ordinary worktree-branch pushes are explicitly allowed
 before those ask rules, so they do not prompt; the protected-ref and risky-push asks come
-after and win. OpenCode has exact allow rules for the CLI's `preflight`/`prepare-notes` and an
-ask rule for `ship`, matching the same policy without needing the conversation transcript.
-Patterns cannot see the current branch, so a bare `git push` while already on a protected
-branch stays with the git hook. The probe saw a later deny block a shell after an earlier
-allow. The git pre-push hook stays, because it runs when no agent is involved. The shared ref
-check is `llm/hooks/pre-push-protected.sh`.
+after and win. Patterns cannot see the current branch, so a bare `git push` while already on
+a protected branch stays with the git hook. The probe saw a later deny block a shell after an
+earlier allow. The git pre-push hook stays, because it runs when no agent is involved. The
+shared ref check is `llm/hooks/pre-push-protected.sh`.
 
 ## Commands and planning
 
@@ -138,11 +141,11 @@ operator invokes its exact ID: `@<skill-id>` in OpenCode (for example `@abcplan`
 `/<skill-id>` in Cursor (for example `/abcplan`). Neither harness auto-loads an ABC skill
 from prose or another skill. The ID is a string that does not appear in ordinary prompts.
 
-The repo word stays on `abcdeploysteps` and `abcreleasenotes`; `abcdeploysteps` also requires
-the environment word. `abcpodversemetaboostalphadeploy` runs the deterministic alpha CLI for
-both products and takes no words. `abcdeployrun` is retired. `abcplan` and `abctestall` use
-the checkout that has the work, and ask when more than one fits. `abcworktreesclean` still
-requires the GitHub org or username. Plans 08 to 10 applied the keep, merge, and delete list.
+The repo word stays on `abcreleasenotes`. Alpha deploys are operator-only through the host
+script in [docs/ALPHA-DEPLOY.md](/docs/ALPHA-DEPLOY.md), not an agent skill. `abcplan` and
+`abctestall` use the checkout that has the work, and ask when more than one fits.
+`abcworktreesclean` still requires the GitHub org or username. Plans 08 to 10 applied the keep,
+merge, and delete list.
 
 Day to day is Cursor plan mode, then `abcwtpr`. Large work is plan-runner: one fresh local
 agent per prompt, in order, with resume on a blocked prompt. `--harness cursor|opencode`

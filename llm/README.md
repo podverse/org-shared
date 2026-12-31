@@ -30,11 +30,13 @@ Author a shared rule, skill, or prompt here. Repo-only guidance stays in that re
   `scripts/check-submodule.sh` fails when a consumer's `org-shared` checkout disagrees with
   the commit that repo records.
 - `scripts/github-app-command.py` runs one command with a per-operator workstation-agent
-  GitHub App token. `scripts/alpha-deploy/` is the deterministic Podverse+MetaBoost alpha
-  deploy CLI used by `abcpodversemetaboostalphadeploy`. It mints the dedicated
-  `podverse-alpha-deploy` App token in process from `secret/infra/github/alpha-deploy`;
-  there is no generic alpha wrapper. `preflight` is read-only, `prepare-notes` creates a
-  worktree under `worktrees/`, and `ship` is the single approval boundary that runs the deploy.
+  GitHub App token. `scripts/alpha-deploy/` holds the deterministic Podverse+MetaBoost alpha
+  deploy engine and its operator-only host wrapper `run-alpha-deploy.sh`. The wrapper checks
+  host prerequisites and runs `preflight`, `prepare-notes`, `stitch-notes`, or `ship`; it
+  mints the dedicated `podverse-alpha-deploy` App token in process from
+  `secret/infra/github/alpha-deploy`.
+  Agents are hard-denied from invoking the wrapper or CLI; see
+  [docs/ALPHA-DEPLOY.md](../docs/ALPHA-DEPLOY.md).
 
 ## Workstation-agent GitHub App helper
 
@@ -122,10 +124,20 @@ skills. Link them once per computer from this checkout:
 ./llm/link-global-abc-skills.sh
 ```
 
-The script links every `llm/skills/abc*` directory into `~/.agents/skills`, which OpenCode
-loads in every directory. A consumer repository's own `.agents/skills` link takes precedence
-over the global link with the same ID. Run the script again after moving the checkout. Do not
-copy the `abc*` skills into each repo.
+The script links every `llm/skills/abc*` directory that contains `SKILL.md` into
+`~/.agents/skills`, which OpenCode loads in every directory. A consumer repository's own
+`.agents/skills` link takes precedence over the global link with the same ID. Run the script
+again after moving the checkout. Do not copy the `abc*` skills into each repo.
+
+Inside `org-sandbox`, the host home is not mounted. The launcher instead mounts only the
+org-shared checkout's `llm/skills` directory read-only at `/run/org-shared/llm/skills`, and
+`entrypoint.sh` links the same `abc*` directories (only those with `SKILL.md`) into
+`/home/agent/.agents/skills` at container start. Repo-local `.agents/skills/<name>` still wins
+over the global link with the same ID, explicit-only frontmatter is unchanged, and non-`abc`
+skills are not linked globally. Non-consumer repositories such as `podverse/k.podcastdj.com`
+get `@abcarchive` and the other ABC skills this way; existing containers need
+`org-sandbox down` + `org-sandbox up` (or an image rebuild where entrypoint changed) to pick up
+the new mount and links.
 
 ## Non-consumer repositories
 

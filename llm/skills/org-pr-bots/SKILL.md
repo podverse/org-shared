@@ -108,7 +108,7 @@ with—without sacrificing application performance or changing functionality.
   its credentials. Changes land through repo PRs and operator-run commands/scripts; Matrix is
   the chat interface.
 - The model container never holds GitHub App private keys, OpenBao admin/operator
-  tokens, `podverse-alpha-deploy` credentials, or direct `git push` / `gh` write
+  tokens, `podverse-alpha-deploy` credentials, kubeconfig, or direct `git push` / `gh` write
   credentials; it receives only model-safe environment keys. Deterministic
   publish/triage wrappers run on the host scheduler or in a separate locked-down
   publisher container with a per-bot OpenBao policy scoped to

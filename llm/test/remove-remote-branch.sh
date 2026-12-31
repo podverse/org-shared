@@ -2,6 +2,9 @@
 # Fixture check for scripts/remove-remote-branch.sh. Uses temp repos and a fake gh.
 set -euo pipefail
 
+# Use each temp repo's own .git, not an inherited sandbox worktree GIT_* pointer.
+unset GIT_DIR GIT_COMMON_DIR GIT_WORK_TREE
+
 here="$(cd -P "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 script="${here}/../scripts/remove-remote-branch.sh"
 temps=()
