@@ -1,0 +1,63 @@
+# Publish the hardened org-sandbox image to GHCR when image inputs change on main.
+# Tags are immutable version+sha and sha refs plus :latest; both amd64 and arm64 are
+# built because cloud Coder workspaces run on ARM64 Graviton Spot instances.
+
+name: Publish sandbox image
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - ".github/workflows/publish-sandbox-image.yml"
+      - "llm/build-global-core-rules.sh"
+      - "llm/rules/agent-github-identity.mdc"
+      - "llm/rules/branch-naming.mdc"
+      - "llm/rules/fish-operator-commands.mdc"
+      - "llm/rules/operator-only-git-operations.mdc"
+      - "llm/rules/public-repo-no-secrets.mdc"
+      - "sandbox/image/**"
+  workflow_dispatch:
+
+concurrency:
+  group: publish-sandbox-image
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - name: Set up QEMU
+        uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - name: Log in to GitHub Container Registry
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build and publish multi-arch image
+        env:
+          PLATFORM: linux/amd64,linux/arm64
+          PUSH: "1"
+        run: |
+          set -euo pipefail
+          version="$(tr -d '[:space:]' < sandbox/image/VERSION)"
+          short_sha="${GITHUB_SHA::12}"
+          EXTRA_TAGS="${version}-${short_sha} sha-${short_sha} latest" ./sandbox/image/build.sh
