@@ -112,6 +112,14 @@ This writes `~/.config/podverse-org/sandbox/opencode-auth.json` (`0600`) without
 
 ## Step 5: Run two parallel hypothetical sessions
 
+Start with a small batch and add sessions as earlier work completes. Heavy E2E/Playwright/browser,
+dev-stack, build-heavy, or lint-heavy sessions share the host's aggregate memory, CPU, disk, and
+Docker VM; run one or two at a time and watch host load rather than filling every slot. If the
+host is under pressure or freezes, stop or reduce idle sandboxes, prioritize the critical path,
+and do not restart every interrupted session at once. Cloud burst is not enabled yet (operator
+rollout pending), so do not start AWS/Coder workspaces or assume burst capacity. See
+[AGENT-SANDBOX.md](AGENT-SANDBOX.md#local-concurrency-and-host-stability).
+
 Below is a full walkthrough with two isolated worktrees running side by side:
 
 - **Session A:** `podverse` on branch `feat/podcast-search-filter` (GUI port `4097`)

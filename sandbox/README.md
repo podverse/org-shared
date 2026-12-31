@@ -54,6 +54,20 @@ Every sandbox container runs with these defaults (enforced by the host launcher 
   Optional Cursor CLI installation is available via `--build-arg INSTALL_CURSOR_CLI=true` and
   `--build-arg CURSOR_CLI_INSTALL_CMD="..."`.
 
+## Local concurrency and cloud burst status
+
+Local Docker is the only enabled sandbox target. Parallel sandboxes and heavy checks share the host
+Docker VM and macOS memory, CPU, and disk; follow
+[docs/AGENT-SANDBOX.md](../docs/AGENT-SANDBOX.md#local-concurrency-and-host-stability) for
+batching, cleanup, and host-pressure rules.
+
+Cloud burst (Plan 04: Coder OSS + AWS EC2 Spot) is not enabled for agents yet: the
+`podverse/k.podcastdj.com` control plane is deployed, but operator prerequisites, template
+creation, AWS bootstrap, and live smoke remain. The Plan 04 local-first guardrails
+(`SANDBOX_CLOUD_BURST` default off, `SANDBOX_MAX_CLOUD_WORKSPACES`, and idle stop/destroy
+timeouts) take effect only after the operator completes rollout and live verification; never start
+AWS/Coder workspaces or assume burst capacity.
+
 ## OpenCode GUI + Server Standard
 
 OpenCode v2 (`@opencode/cli`) runs as `opencode` inside each sandbox container. Connect the

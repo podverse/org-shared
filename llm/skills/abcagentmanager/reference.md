@@ -68,20 +68,28 @@ the reply when it is clear that the prompt is the next action the operator wants
 not stop at copy-paste text. Ask the operator first when it is not clear whether that
 prompt should run.
 
-**Maximize parallel dispatch.** After classification, create a separate OpenCode session for
-every independent, ready, unblocked agent-work item in the same reply — do not create them one
-at a time. This includes ready plan slices, actionable non-plan draft PR work, stale handoff
-updates, review/fix/conflict work, and any other clear actionable item. Use a separate
-worktree/session for each item. Do not serialize ready work unless the items are blocked on
-another unmerged PR, decision, or operator action; touch conflicting files or branches; are
-already in progress; or need operator confirmation (external PR, close-out, or creative
-discovery). Respect broker repo slot capacity and the per-reply prompt limit (5) in § Reply:
-when capacity is full, rank the ready work and clean/tear down stale or finished sandboxes per
-§ Stale sandbox cleanup pass, or ask which idle sandbox to remove, rather than silently
-deferring all but one ready item. Create sessions for every independent clear prompt in the
-batch up to the limits and keep the operator-visible prompt text for every created session.
-`next`/`more` continues to surface the next parallel batch after the in-progress ones; never
-hold back multiple independent prompts just because one session was already created.
+**Maximize useful parallel dispatch within safe resource limits.** After classification, create a
+separate OpenCode session for every independent, ready, unblocked agent-work item in the same
+reply — do not create them one at a time. This includes ready plan slices, actionable non-plan
+draft PR work, stale handoff updates, review/fix/conflict work, and any other clear actionable
+item. Use a separate worktree/session for each item. Do not serialize ready work unless the items
+are blocked on another unmerged PR, decision, or operator action; touch conflicting files or
+branches; are already in progress; or need operator confirmation (external PR, close-out, or
+creative discovery). Respect broker repo slot capacity, the per-reply prompt limit (5) in § Reply,
+and the operator host's aggregate local resources: treat E2E/Playwright/browser, dev-stack, and
+build/lint-heavy sessions as resource-heavy, prefer narrow work, run heavy jobs in small batches
+(one or two at a time), and do not fill every per-repo slot with heavy work at once. When in
+doubt, start a small batch and watch aggregate host memory/CPU/disk/Docker VM load before adding
+more. If the host is under pressure or freezes, stop/reduce idle sandboxes and prioritize the
+critical path instead of restarting every interrupted session at once. Cloud burst is not
+available by default: never start AWS/Coder workspaces or assume burst capacity, and never treat
+it as an excuse to over-provision local containers. When capacity is full, rank the ready work and
+clean/tear down stale or finished sandboxes per § Stale sandbox cleanup pass, or ask which idle
+sandbox to remove, rather than silently deferring all but one ready item. Create sessions for
+every independent clear prompt in the batch up to the limits and keep the operator-visible prompt
+text for every created session. `next`/`more` continues to surface the next parallel batch after
+the in-progress ones; never hold back multiple independent prompts just because one session was
+already created.
 
 Auto-create a session when the prompt is unambiguous and non-destructive:
 
@@ -137,10 +145,11 @@ Creation rules:
     `origin`, `purpose`, `cleanupPolicy`, `devRunning`, `createdAt`, and `lastActivityAt`, plus
     `capacity.repos.<repo>.availableSlots`. A sandbox with no non-archived sessions
     (`sessionCount: 0`) is inactive even when it has no archive, summary, or serve port. Check
-    `capacity` before spawning; if a repo has `0` available slots, rank the ready work and
-    clean/tear down stale or finished sandboxes per § Stale sandbox cleanup pass, or ask the
-    operator which idle/finished sandbox to remove, rather than silently deferring all but one
-    ready item.
+    `capacity` before spawning; slots are ceilings, not targets: also consider aggregate host
+    memory/CPU/disk/Docker VM load and keep heavy sessions in a small batch. If a repo has `0`
+    available slots, rank the ready work and clean/tear down stale or finished sandboxes per
+    § Stale sandbox cleanup pass, or ask the operator which idle/finished sandbox to remove,
+    rather than silently deferring all but one ready item.
   - **Inspect progress (read-only):** `GET $ORG_SANDBOX_BROKER_URL/sandboxes/<id>/summary` returns
     sanitized, truncated recent user/assistant message tails for the latest non-archived and
     archived sessions, plus `archivedCount` and `latestArchivedSession` evidence and the same
@@ -978,9 +987,10 @@ Content rules for every reply:
   options and a recommendation until the next prompt or decision is clear. Offer at least
   one concrete next action or discovery prompt in every reply.
 - Show at most 5 prompts per reply across available, discovery, decision,
-  operator-walkthrough, and close-out sections. Create sessions for all independent ready
-  prompts in the same reply up to that limit rather than one at a time; when capacity is full,
-  rank the ready work and clean/tear down stale or finished sandboxes per § Stale sandbox
+  operator-walkthrough, and close-out sections. Create sessions for the independent ready
+  prompts in the same reply up to that limit and the safe resource batch rather than one at a
+  time; when capacity or host resources are constrained, rank the ready work, keep heavy work
+  in a small batch, and clean/tear down stale or finished sandboxes per § Stale sandbox
   cleanup pass, or ask which idle sandbox to remove, rather than silently deferring all but
   one. Say how many remain so the operator can say `more`. List operator actions and close-out
   items without prompts beyond that limit rather than hiding them.
