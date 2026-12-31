@@ -164,6 +164,93 @@ test('primary worktree overlays .git/config read-only to protect host git config
   }
 })
 
+test('primary worktree mounts config.worktree read-only when present', () => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'org-sandbox-primary-worktree-config-'))
+  try {
+    const worktree = path.join(tmp, 'podverse')
+    const gitDir = path.join(worktree, '.git')
+    const configPath = path.join(gitDir, 'config')
+    const worktreeConfigPath = path.join(gitDir, 'config.worktree')
+    fs.mkdirSync(gitDir, { recursive: true })
+    fs.writeFileSync(configPath, '[core]\n\trepositoryformatversion = 0\n')
+    fs.writeFileSync(worktreeConfigPath, '[core]\n\tworktree = /host/only\n')
+    const plan = buildContainerRunPlan(
+      baseParams({
+        worktreePath: worktree,
+        homeDir: tmp,
+        gitInfo: {
+          worktreePath: worktree,
+          gitDir,
+          gitCommonDir: gitDir,
+          isPrimary: true,
+        },
+        slot: 0,
+        slotEnv: { WORKTREE_REPO: 'podverse', WORKTREE_SLOT: '0' },
+      })
+    )
+    assert.deepEqual(plan.mounts, [
+      { type: 'bind', source: worktree, target: '/workspace', readonly: false },
+      { type: 'bind', source: configPath, target: '/workspace/.git/config', readonly: true },
+      {
+        type: 'bind',
+        source: worktreeConfigPath,
+        target: '/workspace/.git/config.worktree',
+        readonly: true,
+      },
+    ])
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true })
+  }
+})
+
+test('linked worktree mounts config.worktree read-only when present', () => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'org-sandbox-linked-worktree-config-'))
+  try {
+    const primary = path.join(tmp, 'podverse')
+    const commonDir = path.join(primary, '.git')
+    const worktree = path.join(tmp, 'podverse_feat_demo')
+    const gitDir = path.join(commonDir, 'worktrees', 'podverse_feat_demo')
+    const configPath = path.join(commonDir, 'config')
+    const worktreeConfigPath = path.join(gitDir, 'config.worktree')
+    fs.mkdirSync(gitDir, { recursive: true })
+    fs.mkdirSync(worktree, { recursive: true })
+    fs.writeFileSync(configPath, '[core]\n\trepositoryformatversion = 0\n')
+    fs.writeFileSync(worktreeConfigPath, '[core]\n\tworktree = /host/only\n')
+    const plan = buildContainerRunPlan(
+      baseParams({
+        worktreePath: worktree,
+        homeDir: tmp,
+        gitInfo: {
+          worktreePath: worktree,
+          primaryRoot: primary,
+          gitDir,
+          gitCommonDir: commonDir,
+          isPrimary: false,
+        },
+      })
+    )
+    assert.deepEqual(plan.mounts, [
+      { type: 'bind', source: worktree, target: '/workspace', readonly: false },
+      { type: 'bind', source: commonDir, target: '/run/git/common', readonly: false },
+      {
+        type: 'bind',
+        source: gitDir,
+        target: '/run/git/common/worktrees/podverse_feat_demo',
+        readonly: false,
+      },
+      { type: 'bind', source: configPath, target: '/run/git/common/config', readonly: true },
+      {
+        type: 'bind',
+        source: worktreeConfigPath,
+        target: '/run/git/common/worktrees/podverse_feat_demo/config.worktree',
+        readonly: true,
+      },
+    ])
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true })
+  }
+})
+
 test('linked worktree mounts the shared git config read-only', () => {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'org-sandbox-linked-config-'))
   try {
@@ -325,6 +412,210 @@ test('linked worktree with submodules mounts both shared config alias paths read
         .filter((mount) => mount.source === configPath)
         .map((mount) => `${mount.target}:${mount.readonly}`),
       ['/run/git/common/config:true', '/podverse/.git/config:true']
+    )
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true })
+  }
+})
+
+test('linked worktree with submodules mounts submodule gitfiles and admin configs read-only', () => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'org-sandbox-submodule-metadata-'))
+  try {
+    const primary = path.join(tmp, 'podverse')
+    const commonDir = path.join(primary, '.git')
+    const worktree = path.join(tmp, 'worktrees', 'podverse_feat_submodules')
+    const gitDir = path.join(commonDir, 'worktrees', 'podverse_feat_submodules')
+    const submoduleGitFile = path.join(worktree, 'org-shared', '.git')
+    fs.mkdirSync(gitDir, { recursive: true })
+    fs.mkdirSync(path.dirname(submoduleGitFile), { recursive: true })
+    fs.writeFileSync(
+      path.join(worktree, '.gitmodules'),
+      [
+        '[submodule "org-shared"]',
+        '\tpath = org-shared',
+        '\turl = https://github.com/podverse/org-shared.git',
+        '[submodule "missing"]',
+        '\tpath = missing-submodule',
+        '',
+      ].join('\n')
+    )
+    fs.writeFileSync(submoduleGitFile, 'gitdir: ../../podverse/.git/modules/org-shared\n')
+    const linkedConfig = path.join(gitDir, 'modules', 'org-shared', 'config')
+    const linkedWorktreeConfig = path.join(gitDir, 'modules', 'org-shared', 'config.worktree')
+    const commonConfig = path.join(commonDir, 'modules', 'org-shared', 'config')
+    const commonWorktreeConfig = path.join(commonDir, 'modules', 'org-shared', 'config.worktree')
+    for (const file of [linkedConfig, linkedWorktreeConfig, commonConfig, commonWorktreeConfig]) {
+      fs.mkdirSync(path.dirname(file), { recursive: true })
+      fs.writeFileSync(file, '[core]\n\tworktree = /workspace\n')
+    }
+    const plan = buildContainerRunPlan(
+      baseParams({
+        worktreePath: worktree,
+        homeDir: tmp,
+        gitInfo: {
+          worktreePath: worktree,
+          primaryRoot: primary,
+          gitDir,
+          gitCommonDir: commonDir,
+          isPrimary: false,
+        },
+      })
+    )
+    const targetsFor = (source) =>
+      plan.mounts
+        .filter((mount) => mount.source === source)
+        .map((mount) => ({ target: mount.target, readonly: mount.readonly }))
+    assert.deepEqual(targetsFor(submoduleGitFile), [
+      { target: '/workspace/org-shared/.git', readonly: true },
+      { target: '/podverse_feat_submodules/org-shared/.git', readonly: true },
+    ])
+    assert.deepEqual(targetsFor(linkedConfig), [
+      {
+        target:
+          '/run/git/common/worktrees/podverse_feat_submodules/modules/org-shared/config',
+        readonly: true,
+      },
+      {
+        target:
+          '/podverse/.git/worktrees/podverse_feat_submodules/modules/org-shared/config',
+        readonly: true,
+      },
+    ])
+    assert.deepEqual(targetsFor(linkedWorktreeConfig), [
+      {
+        target:
+          '/run/git/common/worktrees/podverse_feat_submodules/modules/org-shared/config.worktree',
+        readonly: true,
+      },
+      {
+        target:
+          '/podverse/.git/worktrees/podverse_feat_submodules/modules/org-shared/config.worktree',
+        readonly: true,
+      },
+    ])
+    assert.deepEqual(targetsFor(commonConfig), [
+      { target: '/run/git/common/modules/org-shared/config', readonly: true },
+      { target: '/podverse/.git/modules/org-shared/config', readonly: true },
+    ])
+    assert.deepEqual(targetsFor(commonWorktreeConfig), [
+      { target: '/run/git/common/modules/org-shared/config.worktree', readonly: true },
+      { target: '/podverse/.git/modules/org-shared/config.worktree', readonly: true },
+    ])
+    assert.equal(
+      plan.mounts.some((mount) => mount.target.includes('missing-submodule')),
+      false
+    )
+    for (const mount of plan.mounts) {
+      if (mount.target.endsWith('/config') || mount.target.endsWith('/config.worktree')) {
+        assert.equal(mount.readonly, true)
+      }
+    }
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true })
+  }
+})
+
+test('submodule discovery handles quoted paths and falls back to the path basename', () => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'org-sandbox-submodule-fallback-'))
+  try {
+    const primary = path.join(tmp, 'podverse')
+    const commonDir = path.join(primary, '.git')
+    const worktree = path.join(tmp, 'worktrees', 'podverse_feat_fallback')
+    const gitDir = path.join(commonDir, 'worktrees', 'podverse_feat_fallback')
+    const submoduleGitFile = path.join(worktree, 'vendor', 'foo', '.git')
+    fs.mkdirSync(gitDir, { recursive: true })
+    fs.mkdirSync(path.dirname(submoduleGitFile), { recursive: true })
+    fs.writeFileSync(
+      path.join(worktree, '.gitmodules'),
+      [
+        '[submodule "renamed-submodule"]',
+        '\tpath = "vendor/foo"',
+        '[submodule "absent"]',
+        '\tpath = absent/submodule',
+        '',
+      ].join('\n')
+    )
+    fs.writeFileSync(submoduleGitFile, 'gitdir: ../../../podverse/.git/modules/foo\n')
+    const linkedConfig = path.join(gitDir, 'modules', 'foo', 'config')
+    const commonWorktreeConfig = path.join(commonDir, 'modules', 'foo', 'config.worktree')
+    for (const file of [linkedConfig, commonWorktreeConfig]) {
+      fs.mkdirSync(path.dirname(file), { recursive: true })
+      fs.writeFileSync(file, '[core]\n\tworktree = /workspace\n')
+    }
+    const plan = buildContainerRunPlan(
+      baseParams({
+        worktreePath: worktree,
+        homeDir: tmp,
+        gitInfo: {
+          worktreePath: worktree,
+          primaryRoot: primary,
+          gitDir,
+          gitCommonDir: commonDir,
+          isPrimary: false,
+        },
+      })
+    )
+    const targetsFor = (source) =>
+      plan.mounts
+        .filter((mount) => mount.source === source)
+        .map((mount) => `${mount.target}:${mount.readonly}`)
+    assert.deepEqual(targetsFor(submoduleGitFile), [
+      '/workspace/vendor/foo/.git:true',
+      '/podverse_feat_fallback/vendor/foo/.git:true',
+    ])
+    assert.deepEqual(targetsFor(linkedConfig), [
+      '/run/git/common/worktrees/podverse_feat_fallback/modules/foo/config:true',
+      '/podverse/.git/worktrees/podverse_feat_fallback/modules/foo/config:true',
+    ])
+    assert.deepEqual(targetsFor(commonWorktreeConfig), [
+      '/run/git/common/modules/foo/config.worktree:true',
+      '/podverse/.git/modules/foo/config.worktree:true',
+    ])
+    assert.equal(
+      plan.mounts.some((mount) => mount.target.includes('renamed-submodule')),
+      false
+    )
+    assert.equal(
+      plan.mounts.some((mount) => mount.target.includes('absent/submodule')),
+      false
+    )
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true })
+  }
+})
+
+test('primary worktree mounts submodule gitfiles read-only', () => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'org-sandbox-primary-submodule-gitfile-'))
+  try {
+    const worktree = path.join(tmp, 'podverse')
+    const gitDir = path.join(worktree, '.git')
+    const submoduleGitFile = path.join(worktree, 'org-shared', '.git')
+    fs.mkdirSync(gitDir, { recursive: true })
+    fs.mkdirSync(path.dirname(submoduleGitFile), { recursive: true })
+    fs.writeFileSync(
+      path.join(worktree, '.gitmodules'),
+      '[submodule "org-shared"]\n\tpath = org-shared\n'
+    )
+    fs.writeFileSync(submoduleGitFile, 'gitdir: ../../.git/modules/org-shared\n')
+    const plan = buildContainerRunPlan(
+      baseParams({
+        worktreePath: worktree,
+        homeDir: tmp,
+        gitInfo: {
+          worktreePath: worktree,
+          gitDir,
+          gitCommonDir: gitDir,
+          isPrimary: true,
+        },
+        slot: 0,
+        slotEnv: { WORKTREE_REPO: 'podverse', WORKTREE_SLOT: '0' },
+      })
+    )
+    assert.deepEqual(
+      plan.mounts
+        .filter((mount) => mount.source === submoduleGitFile)
+        .map((mount) => ({ target: mount.target, readonly: mount.readonly })),
+      [{ target: '/workspace/org-shared/.git', readonly: true }]
     )
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true })

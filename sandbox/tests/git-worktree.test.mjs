@@ -4,7 +4,12 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import test from 'node:test'
-import { assessMergedWorktreeCleanup, inspectWorktree, syncWorktreeSubmodules } from '../src/git-worktree.mjs'
+import {
+  assessMergedWorktreeCleanup,
+  inspectWorktree,
+  removeSafeMergedWorktree,
+  syncWorktreeSubmodules,
+} from '../src/git-worktree.mjs'
 
 function runGit(cwd, args, env) {
   const cleanEnv = { ...env }
@@ -91,6 +96,73 @@ test('inspectWorktree reports leaked core.worktree = /workspace with an unset co
         return true
       }
     )
+  } finally {
+    fs.rmSync(temp, { recursive: true, force: true })
+  }
+})
+
+test('inspectWorktree reports leaked core.worktree = /workspace in config.worktree', () => {
+  const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'org-sandbox-leaked-config-worktree-'))
+  try {
+    const repo = path.join(temp, 'repo')
+    const env = {
+      ...process.env,
+      GIT_CONFIG_NOSYSTEM: '1',
+      GIT_TERMINAL_PROMPT: '0',
+    }
+    delete env.GIT_DIR
+    delete env.GIT_COMMON_DIR
+    delete env.GIT_WORK_TREE
+    fs.mkdirSync(repo)
+    runGit(repo, ['init', '-q'], env)
+    fs.writeFileSync(
+      path.join(repo, '.git', 'config.worktree'),
+      '[core]\n\tworktree = /workspace\n'
+    )
+
+    assert.throws(
+      () => inspectWorktree(repo),
+      (error) => {
+        assert.match(error.message, /config\.worktree/)
+        assert.match(error.message, /config --file .*config\.worktree --unset core\.worktree/)
+        return true
+      }
+    )
+  } finally {
+    fs.rmSync(temp, { recursive: true, force: true })
+  }
+})
+
+test('assessMergedWorktreeCleanup returns repair guidance for a broken .git gitfile', () => {
+  const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'org-sandbox-broken-gitfile-'))
+  try {
+    const primary = path.join(temp, 'repo')
+    fs.mkdirSync(primary)
+    runGit(primary, ['init', '-b', 'main'])
+    runGit(primary, ['config', 'user.name', 'Test'])
+    runGit(primary, ['config', 'user.email', 'test@example.com'])
+    fs.writeFileSync(path.join(primary, 'a.txt'), 'v1\n')
+    runGit(primary, ['add', 'a.txt'])
+    runGit(primary, ['commit', '-m', 'init'])
+
+    const wt = path.join(temp, 'repo_feat_broken')
+    runGit(primary, ['worktree', 'add', '-b', 'feat/broken', wt, 'main'])
+    const wtReal = fs.realpathSync(wt)
+    const worktreeGitDir = fs.realpathSync(
+      runGit(wt, ['rev-parse', '--path-format=absolute', '--git-dir'])
+    )
+    fs.rmSync(worktreeGitDir, { recursive: true, force: true })
+
+    const check = assessMergedWorktreeCleanup(wtReal, { baseRef: 'main' })
+    assert.equal(check.safe, false)
+    assert.match(check.reason, /Broken \.git gitfile/)
+    assert.match(check.reason, /git worktree prune/)
+    assert.match(check.reason, new RegExp(`rm -rf ${wtReal.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`))
+    assert.match(check.reason, /worktree was preserved/i)
+
+    const removed = removeSafeMergedWorktree(wtReal, { baseRef: 'main' })
+    assert.equal(removed.removed, false)
+    assert.match(removed.reason, /Broken \.git gitfile/)
   } finally {
     fs.rmSync(temp, { recursive: true, force: true })
   }

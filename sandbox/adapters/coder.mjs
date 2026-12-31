@@ -13,7 +13,7 @@ import { loadDevSecrets, assertSafeDevSecretKeys } from '../src/secrets.mjs'
 import { mintGithubToken } from '../src/github-token.mjs'
 import { getSandboxProfile, normalizeRepoName } from '../src/profiles.mjs'
 import { getHostGitIdentity } from '../src/git-worktree.mjs'
-import { saveSessionState } from '../src/session-store.mjs'
+import { appendLifecycleLog, saveSessionState } from '../src/session-store.mjs'
 import { startTokenRefresher } from '../src/token-refresher.mjs'
 import { startIdleWatcher } from '../src/idle-watcher.mjs'
 import { assertAdapterContract } from './contract.mjs'
@@ -218,6 +218,7 @@ export function createCoderAdapter({
         allowDomains = [],
         withDevSecrets = false,
         githubAppPath = '',
+        lifecycle = {},
       } = context
       const repo = normalizeRepoName(rawRepo)
       const profile = context.profile || getSandboxProfile(repo)
@@ -263,6 +264,9 @@ export function createCoderAdapter({
         mode: 'cloud',
         worktreePath,
         branch: gitInfo.branch,
+        origin: lifecycle.origin || 'up',
+        purpose: lifecycle.purpose ?? null,
+        cleanupPolicy: lifecycle.cleanupPolicy || 'ephemeral',
         allowDomains,
         materializedEnvFiles: 0,
         devSecretsInjected: devSecretKeys.length,
@@ -377,10 +381,11 @@ node /tmp/org-sandbox-bin/generate-local-env.mjs /workspace "$3"
           : null
         const idleWatcherPid = startIdleWatcherImpl({ sessionId, env })
         const nextState = { ...state, refresherPid, idleWatcherPid }
-        saveSessionState(nextState, env)
+        const savedState = saveSessionState(nextState, env)
+        appendLifecycleLog('created', savedState, { env })
 
         return {
-          state: nextState,
+          state: savedState,
           summary: [
             `Started org-sandbox session ${sessionId}`,
             `  workspace: ${workspaceName} (adapter coder, mode cloud)`,

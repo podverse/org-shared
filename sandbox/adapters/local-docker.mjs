@@ -59,6 +59,7 @@ import {
   runSandboxScript,
 } from '../src/docker.mjs'
 import {
+  appendLifecycleLog,
   getSandboxStateDir,
   deleteSessionState,
   deleteStoppedSessionState,
@@ -344,7 +345,23 @@ export function createLocalDockerAdapter({
         devVolumes = false,
         ensureBackingNetwork = false,
         devEnvPort = null,
+        lifecycle = {},
       } = context
+      const resolvedLifecycle = {
+        origin:
+          lifecycle.origin ||
+          (devVolumes ? 'dev' : brokerPort ? 'overseer' : servePort ? 'serve' : 'up'),
+        purpose: lifecycle.purpose ?? null,
+        cleanupPolicy:
+          lifecycle.cleanupPolicy ||
+          (devVolumes
+            ? 'manual'
+            : brokerPort
+              ? 'never'
+              : servePort
+                ? 'session'
+                : 'ephemeral'),
+      }
       const effectiveEnv = context.env || env
       const effectiveHomeDir = context.homeDir || homeDir
       const repo = normalizeRepoName(rawRepo)
@@ -581,6 +598,7 @@ export function createLocalDockerAdapter({
           branch: gitInfo.branch,
           servePort: servePort ?? null,
           brokerPort: brokerPort ?? null,
+          ...resolvedLifecycle,
           allowDomains,
           materializedEnvFiles: envResult.written.length,
           devSecretsInjected: devSecretKeys.length,
@@ -618,9 +636,10 @@ export function createLocalDockerAdapter({
           updatedAt: now,
           lastActivityAt: now,
         }
-        saveSessionState(state, effectiveEnv)
+        const savedState = saveSessionState(state, effectiveEnv)
         deleteStoppedSessionState(sessionId, effectiveEnv)
         deleteStoppedSessionStatesForWorktree(worktreePath, effectiveEnv)
+        appendLifecycleLog('created', savedState, { env: effectiveEnv })
 
         const summary = [
           `Started org-sandbox session ${sessionId}`,
@@ -644,7 +663,7 @@ export function createLocalDockerAdapter({
         if (brokerPort && brokerBridgeName) {
           summary.push(`  broker bridge: http://${brokerBridgeName}:${brokerPort}`)
         }
-        return { state, summary }
+        return { state: savedState, summary }
       } catch (error) {
         if (ingressProxyStarted && ingressProxyName) {
           stopIngressProxy(ingressProxyName, { quiet: true })
