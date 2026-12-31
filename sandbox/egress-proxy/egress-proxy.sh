@@ -5,6 +5,10 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 VALIDATE_SCRIPT="${SCRIPT_DIR}/validate-domain.sh"
 
 IMAGE_NAME="${EGRESS_PROXY_IMAGE:-org-sandbox-egress-proxy:local}"
+IMAGE_REPO="${EGRESS_PROXY_IMAGE_REPO:-ghcr.io/podverse/org-sandbox-egress-proxy}"
+PLATFORM="${PLATFORM:-}"
+PUSH="${PUSH:-0}"
+EXTRA_TAGS="${EXTRA_TAGS:-}"
 CONTAINER_NAME="${EGRESS_PROXY_NAME:-org-sandbox-egress-proxy}"
 INTERNAL_NETWORK="${SANDBOX_INTERNAL_NETWORK:-podverse_sandbox_internal}"
 EGRESS_NETWORK="${SANDBOX_EGRESS_NETWORK:-podverse_sandbox_egress}"
@@ -34,8 +38,26 @@ EOF
 }
 
 cmd_build() {
-  echo "Building ${IMAGE_NAME}..."
-  docker build -t "${IMAGE_NAME}" "${SCRIPT_DIR}"
+  if [ "${PUSH}" = "1" ]; then
+    if [ -z "${EXTRA_TAGS}" ]; then
+      echo "PUSH=1 requires EXTRA_TAGS (space-separated image tags)" >&2
+      exit 2
+    fi
+    read -r -a tags <<< "${EXTRA_TAGS}"
+    local tag_args=()
+    for tag in "${tags[@]}"; do
+      tag_args+=(-t "${IMAGE_REPO}:${tag}")
+    done
+    local platform_args=()
+    if [ -n "${PLATFORM}" ]; then
+      platform_args+=(--platform "${PLATFORM}")
+    fi
+    echo "Building and pushing egress proxy image (tags=${EXTRA_TAGS})..."
+    docker buildx build --push "${platform_args[@]}" "${tag_args[@]}" "${SCRIPT_DIR}"
+  else
+    echo "Building ${IMAGE_NAME}..."
+    docker build -t "${IMAGE_NAME}" "${SCRIPT_DIR}"
+  fi
 }
 
 ensure_networks() {
