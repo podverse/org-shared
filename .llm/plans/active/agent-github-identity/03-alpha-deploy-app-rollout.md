@@ -1,5 +1,13 @@
 # 03 — Provision and verify `podverse-alpha-deploy`
 
+> **Superseded (2026-12-31):** The operator is retiring `abcpodversemetaboostalphadeploy`
+> entirely in favor of a host-machine script-driven deploy process handled through ABC Agent
+> Manager. Do not run the final alpha-deploy handoff verification below. Keep this file as the
+> historical rollout record; when replacing the deploy process, evaluate cleanup or adaptation of
+> the `podverse-alpha-deploy` App, OpenBao `secret/infra/github/alpha-deploy`, ruleset bypass on
+> `podverse/podverse` and `podverse/metaboost`, `llm/scripts/alpha-deploy-github.py`, the
+> `abcpodversemetaboostalphadeploy` skill, the shell-approval exception, and related docs.
+
 ## Goal
 
 Create the dedicated alpha-deploy GitHub App and add it only where the explicit
@@ -94,10 +102,10 @@ alpha deploy.
      `gh pr create`/`gh issue comment` allow; protected-branch push, `gh pr merge`, `--admin`,
      force push, delete, and destructive commands ask. A generic-helper command in an alpha
      conversation does not inherit the alpha merge exception.
-5. Alpha deploy handoff:
-   - Run or dry-check a product-only alpha deploy unit and confirm it proceeds through the
-     dedicated helper when the product needs no package work.
+5. Alpha deploy handoff (**superseded 2026-12-31 — do not run**):
+   - Instead of this check, the replacement host-script deploy work must decide how handoff for
+     `org-shared`/`partytime` package work is covered, and whether the alpha-deploy App, helper,
+     skill, hook exception, OpenBao secret, and ruleset bypass are removed.
    - When preflight finds a product needs unpublished `@podverse/org-*` package work, a partytime
-     stable publish, or a partytime Podverse lock bump, confirm the alpha deploy stops, notifies
-     the operator, and does not merge, push, or publish `org-shared` or `partytime`. The operator
-     runs `org-packages-release` or `standalone-package-release` before alpha deploy resumes.
+     stable publish, or a partytime Podverse lock bump, the old alpha deploy stopped and notified
+     the operator instead of merging, pushing, or publishing `org-shared` or `partytime`.
