@@ -79,7 +79,7 @@ bot host:
   only when lint or unit tests need them. Arbitrary outbound domains are blocked by
   default.
 - Model containers never hold GitHub App private keys, OpenBao admin/operator
-  tokens, `podverse-alpha-deploy` credentials, or direct `git push` / `gh` write
+  tokens, `podverse-alpha-deploy` credentials, kubeconfig, or direct `git push` / `gh` write
   credentials. Deterministic publishing/triage runs on the host scheduler or in a
   separate locked-down publisher container with a per-bot OpenBao policy scoped to
   `secret/data/bots/<profile>/*`; other bot paths and alpha-deploy stay denied.

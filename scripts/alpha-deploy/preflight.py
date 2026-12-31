@@ -28,6 +28,7 @@ from config import (
 )
 from env_analysis import analyze_env
 from github_app import AppClient, HelperError
+from release_notes import classify_fragment_text, legacy_scratchpad_text_has_entries
 
 
 def _run(runner, argv, cwd=None, check=False, env=None):
@@ -162,7 +163,7 @@ def _worktree_state(runner, product: Product) -> List[str]:
                     if not lines:
                         return []
             blockers.append(
-                "Dirty org-shared submodule in %s. Run the Dirty org-shared commands from abcdeploysteps."
+                "Dirty org-shared submodule in %s. Resolve it per docs/ALPHA-DEPLOY.md before deploying."
                 % product.display
             )
         else:
@@ -240,8 +241,22 @@ def _release_info(runner, product: Product) -> Dict[str, object]:
         for path in scratch_files
         if path.endswith(".md") and not path.endswith("/README.md")
     ]
+    structured_entries = []
+    legacy_entries = []
+    invalid_entries = []
+    for path in entries:
+        text = _git_show(runner, repo, "origin/develop", path) or ""
+        kind = classify_fragment_text(text, product.name)
+        if kind == "structured":
+            structured_entries.append(path)
+        elif kind == "legacy":
+            legacy_entries.append(path)
+        else:
+            invalid_entries.append(path)
     legacy = _git_show(runner, repo, "origin/develop", "release-notes/scratchpad.md")
-    legacy_entries = bool(legacy and legacy.strip())
+    legacy_scratchpad = legacy_scratchpad_text_has_entries(legacy, product.name)
+    if legacy_scratchpad:
+        legacy_entries.append("release-notes/scratchpad.md")
     notes_path = "release-notes/%s.md" % version
     notes_text = _git_show(runner, repo, "origin/develop", notes_path)
     notes_missing = not (notes_text and notes_text.strip())
@@ -256,10 +271,13 @@ def _release_info(runner, product: Product) -> Dict[str, object]:
             missing_files.append(path)
     return {
         "version": version,
-        "scratchpad_entries": entries + (["release-notes/scratchpad.md"] if legacy_entries else []),
+        "scratchpad_entries": structured_entries + legacy_entries + invalid_entries,
+        "structured_scratchpad_entries": structured_entries,
+        "legacy_scratchpad_entries": legacy_entries,
+        "invalid_scratchpad_entries": invalid_entries,
         "notes_file": notes_path,
         "missing_notes": missing_files,
-        "notes_needed": bool(entries or legacy_entries or missing_files),
+        "notes_needed": bool(entries or legacy_scratchpad or missing_files),
     }
 
 
@@ -677,7 +695,8 @@ def run_preflight(
     token = runner.run(["bao", "token", "lookup", "-format=json"], check=False)
     if not token.ok:
         global_blockers.append(
-            "OpenBao is not logged in. Run: bao login -no-print -method=userpass username=operator"
+            "OpenBao is not logged in. On the host, log in with an identity that has the "
+            "openbao-operator or alpha-deploy policy; see docs/ALPHA-DEPLOY.md."
         )
         report["openbao"] = {"ok": False}
     else:
@@ -689,8 +708,8 @@ def run_preflight(
         report["openbao"] = {"ok": ttl >= MIN_OPENBAO_TTL_SECONDS, "ttl_seconds": ttl}
         if ttl < MIN_OPENBAO_TTL_SECONDS:
             global_blockers.append(
-                "OpenBao token TTL is %ds (< %ds). Ask the operator to run bao login again."
-                % (ttl, MIN_OPENBAO_TTL_SECONDS)
+                "OpenBao token TTL is %ds (< %ds). Renew the host operator login; see "
+                "docs/ALPHA-DEPLOY.md." % (ttl, MIN_OPENBAO_TTL_SECONDS)
             )
 
     kubectl = _kubectl_context(runner)
@@ -825,15 +844,25 @@ def run_preflight(
             release = _release_info(runner, product)
             entry["release"] = release
             if release["notes_needed"]:
-                entry["notes"].append(
-                    "Release notes needed for %s: %s"
-                    % (
-                        release["notes_file"],
-                        "scratchpad entries: "
-                        + ", ".join(release["scratchpad_entries"])
-                        if release["scratchpad_entries"]
-                        else "missing/empty notes: " + ", ".join(release["missing_notes"]),
+                if release.get("legacy_scratchpad_entries") or release.get(
+                    "invalid_scratchpad_entries"
+                ):
+                    detail = "legacy/free-form or invalid fragments need manual handling: " + ", ".join(
+                        release.get("legacy_scratchpad_entries", [])
+                        + release.get("invalid_scratchpad_entries", [])
                     )
+                elif release.get("structured_scratchpad_entries"):
+                    detail = "structured fragments auto-stitch on ship: " + ", ".join(
+                        release["structured_scratchpad_entries"]
+                    )
+                    if release.get("missing_notes"):
+                        detail += " (also missing notes: " + ", ".join(release["missing_notes"]) + ")"
+                elif release["scratchpad_entries"]:
+                    detail = "scratchpad entries: " + ", ".join(release["scratchpad_entries"])
+                else:
+                    detail = "missing/empty notes: " + ", ".join(release["missing_notes"])
+                entry["notes"].append(
+                    "Release notes needed for %s: %s" % (release["notes_file"], detail)
                 )
 
         if check_external and repo.is_dir():

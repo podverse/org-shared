@@ -23,6 +23,7 @@ from config import LOG_ROOT, PRODUCTS, REPOS_ROOT, WORKTREES_ROOT, Product
 from env_analysis import analyze_env, apply_overlay_edits
 from github_app import AppClient
 from preflight import run_preflight
+from release_notes import ReleaseNotesError, stitch_release_notes
 
 
 class ShipStop(RuntimeError):
@@ -163,10 +164,13 @@ class Deployer:
             "worktree": str(path),
             "release": release,
             "next": (
-                "Write release notes for %s from the scratchpad, delete consumed scratchpad "
-                "entries, and run git add release-notes && git commit with the standard message. "
-                "Then run cli.py ship with --notes-worktree %s=%s."
-                % (release.get("version"), product.name, path)
+                "Write release notes for %s in this worktree (structured scratchpad fragments "
+                "are stitched automatically by ship; this manual worktree is for legacy/free-form "
+                "fragments or hand edits), delete consumed scratchpad entries, and run "
+                "git add release-notes && git commit with the standard message. Then the "
+                "operator runs scripts/alpha-deploy/run-alpha-deploy.sh ship with "
+                "--notes-worktree %s=%s (see docs/ALPHA-DEPLOY.md)."
+                % (product.name, product.name, path)
             ),
         }
 
@@ -1058,16 +1062,51 @@ class Deployer:
             raise ShipStop("No previous pin tag for %s." % product.display)
         release = preflight_entry.get("release") or {}
 
-        # Worktree starts either from prepared notes or a fresh origin/develop checkout.
+        # Worktree starts from manual notes, automatic structured-note stitching, or a
+        # fresh origin/develop checkout when no notes work is needed.
         if notes_worktree is not None:
             self._validate_notes_worktree(product, notes_worktree)
             worktree = notes_worktree
         elif release.get("notes_needed"):
-            raise ShipStop(
-                "Release notes are needed for %s. Run: cli.py prepare-notes --product %s, "
-                "write the notes, commit, then rerun ship with --notes-worktree %s=<path>."
-                % (product.display, product.name, product.name)
+            legacy_files = list(release.get("legacy_scratchpad_entries") or []) + list(
+                release.get("invalid_scratchpad_entries") or []
             )
+            structured_files = list(
+                release.get("structured_scratchpad_entries") or []
+            )
+            if legacy_files:
+                raise ShipStop(
+                    "Release notes for %s need manual handling: legacy/free-form or invalid "
+                    "scratchpad fragments: %s. Convert them to structured fragments "
+                    "(docs/ALPHA-DEPLOY.md#release-notes-fragment-format) for automatic "
+                    "stitching, or run abcreleasenotes / prepare-notes and rerun ship with "
+                    "--notes-worktree %s=<path>. No notes were changed."
+                    % (product.display, ", ".join(legacy_files), product.name)
+                )
+            if not structured_files:
+                raise ShipStop(
+                    "Release notes are needed for %s and no structured scratchpad fragments "
+                    "are present. Add structured fragments (see "
+                    "docs/ALPHA-DEPLOY.md#release-notes-fragment-format), or run "
+                    "scripts/alpha-deploy/run-alpha-deploy.sh prepare-notes --product %s, "
+                    "write the notes in the prepared worktree, then rerun ship with "
+                    "--notes-worktree %s=<path>; see docs/ALPHA-DEPLOY.md."
+                    % (product.display, product.name, product.name)
+                )
+            stamp = datetime.now().strftime("%Y%m%d-%H%M%S")
+            worktree = self.add_worktree(
+                product.repo_path,
+                WORKTREES_ROOT / ("%s_alpha_ship_%s" % (product.repo_dir, stamp)),
+                "origin/develop",
+            )
+            try:
+                result = stitch_release_notes(worktree, product.name)
+            except ReleaseNotesError as exc:
+                raise ShipStop(
+                    "Release note stitching failed for %s: %s" % (product.display, exc)
+                )
+            self.log.append("Stitched release notes automatically", result)
+            self._validate_notes_worktree(product, worktree)
         else:
             stamp = datetime.now().strftime("%Y%m%d-%H%M%S")
             worktree = self.add_worktree(

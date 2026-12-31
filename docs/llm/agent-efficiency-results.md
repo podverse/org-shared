@@ -95,9 +95,8 @@ MetaBoost). Podverse also has `CURSOR-RULES.md`, `mobile-feature-requires-e2e`,
 has `CURSOR-RULES.md`.
 
 76 identical bodies, 75 of them the same relative path loaded through more than one root.
-11 near-duplicate pairs (Jaccard ≥ 0.8). The closest are `abcdeployrun` and `abcdeploysteps`
-(org-shared vs each product, about 0.93–0.94), `llm-safe-plan-vocabulary` (Podverse vs
-MetaBoost, 0.94), and `public-repo-no-secrets` across the small repos (about 0.80–0.89).
+11 near-duplicate pairs (Jaccard ≥ 0.8), including `llm-safe-plan-vocabulary` (Podverse vs
+MetaBoost, 0.94) and `public-repo-no-secrets` across the small repos (about 0.80–0.89).
 
 Lint overlap is explicit config only. Preset spreads such as `eslint.configs.recommended` are
 not expanded. Where guidance names the rule: `eqeqeq`, `consistent-type-imports`,
@@ -120,15 +119,14 @@ is a user query whose text starts with the command.
 | abcremember | 46 | 160 |
 | abccommitmsg | 35 | 1 |
 | abcreleasenotes | 31 | 2 |
-| abcdeploysteps | 28 | 9 |
 | abcplan | 25 | 526 |
 | abcmcfix | 18 | 1 |
 | abctestall | 16 | 116 |
 
+The deploy-command row was removed after alpha deploys moved to the operator-only host script.
 `abcplan` is named inside queries far more often than it is the query. 16 skill names had no
 `Read` in these transcripts, including `abccomplete`, `abcissuesclose`,
-`abcpodversemetaboostalphadeploy`, `abcresetandpreparepodverse`, and `abcworktreesclean`, which
-do show up as invocations. Most-read guidance files: `response-ending-make-verify` (443),
+`abcresetandpreparepodverse`, and `abcworktreesclean`, which do show up as invocations. Most-read guidance files: `response-ending-make-verify` (443),
 `plan-completion` (409), `podverse-github-workflows` (400), `mobile-e2e-screenshots` (297),
 `mobile-reusable-components` (255).
 

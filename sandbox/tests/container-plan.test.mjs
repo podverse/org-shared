@@ -4,12 +4,15 @@ import os from 'node:os'
 import path from 'node:path'
 import test from 'node:test'
 import {
+  SANDBOX_ABC_SKILLS_TMPFS_SIZE,
   SANDBOX_CONTAINER_PLAN_REVISION,
   SANDBOX_GIT_COMMON_OVERLAY,
   SANDBOX_NPM_CACHE_TMPFS_SIZE,
+  SANDBOX_ORG_SHARED_SKILLS_TARGET,
   assertSafeMountSource,
   buildContainerRunPlan,
   containerNameForSession,
+  getOrgSharedLlmSkillsPath,
   makeSessionId,
   opencodeDataVolumeName,
   proxyNameForSession,
@@ -21,6 +24,15 @@ const HOME = '/Users/testuser'
 const WORKTREE = path.join(HOME, 'repos/worktrees/podverse_feat_demo')
 const GIT_DIR = path.join(HOME, 'repos/podverse/.git/worktrees/podverse_feat_demo')
 const GIT_COMMON_DIR = path.join(HOME, 'repos/podverse/.git')
+
+function orgSharedSkillsMount() {
+  return {
+    type: 'bind',
+    source: getOrgSharedLlmSkillsPath(),
+    target: SANDBOX_ORG_SHARED_SKILLS_TARGET,
+    readonly: true,
+  }
+}
 
 function baseParams(overrides = {}) {
   return {
@@ -51,13 +63,13 @@ function baseParams(overrides = {}) {
   }
 }
 
-test('plan mounts only the worktree and narrowly scoped linked-worktree git metadata', () => {
+test('plan mounts the worktree, narrow linked-worktree git metadata, and read-only global skills', () => {
   const plan = buildContainerRunPlan(baseParams())
   const mountArgs = []
   for (let i = 0; i < plan.args.length; i += 1) {
     if (plan.args[i] === '--mount') mountArgs.push(plan.args[i + 1])
   }
-  assert.equal(mountArgs.length, 4)
+  assert.equal(mountArgs.length, 5)
   assert.equal(
     mountArgs[0],
     'type=volume,source=org-sandbox-opencode-data-podverse-s1,target=/home/agent/.local/share/opencode'
@@ -68,9 +80,52 @@ test('plan mounts only the worktree and narrowly scoped linked-worktree git meta
     mountArgs[3],
     `type=bind,source=${GIT_DIR},target=/run/git/common/worktrees/podverse_feat_demo`
   )
+  assert.equal(
+    mountArgs[4],
+    `type=bind,source=${getOrgSharedLlmSkillsPath()},target=${SANDBOX_ORG_SHARED_SKILLS_TARGET},readonly`
+  )
   for (const mountArg of mountArgs) {
     assert.doesNotMatch(mountArg, /\.config|\/\.ssh|\/\.aws|\/var\/run\/docker\.sock|\.gitconfig/)
     assert.doesNotMatch(mountArg, new RegExp(`source=${HOME}(,|$)`))
+  }
+})
+
+test('plan mounts only org-shared llm/skills read-only for global abc skills', () => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'org-sandbox-skills-mount-'))
+  try {
+    const skills = path.join(tmp, 'org-shared/llm/skills')
+    fs.mkdirSync(skills, { recursive: true })
+    const plan = buildContainerRunPlan(
+      baseParams({ homeDir: tmp, orgSharedSkillsPath: skills })
+    )
+    const skillMounts = plan.mounts.filter(
+      (mount) => mount.target === SANDBOX_ORG_SHARED_SKILLS_TARGET
+    )
+    assert.equal(skillMounts.length, 1)
+    assert.deepEqual(skillMounts[0], {
+      type: 'bind',
+      source: skills,
+      target: SANDBOX_ORG_SHARED_SKILLS_TARGET,
+      readonly: true,
+    })
+    assert.ok(
+      plan.args.includes(
+        `type=bind,source=${skills},target=${SANDBOX_ORG_SHARED_SKILLS_TARGET},readonly`
+      )
+    )
+    assert.equal(plan.mounts.some((mount) => mount.source === path.dirname(skills)), false)
+    assert.throws(
+      () =>
+        buildContainerRunPlan(
+          baseParams({
+            homeDir: tmp,
+            orgSharedSkillsPath: path.join(tmp, '.config/org-shared/llm/skills'),
+          })
+        ),
+      /Refusing to mount sensitive host path/
+    )
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true })
   }
 })
 
@@ -97,11 +152,12 @@ test('linked worktree with submodules mirrors host relative paths for submodule 
       })
     )
     const mounts = plan.mounts
-    assert.equal(mounts.length, 5)
+    assert.equal(mounts.length, 6)
     assert.deepEqual(
-      mounts.slice(3).map((mount) => `${mount.source}=>${mount.target}`),
+      mounts.slice(3, 5).map((mount) => `${mount.source}=>${mount.target}`),
       [`${commonDir}=>/podverse/.git`, `${worktree}=>/podverse_feat_alias`]
     )
+    assert.deepEqual(mounts[5], orgSharedSkillsMount())
     assert.equal(plan.env.GIT_CONFIG_COUNT, '8')
     assert.equal(plan.env.GIT_CONFIG_VALUE_6, '/podverse')
     assert.equal(plan.env.GIT_CONFIG_VALUE_7, '/podverse_feat_alias')
@@ -124,8 +180,9 @@ test('primary worktree mounts only that worktree', () => {
     })
   )
   const mounts = plan.mounts
-  assert.equal(mounts.length, 1)
+  assert.equal(mounts.length, 2)
   assert.equal(mounts[0].source, WORKTREE)
+  assert.deepEqual(mounts[1], orgSharedSkillsMount())
   assert.equal(plan.env.GIT_DIR, undefined)
   assert.equal(plan.env.GIT_WORK_TREE, undefined)
   assert.equal(plan.env.GIT_COMMON_DIR, SANDBOX_GIT_COMMON_OVERLAY)
@@ -158,6 +215,7 @@ test('primary worktree overlays .git/config read-only to protect host git config
     assert.deepEqual(plan.mounts, [
       { type: 'bind', source: worktree, target: '/workspace', readonly: false },
       { type: 'bind', source: configPath, target: '/workspace/.git/config', readonly: true },
+      orgSharedSkillsMount(),
     ])
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true })
@@ -197,6 +255,7 @@ test('primary worktree mounts config.worktree read-only when present', () => {
         target: '/workspace/.git/config.worktree',
         readonly: true,
       },
+      orgSharedSkillsMount(),
     ])
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true })
@@ -245,6 +304,7 @@ test('linked worktree mounts config.worktree read-only when present', () => {
         target: '/run/git/common/worktrees/podverse_feat_demo/config.worktree',
         readonly: true,
       },
+      orgSharedSkillsMount(),
     ])
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true })
@@ -285,6 +345,7 @@ test('linked worktree mounts the shared git config read-only', () => {
         readonly: false,
       },
       { type: 'bind', source: configPath, target: '/run/git/common/config', readonly: true },
+      orgSharedSkillsMount(),
     ])
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true })
@@ -325,6 +386,7 @@ test('linked worktree mounts its .git gitfile read-only to protect the host poin
         readonly: false,
       },
       { type: 'bind', source: gitFile, target: '/workspace/.git', readonly: true },
+      orgSharedSkillsMount(),
     ])
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true })
@@ -396,7 +458,7 @@ test('linked worktree with submodules mounts both shared config alias paths read
       })
     )
     assert.deepEqual(
-      plan.mounts.slice(4).map((mount) => ({
+      plan.mounts.slice(4, 7).map((mount) => ({
         source: mount.source,
         target: mount.target,
         readonly: mount.readonly,
@@ -407,6 +469,7 @@ test('linked worktree with submodules mounts both shared config alias paths read
         { source: configPath, target: '/podverse/.git/config', readonly: true },
       ]
     )
+    assert.deepEqual(plan.mounts[7], orgSharedSkillsMount())
     assert.deepEqual(
       plan.mounts
         .filter((mount) => mount.source === configPath)
@@ -659,12 +722,19 @@ test('container hardening flags, proxy/network env, git identity, and slot env a
   assert.equal(plan.env.VAULT_TOKEN, undefined)
   assert.equal(plan.env.GH_TOKEN, undefined)
   assert.equal(plan.env.ORG_SANDBOX_PLAN_REVISION, SANDBOX_CONTAINER_PLAN_REVISION)
+  assert.equal(plan.env.ORG_SANDBOX_ORG_SHARED_SKILLS, SANDBOX_ORG_SHARED_SKILLS_TARGET)
   assert.ok(
     plan.args.includes(
       `/home/agent/.npm:rw,nosuid,nodev,exec,size=${SANDBOX_NPM_CACHE_TMPFS_SIZE},uid=501,gid=1000`
     )
   )
+  assert.ok(
+    plan.args.includes(
+      `/home/agent/.agents:rw,nosuid,nodev,exec,size=${SANDBOX_ABC_SKILLS_TMPFS_SIZE},uid=501,gid=1000`
+    )
+  )
   assert.equal(SANDBOX_NPM_CACHE_TMPFS_SIZE, '4g')
+  assert.equal(SANDBOX_ABC_SKILLS_TMPFS_SIZE, '4m')
 })
 
 test('dev secrets are injected by env name only, never by value in argv', () => {
@@ -691,6 +761,9 @@ test('dev secrets are injected by env name only, never by value in argv', () => 
 
 test('mount source safety rejects home and sensitive host locations', () => {
   assert.doesNotThrow(() => assertSafeMountSource(WORKTREE, { homeDir: HOME }))
+  assert.doesNotThrow(() =>
+    assertSafeMountSource(getOrgSharedLlmSkillsPath(), { homeDir: HOME })
+  )
   for (const bad of [
     HOME,
     path.join(HOME, '.config'),
@@ -798,8 +871,9 @@ test('dev node_modules volume mounts extend plan mounts and args after bind moun
     },
   ]
   const plan = buildContainerRunPlan(baseParams({ nodeModulesMounts, devEnvPort: 4310 }))
-  assert.equal(plan.mounts.length, 5)
-  assert.deepEqual(plan.mounts.slice(3), nodeModulesMounts)
+  assert.equal(plan.mounts.length, 6)
+  assert.deepEqual(plan.mounts[3], orgSharedSkillsMount())
+  assert.deepEqual(plan.mounts.slice(4), nodeModulesMounts)
   assert.ok(
     plan.args.includes(
       'type=volume,source=org-sandbox-node-modules-podverse-hash-root-deadbeef,target=/workspace/node_modules'

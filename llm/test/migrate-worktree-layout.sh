@@ -2,6 +2,9 @@
 # Fixture check for scripts/migrate/migrate-worktree-layout.mjs. Uses temp repos only.
 set -euo pipefail
 
+# Use each temp repo's own .git, not an inherited sandbox worktree GIT_* pointer.
+unset GIT_DIR GIT_COMMON_DIR GIT_WORK_TREE
+
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 script="${here}/../../scripts/migrate/migrate-worktree-layout.mjs"
 tmp="$(mktemp -d "${TMPDIR:-/tmp}/migrate-worktree-layout.XXXXXX")"
@@ -9,6 +12,10 @@ cleanup() {
   rm -rf "$tmp"
 }
 trap cleanup EXIT
+
+run_migrate() {
+  (cd "$tmp" && WORKTREE_STATE_DIR="$state" node "$script" --root "$root" "$@")
+}
 
 root="$tmp/root"
 state="$tmp/state"
@@ -66,12 +73,12 @@ cat > "$state/sandbox/sub-s1-def.json" <<JSON
 {"id":"sub-s1-def","worktreePath":"$root/sub_feature_z"}
 JSON
 
-WORKTREE_STATE_DIR="$state" node "$script" --root "$root" --dry-run >/dev/null
+run_migrate --dry-run >/dev/null
 [[ -d "$root/super_feature_x" ]] || { echo 'dry run moved worktree' >&2; exit 1; }
 [[ -d "$root/sub_feature_y" ]] || { echo 'dry run moved submodule worktree' >&2; exit 1; }
 [[ -d "$root/sub_feature_z" ]] || { echo 'dry run moved linked-superproject submodule worktree' >&2; exit 1; }
 
-WORKTREE_STATE_DIR="$state" node "$script" --root "$root" >/dev/null
+run_migrate >/dev/null
 [[ -d "$root/worktrees/super_feature_x" ]] || { echo 'worktree not moved' >&2; exit 1; }
 [[ ! -e "$root/super_feature_x" ]] || { echo 'old worktree remains' >&2; exit 1; }
 [[ -f "$root/workspaces/example.code-workspace" ]] || { echo 'workspace not moved' >&2; exit 1; }
@@ -109,7 +116,7 @@ git -C "$root/worktrees/sub_feature_z" status --porcelain | grep -q . && {
 git --git-dir="$root/super/.git/worktrees/super_feature_x/modules/sub" --work-tree="$root/super/.git/worktrees/super_feature_x/modules/sub" worktree list --porcelain | grep -q "worktree $root/worktrees/sub_feature_z"
 grep -q "$root/worktrees/sub_feature_z" "$state/sandbox/sub-s1-def.json"
 
-WORKTREE_STATE_DIR="$state" node "$script" --root "$root" >/dev/null
+run_migrate >/dev/null
 [[ -d "$root/worktrees/super_feature_x" ]] || { echo 'second run broke worktree' >&2; exit 1; }
 [[ -d "$root/worktrees/sub_feature_y" ]] || { echo 'second run broke submodule worktree' >&2; exit 1; }
 git -C "$root/worktrees/sub_feature_y" status --porcelain | grep -q . && {

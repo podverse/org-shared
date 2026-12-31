@@ -47,7 +47,7 @@ def _repos_root() -> Path:
 REPOS_ROOT = _repos_root()
 WORKTREES_ROOT = REPOS_ROOT / "worktrees"
 WORKSPACES_ROOT = REPOS_ROOT / "workspaces"
-LOG_ROOT = Path("/tmp/abcpodversemetaboostalphadeploy")
+LOG_ROOT = Path("/tmp/alpha-deploy")
 OPENBAO_PATH = "secret/infra/github/alpha-deploy"
 MIN_OPENBAO_TTL_SECONDS = 15 * 60
 
