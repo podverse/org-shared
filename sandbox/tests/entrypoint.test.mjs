@@ -71,3 +71,87 @@ test('build-global-core-rules assembles core rules and entrypoint links global A
     fs.rmSync(temp, { recursive: true, force: true })
   }
 })
+
+function baseEntrypointEnv(temp, overrides = {}) {
+  return {
+    ...process.env,
+    HOME: temp,
+    XDG_CACHE_HOME: path.join(temp, 'cache'),
+    XDG_CONFIG_HOME: path.join(temp, 'config'),
+    XDG_DATA_HOME: path.join(temp, 'data'),
+    npm_config_cache: path.join(temp, 'npm'),
+    ORG_SANDBOX_BUNDLED_PLUGINS: path.join(temp, 'no-plugins'),
+    ORG_SANDBOX_CORE_RULES: path.join(temp, 'no-core-rules'),
+    ...overrides,
+  }
+}
+
+test('entrypoint links only abc* skills with SKILL.md and preserves repo-local precedence', () => {
+  const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'org-sandbox-abc-skills-'))
+  try {
+    const skillsSource = path.join(temp, 'org-shared/llm/skills')
+    const workspace = path.join(temp, 'workspace')
+    const localSkill = path.join(workspace, '.agents/skills/abcwtpr')
+    fs.mkdirSync(path.join(skillsSource, 'abcarchive'), { recursive: true })
+    fs.mkdirSync(path.join(skillsSource, 'abcwtpr'), { recursive: true })
+    fs.mkdirSync(path.join(skillsSource, 'abcno-skill-md'), { recursive: true })
+    fs.mkdirSync(path.join(skillsSource, 'other'), { recursive: true })
+    fs.writeFileSync(path.join(skillsSource, 'abcarchive/SKILL.md'), '---\n---\n')
+    fs.writeFileSync(path.join(skillsSource, 'abcwtpr/SKILL.md'), '---\n---\n')
+    fs.writeFileSync(path.join(skillsSource, 'other/SKILL.md'), '---\n---\n')
+    fs.mkdirSync(localSkill, { recursive: true })
+    fs.writeFileSync(path.join(localSkill, 'SKILL.md'), '---\n# local\n---\n')
+
+    const env = baseEntrypointEnv(temp, {
+      ORG_SANDBOX_ORG_SHARED_SKILLS: skillsSource,
+      ORG_SANDBOX_WORKTREE: workspace,
+    })
+    const result = spawnSync('bash', [entrypoint, 'true'], { env, encoding: 'utf8' })
+    assert.equal(result.status, 0, result.stderr)
+
+    const globalSkills = path.join(temp, '.agents/skills')
+    const archiveLink = path.join(globalSkills, 'abcarchive')
+    assert.ok(fs.lstatSync(archiveLink).isSymbolicLink())
+    assert.equal(fs.realpathSync(archiveLink), fs.realpathSync(path.join(skillsSource, 'abcarchive')))
+    assert.equal(fs.existsSync(path.join(globalSkills, 'abcwtpr')), false)
+    assert.equal(fs.existsSync(path.join(globalSkills, 'abcno-skill-md')), false)
+    assert.equal(fs.existsSync(path.join(globalSkills, 'other')), false)
+    assert.equal(fs.readFileSync(path.join(localSkill, 'SKILL.md'), 'utf8'), '---\n# local\n---\n')
+  } finally {
+    fs.rmSync(temp, { recursive: true, force: true })
+  }
+})
+
+test('entrypoint handles missing and unreadable org-shared skills mounts without failing start', () => {
+  const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'org-sandbox-abc-skills-missing-'))
+  try {
+    const missingSource = path.join(temp, 'missing-skills')
+    let result = spawnSync('bash', [entrypoint, 'true'], {
+      env: baseEntrypointEnv(temp, { ORG_SANDBOX_ORG_SHARED_SKILLS: missingSource }),
+      encoding: 'utf8',
+    })
+    assert.equal(result.status, 0, result.stderr)
+    assert.deepEqual(fs.readdirSync(path.join(temp, '.agents/skills')), [])
+
+    const fileSource = path.join(temp, 'not-a-directory')
+    fs.writeFileSync(fileSource, 'not a directory\n')
+    result = spawnSync('bash', [entrypoint, 'true'], {
+      env: baseEntrypointEnv(temp, { ORG_SANDBOX_ORG_SHARED_SKILLS: fileSource }),
+      encoding: 'utf8',
+    })
+    assert.equal(result.status, 0, result.stderr)
+
+    const unreadableSource = path.join(temp, 'unreadable-skills')
+    fs.mkdirSync(path.join(unreadableSource, 'abcarchive'), { recursive: true })
+    fs.writeFileSync(path.join(unreadableSource, 'abcarchive/SKILL.md'), '---\n---\n')
+    fs.chmodSync(unreadableSource, 0o000)
+    result = spawnSync('bash', [entrypoint, 'true'], {
+      env: baseEntrypointEnv(temp, { ORG_SANDBOX_ORG_SHARED_SKILLS: unreadableSource }),
+      encoding: 'utf8',
+    })
+    fs.chmodSync(unreadableSource, 0o700)
+    assert.equal(result.status, 0, result.stderr)
+  } finally {
+    fs.rmSync(temp, { recursive: true, force: true })
+  }
+})

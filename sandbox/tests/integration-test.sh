@@ -147,8 +147,8 @@ printf '%s' "${MOUNT_JSON}" | node -e '
 const fs = require("fs");
 const mounts = JSON.parse(fs.readFileSync(0, "utf8"));
 const binds = mounts.filter((m) => m.Type === "bind");
-if (binds.length !== 5) {
-  console.error("expected 5 linked-worktree bind mounts, found " + binds.length);
+if (binds.length !== 6) {
+  console.error("expected 6 linked-worktree bind mounts, found " + binds.length);
   process.exit(1);
 }
 ' || fail "container mounts do not match the expected 5 linked-worktree bind mounts"
@@ -175,7 +175,7 @@ const mounts = JSON.parse(fs.readFileSync(0, "utf8"));
 const readonly = mounts
   .filter((m) => m.Type === "bind" && m.RW === false)
   .map((m) => m.Destination);
-for (const target of ["/run/git/common/config", "/workspace/.git"]) {
+for (const target of ["/run/git/common/config", "/workspace/.git", "/run/org-shared/llm/skills"]) {
   if (!readonly.includes(target)) {
     console.error("expected read-only mount at " + target);
     process.exit(1);
@@ -202,7 +202,10 @@ run_launcher_no_token exec --worktree "${WT}" -- sh -eu -c '
   test "$PLAYWRIGHT_BROWSERS_PATH" = "/opt/ms-playwright"
   test -d "$PLAYWRIGHT_BROWSERS_PATH"
   playwright --version >/dev/null
-' || fail "container hardening, Playwright runtime, or host isolation check failed"
+  test -f "$HOME/.agents/skills/abcarchive/SKILL.md"
+  test ! -e "$HOME/.agents/skills/branch-naming"
+  test -w "$HOME/.agents"
+' || fail "container hardening, Playwright runtime, global abc skills, or host isolation check failed"
 run_launcher_no_token exec --worktree "${WT}" -- sh -eu -c 'test ! -e "$1"' sh \
   "${HOME_FAKE}/.config/podverse/v4-database-url" || fail "host v4-database-url path is visible"
 run_launcher_no_token exec --worktree "${WT}" -- sh -eu -c 'test ! -e "$1"' sh \

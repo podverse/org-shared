@@ -2,6 +2,7 @@ import crypto from 'node:crypto'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
+import { fileURLToPath } from 'node:url'
 import {
   DEFAULT_INGRESS_PROXY_IMAGE,
   DEFAULT_SANDBOX_IMAGE,
@@ -15,7 +16,9 @@ export const SANDBOX_DEFAULT_PATH =
   '/tmp/org-sandbox-bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin'
 
 export const SANDBOX_GIT_COMMON_OVERLAY = '/tmp/org-sandbox-git/common'
-export const SANDBOX_CONTAINER_PLAN_REVISION = '1'
+export const SANDBOX_CONTAINER_PLAN_REVISION = '2'
+export const SANDBOX_ORG_SHARED_SKILLS_TARGET = '/run/org-shared/llm/skills'
+export const SANDBOX_ABC_SKILLS_TMPFS_SIZE = '4m'
 export const SANDBOX_NPM_CACHE_TMPFS_SIZE = '4g'
 
 export const SANDBOX_GIT_COMMON_OVERLAY_INIT_SCRIPT = [
@@ -55,6 +58,10 @@ export function getSandboxImageName(env = process.env) {
 export function getIngressProxyImageName(env = process.env) {
   const value = String(env.INGRESS_PROXY_IMAGE || '').trim()
   return value || DEFAULT_INGRESS_PROXY_IMAGE
+}
+
+export function getOrgSharedLlmSkillsPath() {
+  return path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../llm/skills')
 }
 
 export function makeSessionId({ repo, slot, worktreePath }) {
@@ -508,6 +515,7 @@ export function buildBindMounts({
   worktreePath,
   gitInfo,
   homeDir = os.homedir(),
+  orgSharedSkillsPath = getOrgSharedLlmSkillsPath(),
 }) {
   const canonicalWorktree = path.resolve(worktreePath)
   const mounts = [
@@ -652,6 +660,15 @@ export function buildBindMounts({
       aliases,
     })
   }
+  const orgSharedSkillsSource = path.resolve(orgSharedSkillsPath)
+  if (!mounts.some((mount) => mount.target === SANDBOX_ORG_SHARED_SKILLS_TARGET)) {
+    mounts.push({
+      type: 'bind',
+      source: orgSharedSkillsSource,
+      target: SANDBOX_ORG_SHARED_SKILLS_TARGET,
+      readonly: true,
+    })
+  }
   for (const mount of mounts) {
     assertSafeMountSource(mount.source, { homeDir })
     const targetBase = path.basename(mount.target)
@@ -718,6 +735,7 @@ export function buildContainerRunPlan({
   nodeModulesMounts = [],
   devEnvPort = null,
   homeDir = os.homedir(),
+  orgSharedSkillsPath = getOrgSharedLlmSkillsPath(),
 }) {
   if (!containerName) throw new Error('containerName is required')
   if (!proxyName) throw new Error('proxyName is required')
@@ -728,7 +746,7 @@ export function buildContainerRunPlan({
   const validatedServePort = validateServePort(servePort)
   const validatedBrokerPort = validateServePort(brokerPort)
 
-  const mounts = buildBindMounts({ worktreePath, gitInfo, homeDir })
+  const mounts = buildBindMounts({ worktreePath, gitInfo, homeDir, orgSharedSkillsPath })
   for (const mount of nodeModulesMounts) {
     if (!mount || mount.type !== 'volume' || !mount.source || !mount.target) {
       throw new Error('nodeModulesMounts entries require type=volume, source, and target')
@@ -795,6 +813,7 @@ export function buildContainerRunPlan({
     ORG_SANDBOX_WORKTREE: '/workspace',
     ORG_SANDBOX_CONTAINER: '1',
     ORG_SANDBOX_PLAN_REVISION: SANDBOX_CONTAINER_PLAN_REVISION,
+    ORG_SANDBOX_ORG_SHARED_SKILLS: SANDBOX_ORG_SHARED_SKILLS_TARGET,
     HTTP_PROXY: proxyUrl,
     HTTPS_PROXY: proxyUrl,
     http_proxy: proxyUrl,
@@ -870,6 +889,8 @@ export function buildContainerRunPlan({
     `/home/agent/.local:rw,nosuid,nodev,exec,size=256m,uid=${uid},gid=${gid}`,
     '--mount',
     `type=volume,source=${opencodeDataVolumeName(profile.repo, slot)},target=/home/agent/.local/share/opencode`,
+    '--tmpfs',
+    `/home/agent/.agents:rw,nosuid,nodev,exec,size=${SANDBOX_ABC_SKILLS_TMPFS_SIZE},uid=${uid},gid=${gid}`,
     '--tmpfs',
     `/home/agent/.npm:rw,nosuid,nodev,exec,size=${SANDBOX_NPM_CACHE_TMPFS_SIZE},uid=${uid},gid=${gid}`,
     '--label',

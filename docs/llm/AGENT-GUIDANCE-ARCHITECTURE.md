@@ -34,7 +34,12 @@ points at that worktree's own submodule.
 
 The explicit-only `abc*` workflow skills also link once per computer into `~/.agents/skills`
 for repositories that are not org-shared consumers and for future repos. A consumer's own
-`.agents/skills` link takes precedence over the global link with the same ID.
+`.agents/skills` link takes precedence over the global link with the same ID. Inside
+`org-sandbox`, where host `~/.agents/skills` is not mounted, the launcher mounts only the
+org-shared checkout's `llm/skills` directory read-only at `/run/org-shared/llm/skills` and the
+entrypoint links the same `abc*` directories with `SKILL.md` into
+`/home/agent/.agents/skills`. Repo-local `.agents/skills` still takes precedence, and existing
+sandboxes need to be recreated or restarted to get the new mount and links.
 
 Do not keep a second full tree for OpenCode. Each harness is billed for the bytes it reads.
 A copy of a large file still costs that size, and the two texts drift. Cursor also loads

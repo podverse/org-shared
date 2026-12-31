@@ -122,10 +122,20 @@ skills. Link them once per computer from this checkout:
 ./llm/link-global-abc-skills.sh
 ```
 
-The script links every `llm/skills/abc*` directory into `~/.agents/skills`, which OpenCode
-loads in every directory. A consumer repository's own `.agents/skills` link takes precedence
-over the global link with the same ID. Run the script again after moving the checkout. Do not
-copy the `abc*` skills into each repo.
+The script links every `llm/skills/abc*` directory that contains `SKILL.md` into
+`~/.agents/skills`, which OpenCode loads in every directory. A consumer repository's own
+`.agents/skills` link takes precedence over the global link with the same ID. Run the script
+again after moving the checkout. Do not copy the `abc*` skills into each repo.
+
+Inside `org-sandbox`, the host home is not mounted. The launcher instead mounts only the
+org-shared checkout's `llm/skills` directory read-only at `/run/org-shared/llm/skills`, and
+`entrypoint.sh` links the same `abc*` directories (only those with `SKILL.md`) into
+`/home/agent/.agents/skills` at container start. Repo-local `.agents/skills/<name>` still wins
+over the global link with the same ID, explicit-only frontmatter is unchanged, and non-`abc`
+skills are not linked globally. Non-consumer repositories such as `podverse/k.podcastdj.com`
+get `@abcarchive` and the other ABC skills this way; existing containers need
+`org-sandbox down` + `org-sandbox up` (or an image rebuild where entrypoint changed) to pick up
+the new mount and links.
 
 ## Non-consumer repositories
 
