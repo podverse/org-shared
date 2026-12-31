@@ -89,6 +89,16 @@ Build all three images from the `org-shared` repository root:
 ./sandbox/ingress-proxy/ingress-proxy.sh build
 ```
 
+The hardened image and egress proxy are also published to GHCR by CI when their image inputs
+change on `main`: `.github/workflows/publish-sandbox-image.yml` watches `sandbox/image/**` plus
+`llm/build-global-core-rules.sh` and the five core rule files it assembles, and
+`.github/workflows/publish-sandbox-egress-proxy.yml` watches the files copied into the proxy image.
+Each workflow builds `linux/amd64` and `linux/arm64` and pushes immutable
+`<VERSION>-<short-sha>` / `sha-<short-sha>` tags plus `:latest`. The `org-sandbox` and
+`org-sandbox-egress-proxy` GHCR packages must stay public for credential-free cloud pulls. Use
+`workflow_dispatch` only for an intentional republish; normal updates do not need a manual
+`docker push`. The local build commands remain for development and smoke tests.
+
 You do not need to rebuild `org-sandbox:local` or `org-sandbox-egress-proxy:local` just to adopt
 the GUI ingress proxy; only `org-sandbox-ingress-proxy:local` is new. Existing sandbox sessions
 do not need to be recreated just for ingress — running `org-sandbox serve --worktree <path> --port <port>`
