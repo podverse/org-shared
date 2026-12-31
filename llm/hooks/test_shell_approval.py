@@ -17,6 +17,24 @@ import shell_approval  # noqa: E402
 
 FEATURE = "fix/player-pause"
 
+GIT_LOCATION_ENV = (
+    "GIT_DIR",
+    "GIT_COMMON_DIR",
+    "GIT_WORK_TREE",
+    "GIT_INDEX_FILE",
+    "GIT_OBJECT_DIRECTORY",
+    "GIT_ALTERNATE_OBJECT_DIRECTORIES",
+    "GIT_PREFIX",
+)
+
+
+def clean_git_env():
+    env = os.environ.copy()
+    for name in GIT_LOCATION_ENV:
+        env.pop(name, None)
+    return env
+
+
 # command, branch, cursor permission, opencode permission
 CASES = [
     ("git status", FEATURE, "allow", "allow"),
@@ -218,7 +236,9 @@ class CommandTableTest(unittest.TestCase):
     def test_hook_uses_checkout_for_a_bare_push(self):
         script = Path(__file__).resolve().parent / "shell_approval.py"
         with tempfile.TemporaryDirectory() as repo:
-            subprocess.check_call(["git", "init", "-q", "-b", "develop"], cwd=repo)
+            subprocess.check_call(
+                ["git", "init", "-q", "-b", "develop"], cwd=repo, env=clean_git_env()
+            )
             make_commit(repo)
             worktree = make_linked_worktree(repo, "feature/x")
             allowed = run_hook(script, {"command": "git push", "cwd": worktree})
@@ -234,7 +254,9 @@ class CommandTableTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as base:
             repo = Path(base) / "repo"
             repo.mkdir()
-            subprocess.check_call(["git", "init", "-q", "-b", "develop"], cwd=repo)
+            subprocess.check_call(
+                ["git", "init", "-q", "-b", "develop"], cwd=repo, env=clean_git_env()
+            )
             make_commit(str(repo))
             worktree = make_linked_worktree(str(repo), "feature/x")
             for command in (
@@ -290,6 +312,7 @@ class CommandTableTest(unittest.TestCase):
             text=True,
             capture_output=True,
             check=False,
+            env=clean_git_env(),
         )
         self.assertEqual(result.returncode, 0)
         self.assertEqual(json.loads(result.stdout)["permission"], "allow")
@@ -591,11 +614,14 @@ class GenericAgentHelperTest(unittest.TestCase):
 
 def make_origin_repo(path, repo_name, branch):
     path.mkdir()
-    subprocess.check_call(["git", "init", "-q", "-b", branch], cwd=path)
+    subprocess.check_call(
+        ["git", "init", "-q", "-b", branch], cwd=path, env=clean_git_env()
+    )
     make_commit(str(path))
     subprocess.check_call(
         ["git", "remote", "add", "origin", "git@github.com:podverse/%s.git" % repo_name],
         cwd=path,
+        env=clean_git_env(),
     )
     return path
 
@@ -615,6 +641,7 @@ def make_commit(repo):
             "init",
         ],
         cwd=repo,
+        env=clean_git_env(),
     )
 
 
@@ -623,12 +650,13 @@ def make_linked_worktree(repo, branch):
     subprocess.check_call(
         ["git", "worktree", "add", "-q", "-b", branch, str(worktree)],
         cwd=repo,
+        env=clean_git_env(),
     )
     return str(worktree)
 
 
 def run_hook(script, payload):
-    env = os.environ.copy()
+    env = clean_git_env()
     env.pop("CURSOR_TRANSCRIPT_PATH", None)
     result = subprocess.run(
         [sys.executable, str(script)],

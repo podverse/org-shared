@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import json
+import os
 import subprocess
 import sys
 import tempfile
@@ -19,6 +20,40 @@ import preflight  # noqa: E402
 import ship  # noqa: E402
 from command import Result, Runner  # noqa: E402
 from config import PRODUCTS  # noqa: E402
+
+GIT_LOCATION_ENV = (
+    "GIT_DIR",
+    "GIT_COMMON_DIR",
+    "GIT_WORK_TREE",
+    "GIT_INDEX_FILE",
+    "GIT_OBJECT_DIRECTORY",
+    "GIT_ALTERNATE_OBJECT_DIRECTORIES",
+    "GIT_PREFIX",
+)
+
+
+def clean_git_env():
+    env = os.environ.copy()
+    for name in GIT_LOCATION_ENV:
+        env.pop(name, None)
+    return env
+
+
+def clean_runner():
+    runner = Runner(clean_git_env())
+    # default_env() may refresh from direnv and copy inherited worktree pointers back.
+    for name in GIT_LOCATION_ENV:
+        runner.base_env.pop(name, None)
+    return runner
+
+
+def run_git(cwd, *args, check=True):
+    return subprocess.run(
+        ["git", *args],
+        cwd=cwd,
+        check=check,
+        env=clean_git_env(),
+    )
 
 
 class FakeRunner:
@@ -329,19 +364,17 @@ class ShipHelpersTest(unittest.TestCase):
     def test_replace_pin_updates_all_files(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
-            subprocess.run(["git", "init", "-q"], cwd=root, check=True)
-            subprocess.run(["git", "config", "user.email", "t@example.com"], cwd=root, check=True)
-            subprocess.run(["git", "config", "user.name", "T"], cwd=root, check=True)
+            run_git(root, "init", "-q")
+            run_git(root, "config", "user.email", "t@example.com")
+            run_git(root, "config", "user.name", "T")
             app = root / "apps" / "podverse-alpha"
             app.mkdir(parents=True)
             (app / "a.yaml").write_text("ref=old-tag\nother=OLD\n")
             (app / "b.env").write_text("API_RELEASE=old-tag\n")
-            subprocess.run(["git", "add", "."], cwd=root, check=True)
-            subprocess.run(["git", "commit", "-qm", "init"], cwd=root, check=True)
+            run_git(root, "add", ".")
+            run_git(root, "commit", "-qm", "init")
 
-            from command import Runner
-
-            deployer = ship.Deployer(Runner(), None, None)
+            deployer = ship.Deployer(clean_runner(), None, None)
             touched = deployer._replace_pin(
                 root, PRODUCTS["podverse"], "old-tag", "new-tag"
             )
@@ -500,20 +533,19 @@ class ShipHelpersTest(unittest.TestCase):
     def test_cleanup_removes_temp_branches(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
-            subprocess.run(["git", "init", "-q"], cwd=root, check=True)
-            subprocess.run(["git", "config", "user.email", "t@example.com"], cwd=root, check=True)
-            subprocess.run(["git", "config", "user.name", "T"], cwd=root, check=True)
+            run_git(root, "init", "-q")
+            run_git(root, "config", "user.email", "t@example.com")
+            run_git(root, "config", "user.name", "T")
             (root / "a.txt").write_text("a\n")
-            subprocess.run(["git", "add", "."], cwd=root, check=True)
-            subprocess.run(["git", "commit", "-qm", "init"], cwd=root, check=True)
-            subprocess.run(["git", "branch", "chore/pin-test"], cwd=root, check=True)
+            run_git(root, "add", ".")
+            run_git(root, "commit", "-qm", "init")
+            run_git(root, "branch", "chore/pin-test")
 
-            deployer = ship.Deployer(Runner(), None, None)
+            deployer = ship.Deployer(clean_runner(), None, None)
             deployer.temp_branches.append((root, "chore/pin-test"))
             deployer.cleanup()
-            exists = subprocess.run(
-                ["git", "show-ref", "--verify", "--quiet", "refs/heads/chore/pin-test"],
-                cwd=root,
+            exists = run_git(
+                root, "show-ref", "--verify", "--quiet", "refs/heads/chore/pin-test", check=False
             )
             self.assertNotEqual(exists.returncode, 0)
             self.assertEqual(deployer.temp_branches, [])
