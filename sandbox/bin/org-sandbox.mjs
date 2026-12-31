@@ -14,7 +14,7 @@ import {
   getSandboxProfile,
   normalizeRepoName,
 } from '../src/profiles.mjs'
-import { listSlotStatus } from '../../worktree-env/src/slots.mjs'
+import { listSlotStatus, pruneSlots } from '../../worktree-env/src/slots.mjs'
 import { worktreePath as worktreePathForBranch } from '../../worktree-env/src/layout.mjs'
 import { materializeWorktreeEnv } from '../src/env-materializer.mjs'
 import {
@@ -112,16 +112,21 @@ import {
   waitForOpenCodeServerReady,
 } from '../src/serve.mjs'
 import {
+  appendLifecycleLog,
   deleteSessionState,
   deleteStoppedSessionState,
   deleteStoppedSessionStatesForWorktree,
   findSessionByWorktree,
   getSandboxStateDir,
   listSessionStates,
+  listStoppedSessionStates,
   loadSessionState,
   loadStoppedSessionState,
+  normalizeLifecyclePurpose,
+  resolveLifecycleMetadata,
   saveSessionState,
   saveStoppedSessionState,
+  touchSessionState,
 } from '../src/session-store.mjs'
 import { getHostGitIdentity, inspectWorktree, removeSafeMergedWorktree, syncWorktreeSubmodules } from '../src/git-worktree.mjs'
 import {
@@ -175,9 +180,11 @@ export function usage() {
   return `Usage: org-sandbox <command> [options]
 
 Commands:
-  up --repo <name> --worktree <path> [--serve-port <port>] [--broker-port <port>] [--allow-domain <host>]... [--with-dev-secrets]
+  up --repo <name> --worktree <path> [--serve-port <port>] [--broker-port <port>] [--purpose <text>] [--keep] [--allow-domain <host>]... [--with-dev-secrets]
       Materialize host .env overrides, acquire the worktree slot, start the
       per-session egress proxy and hardened container, and inject secrets.
+      Plain up records ephemeral cleanup metadata; --keep marks it manual and
+      --purpose records intent (truncated to 200 chars).
 
   serve --worktree <path> [--port <port>]
       Start opencode serve inside the running sandbox and print a GUI pairing link.
@@ -275,6 +282,11 @@ export function parseCliArgs(argv) {
       } else if (arg === '--broker-port') {
         opts.brokerPort = validateServePort(takeValue(rest, i, arg))
         i += 1
+      } else if (arg === '--purpose') {
+        opts.purpose = normalizeLifecyclePurpose(takeValue(rest, i, arg))
+        i += 1
+      } else if (arg === '--keep') {
+        opts.keep = true
       } else if (arg === '--with-dev-secrets') {
         opts.withDevSecrets = true
       } else if (arg === '-h' || arg === '--help') {
@@ -660,6 +672,60 @@ export function sessionObservabilityFields(state) {
   }
 }
 
+export function resolveUpLifecycleMetadata(opts = {}, internal = {}) {
+  let origin
+  let cleanupPolicy
+  if (internal.devVolumes) {
+    origin = 'dev'
+    cleanupPolicy = 'manual'
+  } else if (opts.brokerPort) {
+    origin = 'overseer'
+    cleanupPolicy = 'never'
+  } else if (internal.origin === 'spawn') {
+    origin = 'spawn'
+    cleanupPolicy = 'session'
+  } else if (opts.servePort) {
+    origin = 'serve'
+    cleanupPolicy = opts.keep ? 'manual' : 'session'
+  } else if (opts.keep) {
+    origin = 'up'
+    cleanupPolicy = 'manual'
+  } else {
+    origin = 'up'
+    cleanupPolicy = 'ephemeral'
+  }
+  return {
+    origin,
+    purpose: normalizeLifecyclePurpose(opts.purpose ?? internal.purpose),
+    cleanupPolicy,
+  }
+}
+
+function applyDevLifecycle(state, now = new Date().toISOString()) {
+  if (state.brokerPort || state.origin === 'overseer') {
+    return { ...state, lastActivityAt: now }
+  }
+  return {
+    ...state,
+    origin: 'dev',
+    cleanupPolicy: 'manual',
+    lastActivityAt: now,
+  }
+}
+
+function applyServeLifecycle(state, now = new Date().toISOString()) {
+  const lifecycle = resolveLifecycleMetadata(state)
+  if (lifecycle.origin === 'up' && lifecycle.cleanupPolicy === 'ephemeral') {
+    return {
+      ...state,
+      origin: 'serve',
+      cleanupPolicy: 'session',
+      lastActivityAt: now,
+    }
+  }
+  return { ...state, lastActivityAt: now }
+}
+
 function appendRefreshLog(sessionId, message) {
   try {
     const dir = getSandboxStateDir(process.env)
@@ -969,6 +1035,7 @@ async function stopSession(state, { quiet = false, env = process.env } = {}) {
   if (state.id) {
     deleteSessionState(state.id, env)
     saveStoppedSessionState(state, env)
+    appendLifecycleLog('stopped', state, { env })
   }
   if (!quiet) {
     process.stdout.write(`Stopped org-sandbox session ${state.id} (${state.worktreePath})\n`)
@@ -1186,6 +1253,7 @@ async function cmdUp(opts, internal = {}) {
     }
 
     const now = new Date().toISOString()
+    const lifecycle = resolveUpLifecycleMetadata(opts, internal)
     const state = {
       version: 1,
       id: sessionId,
@@ -1200,6 +1268,7 @@ async function cmdUp(opts, internal = {}) {
       branch: gitInfo.branch,
       servePort: opts.servePort ?? null,
       brokerPort: opts.brokerPort ?? null,
+      ...lifecycle,
       allowDomains,
       materializedEnvFiles: envResult.written.length,
       devSecretsInjected: devSecretKeys.length,
@@ -1234,10 +1303,12 @@ async function cmdUp(opts, internal = {}) {
         : null,
       createdAt: now,
       updatedAt: now,
+      lastActivityAt: now,
     }
-    saveSessionState(state, process.env)
+    const savedState = saveSessionState(state, process.env)
     deleteStoppedSessionState(sessionId, process.env)
     deleteStoppedSessionStatesForWorktree(worktreePath, process.env)
+    appendLifecycleLog('created', savedState, { env: process.env })
 
     const outputLines = [
       `Started org-sandbox session ${sessionId}`,
@@ -1302,7 +1373,8 @@ async function ensureDevContainer({ repo, worktreePath, opts = {} }) {
       dockerEnsureVolumeOwnership({ image, uid, gid, volumes })
     }
     await ensureDevEnvBridge(existing.containerName, { repo: resolvedRepo })
-    return { state: existing, gitInfo, repo: resolvedRepo }
+    const updated = saveSessionState(applyDevLifecycle(existing), process.env)
+    return { state: updated, gitInfo, repo: resolvedRepo }
   }
   await cmdUp(
     {
@@ -1337,6 +1409,7 @@ async function runDepsEnsure(state, { worktreePath, refresh = false } = {}) {
           `Linux node_modules are current in ${state.containerName} (${latest.nodeModules.length} container-owned volume(s))\n`
         )
       }
+      touchSessionState(latest, process.env)
       return false
     }
   }
@@ -1353,10 +1426,12 @@ async function runDepsEnsure(state, { worktreePath, refresh = false } = {}) {
     throw new Error(`Container dependency install failed with exit code ${code}`)
   }
   const latest = loadSessionState(state.id, process.env) || state
+  const now = new Date().toISOString()
   saveSessionState(
     {
       ...latest,
-      nodeModulesInstalledAt: new Date().toISOString(),
+      nodeModulesInstalledAt: now,
+      lastActivityAt: now,
     },
     process.env
   )
@@ -1466,7 +1541,7 @@ async function cmdDevUp(opts) {
     const latest = loadSessionState(state.id, process.env) || state
     return saveSessionState(
       {
-        ...latest,
+        ...applyDevLifecycle(latest),
         devIngressProxyName: devProxyName,
         dev: {
           profile: profileName,
@@ -1507,8 +1582,8 @@ async function cmdDevUp(opts) {
     const latest = loadSessionState(state.id, process.env) || state
     saveSessionState(
       {
-        ...latest,
-        dev: { ...latest.dev, running: true },
+        ...applyDevLifecycle(latest),
+        dev: { ...(latest.dev || {}), running: true },
       },
       process.env
     )
@@ -1551,7 +1626,7 @@ async function cmdDevUp(opts) {
     if (latest) {
       saveSessionState(
         {
-          ...latest,
+          ...applyDevLifecycle(latest),
           dev: null,
           devIngressProxyName: null,
         },
@@ -1648,6 +1723,7 @@ async function cmdDevDown(opts) {
       ...latest,
       dev: null,
       devIngressProxyName: null,
+      lastActivityAt: new Date().toISOString(),
     },
     process.env
   )
@@ -1692,6 +1768,7 @@ async function cmdExec(opts) {
   if (!dockerContainerRunning(state.containerName)) {
     throw new Error(`Sandbox container ${state.containerName} is not running`)
   }
+  touchSessionState(state, process.env)
   const code = dockerExecInteractive(state.containerName, opts.commandArgs)
   if (code !== 0) process.exitCode = code
 }
@@ -1723,11 +1800,13 @@ async function cmdRefreshEnv(opts) {
     if (dockerContainerRunning(state.containerName)) {
       await ensureDevEnvBridge(state.containerName, { repo: profile.repo })
     }
+    const now = new Date().toISOString()
     saveSessionState(
       {
         ...state,
         materializedEnvFiles: result.written.length,
-        refreshedEnvAt: new Date().toISOString(),
+        refreshedEnvAt: now,
+        lastActivityAt: now,
       },
       process.env
     )
@@ -1810,11 +1889,23 @@ async function cmdRefreshToken(opts) {
       openbaoPath: githubAppPath,
     })
   } catch (error) {
-    saveSessionState(applyRefreshFailure(state, error), process.env)
+    saveSessionState(
+      {
+        ...applyRefreshFailure(state, error),
+        lastActivityAt: new Date().toISOString(),
+      },
+      process.env
+    )
     throw error
   }
   dockerWriteFile(state.containerName, '/run/secrets/gh-token', minted.token, '0600')
-  saveSessionState(applyRefreshSuccess(state, minted), process.env)
+  saveSessionState(
+    {
+      ...applyRefreshSuccess(state, minted),
+      lastActivityAt: new Date().toISOString(),
+    },
+    process.env
+  )
   process.stdout.write(
     `Refreshed GitHub App token in ${state.containerName} (expires ${new Date(minted.expiresAtMs).toISOString()})\n`
   )
@@ -1936,6 +2027,7 @@ async function cmdServe(opts) {
   }
 
   const ingressProxyName = state.ingressProxyName || ingressProxyNameForSession(state.id)
+  const now = new Date().toISOString()
   const expectedBinding = `127.0.0.1:${port}`
   const ingressHealthy =
     dockerContainerRunning(ingressProxyName) &&
@@ -1955,15 +2047,15 @@ async function cmdServe(opts) {
       port,
       ingressProxyName,
     })
-    saveSessionState(
-      {
-        ...state,
-        servePort: port,
-        ingressProxyName,
-      },
-      process.env
-    )
   }
+  saveSessionState(
+    {
+      ...applyServeLifecycle(state, now),
+      servePort: port,
+      ingressProxyName,
+    },
+    process.env
+  )
 
   let password = (dockerReadFile(state.containerName, OPENCODE_SERVE_PASSWORD_PATH) || '').trim()
   let alreadyReady = false
@@ -2121,14 +2213,17 @@ async function cmdSpawn(opts, { autoAllocateServePort = false } = {}) {
     })
   }
 
-  await cmdUp({
-    repo,
-    worktree: worktreePath,
-    allowDomains: opts.allowDomains || [],
-    withDevSecrets: Boolean(opts.withDevSecrets),
-    servePort,
-    brokerPort: null,
-  })
+  await cmdUp(
+    {
+      repo,
+      worktree: worktreePath,
+      allowDomains: opts.allowDomains || [],
+      withDevSecrets: Boolean(opts.withDevSecrets),
+      servePort,
+      brokerPort: null,
+    },
+    { origin: 'spawn' }
+  )
 
   let serveResult = null
   if (servePort) {
@@ -2279,6 +2374,89 @@ function resolveCleanupTarget(sessionId, env = process.env) {
   return findStoppedSessionInSlotRegistry(sessionId, env)
 }
 
+function listStoppedWorktreeEntries({
+  states = [],
+  env = process.env,
+  isContainerRunning = dockerContainerRunning,
+} = {}) {
+  const slotStatus = listSlotStatus({ env })
+  const stoppedStates = listStoppedSessionStates(env)
+  const activeIds = new Set(states.map((state) => state?.id).filter(Boolean))
+  const activePaths = new Set(
+    states
+      .map((state) => state?.worktreePath)
+      .filter(Boolean)
+      .map((worktreePath) => path.resolve(worktreePath))
+  )
+  const stoppedById = new Map(
+    stoppedStates
+      .filter((state) => state && typeof state.id === 'string' && state.id)
+      .map((state) => [state.id, state])
+  )
+  const stoppedByPath = new Map()
+  for (const state of stoppedStates) {
+    if (!state || !state.worktreePath) continue
+    const key = path.resolve(state.worktreePath)
+    if (!stoppedByPath.has(key)) stoppedByPath.set(key, state)
+  }
+
+  const entries = new Map()
+  const addEntry = ({ repo, slot, worktreePath, state = null }) => {
+    if (!repo || !worktreePath) return
+    if (!Number.isInteger(slot) || slot <= 0) return
+    const id = makeSessionId({ repo, slot, worktreePath })
+    if (entries.has(id) || activeIds.has(id)) return
+    const resolvedPath = path.resolve(worktreePath)
+    if (activePaths.has(resolvedPath)) return
+    const stopped = state || stoppedById.get(id) || stoppedByPath.get(resolvedPath) || null
+    const derivedContainer = containerNameForSession(id)
+    if (
+      isContainerRunning(derivedContainer) ||
+      (stopped?.containerName && isContainerRunning(stopped.containerName))
+    ) {
+      return
+    }
+    entries.set(id, {
+      id,
+      repo,
+      slot,
+      branch: stopped?.branch || '',
+      worktreePath,
+      stoppedAt: stopped?.stoppedAt || null,
+      origin: stopped?.origin || 'unknown',
+      purpose: stopped?.purpose || null,
+      cleanupPolicy: stopped?.cleanupPolicy || 'ephemeral',
+    })
+  }
+
+  for (const [repo, slots] of Object.entries(slotStatus.repos || {})) {
+    for (const [slotKey, entry] of Object.entries(slots || {})) {
+      if (!entry || !entry.worktreePath) continue
+      const slot = Number(slotKey)
+      if (!Number.isInteger(slot) || slot <= 0) continue
+      addEntry({ repo, slot, worktreePath: entry.worktreePath })
+    }
+  }
+
+  for (const state of stoppedStates) {
+    if (!state) continue
+    const slot = Number(state.slot)
+    addEntry({
+      repo: state.repo,
+      slot,
+      worktreePath: state.worktreePath,
+      state,
+    })
+  }
+
+  return [...entries.values()].sort(
+    (a, b) =>
+      a.repo.localeCompare(b.repo) ||
+      a.slot - b.slot ||
+      a.worktreePath.localeCompare(b.worktreePath)
+  )
+}
+
 function reclaimMergedWorktreesForRepo({
   repo,
   env = process.env,
@@ -2346,6 +2524,8 @@ function reclaimMergedWorktreesForRepo({
     }
     if (!res || !res.removed) continue
     for (const id of candidate.sessionIds) {
+      const state = loadSessionState(id, env) || loadStoppedSessionState(id, env)
+      if (state) appendLifecycleLog('cleaned', state, { env, reason: 'auto-reclaim' })
       deleteSessionState(id, env)
       deleteStoppedSessionState(id, env)
     }
@@ -2382,6 +2562,7 @@ export function createBrokerHandlers({
             servePort: state.servePort || null,
             serveUrl: state.servePort ? `http://127.0.0.1:${state.servePort}` : null,
             isOverseer: Boolean(state.brokerPort),
+            ...resolveLifecycleMetadata(state),
             ...sessionObservabilityFields(state),
             status: runtime.status,
             busy: runtime.busy,
@@ -2395,6 +2576,11 @@ export function createBrokerHandlers({
       )
       return {
         sandboxes,
+        stoppedWorktrees: listStoppedWorktreeEntries({
+          states,
+          env,
+          isContainerRunning,
+        }),
         capacity: computeBrokerCapacity(states, env, isContainerRunning),
       }
     },
@@ -2410,6 +2596,7 @@ export function createBrokerHandlers({
         branch: state.branch || '',
         worktreePath: state.worktreePath,
         serveUrl: state.servePort ? `http://127.0.0.1:${state.servePort}` : null,
+        ...resolveLifecycleMetadata(state),
         ...sessionObservabilityFields(state),
         ...runtime,
       }
@@ -2481,11 +2668,34 @@ export function createBrokerHandlers({
         throw new BrokerHttpError(404, `Unknown org-sandbox session: ${sessionId}`)
       }
       if (target.brokerPort) {
+        appendLifecycleLog('cleanup_refused', target, { env, reason: 'overseer' })
         throw new BrokerHttpError(403, 'Refusing to remove the overseer worktree via the broker')
       }
       const containerName = target.containerName || containerNameForSession(sessionId)
       if (isContainerRunning(containerName)) {
+        appendLifecycleLog('cleanup_refused', target, {
+          env,
+          reason: 'container still running',
+        })
         throw new BrokerHttpError(409, `Sandbox container ${containerName} is still running; stop it first`)
+      }
+      if (!target.worktreePath || !fs.existsSync(target.worktreePath)) {
+        if (target.repo) pruneSlots({ repoName: target.repo, env })
+        const targetId = target.id || sessionId
+        appendLifecycleLog('cleaned', target, { env, reason: 'worktree missing on disk' })
+        deleteSessionState(targetId, env)
+        deleteStoppedSessionState(targetId, env)
+        if (target.worktreePath) {
+          deleteStoppedSessionStatesForWorktree(target.worktreePath, env)
+        }
+        return {
+          cleaned: true,
+          pruned: true,
+          id: targetId,
+          repo: target.repo,
+          branch: target.branch || '',
+          worktreePath: target.worktreePath || null,
+        }
       }
       let res
       try {
@@ -2493,15 +2703,24 @@ export function createBrokerHandlers({
           baseRef: defaultBaseRefForRepo(target.repo),
         })
       } catch (error) {
+        appendLifecycleLog('cleanup_refused', target, {
+          env,
+          reason: error?.message || 'Worktree is not safe to remove',
+        })
         throw new BrokerHttpError(
           409,
           error?.message || 'Worktree is not safe to remove'
         )
       }
       if (!res || !res.removed) {
+        appendLifecycleLog('cleanup_refused', target, {
+          env,
+          reason: res?.reason || 'Worktree is not safe to remove',
+        })
         throw new BrokerHttpError(409, res?.reason || 'Worktree is not safe to remove')
       }
       const targetId = target.id || sessionId
+      appendLifecycleLog('cleaned', target, { env })
       deleteSessionState(targetId, env)
       deleteStoppedSessionState(targetId, env)
       deleteStoppedSessionStatesForWorktree(target.worktreePath, env)

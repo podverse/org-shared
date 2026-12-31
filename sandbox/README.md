@@ -132,6 +132,8 @@ Run the launcher from the `org-shared` checkout (Node 26 via the repo flake):
 ```bash
 ./sandbox/bin/org-sandbox broker --port 48210
 ./sandbox/bin/org-sandbox up --repo podverse --worktree ../worktrees/podverse_feat_example --serve-port 4097
+./sandbox/bin/org-sandbox up --repo podverse --worktree ../worktrees/podverse_feat_example --purpose "verify build"
+./sandbox/bin/org-sandbox up --repo podverse --worktree ../worktrees/podverse_feat_example --keep --purpose "long-lived review"
 ./sandbox/bin/org-sandbox serve --worktree ../worktrees/podverse_feat_example --port 4097
 ./sandbox/bin/org-sandbox spawn --repo podverse --branch feat/example --serve-port 4097
 ./sandbox/bin/org-sandbox exec --worktree ../worktrees/podverse_feat_example -- npm run lint
@@ -174,29 +176,81 @@ Broker `GET /sandboxes` and `GET /sandboxes/<id>/summary` include runtime summar
 archived-endpoint failure degrades to `archivedCount: 0` and `latestArchivedSession: null` without
 making the summary unreachable. `latestArchivedSession` includes `id`, `title`, `updatedAt`,
 `archivedAt` when available, and (for `/sandboxes/<id>/summary`) sanitized `lastUserText` and
-`lastAssistantText` tails. An archived-only sandbox can therefore report `sessionCount: 0` with
-archived-session evidence for stale-sandbox cleanup.
+`lastAssistantText` tails. A sandbox with no non-archived sessions (`sessionCount: 0`) is
+inactive for stale-sandbox cleanup even when it has no archive, summary, or serve port;
+archived-only sandboxes report their archived fields as informational evidence.
 OpenCode session data (`/home/agent/.local/share/opencode`) is backed by a per-slot Docker named
 volume so sessions survive `org-sandbox down`/`up` and image rebuilds without concurrent sandboxes
 sharing one SQLite database. Slot 0 keeps `org-sandbox-opencode-data-<repo>` for compatibility;
 slots 1 and above use `org-sandbox-opencode-data-<repo>-s<slot>`.
 
 `up` also accepts repeatable `--allow-domain <host>` (validated by the Plan 01 domain validator and
-applied only to that session's ephemeral proxy container) and `--with-dev-secrets` (host-side
-OpenBao dev-tier secret injection). `status` reports each session's container status, repo, slot,
-mode (`local`/`cloud`), token expiry/refresh error, and worktree.
+applied only to that session's ephemeral proxy container), `--with-dev-secrets` (host-side
+OpenBao dev-tier secret injection), `--purpose <text>` (optional intent note stored in host state,
+sanitized and truncated to 200 characters), and `--keep` (mark a long-lived ad-hoc sandbox as
+manual cleanup). `status` reports each session's container status, repo, slot, mode
+(`local`/`cloud`), token expiry/refresh error, and worktree.
+
+### Sandbox lifecycle metadata and cleanup log
+
+Each session record in the private host state directory (`~/.config/podverse-org/sandbox`, or
+`ORG_SANDBOX_STATE_DIR`) persists `origin`, `purpose`, `cleanupPolicy`, `lastActivityAt`,
+`createdAt`, and `updatedAt`. Defaults:
+
+| How it started                    | `origin`   | `cleanupPolicy` |
+| --------------------------------- | ---------- | --------------- |
+| broker `spawn`                    | `spawn`    | `session`       |
+| plain `up` (no ports/dev volumes) | `up`       | `ephemeral`     |
+| `up --keep`                       | `up`       | `manual`        |
+| `up --serve-port` (not spawn)     | `serve`    | `session`       |
+| `dev up` / `devVolumes`           | `dev`      | `manual`        |
+| broker overseer (`--broker-port`) | `overseer` | `never`         |
+
+`lastActivityAt` is refreshed by `up`, `exec`, `serve`, `dev up`, `dev down`, `deps`,
+`refresh-env`, and `refresh-token` (background token refreshes keep the previous activity time).
+Lifecycle events (`created`, `stopped`, `cleaned`, and cleanup refusals) are appended as sanitized
+JSONL to `<state-dir>/lifecycle.log` (`0600`) with timestamp, id, repo, branch, slot,
+worktreePath, origin, purpose, and cleanupPolicy; secret/env values are never logged. Broker
+`GET /sandboxes` and `GET /sandboxes/<id>/summary` expose `origin`, `purpose`, `cleanupPolicy`,
+`createdAt`, `lastActivityAt`, `updatedAt`, and `devRunning`; legacy states missing these fields
+derive `origin` as `overseer` for `brokerPort`, `dev` when dev state exists, `serve` for
+`servePort`, otherwise `up`, with `cleanupPolicy` matching (`never`/`manual`/`session`/
+`ephemeral`), `lastActivityAt` falling back to `updatedAt`/`createdAt`, and `devRunning` from
+`state.dev.running`.
+
+For stale cleanup, a non-overseer sandbox is active/kept while it has any non-archived OpenCode
+session (`sessionCount > 0`), any in-flight work (`busy: true` or `activeCount > 0`), or
+explicit protection (`origin: 'dev'`, `cleanupPolicy: 'manual'`, or `cleanupPolicy: 'never'`).
+A non-overseer sandbox with `status: 'running'`, `busy: false`, `activeCount: 0`,
+`sessionCount: 0`, and no protection (`origin` not `dev`, `cleanupPolicy` not `manual` or
+`never`) is inactive and safe to auto `/down` then `/cleanup` regardless of `archivedCount`,
+session summary, or `servePort`; no archived-session evidence is required, and ad-hoc `up`
+sandboxes with no OpenCode server/session are cleaned once inactive.
+`origin: 'dev'`/`cleanupPolicy: 'manual'` (including `purpose`-annotated manual sandboxes) stay
+kept, and `cleanupPolicy: 'never'` is never auto-cleaned. Plain `up` defaults to ephemeral
+cleanup metadata while `dev up` is persistent manual; use `--keep` for long-lived ad-hoc
+sandboxes and `--purpose` to record intent.
 
 `down` stops the container and proxies and removes the session from `status` and broker scans, but
-retains minimal stopped-sandbox metadata and the `worktree-env` slot registry entry so
-`POST /sandboxes/<id>/cleanup` can still reclaim the worktree after `/down`. Cleanup only removes a
+retains minimal stopped-sandbox metadata (preserving `origin`, `purpose`, and `cleanupPolicy`) and
+the `worktree-env` slot registry entry so `POST /sandboxes/<id>/cleanup` can still reclaim the
+worktree after `/down`. Broker `GET /sandboxes` also returns `stoppedWorktrees`: linked worktrees
+with `slot > 0` that still hold a `worktree-env` slot or stopped-session metadata, excluding
+worktrees whose container is currently running or that are already listed in `sandboxes`. Each
+entry contains `id` (derived with `makeSessionId`, so `POST /sandboxes/<id>/cleanup` accepts it
+directly), `repo`, `slot`, `branch` (from stopped metadata, otherwise empty), `worktreePath`,
+`stoppedAt` (or `null`), `origin` (from stopped metadata, otherwise `unknown`), `purpose`, and
+`cleanupPolicy` (from stopped metadata, otherwise `ephemeral`), so managers can proactively reclaim
+stopped linked worktrees while respecting `manual`/`never` protections. Cleanup only removes a
 linked worktree when its container is stopped, `git status --porcelain` is clean, and `HEAD` is
 merged into `origin/<trunk>` or has zero unpushed commits (reachable from a remote-tracking ref
 under `refs/remotes/origin/*`); otherwise it returns `409` and leaves the worktree in place. A
 broken or missing `.git` gitfile also returns `409` with an exact host repair command instead of
-an unhandled `500`. It never removes the primary checkout or the overseer worktree. When a repo's
-worktree slots are full, `POST /sandboxes/spawn` scans the `worktree-env` slot registry and
-stopped-session metadata and auto-reclaims stopped, clean, merged-or-zero-unpushed linked
-worktrees before spawning.
+an unhandled `500`. A stopped slot entry whose worktree directory no longer exists is pruned from
+the slot registry instead of leaving a dead slot behind. It never removes the primary checkout or
+the overseer worktree. When a repo's worktree slots are full, `POST /sandboxes/spawn` scans the
+`worktree-env` slot registry and stopped-session metadata and auto-reclaims stopped, clean,
+merged-or-zero-unpushed linked worktrees before spawning.
 
 Every `up` enforces the single-worktree boundary:
 
@@ -207,11 +261,16 @@ Every `up` enforces the single-worktree boundary:
   repositories with submodules, the same worktree and common git dir are also aliased at their
   host layout paths (`/<repo>/.git` and `/<worktree>`) so relative submodule `.git` files resolve
   without exposing any other host path.
-- Host shared git config files (`config` and any per-worktree `config.worktree`) are mounted
-  read-only, while container startup builds an ephemeral writable git common-dir overlay under
-  `/tmp/org-sandbox-git/common` with symlinks for objects/refs/worktrees and a local copy of
-  `config`. Container-side `git config --local` writes (for example `core.hooksPath` during
-  `npm prepare`) succeed without mutating host git config.
+- Host shared git config files (`config` and any per-worktree `config.worktree`) and existing
+  per-submodule admin config files (`modules/<name>/config` and `config.worktree`, including
+  linked-worktree and shared common-dir paths) are mounted read-only, while container startup
+  builds an ephemeral writable git common-dir overlay under `/tmp/org-sandbox-git/common` with
+  symlinks for objects/refs/worktrees and a local copy of `config`. Container-side
+  `git config --local` writes (for example `core.hooksPath` during `npm prepare`) succeed
+  without mutating host git config.
+- Submodule `.git` gitfiles inside the worktree and their linked-worktree alias paths are also
+  mounted read-only so container-side git cannot rewrite host gitdir pointers with
+  `/run/git/common/...` paths or leak `core.worktree = /workspace` into host submodule config.
 - `~`, `~/.config/*`, `~/.ssh`, `~/.aws`, `~/.kube`, `~/.gitconfig`, and `/var/run/docker.sock` are
   never mounted.
 - Host `git config user.name` and `user.email` are passed as `GIT_AUTHOR_*` and `GIT_COMMITTER_*`
