@@ -261,7 +261,7 @@ class Deployer:
     def _workspace_sandbox(self, product: Product, worktree: Path):
         if self.dry_run:
             self.log.append(
-                "Would create ephemeral org-sandbox for workspace lint/audit (dry run)",
+                "Would create ephemeral org-sandbox for workspace validation (dry run)",
                 {"product": product.name, "worktree": str(worktree)},
             )
             yield
@@ -291,7 +291,7 @@ class Deployer:
                     "--worktree",
                     worktree_path,
                     "--purpose",
-                    "alpha-deploy %s workspace lint/audit" % product.name,
+                    "alpha-deploy %s workspace validation" % product.name,
                 ],
                 check=False,
                 label="Start ephemeral org-sandbox",
@@ -362,202 +362,78 @@ class Deployer:
     def _lint_and_audit(self, product: Product, worktree: Path):
         if self.dry_run:
             self.log.append(
-                "Would run workspace lint and audit in ephemeral org-sandbox (dry run)",
+                "Would run read-only workspace validation (build packages, lint, audit gate) in ephemeral org-sandbox (dry run)",
                 {"product": product.name, "worktree": str(worktree)},
             )
             return
         with self._workspace_sandbox(product, worktree):
-            lint = self._sandbox_exec(
-                worktree,
-                ["npm", "run", "lint:build:fix"],
-                check=False,
-                timeout=3600,
-                label="Run npm run lint:build:fix in org-sandbox",
-            )
-            if lint.returncode != 0:
-                changed = self.git(
-                    worktree, "status", "--porcelain", check=False
-                ).stdout.splitlines()
-                if changed:
-                    self.git(worktree, "add", "-A")
-                    self.git(
-                        worktree,
-                        "commit",
-                        "-m",
-                        "Fix lint so the staging publish can run.",
-                        label="Commit lint autofix",
-                    )
-                    self.push_develop(product, worktree)
-                self.log.append(
-                    "Lint failed",
-                    {
-                        "returncode": lint.returncode,
-                        "stdout_tail": _tail(lint.stdout),
-                        "stderr_tail": _tail(lint.stderr),
-                    },
-                )
-                raise ShipStop(
-                    "npm run lint:build:fix failed in org-sandbox; named error in log.\n%s"
-                    % _tail(lint.stderr or lint.stdout)
-                )
-            changed = self.git(
-                worktree, "status", "--porcelain", check=False
-            ).stdout.splitlines()
-            if changed:
-                self.git(worktree, "add", "-A")
-                self.git(
-                    worktree,
-                    "commit",
-                    "-m",
-                    "Fix lint so the staging publish can run.",
-                    label="Commit lint autofix",
-                )
-                self.push_develop(product, worktree)
-                verify = self._sandbox_exec(
-                    worktree,
-                    ["npm", "run", "lint"],
-                    check=False,
-                    timeout=3600,
-                    label="Run npm run lint in org-sandbox",
-                )
-                if verify.returncode != 0:
-                    self.log.append(
-                        "Lint check failed",
-                        {
-                            "returncode": verify.returncode,
-                            "stdout_tail": _tail(verify.stdout),
-                            "stderr_tail": _tail(verify.stderr),
-                        },
-                    )
-                    raise ShipStop(
-                        "Lint autofix was committed and pushed, but npm run lint still fails.\n%s"
-                        % _tail(verify.stderr or verify.stdout)
-                    )
-            else:
-                verify = self._sandbox_exec(
-                    worktree,
-                    ["npm", "run", "lint"],
-                    check=False,
-                    timeout=3600,
-                    label="Run npm run lint in org-sandbox",
-                )
-                if verify.returncode != 0:
-                    self.log.append(
-                        "Lint check failed",
-                        {
-                            "returncode": verify.returncode,
-                            "stdout_tail": _tail(verify.stdout),
-                            "stderr_tail": _tail(verify.stderr),
-                        },
-                    )
-                    raise ShipStop(
-                        "npm run lint fails; not syncing.\n%s"
-                        % _tail(verify.stderr or verify.stdout)
-                    )
-
-            gate_argv = [
-                "bash",
-                "scripts/lib/check-audit-gate.sh",
-                "",
-                "preflight alpha deploy",
-            ]
-            gate = self._sandbox_exec(
-                worktree,
-                gate_argv,
-                check=False,
-                timeout=1800,
-                label="Run audit gate in org-sandbox",
-            )
-            if gate.returncode == 0:
-                self.log.append("Audit gate passed")
-                return
-            self.log.append(
-                "Audit gate failed",
+            # Verified against the product root scripts and Publish (staging):
+            # `npm run lint` skips type-check and exits 1 when package builds are
+            # stale, so build:packages is required first. Publish (staging) runs
+            # the app build, type-check, and smoke gate for the shipped commit, so
+            # deploy does not duplicate those expensive steps or mutate source.
+            checks = [
                 {
-                    "returncode": gate.returncode,
-                    "stdout_tail": _tail(gate.stdout),
-                    "stderr_tail": _tail(gate.stderr),
+                    "argv": ["npm", "run", "build:packages"],
+                    "timeout": 3600,
+                    "label": "Run npm run build:packages in org-sandbox",
+                    "failure_label": "Package build failed",
+                    "message": (
+                        "npm run build:packages failed in org-sandbox; not syncing. "
+                        "Fix the package build in a separate change/PR, then rerun preflight and ship."
+                    ),
                 },
-            )
-            fix = self._sandbox_exec(
-                worktree,
-                ["npm", "audit", "fix", "--package-lock-only"],
-                check=False,
-                timeout=1800,
-                label="Run npm audit fix in org-sandbox",
-            )
-            changed = [
-                line[3:].strip()
-                for line in self.git(
-                    worktree, "status", "--porcelain", check=False
-                ).stdout.splitlines()
-                if line.strip()
+                {
+                    "argv": ["npm", "run", "lint"],
+                    "timeout": 3600,
+                    "label": "Run npm run lint in org-sandbox",
+                    "failure_label": "Lint failed",
+                    "message": (
+                        "npm run lint failed in org-sandbox; not syncing. "
+                        "Fix lint/type-check/prettier issues in a separate change/PR, then rerun preflight and ship."
+                    ),
+                },
+                {
+                    "argv": [
+                        "bash",
+                        "scripts/lib/check-audit-gate.sh",
+                        "",
+                        "preflight alpha deploy",
+                    ],
+                    "timeout": 1800,
+                    "label": "Run audit gate in org-sandbox",
+                    "failure_label": "Audit gate failed",
+                    "message": (
+                        "Audit gate failed in org-sandbox; not syncing. "
+                        "Run the audit fix in a separate review PR/operator step "
+                        "(for example `npm audit fix --package-lock-only` or a reviewed dependency bump), "
+                        "then rerun preflight and ship. Advisory details are in the log."
+                    ),
+                },
             ]
-            if fix.returncode != 0 or changed != ["package-lock.json"]:
-                self.log.append(
-                    "Audit lockfile fix unavailable",
-                    {
-                        "returncode": fix.returncode,
-                        "changed_paths": changed,
-                        "stdout_tail": _tail(fix.stdout),
-                        "stderr_tail": _tail(fix.stderr),
-                    },
+            for check in checks:
+                result = self._sandbox_exec(
+                    worktree,
+                    check["argv"],
+                    check=False,
+                    timeout=check["timeout"],
+                    label=check["label"],
                 )
-                raise ShipStop(
-                    "Audit gate failed and no safe lockfile-only fix was available. Advisory details are in the log."
-                )
-            retry = self._sandbox_exec(
-                worktree,
-                gate_argv,
-                check=False,
-                timeout=1800,
-                label="Retry audit gate in org-sandbox",
-            )
-            if retry.returncode != 0:
-                self.log.append(
-                    "Audit gate failed after lockfile fix",
-                    {
-                        "returncode": retry.returncode,
-                        "stdout_tail": _tail(retry.stdout),
-                        "stderr_tail": _tail(retry.stderr),
-                    },
-                )
-                self.git(worktree, "checkout", "--", "package-lock.json", check=False)
-                raise ShipStop(
-                    "Audit gate still fails after one lockfile-only fix. Advisory details are in the log."
-                )
-            branch = "chore/alpha-deploy-audit-fix-%s" % datetime.now().strftime(
-                "%Y%m%d-%H%M%S"
-            )
-            self.git(worktree, "checkout", "-b", branch)
-            self.git(worktree, "add", "package-lock.json")
-            self.git(worktree, "commit", "-m", "Fix audit gate for alpha deploy.")
-            self.git(
-                worktree,
-                "push",
-                "origin",
-                "HEAD:%s" % branch,
-                env=self.app.env(product.repo),
-                label="Push vulnerability fix branch",
-            )
-            pr_url = self.gh(
-                product.repo,
-                "pr",
-                "create",
-                "--base",
-                "develop",
-                "--head",
-                branch,
-                "--title",
-                "Fix audit gate for alpha deploy.",
-                "--body",
-                "Lockfile-only fix that clears the staging audit gate.",
-            ).stdout.strip()
-            number = self._pr_number_from_url(pr_url)
-            self._wait_and_merge(product.repo, number, repo_path=product.repo_path)
-            self.git(worktree, "fetch", "origin")
-            self.git(worktree, "checkout", "--detach", "origin/develop")
-            self.git(worktree, "submodule", "update", "--init", "--recursive")
+                if result.returncode != 0:
+                    self.log.append(
+                        check["failure_label"],
+                        {
+                            "argv": check["argv"],
+                            "returncode": result.returncode,
+                            "stdout_tail": _tail(result.stdout),
+                            "stderr_tail": _tail(result.stderr),
+                        },
+                    )
+                    raise ShipStop(
+                        "%s\n%s"
+                        % (check["message"], _tail(result.stderr or result.stdout))
+                    )
+            self.log.append("Audit gate passed")
 
     @staticmethod
     def _pr_number_from_url(url: str) -> str:
