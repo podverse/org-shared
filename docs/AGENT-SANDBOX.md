@@ -64,7 +64,11 @@ URLs (`http://127.0.0.1:<port>`).
 
 The sandbox image bundles the `org.archive-tab-close` TUI plugin. It listens for
 `session.archived` and closes the archived session's CLI TUI tab, so `@abcarchive` closes the tab
-after the archive API call succeeds.
+after the archive API call succeeds. The same container-start wiring links the global explicit-only
+`abc*` skills from the read-only org-shared `llm/skills` mount into `/home/agent/.agents/skills`,
+so non-consumer repositories such as `k.podcastdj.com` can invoke `@abcarchive` and the other ABC
+workflow skills. The image entrypoint contains this wiring, so rebuild/republish the sandbox image
+and recreate existing containers when adopting it.
 
 Host OpenCode Desktop GUI plugins live in `sandbox/desktop-plugins/` and are linked into
 `~/.config/opencode/plugins` by `sandbox/link-global-desktop-plugins.sh`. `org-pair-link` redeems
@@ -131,11 +135,16 @@ boundary and migration checklist.
    Run agents, tests, and builds inside the container, not directly in the daily workstation login
    session.
 
-2. **Least-privilege host boundary.** Only the canonical worktree and narrow linked-worktree git
-   metadata are mounted. `~`, `~/.config/*`, `~/.ssh`, `~/.aws`, `~/.kube`, `~/.gitconfig`,
-   `/var/run/docker.sock`, and OpenBao tokens are never mounted or forwarded. The container runs as
-   non-root `agent` with dropped capabilities, `no-new-privileges`, a read-only root filesystem,
-   and RAM-only tmpfs for `/run/secrets` and caches.
+2. **Least-privilege host boundary.** Only the canonical worktree, narrow linked-worktree git
+   metadata, and the org-shared checkout's `llm/skills` directory (read-only at
+   `/run/org-shared/llm/skills` for global explicit-only `abc*` skills) are mounted. `~`,
+   `~/.config/*`, `~/.ssh`, `~/.aws`, `~/.kube`, `~/.gitconfig`, `/var/run/docker.sock`, and OpenBao
+   tokens are never mounted or forwarded. The container runs as non-root `agent` with dropped
+   capabilities, `no-new-privileges`, a read-only root filesystem, and RAM-only tmpfs for
+   `/run/secrets`, `/home/agent/.agents`, and caches. At container start the entrypoint links the
+   `abc*` skills with `SKILL.md` into `/home/agent/.agents/skills`; a consumer repository's own
+   `.agents/skills` link still wins. Existing sandboxes must be recreated (`org-sandbox down` +
+   `org-sandbox up`) to receive the new mount and entrypoint wiring.
 
 3. **Per-operator GitHub App identity.** The host launcher reads the App credentials from OpenBao
    at `secret/infra/github/agents/<handle>` (via `AGENT_GITHUB_APP_PATH`), mints a 1-hour `ghs_`
