@@ -101,7 +101,11 @@ def main(argv=None):
         product = PRODUCTS[args.product]
         log = RunLog(prefix="prepare-notes")
         deployer = Deployer(runner, app_client, log, dry_run=args.dry_run)
-        result = deployer.prepare_notes(product)
+        try:
+            result = deployer.prepare_notes(product)
+        except Exception:
+            deployer.cleanup()
+            raise
         result["log_path"] = str(log.path)
         print(json.dumps(result, indent=2, sort_keys=True, default=str))
         return 0

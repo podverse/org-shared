@@ -13,6 +13,7 @@ from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
+import cli  # noqa: E402
 import env_analysis  # noqa: E402
 import preflight  # noqa: E402
 import ship  # noqa: E402
@@ -354,6 +355,52 @@ class ShipHelpersTest(unittest.TestCase):
             (root / "package.json").write_text(json.dumps({"version": "5.6.0"}))
             deployer = ship.Deployer(None, None, None)
             self.assertEqual(deployer._version_at(PRODUCTS["podverse"], root), "5.6.0")
+
+    def test_prepare_notes_formats_next_step_with_product_and_path(self):
+        product = PRODUCTS["metaboost"]
+        deployer = ship.Deployer(FakeRunner(), None, None)
+        with tempfile.TemporaryDirectory() as tmp:
+            worktrees_root = Path(tmp) / "worktrees"
+            with mock.patch.object(
+                preflight, "_release_info", return_value={"notes_needed": True}
+            ), mock.patch.object(
+                ship, "WORKTREES_ROOT", worktrees_root
+            ), mock.patch.object(deployer, "add_worktree") as add_worktree:
+                result = deployer.prepare_notes(product)
+        path = result["worktree"]
+        add_worktree.assert_called_once_with(product.repo_path, Path(path), "origin/develop")
+        self.assertTrue(Path(path).is_relative_to(worktrees_root))
+        self.assertIn("Write release notes for metaboost", result["next"])
+        self.assertIn("--notes-worktree metaboost=%s" % path, result["next"])
+        self.assertIn("docs/ALPHA-DEPLOY.md", result["next"])
+        self.assertNotIn("%s", result["next"])
+
+    def test_cli_prepare_notes_cleans_up_worktree_on_failure(self):
+        deployer = mock.Mock()
+        deployer.prepare_notes.side_effect = RuntimeError("boom")
+        with mock.patch.object(cli, "Runner", return_value=mock.Mock()), mock.patch.object(
+            cli, "AppClient", return_value=mock.Mock()
+        ), mock.patch.object(cli, "RunLog", return_value=mock.Mock()), mock.patch.object(
+            cli, "Deployer", return_value=deployer
+        ):
+            with self.assertRaisesRegex(RuntimeError, "boom"):
+                cli.main(["prepare-notes", "--product", "metaboost"])
+        deployer.prepare_notes.assert_called_once_with(PRODUCTS["metaboost"])
+        deployer.cleanup.assert_called_once_with()
+
+    def test_cli_prepare_notes_keeps_worktree_on_success(self):
+        deployer = mock.Mock()
+        deployer.prepare_notes.return_value = {"product": "metaboost", "worktree": "/tmp/w"}
+        log = mock.Mock()
+        log.path = Path("/tmp/prepare-notes.md")
+        with mock.patch.object(cli, "Runner", return_value=mock.Mock()), mock.patch.object(
+            cli, "AppClient", return_value=mock.Mock()
+        ), mock.patch.object(cli, "RunLog", return_value=log), mock.patch.object(
+            cli, "Deployer", return_value=deployer
+        ), mock.patch("builtins.print"):
+            self.assertEqual(cli.main(["prepare-notes", "--product", "metaboost"]), 0)
+        deployer.prepare_notes.assert_called_once_with(PRODUCTS["metaboost"])
+        deployer.cleanup.assert_not_called()
 
     def test_pod_waiting_blocker_detects_image_pull_failure(self):
         class PodRunner(FakeRunner):
