@@ -26,16 +26,15 @@ budget setup.
 ## Security parity with local Plan 01/02
 
 - **Same OCI image:** the sandbox container uses `sandbox_image` (the Plan 01 image) and
-  the egress proxy uses `egress_proxy_image`. Publish both from this repo to a registry
-  reachable by EC2 (for example GHCR):
-  ```bash
-  ./sandbox/image/build.sh
-  docker tag org-sandbox:local ghcr.io/podverse/org-sandbox:latest
-  docker push ghcr.io/podverse/org-sandbox:latest
-  ./sandbox/egress-proxy/egress-proxy.sh build
-  docker tag org-sandbox-egress-proxy:local ghcr.io/podverse/org-sandbox-egress-proxy:latest
-  docker push ghcr.io/podverse/org-sandbox-egress-proxy:latest
-  ```
+  the egress proxy uses `egress_proxy_image`. CI publishes both to GHCR on `main` when
+  their image inputs change (`.github/workflows/publish-sandbox-image.yml` and
+  `.github/workflows/publish-sandbox-egress-proxy.yml`): both images build for
+  `linux/amd64` and `linux/arm64`, with immutable `<VERSION>-<short-sha>` /
+  `sha-<short-sha>` tags plus `:latest`. Keep both GHCR packages public so EC2 can pull
+  without credentials, and pin `sandbox_image` / `egress_proxy_image` to an immutable tag
+  or digest for reproducible workspaces. Local builds remain available with
+  `./sandbox/image/build.sh` and `./sandbox/egress-proxy/egress-proxy.sh build`; normal
+  updates do not need a manual `docker push`.
 - **Hardened container flags:** the Compose sandbox container uses the same non-root UID/GID,
   `cap_drop: [ALL]`, `no-new-privileges`, read-only rootfs, RAM-only tmpfs for `/tmp`,
   `/run/secrets`, and caches, and never mounts `/var/run/docker.sock`, `~`, `~/.config/*`,
@@ -75,7 +74,11 @@ budget setup.
 Complete these operator prerequisites once before using `--target cloud` or enabling
 `SANDBOX_CLOUD_BURST=1`:
 
-1. **Publish images** from Plan 01 to a registry reachable from AWS (see commands above).
+1. **Confirm CI-published images.** The path-filtered GHCR publish workflows run on `main`
+   when their image inputs change (or run `workflow_dispatch` once); confirm both
+   `org-sandbox` and `org-sandbox-egress-proxy` packages exist and are public (see above),
+   and record the immutable image tags/digests for the Coder template parameters. No
+   manual `docker push` is needed.
 2. **Host Coder OSS.** Deploy the free self-hosted control plane on an existing
    homelab/Tailscale node ($0/mo) or a single `t4g.nano` (~$3/mo). Log in from the operator
    workstation and create the template from this directory, for example with the Coder CLI:
