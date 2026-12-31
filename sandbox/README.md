@@ -261,11 +261,16 @@ Every `up` enforces the single-worktree boundary:
   repositories with submodules, the same worktree and common git dir are also aliased at their
   host layout paths (`/<repo>/.git` and `/<worktree>`) so relative submodule `.git` files resolve
   without exposing any other host path.
-- Host shared git config files (`config` and any per-worktree `config.worktree`) are mounted
-  read-only, while container startup builds an ephemeral writable git common-dir overlay under
-  `/tmp/org-sandbox-git/common` with symlinks for objects/refs/worktrees and a local copy of
-  `config`. Container-side `git config --local` writes (for example `core.hooksPath` during
-  `npm prepare`) succeed without mutating host git config.
+- Host shared git config files (`config` and any per-worktree `config.worktree`) and existing
+  per-submodule admin config files (`modules/<name>/config` and `config.worktree`, including
+  linked-worktree and shared common-dir paths) are mounted read-only, while container startup
+  builds an ephemeral writable git common-dir overlay under `/tmp/org-sandbox-git/common` with
+  symlinks for objects/refs/worktrees and a local copy of `config`. Container-side
+  `git config --local` writes (for example `core.hooksPath` during `npm prepare`) succeed
+  without mutating host git config.
+- Submodule `.git` gitfiles inside the worktree and their linked-worktree alias paths are also
+  mounted read-only so container-side git cannot rewrite host gitdir pointers with
+  `/run/git/common/...` paths or leak `core.worktree = /workspace` into host submodule config.
 - `~`, `~/.config/*`, `~/.ssh`, `~/.aws`, `~/.kube`, `~/.gitconfig`, and `/var/run/docker.sock` are
   never mounted.
 - Host `git config user.name` and `user.email` are passed as `GIT_AUTHOR_*` and `GIT_COMMITTER_*`

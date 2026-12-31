@@ -262,6 +262,230 @@ function isRegularFile(filePath) {
   }
 }
 
+function decodeGitConfigEscapes(value) {
+  let out = ''
+  for (let i = 0; i < value.length; i += 1) {
+    const ch = value[i]
+    if (ch !== '\\') {
+      out += ch
+      continue
+    }
+    const next = value[i + 1]
+    if (next === undefined) return null
+    i += 1
+    if (next === 'n') out += '\n'
+    else if (next === 't') out += '\t'
+    else if (next === 'b') out += '\b'
+    else out += next
+  }
+  return out
+}
+
+function parseGitConfigValue(rawValue) {
+  const value = rawValue.trim()
+  if (!value) return ''
+  if (value[0] === '"') {
+    let escaped = false
+    let end = -1
+    for (let i = 1; i < value.length; i += 1) {
+      const ch = value[i]
+      if (escaped) {
+        escaped = false
+        continue
+      }
+      if (ch === '\\') {
+        escaped = true
+        continue
+      }
+      if (ch === '"') {
+        end = i
+        break
+      }
+    }
+    if (end === -1) return null
+    return decodeGitConfigEscapes(value.slice(1, end))
+  }
+  const commentIndex = value.search(/[#;]/)
+  return (commentIndex === -1 ? value : value.slice(0, commentIndex)).trim()
+}
+
+function normalizeSubmoduleRelativePath(value) {
+  if (typeof value !== 'string') return null
+  const trimmed = value.trim()
+  if (!trimmed || trimmed.includes('\0') || trimmed.includes('\\')) return null
+  if (trimmed.startsWith('/') || /^[A-Za-z]:/.test(trimmed)) return null
+  const segments = trimmed.split('/')
+  if (segments.some((segment) => !segment || segment === '.' || segment === '..')) {
+    return null
+  }
+  return segments.join('/')
+}
+
+function readSubmoduleEntries(canonicalWorktree) {
+  const gitmodulesPath = path.join(canonicalWorktree, '.gitmodules')
+  if (!isRegularFile(gitmodulesPath)) return []
+  let content
+  try {
+    content = fs.readFileSync(gitmodulesPath, 'utf8')
+  } catch {
+    return []
+  }
+  const entries = []
+  let current = null
+  for (const rawLine of content.split(/\r?\n/)) {
+    const line = rawLine.trim()
+    if (!line || line.startsWith('#') || line.startsWith(';')) continue
+    if (line.startsWith('[')) {
+      const match = line.match(/^\[submodule\s+"((?:\\.|[^"\\])*)"\]\s*(?:[#;].*)?$/i)
+      if (!match) {
+        current = null
+        continue
+      }
+      const name = decodeGitConfigEscapes(match[1])
+      if (name === null) {
+        current = null
+        continue
+      }
+      current = { name, path: null }
+      entries.push(current)
+      continue
+    }
+    if (!current) continue
+    const pathMatch = line.match(/^path\s*=\s*(.*)$/i)
+    if (pathMatch) {
+      const value = parseGitConfigValue(pathMatch[1])
+      if (value !== null) current.path = value
+    }
+  }
+  return entries
+}
+
+function discoverSubmoduleMountInfo(canonicalWorktree) {
+  const result = []
+  const seen = new Set()
+  for (const entry of readSubmoduleEntries(canonicalWorktree)) {
+    const normalizedPath = normalizeSubmoduleRelativePath(entry.path)
+    const normalizedName = normalizeSubmoduleRelativePath(entry.name)
+    const adminNames = []
+    if (normalizedName) adminNames.push(normalizedName)
+    if (normalizedPath) {
+      const baseName = path.posix.basename(normalizedPath)
+      const normalizedBase = normalizeSubmoduleRelativePath(baseName)
+      if (normalizedBase && !adminNames.includes(normalizedBase)) {
+        adminNames.push(normalizedBase)
+      }
+    }
+    if (!normalizedPath && adminNames.length === 0) continue
+    const key = `${normalizedPath ?? ''}\0${adminNames.join('\0')}`
+    if (seen.has(key)) continue
+    seen.add(key)
+    let gitFile = null
+    if (normalizedPath) {
+      const candidate = path.join(
+        canonicalWorktree,
+        ...normalizedPath.split('/'),
+        '.git'
+      )
+      if (isRegularFile(candidate)) gitFile = candidate
+    }
+    result.push({ path: normalizedPath, adminNames, gitFile })
+  }
+  return result
+}
+
+function findExistingSubmoduleConfig(modulesDir, adminNames) {
+  for (const adminName of adminNames) {
+    const adminDir = path.join(modulesDir, ...adminName.split('/'))
+    const files = []
+    for (const fileName of ['config', 'config.worktree']) {
+      const source = path.join(adminDir, fileName)
+      if (isRegularFile(source)) files.push({ source, fileName })
+    }
+    if (files.length > 0) return { adminName, files }
+  }
+  return null
+}
+
+function addSubmoduleMounts({ mounts, gitInfo, submodules, aliases }) {
+  const addMount = (mount) => {
+    if (mounts.some((existing) => existing.target === mount.target)) return
+    mounts.push(mount)
+  }
+  for (const submodule of submodules) {
+    if (!submodule.gitFile || !submodule.path) continue
+    addMount({
+      type: 'bind',
+      source: submodule.gitFile,
+      target: `/workspace/${submodule.path}/.git`,
+      readonly: true,
+    })
+    if (aliases) {
+      addMount({
+        type: 'bind',
+        source: submodule.gitFile,
+        target: `/${aliases.worktreeName}/${submodule.path}/.git`,
+        readonly: true,
+      })
+    }
+  }
+  if (!gitInfo || gitInfo.isPrimary) return
+  const gitDir = path.resolve(gitInfo.gitDir)
+  const gitCommonDir = path.resolve(gitInfo.gitCommonDir)
+  const worktreeGitDirName = path.basename(gitDir)
+  for (const submodule of submodules) {
+    const linkedConfig = findExistingSubmoduleConfig(
+      path.join(gitDir, 'modules'),
+      submodule.adminNames
+    )
+    if (linkedConfig) {
+      for (const file of linkedConfig.files) {
+        addMount({
+          type: 'bind',
+          source: file.source,
+          target:
+            `/run/git/common/worktrees/${worktreeGitDirName}/modules/` +
+            `${linkedConfig.adminName}/${file.fileName}`,
+          readonly: true,
+        })
+        if (aliases) {
+          addMount({
+            type: 'bind',
+            source: file.source,
+            target:
+              `/${aliases.primaryName}/.git/worktrees/${worktreeGitDirName}/modules/` +
+              `${linkedConfig.adminName}/${file.fileName}`,
+            readonly: true,
+          })
+        }
+      }
+    }
+    const commonConfig = findExistingSubmoduleConfig(
+      path.join(gitCommonDir, 'modules'),
+      submodule.adminNames
+    )
+    if (commonConfig) {
+      for (const file of commonConfig.files) {
+        addMount({
+          type: 'bind',
+          source: file.source,
+          target: `/run/git/common/modules/${commonConfig.adminName}/${file.fileName}`,
+          readonly: true,
+        })
+        if (aliases) {
+          addMount({
+            type: 'bind',
+            source: file.source,
+            target:
+              `/${aliases.primaryName}/.git/modules/${commonConfig.adminName}/` +
+              file.fileName,
+            readonly: true,
+          })
+        }
+      }
+    }
+  }
+}
+
 function submoduleAliasPaths({ canonicalWorktree, gitInfo }) {
   if (!gitInfo || gitInfo.isPrimary) return null
   if (!fs.existsSync(path.join(canonicalWorktree, '.gitmodules'))) return null
@@ -294,6 +518,7 @@ export function buildBindMounts({
       readonly: false,
     },
   ]
+  const submodules = discoverSubmoduleMountInfo(canonicalWorktree)
   if (gitInfo && gitInfo.isPrimary) {
     const primaryGitDir = path.join(canonicalWorktree, '.git')
     const gitConfigPath = path.join(primaryGitDir, 'config')
@@ -316,6 +541,12 @@ export function buildBindMounts({
         readonly: true,
       })
     }
+    addSubmoduleMounts({
+      mounts,
+      gitInfo,
+      submodules,
+      aliases: null,
+    })
   }
   if (gitInfo && !gitInfo.isPrimary) {
     const gitDir = path.resolve(gitInfo.gitDir)
@@ -414,6 +645,12 @@ export function buildBindMounts({
         })
       }
     }
+    addSubmoduleMounts({
+      mounts,
+      gitInfo,
+      submodules,
+      aliases,
+    })
   }
   for (const mount of mounts) {
     assertSafeMountSource(mount.source, { homeDir })
