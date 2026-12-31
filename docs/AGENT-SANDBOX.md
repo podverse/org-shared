@@ -223,7 +223,8 @@ boundary and migration checklist.
    `SANDBOX_MAX_CLOUD_WORKSPACES`, and auto-stops after 20 minutes idle (destroying after 7 days
    idle or merged PR). The provider-agnostic adapter contract (`sandbox/adapters/`) ships
    `local-docker` and the Coder OSS + AWS EC2 Spot reference (`sandbox/cloud/coder-aws/` with
-   Tailscale `tag:agent-sandbox` → OpenBao `dev-sandbox` wiring and AWS Budgets guardrails). Cloud
+   Tailscale `tag:agent-sandbox` → OpenBao `dev-sandbox` and Tailscale-only Coder OSS control
+   plane (`tag:coder:443`) wiring and AWS Budgets guardrails). Cloud
    workspaces clone the pushed branch from GitHub and regenerate local-dev `.env` files from repo
    templates; they never copy `~/.config/*` or receive the App private key/OpenBao admin token.
 

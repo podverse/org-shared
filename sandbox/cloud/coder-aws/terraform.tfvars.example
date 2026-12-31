@@ -9,3 +9,5 @@ tailscale_tailnet                = "example.ts.net"
 # Prefer TAILSCALE_OAUTH_CLIENT_SECRET in the environment instead of setting this.
 tailscale_oauth_client_id        = "replace-me"
 openbao_host                     = "openbao.example.ts.net"
+# Use 443 with the k8s Service/openbao-tailscale tailnet endpoint, or 8200 for a direct listener.
+openbao_port                     = 8200

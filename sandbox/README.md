@@ -349,7 +349,8 @@ Fly.io Machines, GitHub Codespaces), implement the contract and register it in
 `sandbox/adapters/index.mjs`; see `sandbox/cloud/coder-aws/README.md`.
 
 Cloud provider setup, the AWS EC2 Spot Terraform/OpenTofu template, Tailscale ephemeral
-`tag:agent-sandbox` key + OpenBao-only ACL, budget alerts ($25/$50/$100 for a $100 budget), and
+`tag:agent-sandbox` key + ACL allowing only OpenBao and the Tailscale-only Coder OSS control
+plane (`tag:coder:443`), budget alerts ($25/$50/$100 for a $100 budget), and
 the live operator smoke test are documented in
 [`sandbox/cloud/coder-aws/README.md`](cloud/coder-aws/README.md).
 

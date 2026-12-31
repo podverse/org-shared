@@ -96,7 +96,7 @@ data "coder_parameter" "extra_allowed_domains" {
 data "coder_parameter" "openbao_host" {
   name         = "openbao_host"
   display_name = "OpenBao tailnet host"
-  description  = "OpenBao MagicDNS host reachable only through the tag:agent-sandbox Tailscale ACL."
+  description  = "OpenBao tailnet host reachable only through the tag:agent-sandbox Tailscale ACL."
   type         = "string"
   default      = var.openbao_host
   mutable      = false
@@ -160,7 +160,7 @@ data "aws_ami" "ubuntu_arm64" {
 
 locals {
   ami_id              = var.ami_id != "" ? var.ami_id : data.aws_ami.ubuntu_arm64[0].id
-  openbao_addr        = var.openbao_host != "" ? "https://${var.openbao_host}:8200" : ""
+  openbao_addr        = var.openbao_host != "" ? "https://${var.openbao_host}:${var.openbao_port}" : ""
   proxy_extra_domains = join(",", compact([data.coder_parameter.extra_allowed_domains.value, var.openbao_host]))
   compose_file = templatefile("${path.module}/docker-compose.yml.tftpl", {
     sandbox_image         = data.coder_parameter.sandbox_image.value

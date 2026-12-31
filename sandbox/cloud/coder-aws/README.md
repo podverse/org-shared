@@ -6,10 +6,14 @@ Graviton (`c7g.xlarge` default, typically ~$0.04–$0.08/hr Spot) with the **exa
 `org-sandbox` OCI image** plus a private, ephemeral backing-service Compose stack
 (Postgres, Valkey, MQ, Meilisearch, Mailpit) and the same egress allowlist proxy.
 
-Coder OSS Community Edition is free and self-hosted with $0 seat fees. The control
-plane is tiny: host it on an existing homelab/Tailscale node for $0/mo, or on one
-minimal `t4g.nano` (~$3/mo). Do not use Coder's paid cloud offering for this hobby
-budget setup.
+Coder OSS Community Edition is free and self-hosted with $0 seat fees. The control plane is
+deployed Tailscale-only through Kubernetes + Argo CD in `podverse/k.podcastdj.com`
+(`apps/coder/manifests/`, `argocd/apps/coder.yaml`, merged in
+`podverse/k.podcastdj.com#18`): Coder `v2.39.9` plus a dedicated `postgres:17.12` StatefulSet,
+exposed at `https://coder.<tailnet>.ts.net` via `Ingress/coder-tailscale` (`ingressClassName:
+tailscale`, tags `tag:k8s,tag:coder`) on tailnet TCP `:443`. There is no public Cloudflare Tunnel,
+Traefik Ingress, or public DNS record. Do not use Coder's paid cloud offering or run a standalone
+Compose stack on `al` for this hobby budget setup.
 
 ## What is in this directory
 
@@ -19,7 +23,7 @@ budget setup.
 | `docker-compose.yml.tftpl` | Ephemeral workspace Compose stack: Plan 01 sandbox image + egress proxy + Postgres/Valkey/RabbitMQ/Meilisearch/Mailpit, all backing services on an `internal: true` Docker network |
 | `cloud-init.sh.tftpl` | Boots Docker Compose, joins Tailscale with the single-use tagged key, and starts the Coder agent |
 | `bootstrap/` | Run **once** per AWS account for account-level guardrails: AWS Budgets alerts ($25/$50/$100 for a $100 budget) and the EC2 Spot service-linked role |
-| `tailscale-acl.example.hujson` | Tailnet ACL fragment allowing `tag:agent-sandbox` to reach only OpenBao on 8200 |
+| `tailscale-acl.example.hujson` | Tailnet ACL fragment allowing `tag:agent-sandbox` to reach only OpenBao on 8200 and the Coder control plane on 443 |
 | `terraform.tfvars.example` | Example operator variables (never commit real values or secrets) |
 | `validate.sh` | Runs `tofu`/`terraform` `fmt -check`, `init -backend=false`, and `validate` for the template and bootstrap directories |
 
@@ -43,15 +47,26 @@ budget setup.
   internet goes through the Plan 01 egress allowlist proxy on the same Compose stack. The VM
   has no inbound security-group ingress rules; IMDSv2 is required with hop limit 1 and the
   proxy blocks link-local metadata destinations.
-- **Tailscale + OpenBao:** the VM joins the tailnet with a single-use, ephemeral,
-  pre-authorized key tagged `tag:agent-sandbox` (expiry 3600s). Apply
-  `tailscale-acl.example.hujson` (adapted to your tailnet) so `tag:agent-sandbox` can reach
-  **only** OpenBao on port 8200 and nothing else on the tailnet. OpenBao keeps the canonical
-  read-only `dev-sandbox` policy from `podverse/k.podcastdj.com`
-  (`scripts/openbao/policies/dev-sandbox.hcl`) on `secret/data/dev/sandbox/*`; org-shared does
-  not carry a copy. Never give a cloud workspace an operator/root token or access to
-  `secret/data/infra/github/alpha-deploy`. Set `openbao_host` to your OpenBao MagicDNS name
-  to allow that exact hostname through the egress proxy and populate `BAO_ADDR`.
+- **Tailscale + OpenBao + Coder control plane:** the VM joins the tailnet with a single-use,
+  ephemeral, pre-authorized key tagged `tag:agent-sandbox` (expiry 3600s). Apply
+  `tailscale-acl.example.hujson` alongside the existing tailnet policy so `tag:agent-sandbox`
+  can reach **only** OpenBao on `:8200` (`dev-sandbox` policy) and the Tailscale-only Coder OSS
+  control plane on `tag:coder:443` (needed for the Coder agent to register/connect); every other
+  tailnet destination is denied. `Ingress/coder-tailscale` carries `tag:k8s,tag:coder` and
+  serves `https://coder.<tailnet>.ts.net:443`; keep `tag:coder` owned by the Kubernetes operator
+  tag/operator group. OpenBao keeps the canonical read-only `dev-sandbox` policy from
+  `podverse/k.podcastdj.com` (`scripts/openbao/policies/dev-sandbox.hcl`) on
+  `secret/data/dev/sandbox/*`; org-shared does not carry a copy. Never give a cloud workspace an
+  operator/root token or access to `secret/data/infra/github/alpha-deploy`. Set `openbao_host`
+  (and `openbao_port` when needed) to the reachable OpenBao endpoint so that exact hostname is
+  allowed through the egress proxy and populates `BAO_ADDR`.
+- **OpenBao endpoint port nuance:** the deployed Kubernetes `Service/openbao-tailscale` maps
+  tailnet TCP `:443` to OpenBao's `:8200` listener, while this template defaults to
+  `https://<openbao_host>:8200` and the egress proxy allows only HTTP `80`/HTTPS `443`. Confirm
+  the reachable OpenBao host/port before smoke: either use the `:443` Tailscale service endpoint
+  with `openbao_port=443` and align the ACL destination to `tag:openbao:443`, or use a reachable
+  `:8200` listener with `openbao_port=8200` and `tag:openbao:8200`; do not widen the ACL beyond
+  the selected OpenBao port and `tag:coder:443`.
 - **GitHub App token:** the host launcher reads `secret/infra/github/agents/<handle>` with
   the host's daily per-person `workstation-<handle>` OpenBao login (or the
   `org-sandbox-broker-<handle>` AppRole for unattended token refreshes), mints the same
@@ -79,22 +94,35 @@ Complete these operator prerequisites once before using `--target cloud` or enab
    `org-sandbox` and `org-sandbox-egress-proxy` packages exist and are public (see above),
    and record the immutable image tags/digests for the Coder template parameters. No
    manual `docker push` is needed.
-2. **Host Coder OSS.** Deploy the free self-hosted control plane on an existing
-   homelab/Tailscale node ($0/mo) or a single `t4g.nano` (~$3/mo). Log in from the operator
-   workstation and create the template from this directory, for example with the Coder CLI:
+2. **Verify the Coder OSS control plane (k.podcastdj.com).** `podverse/k.podcastdj.com#18`
+   deploys Coder OSS CE (`v2.39.9`) with a dedicated Postgres (`17.12`) through Kubernetes +
+   Argo CD, Tailscale-only at `https://coder.<tailnet>.ts.net` (`tag:coder` on `:443`). Complete
+   the k.podcastdj.com rollout prerequisites on the operator host: populate SOPS Secrets
+   `coder-secrets` and `coder-provisioner-secrets` from OpenBao
+   `secret/infra/coder/runtime` and `secret/infra/coder/provisioner`, sync
+   `argocd/apps/coder.yaml`, confirm `kubectl -n coder get pods,svc,pvc,ingress` and
+   `https://coder.<tailnet>.ts.net/healthz`, and create the first Owner user interactively
+   (keep the admin password/session token host-side only; never commit or paste them). Then log
+   in from the operator workstation and create the template from this directory:
    ```bash
-   export CODER_URL="https://coder.example.ts.net"
+   export CODER_URL="https://coder.<tailnet>.ts.net"
    export CODER_SESSION_TOKEN="<operator Coder session token>"
    coder templates create agent-sandbox-aws-spot --directory sandbox/cloud/coder-aws
    ```
    Coder's Terraform provider reads `CODER_URL` and `CODER_SESSION_TOKEN` from the
-   environment; do not commit them or paste them into command history.
-3. **Tailscale OAuth client + ACL.** Create a Tailscale OAuth client scoped to
-   `tag:agent-sandbox` (and able to create auth keys), export
-   `TAILSCALE_OAUTH_CLIENT_ID`/`TAILSCALE_OAUTH_CLIENT_SECRET` to the template
-   environment, set `tailscale_tailnet`, and apply the ACL fragment in
-   `tailscale-acl.example.hujson`. The cloud workspace must reach only OpenBao (`dev-sandbox`
-   policy) and no other tailnet host.
+   environment; do not commit them or paste them into command history. Pass the template-wide
+   variables from `variables.tf` (including `tailscale_tailnet`, `openbao_host`, `openbao_port`,
+   region/instance defaults, and `sandbox_image`/`egress_proxy_image` pinned to immutable
+   CI-published tags or digests, for example
+   `ghcr.io/podverse/org-sandbox:sha-5d46ea3db014`; `:latest` is only for convenience).
+3. **Tailscale OAuth client + ACL.** Create a Tailscale OAuth client labeled
+   `PodverseCoderAgentSandbox` with `auth_keys` write scoped to `tag:agent-sandbox`, store it
+   in OpenBao/provisioner secret rather than the repo, set `tailscale_tailnet`, and apply the
+   ACL fragment in `tailscale-acl.example.hujson` (adding `tag:coder` ownership and permitting
+   `tag:agent-sandbox` to reach only OpenBao and `tag:coder:443`). Keep MagicDNS and HTTPS
+   certificates enabled for `https://coder.<tailnet>.ts.net`. The cloud workspace must reach
+   only OpenBao (`dev-sandbox` policy, with the port nuance above) and the Coder control plane;
+   no other tailnet host or admin/Kubernetes/SSH surface is allowed.
 4. **OpenBao policy.** Confirm the canonical read-only `dev-sandbox` policy from
    `podverse/k.podcastdj.com` (`scripts/openbao/policies/dev-sandbox.hcl`) is attached to
    your per-person `workstation-<handle>` user (and the `org-sandbox-broker-<handle>` AppRole
@@ -127,9 +155,9 @@ Complete these operator prerequisites once before using `--target cloud` or enab
    `instance_type` and keep `ami_id` on ARM64 (or supply an x86 AMI and instance type).
 7. **Host launcher configuration.** In `~/.config/podverse-org/workstation.env` (or env):
    ```bash
-   SANDBOX_CLOUD_BURST=1
+   SANDBOX_CLOUD_BURST=0
    SANDBOX_CLOUD_ADAPTER=coder
-   SANDBOX_CODER_URL=https://coder.example.ts.net
+   SANDBOX_CODER_URL=https://coder.<tailnet>.ts.net
    SANDBOX_CODER_TEMPLATE=agent-sandbox-aws-spot
    SANDBOX_MAX_CLOUD_WORKSPACES=3
    SANDBOX_MIN_FREE_RAM_GB=4
@@ -137,6 +165,8 @@ Complete these operator prerequisites once before using `--target cloud` or enab
    SANDBOX_IDLE_TEARDOWN_DAYS=7
    # Optional, for tailnet OpenBao reachability from the workspace:
    SANDBOX_OPENBAO_HOST=openbao.example.ts.net
+   # Keep SANDBOX_CLOUD_BURST=0 unless auto-burst is desired; explicit --target cloud
+   # still works for smoke. Use the deployed Coder URL and a host/port aligned with the ACL.
    ```
    The operator workstation's `coder` CLI login is used on the host; keep its session token
    host-side. The launcher itself runs `coder create/show/ssh/stop/delete`.
