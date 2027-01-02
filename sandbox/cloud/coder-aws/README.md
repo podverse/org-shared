@@ -143,9 +143,12 @@ Complete these operator prerequisites once before using `--target cloud` or enab
      -var monthly_budget_usd=100 -var create_spot_service_linked_role=true
    ```
    This creates AWS Budgets alerts at 25%, 50%, and 100% of the monthly limit (by default
-   $25, $50, and $100) and the EC2 Spot service-linked role if requested. Before live smoke,
-   also add/verify a hard AWS Budget action (deny new provisioner `RunInstances` and/or stop
-   tagged sandbox instances at your threshold); Budgets email alerts alone are notification-only.
+   $25, $50, and $100), the EC2 Spot service-linked role if requested, and a hard-stop
+   `aws_budgets_budget_action` (`FORECASTED` 100%) that attaches the
+   `PodverseCloudBurstBudgetDeny` IAM policy to `podverse-coder-provisioner`. That policy
+   denies new `ec2:RunInstances` calls once forecast monthly spend reaches the budget; existing
+   workspaces can still be stopped/destroyed. Budgets email alerts are notification-only apart
+   from that action. Verify the action is present after apply (`tofu output budget_action_arn`).
    Use a dedicated AWS account or adjust the budget limit if the account has other spend;
    cost allocation tags on workspace instances (`org.podverse.sandbox=cloud`) are available
    for tighter scoping.
@@ -198,9 +201,10 @@ Complete these operator prerequisites once before using `--target cloud` or enab
   template also relies on Coder's workspace stop/destroy lifecycle and sets
   `delete_on_termination = true`.
 - **Cloud workspace cap and cost visibility:** status shows `mode cloud` and workspace name;
-  AWS Budgets alerts cover the hobby-project <$100/mo target, with a hard Budget action gate
-  before live smoke. Create cloud workspaces through `org-sandbox` (not directly in the Coder
-  UI) so the cap, idle watchdog, and branch teardown apply.
+  AWS Budgets alerts cover the hobby-project <$100/mo target and the hard Budget action denies
+  new provisioner `RunInstances` when forecast spend reaches the limit. Create cloud workspaces
+  through `org-sandbox` (not directly in the Coder UI) so the cap, idle watchdog, and branch
+  teardown apply.
 
 ## Workspace behavior and caveats
 

@@ -35,6 +35,15 @@ test('coder cloud template documents the k8s Tailscale-only control plane and le
     'utf8'
   )
   assert.match(tfvars, /openbao_port\s*=\s*443/)
+
+  const bootstrap = fs.readFileSync(
+    path.join(root, 'sandbox/cloud/coder-aws/bootstrap/main.tf'),
+    'utf8'
+  )
+  assert.match(bootstrap, /aws_budgets_budget_action/)
+  assert.match(bootstrap, /PodverseCloudBurstBudgetDeny/)
+  assert.match(bootstrap, /FORECASTED/)
+  assert.match(bootstrap, /provisioner_user_name/)
 })
 
 test('tailscale ACL example allows only OpenBao and the Coder control plane for cloud workspaces', () => {

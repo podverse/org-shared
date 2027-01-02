@@ -20,3 +20,9 @@ variable "create_spot_service_linked_role" {
   type        = bool
   default     = false
 }
+
+variable "provisioner_user_name" {
+  description = "IAM user that the budget hard-stop IAM policy is attached to when the forecasted budget threshold is reached."
+  type        = string
+  default     = "podverse-coder-provisioner"
+}
