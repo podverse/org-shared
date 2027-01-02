@@ -139,6 +139,7 @@ export {
 }
 
 const SANDBOX_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
+const logger = (message) => process.stderr.write(`org-sandbox: ${message}\n`)
 const EGRESS_PROXY_SCRIPT = path.join(SANDBOX_DIR, 'egress-proxy', 'egress-proxy.sh')
 const INGRESS_PROXY_SCRIPT = path.join(SANDBOX_DIR, 'ingress-proxy', 'ingress-proxy.sh')
 const VALIDATE_DOMAIN_SCRIPT = path.join(
