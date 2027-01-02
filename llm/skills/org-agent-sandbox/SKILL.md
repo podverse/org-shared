@@ -83,15 +83,15 @@ standard: [docs/AGENT-SANDBOX.md](../../docs/AGENT-SANDBOX.md). Implementation a
    an environment gap outside the agent's control) and report the exact missing capability instead
    of claiming operator-only. If the sandbox lacks support for a narrow check, treat it as a
    setup gap to fix/report, not an automatic operator handoff.
-10. **Local host concurrency and cloud burst.** `SANDBOX_MAX_LOCAL_SANDBOXES` caps running local
-   sandboxes host-wide (default 4, all repos, excluding the overseer); if rejected at the cap,
-   stop an idle sandbox or ask the operator, never bypass or raise it. Treat
-   E2E/Playwright/browser, dev-stack, and build/lint-heavy sessions as resource-heavy: prefer
-   narrow checks, run heavy jobs one or two at a time, start small, watch host memory/CPU/disk and
-   clean up finished sandboxes. Under pressure, stop idle sandboxes and prioritize the critical
-   path instead of restarting every session. Cloud burst is not enabled for agents: never start
-   AWS/Coder resources or assume burst capacity, and never use it to justify over-provisioning
-   local containers. Full policy:
+10. **Local host concurrency and cloud burst.** `SANDBOX_MAX_LOCAL_SANDBOXES` caps local
+   sandboxes host-wide (default 8, all repos, excluding overseer); `SANDBOX_MIN_FREE_RAM_GB`
+   (default 4 GB) gates new starts. If rejected, stop an idle sandbox or ask the operator; never
+   bypass/raise. Heavy work (Chromium/Playwright E2E, full builds/lint/type-check, dev stacks, API
+   integration) uses a machine-wide semaphore (default 2,
+   `SANDBOX_MAX_HEAVY_JOBS`/`WORKTREE_MAX_CONCURRENT_E2E`): wrap with
+   `worktree-slot exec-heavy -- <cmd...>` or `org-sandbox exec --heavy` (not both); prefer narrow
+   checks. Clean up finished sandboxes, start small, watch host resources, and stop idle ones
+   under pressure. Cloud burst stays off: never start AWS/Coder resources. Policy:
    [docs/AGENT-SANDBOX.md](../../docs/AGENT-SANDBOX.md#local-concurrency-and-host-stability).
 11. **Bot host stays human-only.** Hermes bots run on the dedicated bot host (Air), not on the
    operator workstation. Coding agents never SSH to the bot host or hold its credentials. Interact

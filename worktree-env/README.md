@@ -25,9 +25,17 @@ the `worktrees/` and `workspaces/` directory layout.
 # Reclaim stale slots whose directories are missing or no longer git checkouts
 ./bin/worktree-slot.mjs prune
 
-# Run an E2E command under the machine-wide concurrency semaphore
+# Run an E2E command under the shared machine-wide heavy-work semaphore
 ./bin/worktree-slot.mjs exec-e2e --label "podverse:web-e2e" -- npm run test:e2e
+
+# Run any heavy command (full build/type-check/lint, dev stack, API integration)
+./bin/worktree-slot.mjs exec-heavy --label "podverse:build" -- npm run build
 ```
+
+The heavy-work semaphore defaults to `2` machine-wide (`SANDBOX_MAX_HEAVY_JOBS`, with
+`WORKTREE_MAX_CONCURRENT_E2E` as an alias, in the environment or
+`~/.config/podverse-org/workstation.env`) and reclaims dead-PID lock tokens. `exec-e2e` and
+`exec-heavy` share the same budget.
 
 ## Tests
 

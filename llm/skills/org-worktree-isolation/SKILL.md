@@ -33,10 +33,13 @@ checkouts at the top level.
 3. **Respect workstation resource caps.**
    - Slot acquisition enforces `WORKTREE_MAX_SLOTS` (default `4` per repo, configurable in
      `~/.config/podverse-org/workstation.env`).
-   - Playwright E2E make targets run through `worktree-slot exec-e2e` to enforce
-     `WORKTREE_MAX_CONCURRENT_E2E` (default `2` machine-wide).
+   - Heavy work (Playwright/Chromium E2E, full builds/type-check/lint, dev stacks, API
+     integration) shares a machine-wide semaphore (default `2`; `SANDBOX_MAX_HEAVY_JOBS` or
+     `WORKTREE_MAX_CONCURRENT_E2E`). Use `worktree-slot exec-heavy -- <command...>` (or
+     `exec-e2e`, same budget); lightweight sandboxes stay unthrottled.
    - Local `org-sandbox` containers share a hard host-wide cap, `SANDBOX_MAX_LOCAL_SANDBOXES`
-     (default `4` across all repos, excluding the overseer; set in `workstation.env`).
+     (default `8` across all repos, excluding the overseer; set in `workstation.env`), and new
+     starts require `SANDBOX_MIN_FREE_RAM_GB` (default `4` GB) host free RAM.
 4. **Clean up slots when removing worktrees.**
    - Always remove worktrees with `../org-shared/llm/scripts/remove-worktree.sh`. It invokes
      `scripts/local-env/cleanup-slot.sh` (dropping slot DBs and flushing slot Valkey DBs) and

@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 import { computeSlotEnv } from '../src/ports.mjs'
-import { execWithE2eSemaphore } from '../src/semaphore.mjs'
+import { execWithE2eSemaphore, execWithHeavySemaphore } from '../src/semaphore.mjs'
 import { acquireSlot, listSlotStatus, pruneSlots, releaseSlot } from '../src/slots.mjs'
 
 function usage() {
@@ -22,8 +22,13 @@ Commands:
   prune [--repo <name>]
       Remove stale slots whose worktree directories no longer exist.
 
+  exec-heavy [--label <text>] -- <command> [args...]
+      Run a heavy command (Playwright/Chromium E2E, full build/type-check/lint,
+      dev stack, API integration) under the shared machine-wide heavy-work
+      semaphore (default 2; SANDBOX_MAX_HEAVY_JOBS / WORKTREE_MAX_CONCURRENT_E2E).
+
   exec-e2e [--label <text>] -- <command> [args...]
-      Run a command under the machine-wide E2E concurrency semaphore.
+      Run a command under the same shared E2E/heavy-work concurrency semaphore.
 `)
 }
 
@@ -155,7 +160,7 @@ async function main() {
       return
     }
     process.stdout.write(
-      `Workstation limits: maxSlots=${status.maxSlots} per repo, maxConcurrentE2e=${status.maxConcurrentE2e}\n` +
+      `Workstation limits: maxSlots=${status.maxSlots} per repo, maxConcurrentE2e=${status.maxConcurrentE2e}, maxHeavyJobs=${status.maxHeavyJobs}\n` +
         `Config file: ${status.workstationEnvPath}\n`
     )
     const repoNames = Object.keys(status.repos).sort()
@@ -181,12 +186,15 @@ async function main() {
     return
   }
 
-  if (cmd === 'exec-e2e') {
+  if (cmd === 'exec-e2e' || cmd === 'exec-heavy') {
     if (rest.length === 0) {
-      throw new Error('exec-e2e requires a command after -- (e.g. worktree-slot exec-e2e -- npm test)')
+      throw new Error(
+        `${cmd} requires a command after -- (e.g. worktree-slot ${cmd} -- npm test)`
+      )
     }
     const [command, ...cmdArgs] = rest
-    const exitCode = await execWithE2eSemaphore(command, cmdArgs, {
+    const runner = cmd === 'exec-heavy' ? execWithHeavySemaphore : execWithE2eSemaphore
+    const exitCode = await runner(command, cmdArgs, {
       label: typeof flags.label === 'string' ? flags.label : '',
     })
     process.exit(exitCode)
