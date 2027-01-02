@@ -48,14 +48,20 @@ jobs:
       base_branch: develop
       dry_run: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run == true }}
     secrets:
-      app_id: ${{ secrets.APP_ID }}
-      app_private_key: ${{ secrets.APP_PRIVATE_KEY }}
+      app_id: ${{ secrets.PODVERSE_AUTOMATION_APP_ID }}
+      app_private_key: ${{ secrets.PODVERSE_AUTOMATION_APP_PRIVATE_KEY }}
 ```
 
 ## Consumer prerequisites
 
-- Repository secrets `APP_ID` and `APP_PRIVATE_KEY` for the `podverse-automation` GitHub
-  App (app id `2729578`), installed on the consumer repository with `Contents: write`.
+- Organization secrets `PODVERSE_AUTOMATION_APP_ID` and
+  `PODVERSE_AUTOMATION_APP_PRIVATE_KEY` for the `podverse-automation` GitHub App (app id
+  `2729578`), scoped to selected repositories that include `podverse/org-shared` and each
+  consumer repository (never all repositories). The App is installed on the consumer
+  repository with `Contents: write`.
+  The legacy per-repository `APP_ID` and `APP_PRIVATE_KEY` secrets are migration-only; remove
+  them after the organization secrets and workflow references are verified (tracked in
+  [#367](https://github.com/podverse/org-shared/issues/367)).
 - The consumer branch ruleset (for example `develop-protection`) includes the
   `podverse-automation` integration actor (`2729578`) as a bypass actor with
   `bypass_mode: always`. The app only needs `Contents: write` to merge a pull request.
@@ -93,8 +99,9 @@ OpenBao path `secret/infra/github/workflow-push` without a policy grant; host us
 `k.podcastdj.com` least-privilege policy follow-up.
 
 When enabling the event-driven dispatcher workflow in `podverse/org-shared`, confirm the
-`podverse/org-shared` repository secrets `APP_ID` and `APP_PRIVATE_KEY` exist for the
-`podverse-automation` App (in addition to each consumer repo). Never print secret values.
+organization secrets `PODVERSE_AUTOMATION_APP_ID` and
+`PODVERSE_AUTOMATION_APP_PRIVATE_KEY` are available to `podverse/org-shared` and each consumer
+repository. No per-repository duplicate is needed after migration. Never print secret values.
 
 ## Verification and failure behavior
 
