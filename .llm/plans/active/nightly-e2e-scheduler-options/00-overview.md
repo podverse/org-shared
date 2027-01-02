@@ -1,7 +1,8 @@
 # Nightly E2E scheduler and guard-clutter options
 
-Status: plan-only decision record. Do not implement a scheduler or workflow change until the
-operator selects an option.
+Status: decided — Option 3 (external scheduler with dispatch-only nightly workflows). Implemented
+in [PR #375](https://github.com/podverse/org-shared/pull/375), with product workflow changes
+prepared for host-only workflow pushes and operator Air/OpenBao setup still pending.
 
 This record documents the current nightly E2E scheduling and change-gate behavior in Podverse
 and MetaBoost, compares options for removing ambiguous guard-only Actions history, and asks the
@@ -78,19 +79,30 @@ Option 3 would require updating [TEST-TIERS.md](/docs/testing/TEST-TIERS.md),
 [ADOPTION.md](/docs/testing/ADOPTION.md), and both product workflow files later. No
 implementation is part of this record.
 
-## Operator decision needed
+## Operator decision
 
-Choose one direction before any implementation work starts:
+Resolved on 2027-01-02:
 
-1. **Option 1:** keep the dual UTC cron and accept one guard-only green run per day.
-2. **Option 2:** use one fixed UTC cron, accepting local-time drift across DST.
-3. **Option 3:** move scheduling and gating to an external scheduler with dispatch-only
-   workflows (recommended for clean Actions history).
+1. **Direction:** Option 3 — external scheduler with dispatch-only nightly workflows.
+2. **Runtime/location:** Air host scheduler running the deterministic script from `org-shared`
+   (no Hermes room or model).
+3. **Credential:** dedicated `podverse-nightly-scheduler` GitHub App (`Actions: write`,
+   `Contents: read`, `Metadata: read`) installed only on `podverse/podverse` and
+   `podverse/metaboost`, with `app_id`/`github_app_pem` in OpenBao at
+   `secret/infra/github/nightly-scheduler`.
 
-## Out of scope / not implemented
+Implementation and handoff live in [PR #375](https://github.com/podverse/org-shared/pull/375).
+Remaining operator steps: create/install the App, populate OpenBao and host policy, push the
+prepared Podverse/MetaBoost workflow branches with the host-only `podverse-workflow-push` App,
+and install the Air launchd schedule. This plan-only draft stays draft and is never merged.
 
-- No changes to workflows, scripts, policy docs, or org-shared guidance.
-- No external scheduler, Hermes job, host cron entry, GitHub App, or token change.
-- No workflow dispatch change, run deletion, or Actions history cleanup.
-- No plan file moved to `.llm/plans/completed/`; this decision record stays in `active/` until
-  the operator chooses and follow-up work is defined.
+## Follow-up and boundaries
+
+- **Org-shared implementation:** [PR #375](https://github.com/podverse/org-shared/pull/375)
+  adds the scheduler script/tests, policy updates, and operator installation guide.
+- **Product changes:** Podverse and MetaBoost dispatch-only workflow branches are prepared
+  locally; operator host pushes use `podverse-workflow-push` and open separate PRs.
+- **Not done here:** no App creation, OpenBao write, Air launchd install, run deletion, or
+  Actions history cleanup; those are recorded in PR #375's handoff.
+- No plan file moved to `.llm/plans/completed/`; this record remains a draft while the linked
+  implementation and operator setup are pending.
