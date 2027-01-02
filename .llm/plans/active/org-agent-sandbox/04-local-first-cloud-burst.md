@@ -1,12 +1,16 @@
 # Plan 04: Local-First Capacity Routing & Ephemeral Cloud Burst (Coder OSS + AWS)
 
-> **Status:** Implemented in open draft PR `podverse/org-shared#221` (issue `#216`, branch
-> `feat/org-sandbox-cloud-burst`, head `7ccc13e`, draft, `check` passing, `blocked` label,
-> `mergeStateStatus` `DIRTY`/`CONFLICTING` against current `main` `7de668c` after `#331`), not a
-> fresh Prompt 04 branch. Unit tests and OpenTofu validation passed; earlier conflicts with
-> `main` were resolved and wording is aligned to the per-person `workstation-<handle>` /
-> `org-sandbox-broker-<handle>` flow. The only remaining blocker is operator-only live cloud
-> rollout/smoke verification, with a future refresh needed before merge.
+> **Status:** Complete — merged in `podverse/org-shared#221` at
+> `9ccb2eed9a7d9d5dae1f70b204ae7f44f4e687ab` (2027-01-02; issue `#216` closed). Live cloud
+> rollout and smoke verification passed 2027-01-02: Tailscale ACL/tag ownership
+> (`tag:openbao:443`/`tag:coder:443`), Coder OSS at `https://coder.podcastdj.com` over
+> Tailscale-only TLS (DNS-only A record to `Service/coder-tailscale`, cert-manager
+> `Certificate/coder-tls`), SOPS/OpenBao secret paths, scoped AWS provisioner IAM + account-wide
+> budget guardrail `podverse-org-monthly-guardrail` (`$100/mo`, 25/50/100% alerts, forecast-100%
+> hard-stop action), ARM64 `agent-sandbox-aws-spot` template with pinned GHCR images, host
+> launcher configuration, EC2 Spot provisioning, `org-sandbox exec` unit tests (188 Node + 10
+> Python), and clean `down` teardown with 0 EC2 instances remaining verified. Plan set stays
+> active for remaining Plans 05–06 gates.
 
 ## Goal
 
@@ -73,6 +77,9 @@ open-source hobby budget (<$100/mo).
 - Unit tests for `auto` local-first routing (local chosen when slot/RAM available; cloud chosen only
   when full + `SANDBOX_CLOUD_BURST=1` or explicit `--target cloud`).
 - `terraform validate` / `tofu validate` on `sandbox/cloud/coder-aws/` template.
-- Operator smoke test: `org-sandbox up --repo podverse --target cloud` spins up, runs lint + unit
-  tests, auto-stops after idle timeout, and destroys cleanly.
+- Operator smoke test (passed 2027-01-02 with `--repo org-shared --target cloud`):
+  `org-sandbox up ... --target cloud` provisioned an ephemeral EC2 Spot workspace, `org-sandbox
+  exec` ran the sandbox unit tests (188 Node + 10 Python), and `org-sandbox down` destroyed cleanly
+  with 0 EC2 instances remaining; idle-watchdog guardrails remain configured (20m auto-stop,
+  7d/merged-PR teardown).
 - Open PR into `podverse/org-shared` `main` (linked to its GitHub issue).

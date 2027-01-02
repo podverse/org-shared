@@ -68,16 +68,18 @@ plan set completes.
   policy, closing `#330`), `#336` (`1517ddf`, stopped linked worktrees exposed in broker and
   auto-cleaned, closing `#335`), and `#338` (`b9f581e`, submodule gitfile/config protection,
   closing `#337`). All sandbox worktrees were cleaned and `stoppedWorktrees` is empty.
-- **Plan 04 implemented in open draft PR:** `podverse/org-shared#221` (issue `#216`, branch
-  `feat/org-sandbox-cloud-burst`, head `7ccc13e`, draft, `check` passing, `blocked` label,
-  `mergeStateStatus` `DIRTY`/`CONFLICTING` against current `main` `b9f581e`) implements
-  local-first `--target auto|local|cloud` routing, the provider-agnostic adapter contract
-  (`local-docker` + `coder`), the Coder OSS + AWS EC2 Spot OpenTofu/Terraform template,
-  Tailscale/OpenBao wiring, 20-minute idle auto-stop, 7-day/merged-PR teardown, and
-  `$25/$50/$100` AWS Budgets guardrails. Unit tests (`118` Node + `10` Python) and `tofu validate`
-  passed; wording is aligned to the per-person `workstation-<handle>` /
-  `org-sandbox-broker-<handle>` flow. A conflict-resolution/cloud-rollout session is in progress;
-  operator-only live cloud rollout/smoke verification remains the rollout gate.
+- **Plan 04 implemented and live-verified in PR:** `podverse/org-shared#221` (issue `#216`, branch
+  `feat/org-sandbox-cloud-burst`, merged at `9ccb2eed9a7d9d5dae1f70b204ae7f44f4e687ab` on
+  2027-01-02) implements local-first `--target auto|local|cloud` routing, the provider-agnostic
+  adapter contract (`local-docker` + `coder`), the Coder OSS + AWS EC2 Spot OpenTofu/Terraform
+  template, Tailscale/OpenBao wiring, host concurrency guardrails, 20-minute idle auto-stop,
+  7-day/merged-PR teardown, and account-wide AWS Budget `podverse-org-monthly-guardrail`
+  ($100/mo, 25/50/100% alerts, forecast-100% hard-stop action). Live cloud rollout and smoke
+  passed 2027-01-02: Tailscale ACL/tags (`tag:openbao:443`/`tag:coder:443`), Coder OSS at
+  `https://coder.podcastdj.com` over Tailscale-only TLS, SOPS/OpenBao secret paths, scoped AWS
+  provisioner IAM + budget hard-stop, ARM64 `agent-sandbox-aws-spot` template with pinned GHCR
+  images, host launcher config, EC2 Spot provisioning, `org-sandbox exec` unit tests (188 Node +
+  10 Python), and clean `down` with 0 EC2 instances remaining verified.
 - **Plan 05 implementation merged:** `podverse/org-shared#318` (merge commit `deafcd6`, closing
   `#211`) documents the shared per-bot isolation guidance, and `podverse/bots#57` (merge commit
   `c41f12c`) lands the hardened `podverse-bots` image layer, 22-profile per-container/volume/
@@ -122,13 +124,8 @@ plan set completes.
   OpenBao workstation-role plan set is archived under
   `.llm/plans/completed/openbao-workstation-roles/` and `#268` is closed unmerged; do not reopen it
   or recreate the retired shared `dev-sandbox` user.
-- **Plan 04:** implemented in open draft PR `podverse/org-shared#221` (issue `#216`, head
-  `7ccc13e`, `check` passing, `blocked` label, `mergeStateStatus` `DIRTY`/`CONFLICTING` against
-  current `main` `b9f581e`) — do not start a fresh Prompt 04 branch or refresh it again from this
-  plan-only PR. A conflict-resolution/cloud-rollout session is in progress and wording is aligned
-  to the per-person `workstation-<handle>` / `org-sandbox-broker-<handle>` flow. No agent
-  implementation work remains beyond that session; operator-only live cloud rollout/smoke
-  verification remains the gate.
+- **Plan 04:** complete — merged in `podverse/org-shared#221` (issue `#216`) with live rollout and
+  smoke evidence; do not start a fresh Prompt 04 branch or refresh it from this plan-only PR.
 - **Plan 05:** implementation is merged (`podverse/bots#57`, `podverse/org-shared#318`); the paused
   branches are gone and `#211` is closed — do not resume them or run a fresh Prompt 05 branch. No
   agent implementation remains; MacBook Air operator verification in open `podverse/bots#55` is
@@ -151,8 +148,9 @@ plan set completes.
   in progress; waits on operator live Docker fresh-worktree smoke) remain pending; `#273` is no
   longer an open dependency. Do not start fresh cleanup work or merge them before the remaining
   consumer/smoke gates clear. Leave them untouched from this plan-only PR.
-- No remaining implementation work on Plans 01–05; Plan 03 is complete. The plan set stays active
-  until Plans 04–06 live verification and cleanup gates clear.
+- No remaining implementation work on Plans 01–05; Plans 03–04 are complete and live-verified.
+  The plan set stays active until Plan 05 MacBook Air verification and Plan 06 verification/cleanup
+  gates clear.
 
 ### Operator decisions
 
@@ -172,19 +170,9 @@ plan set completes.
 
 ### Operator actions
 
-- **Plan 04 live cloud rollout (`podverse/org-shared#221` / issue `#216`):** the draft PR is
-  `DIRTY`/`CONFLICTING` against current `main` `b9f581e` with a conflict-resolution/cloud-rollout
-  session in progress; publish the Plan 01
-  `org-sandbox` and `org-sandbox-egress-proxy` images to a registry reachable by EC2; deploy the
-  Coder OSS control plane (homelab/Tailscale `$0/mo` or `t4g.nano` ~`$3/mo`) and create the
-  `agent-sandbox-aws-spot` template; apply `sandbox/cloud/coder-aws/bootstrap/` for the AWS Spot
-  role and `$25/$50/$100` Budgets alerts; add Tailscale `tag:agent-sandbox` ACLs restricted only to
-  OpenBao `dev-sandbox`; set `SANDBOX_CLOUD_BURST=1` and `SANDBOX_CLOUD_ADAPTER=coder` in
-  `~/.config/podverse-org/workstation.env`; use the daily per-person `workstation-<handle>` OpenBao
-  login (or `org-sandbox-broker-<handle>` AppRole) with the canonical read-only `dev-sandbox`
-  policy; run the live smoke test in `sandbox/cloud/coder-aws/README.md` (`org-sandbox up ...
-  --target cloud`, lint + unit tests via `exec`, idle auto-stop, clean `down`) and record evidence.
-  Local Docker smoke/integration tests may also be run on a Docker-enabled host.
+- **Plan 04:** complete — live cloud rollout and smoke passed 2027-01-02; no operator action
+  remains. Optional cleanup: remove temporary operator worktree
+  `~/repos/pv/worktrees/org-shared_cloud_burst_operator`.
 - **Plan 05 MacBook Air verification (`podverse/bots#55` / merged `podverse/bots#57`):** on the
   MacBook Air, build the Plan 01 base + egress proxy images and `python3 containers/botctl.py
   build`; apply one OpenBao policy per profile from
@@ -225,12 +213,8 @@ plan set completes.
   gate recorded, OpenBao workstation-role alignment completed, and the `#268` plan set archived
   under `.llm/plans/completed/openbao-workstation-roles/`. No Plan 03 blocker or operator action
   remains.
-- Plan 04 is implemented in open draft `podverse/org-shared#221` (head `7ccc13e`, `check`
-  passing, `blocked` label, `mergeStateStatus` `DIRTY`/`CONFLICTING` against current `main`
-  `b9f581e`), not a fresh Prompt 04 branch; a conflict-resolution/cloud-rollout session is in
-  progress and wording is aligned to the per-person `workstation-<handle>` /
-  `org-sandbox-broker-<handle>` flow. Operator-only live cloud rollout/smoke verification remains
-  the rollout gate.
+- Plan 04 is complete and merged in `podverse/org-shared#221` (`9ccb2ee`, issue `#216` closed);
+  no Plan 04 blocker, operator action, or open question remains.
 - Plan 05 implementation merged in `podverse/bots#57` (merge commit `c41f12c`) and
   `podverse/org-shared#318` (merge commit `deafcd6`); paused branches are gone and `#211` is
   closed. Only MacBook Air operator verification in open `podverse/bots#55` remains.
@@ -255,7 +239,7 @@ plan set completes.
   in progress; waits on operator live Docker fresh-worktree smoke). Leave them untouched from this
   plan-only PR.
 - Keep plan-only PR `#180` draft until all plans are implemented, merged, and live-verified; never
-  merge it. At the handoff update (2026-12-31), GitHub reports `MERGEABLE` (`BEHIND` while draft);
+  merge it. At the handoff update (2027-01-02), GitHub reports the draft plan PR open;
   re-check `gh pr checks` at the pushed head.
 
 ## Locked Architecture Decisions
