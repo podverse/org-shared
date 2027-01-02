@@ -236,9 +236,18 @@ export function createCoderAdapter({
       const repo = normalizeRepoName(rawRepo)
       const profile = context.profile || getSandboxProfile(repo)
       const settings = loadCoderSettings(env)
-      const image = context.image || getSandboxImageName(env)
-      const proxyImage =
-        context.proxyImage || env.EGRESS_PROXY_IMAGE || 'org-sandbox-egress-proxy:local'
+      const explicitCloudImage =
+        context.image ||
+        String(env.SANDBOX_CLOUD_IMAGE || '').trim() ||
+        (env.ORG_SANDBOX_IMAGE && !String(env.ORG_SANDBOX_IMAGE).endsWith(':local')
+          ? String(env.ORG_SANDBOX_IMAGE).trim()
+          : '')
+      const explicitCloudProxyImage =
+        context.proxyImage ||
+        String(env.SANDBOX_CLOUD_EGRESS_PROXY_IMAGE || '').trim() ||
+        (env.EGRESS_PROXY_IMAGE && !String(env.EGRESS_PROXY_IMAGE).endsWith(':local')
+          ? String(env.EGRESS_PROXY_IMAGE).trim()
+          : '')
       const gitIdentity = context.gitIdentity || getHostGitIdentity(worktreePath)
 
       let devSecrets = {}
@@ -303,8 +312,8 @@ export function createCoderAdapter({
         repo: profile.repo,
         github_repo: profile.githubRepo,
         branch: gitInfo.branch || '',
-        sandbox_image: image,
-        egress_proxy_image: proxyImage,
+        ...(explicitCloudImage ? { sandbox_image: explicitCloudImage } : {}),
+        ...(explicitCloudProxyImage ? { egress_proxy_image: explicitCloudProxyImage } : {}),
         git_author_name: gitIdentity.name,
         git_author_email: gitIdentity.email,
         idle_timeout_minutes: String(settings.idleTimeoutMinutes),
