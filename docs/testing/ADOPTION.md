@@ -35,19 +35,21 @@ completion.
    the existing build. Confirm the required-check/ruleset state and record it. Mobile smoke
    joins the deploy gate only after at least one week of stable cloud mobile smoke runs; a
    cloud outage is an infrastructure handoff, not a product failure.
-5. **Nightly full suite.** Schedule at **04:00 `America/Chicago`** with the dual-UTC-cron guard
-   (09:00 and 10:00 UTC, continuing only when `TZ=America/Chicago date +%H` is `04`). Scheduled
-   nightly runs the default development branch only; manual `workflow_dispatch` may target any
-   ref and is the explicit override. Add change detection: run only when relevant
-   code/config paths changed since the last tested commit, skip an unchanged SHA as
-   `no-changes`, and skip documentation/non-code-only changes as `docs-only`. Fail closed on
-   unknown paths, ignore cancelled/out-of-window/skipped runs when deciding the last tested
-   commit, and use suite-specific path gates where cheap and safe (for example, skip mobile
-   cloud when no mobile-relevant paths changed since the last mobile run). Enable manual
-   dispatch, upload artifacts with bounded retention (30 days nightly, 14 days
-   smoke/PR/cloud-demo), and write the step summary. A skipped run writes only a short summary
-   with its reason and last tested SHA; it uploads no test-summary artifact and does not mark
-   prior failures recovered.
+5. **Nightly full suite.** Add `nightly-e2e.yml` as `workflow_dispatch`-only (no `schedule:`
+   cron and no in-workflow change-gate guard). Schedule it from the external deterministic
+   scheduler at **04:00 `America/Chicago`** (see
+   [NIGHTLY-E2E-SCHEDULER.md](NIGHTLY-E2E-SCHEDULER.md)). Scheduled nightly runs the default
+   development branch only; manual `workflow_dispatch` may target any ref and is the explicit
+   override. Change detection lives in the scheduler: run only when relevant code/config paths
+   changed since the last tested commit, skip an unchanged SHA as `no-changes`, skip
+   documentation/non-code-only changes as `docs-only`, and skip outside the scheduled hour as
+   `outside-window`. Fail closed on unknown paths or failed comparisons, ignore
+   cancelled/guard-only/skipped runs when deciding the last tested commit, and use
+   suite-specific path gates where cheap and safe (for example, skip mobile cloud when no
+   mobile-relevant paths changed since the last mobile run). Enable manual dispatch, upload
+   artifacts with bounded retention (30 days nightly, 14 days smoke/PR/cloud-demo), and write
+   the step summary. A skipped evaluation dispatches no workflow run and writes no test-summary
+   artifact; it does not mark prior failures recovered.
 6. **Mobile/device cloud provider selection** (only if the repo has a mobile app or needs
    cloud browsers). Use the org-shared device-cloud comparison and provider-neutral interface;
    the reference comparison and runbook live in [DEVICE-CLOUD.md](DEVICE-CLOUD.md). BrowserStack's
@@ -105,7 +107,8 @@ Podverse-specific paths into another repo.
   `scripts/ci/run-smoke.sh`, `scripts/testing/smoke-suite.json`, and Podverse's `ci.yml`,
   `publish-staging.yml`, and `publish-main.yml`.
 - **Plan 04 (nightly full E2E):** [podverse #1043](https://github.com/podverse/podverse/pull/1043);
-  `.github/workflows/nightly-e2e.yml` and `scripts/ci/nightly-change-gate.mjs`.
+  the dispatch-only `.github/workflows/nightly-e2e.yml` and the shared Air host scheduler in
+  [`scripts/testing/nightly-e2e-scheduler.mjs`](/scripts/testing/nightly-e2e-scheduler.mjs).
 - **Plan 05 (device/browser cloud):** Phase C merged in
   [podverse #1085](https://github.com/podverse/podverse/pull/1085),
   [#1090](https://github.com/podverse/podverse/pull/1090), and
@@ -178,6 +181,12 @@ The operator completes or confirms:
 - **Protected `on-demand-e2e` environment:** restrict it to `develop`. There is no `/e2e` comment
   trigger, team, or role path; manual `workflow_dispatch` is gated by repo
   `admin`/`maintain`/`write` permission.
+- **Nightly E2E scheduler:** create and install the dedicated `podverse-nightly-scheduler`
+  GitHub App on `podverse/podverse` and `podverse/metaboost` with `Actions: write`,
+  `Contents: read`, and `Metadata: read`. Store `app_id` and `github_app_pem` in OpenBao at
+  `secret/infra/github/nightly-scheduler` with metadata, grant the Air host identity read-only
+  access, and install the Air launchd schedule. Verify with `--dry-run` and the next 04:00
+  dispatch; see [NIGHTLY-E2E-SCHEDULER.md](NIGHTLY-E2E-SCHEDULER.md).
 - **Branch protection/rulesets:** update only for required check names already produced by a
   green workflow, then verify with
   `gh api repos/<owner>/<repo>/rules/branches/<branch>`.
@@ -194,8 +203,9 @@ The operator completes or confirms:
 
 - The repo has adopted the tier terms/labels, report contract, smoke gate in `/test` and
   publish/promotion, and a recorded branch-protection state.
-- Scheduled full runs are change-gated with manual-dispatch override, bounded retention, and
-  job summaries; skipped runs write no test-summary artifact.
+- Scheduled full runs are dispatched by the external scheduler with change gating and
+  manual-dispatch override, bounded retention, and job summaries; skipped evaluations create no
+  Actions run and write no test-summary artifact.
 - Existing mobile/browser cloud work (if any) uses the provider-neutral adapter, ephemeral
   stacks, one-active-CI-run concurrency guard, relevant-path gating, and OpenBao loading.
 - On-demand E2E is `workflow_dispatch`-only, writer-authorized, same-repo-ref-only,
