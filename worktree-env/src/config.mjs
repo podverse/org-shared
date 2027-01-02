@@ -4,6 +4,7 @@ import path from 'node:path'
 
 export const DEFAULT_MAX_SLOTS = 4
 export const DEFAULT_MAX_CONCURRENT_E2E = 2
+export const DEFAULT_MAX_HEAVY_JOBS = 2
 
 /**
  * Known org monorepos and their non-overlapping port/backing-infra profiles.
@@ -120,9 +121,11 @@ export function parseEnvFile(filePath) {
 }
 
 function parsePositiveInt(raw, fallback) {
-  if (raw === undefined || raw === null || raw === '') return fallback
-  const n = Number.parseInt(String(raw), 10)
-  return Number.isFinite(n) && n > 0 ? n : fallback
+  if (raw === undefined || raw === null) return fallback
+  const text = String(raw).trim()
+  if (!/^[0-9]+$/.test(text)) return fallback
+  const n = Number(text)
+  return Number.isSafeInteger(n) && n > 0 ? n : fallback
 }
 
 export function loadWorkstationConfig(env = process.env) {
@@ -134,18 +137,25 @@ export function loadWorkstationConfig(env = process.env) {
     env.WORKTREE_MAX_SLOTS ?? fileValues.WORKTREE_MAX_SLOTS,
     DEFAULT_MAX_SLOTS
   )
-  const maxConcurrentE2e = parsePositiveInt(
-    env.WORKTREE_MAX_CONCURRENT_E2E ?? fileValues.WORKTREE_MAX_CONCURRENT_E2E,
-    DEFAULT_MAX_CONCURRENT_E2E
-  )
+  const e2eRaw = env.WORKTREE_MAX_CONCURRENT_E2E ?? fileValues.WORKTREE_MAX_CONCURRENT_E2E
+  const heavyRaw = env.SANDBOX_MAX_HEAVY_JOBS ?? fileValues.SANDBOX_MAX_HEAVY_JOBS
+  const e2eLimit = parsePositiveInt(e2eRaw, DEFAULT_MAX_CONCURRENT_E2E)
+  // Heavy-work and E2E commands share one machine-wide semaphore. The newer
+  // SANDBOX_MAX_HEAVY_JOBS name takes precedence when set; WORKTREE_MAX_CONCURRENT_E2E
+  // remains a supported alias and invalid values fall back safely.
+  const maxHeavyJobs = parsePositiveInt(heavyRaw, e2eLimit)
+  const maxConcurrentE2e = maxHeavyJobs
+  const e2eSemaphoreDir = path.join(orgConfigDir, 'e2e-locks')
 
   return {
     orgConfigDir,
     slotsDir: path.join(orgConfigDir, 'slots'),
-    e2eSemaphoreDir: path.join(orgConfigDir, 'e2e-locks'),
+    e2eSemaphoreDir,
+    heavySemaphoreDir: e2eSemaphoreDir,
     workstationEnvPath,
     maxSlots,
     maxConcurrentE2e,
+    maxHeavyJobs,
   }
 }
 

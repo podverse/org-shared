@@ -5,7 +5,7 @@ import path from 'node:path'
 import test from 'node:test'
 import { loadWorkstationConfig } from '../src/config.mjs'
 import { computeSlotEnv } from '../src/ports.mjs'
-import { acquireE2eToken } from '../src/semaphore.mjs'
+import { acquireE2eToken, acquireHeavyToken } from '../src/semaphore.mjs'
 import { acquireSlot, listSlotStatus, pruneSlots, releaseSlot } from '../src/slots.mjs'
 
 function makeTmpDir(prefix) {
@@ -29,6 +29,7 @@ test('loadWorkstationConfig reads workstation.env and respects env overrides', (
     const fromFile = loadWorkstationConfig({ WORKTREE_STATE_DIR: stateDir })
     assert.equal(fromFile.maxSlots, 3)
     assert.equal(fromFile.maxConcurrentE2e, 1)
+    assert.equal(fromFile.maxHeavyJobs, 1)
 
     const fromEnv = loadWorkstationConfig({
       WORKTREE_STATE_DIR: stateDir,
@@ -37,6 +38,47 @@ test('loadWorkstationConfig reads workstation.env and respects env overrides', (
     })
     assert.equal(fromEnv.maxSlots, 6)
     assert.equal(fromEnv.maxConcurrentE2e, 3)
+    assert.equal(fromEnv.maxHeavyJobs, 3)
+  } finally {
+    fs.rmSync(stateDir, { recursive: true, force: true })
+  }
+})
+
+test('heavy-work semaphore defaults to 2 and supports SANDBOX_MAX_HEAVY_JOBS overrides safely', () => {
+  const stateDir = makeTmpDir('wt-heavy-cfg-')
+  try {
+    const base = loadWorkstationConfig({ WORKTREE_STATE_DIR: stateDir })
+    assert.equal(base.maxHeavyJobs, 2)
+    assert.equal(base.maxConcurrentE2e, 2)
+    assert.equal(base.heavySemaphoreDir, base.e2eSemaphoreDir)
+
+    fs.writeFileSync(
+      path.join(stateDir, 'workstation.env'),
+      'SANDBOX_MAX_HEAVY_JOBS=3\n',
+      'utf8'
+    )
+    assert.equal(loadWorkstationConfig({ WORKTREE_STATE_DIR: stateDir }).maxHeavyJobs, 3)
+
+    const envOverride = loadWorkstationConfig({
+      WORKTREE_STATE_DIR: stateDir,
+      SANDBOX_MAX_HEAVY_JOBS: '4',
+      WORKTREE_MAX_CONCURRENT_E2E: '1',
+    })
+    assert.equal(envOverride.maxHeavyJobs, 4)
+    assert.equal(envOverride.maxConcurrentE2e, 4)
+
+    for (const invalid of ['', '0', '-2', 'abc', '2.5']) {
+      fs.writeFileSync(
+        path.join(stateDir, 'workstation.env'),
+        `SANDBOX_MAX_HEAVY_JOBS=${invalid}\nWORKTREE_MAX_CONCURRENT_E2E=1\n`,
+        'utf8'
+      )
+      const fallback = loadWorkstationConfig({ WORKTREE_STATE_DIR: stateDir })
+      assert.equal(fallback.maxHeavyJobs, 1, `invalid value ${JSON.stringify(invalid)}`)
+    }
+
+    fs.writeFileSync(path.join(stateDir, 'workstation.env'), 'SANDBOX_MAX_HEAVY_JOBS=0\n', 'utf8')
+    assert.equal(loadWorkstationConfig({ WORKTREE_STATE_DIR: stateDir }).maxHeavyJobs, 2)
   } finally {
     fs.rmSync(stateDir, { recursive: true, force: true })
   }
@@ -358,6 +400,56 @@ test('acquireE2eToken enforces maxConcurrentE2e and reclaims dead-PID locks', as
 
     t3.release()
     t4.release()
+  } finally {
+    fs.rmSync(stateDir, { recursive: true, force: true })
+  }
+})
+
+test('heavy-work semaphore shares the E2E budget, honors SANDBOX_MAX_HEAVY_JOBS, and reclaims dead-PID locks', async () => {
+  const stateDir = makeTmpDir('wt-heavy-sem-')
+  const env = { WORKTREE_STATE_DIR: stateDir }
+
+  try {
+    const h1 = await acquireHeavyToken({ env, label: 'build-1' })
+    const h2 = await acquireHeavyToken({ env, label: 'lint-2' })
+    assert.equal(h1.token, 1)
+    assert.equal(h2.token, 2)
+    assert.equal(h1.maxHeavyJobs, 2)
+
+    await assert.rejects(
+      () => acquireHeavyToken({ env, label: 'e2e-3', pollMs: 20, timeoutMs: 60 }),
+      /Timed out waiting for a heavy-work concurrency slot \(limit: 2\)/
+    )
+    await assert.rejects(
+      () => acquireE2eToken({ env, label: 'e2e-3', pollMs: 20, timeoutMs: 60 }),
+      /Timed out waiting for an E2E concurrency slot \(limit: 2\)/
+    )
+
+    h1.release()
+    const e2e = await acquireE2eToken({ env, label: 'e2e-shared', pollMs: 20, timeoutMs: 200 })
+    assert.equal(e2e.token, 1)
+
+    fs.writeFileSync(
+      path.join(h2.tokenDir, 'owner.json'),
+      JSON.stringify({ pid: 99999999, label: 'crashed' })
+    )
+    const reclaimed = await acquireHeavyToken({
+      env,
+      label: 'after-crash',
+      pollMs: 20,
+      timeoutMs: 200,
+    })
+    assert.equal(reclaimed.token, 2)
+
+    e2e.release()
+    reclaimed.release()
+
+    const configured = await acquireHeavyToken({
+      env: { ...env, SANDBOX_MAX_HEAVY_JOBS: '3' },
+      label: 'third',
+    })
+    assert.equal(configured.maxHeavyJobs, 3)
+    configured.release()
   } finally {
     fs.rmSync(stateDir, { recursive: true, force: true })
   }

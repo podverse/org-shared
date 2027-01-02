@@ -97,19 +97,32 @@ CPU, disk, and Docker VM. Parallelism is limited by the host's aggregate capacit
 per-repo slot counts.
 
 - A hard host-wide cap limits concurrently running local sandbox containers across all repos,
-  excluding the overseer: `SANDBOX_MAX_LOCAL_SANDBOXES` defaults to `4` and is read from
+  excluding the overseer: `SANDBOX_MAX_LOCAL_SANDBOXES` defaults to `8` and is read from
   `~/.config/podverse-org/workstation.env` or the process environment; invalid values fall back
-  to `4` so the cap is never disabled. `org-sandbox up`/`spawn` and broker `POST /sandboxes/spawn`
+  to `8` so the cap is never disabled. `org-sandbox up`/`spawn` and broker `POST /sandboxes/spawn`
   reject new starts at the cap with the current count, cap, and cleanup/raise guidance. Reusing
   an already-counted container and starting the operator/overseer sandbox stay allowed. Broker
   `GET /sandboxes` exposes `capacity.localSandboxes` (`maxCount`, `usedCount`,
-  `availableCount`) alongside existing per-repo capacity. Agents must not bypass the cap or raise
-  the setting; stop idle sandboxes or hand that decision to the operator.
+  `availableCount`, plus `freeRamGb`/`minFreeRamGb` when host memory is readable) alongside
+  existing per-repo capacity. Agents must not bypass the cap or raise the setting; stop idle
+  sandboxes or hand that decision to the operator.
+- A host free-RAM admission check guards new local container starts:
+  `SANDBOX_MIN_FREE_RAM_GB` defaults to `4` (env or `workstation.env`; invalid values fall back
+  to `4`). Reads available host memory safely on macOS/Linux and refuses a new container start
+  with free/min RAM and cleanup guidance when below the floor. It does not block reusing an
+  already-running container or the overseer.
+- Heavy container work shares a machine-wide semaphore with a default limit of `2`, configured by
+  `SANDBOX_MAX_HEAVY_JOBS` or the legacy `WORKTREE_MAX_CONCURRENT_E2E` alias in
+  `workstation.env`/env; dead-PID lock tokens are reclaimed. Wrap heavy commands with
+  `./worktree-env/bin/worktree-slot.mjs exec-heavy -- <command...>` or
+  `./sandbox/bin/org-sandbox exec --heavy --worktree <path> -- <command...>` (do not nest both).
+  `worktree-slot exec-e2e` shares the same budget. Lightweight sandboxes, edits, and read-only
+  checks stay unthrottled by the heavy semaphore.
 - Treat E2E/Playwright/browser work, full dev stacks, and build- or lint-heavy sessions as
-  resource-heavy. Prefer narrow checks, run heavy E2E/browser jobs in small batches (for example
-  one or two at a time), and do not fill every per-repo slot with heavy work simultaneously.
-  `WORKTREE_MAX_SLOTS`, `WORKTREE_MAX_CONCURRENT_E2E`, and `SANDBOX_MAX_LOCAL_SANDBOXES` are
-  ceilings, not targets.
+  resource-heavy. Prefer narrow checks, wrap heavy commands with the semaphore, run heavy
+  E2E/browser jobs in small batches, and do not fill every per-repo slot with heavy work
+  simultaneously. `WORKTREE_MAX_SLOTS`, `SANDBOX_MAX_HEAVY_JOBS`,
+  `WORKTREE_MAX_CONCURRENT_E2E`, and `SANDBOX_MAX_LOCAL_SANDBOXES` are ceilings, not targets.
 - Before starting a parallel batch, consider the host's aggregate free memory, CPU load, disk
   space, and Docker VM usage. When in doubt, start a small batch, watch it, and add more only after
   earlier work completes. Stop and clean up finished sandboxes and worktrees promptly instead of
