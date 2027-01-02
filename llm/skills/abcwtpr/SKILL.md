@@ -91,9 +91,13 @@ second slug.
    `org-shared/llm/MARKER` must be readable before edits.
 5. Set up the worktree the way **git-worktree-sibling** sets up a fresh worktree, so the
    gate can run:
-   - **podverse:** `direnv allow` on the worktree from the creating shell, then in the
-     worktree `make local_env_worktree_setup` and `npm run deps:init`.
-   - **metaboost:** `make local_env_worktree_setup`, then `./scripts/nix/with-env npm run deps:init`.
+   - From the worktree root, `git submodule update --init --recursive`, then materialize env on
+     the host with `make local_env_worktree_setup` (or MetaBoost `make local_env_setup`).
+   - Provision the worktree's container-owned Linux `node_modules` inside `org-sandbox` with
+     `make sandbox_deps` when the consumer repo provides it, otherwise
+     `../org-shared/sandbox/bin/org-sandbox deps --repo <podverse|metaboost> --worktree .`.
+     Never run root workspace `npm install`/`npm ci` on the macOS host. On macOS, Podverse's
+     `npm run deps:init:native` remains only for the standalone `apps/mobile` native exception.
 6. Edit, run the gate, commit, and open the pull request in the worktree. Use absolute
    paths under that directory when this chat's workspace is still the primary checkout.
 7. Leave the primary checkout's other uncommitted work where it is. When this chat wrote
@@ -116,13 +120,16 @@ commit. Write only `release-notes/scratchpad/<type>-<slug>.md` from this branch 
 
 ## Gate
 
-Load the worktree's Nix env, then run the gate from the worktree root. When it fails, fix
+Run the gate inside the worktree's Linux `org-sandbox` container (provision it first with
+`make sandbox_deps` or `../org-shared/sandbox/bin/org-sandbox deps`). When it fails, fix
 the failure and run it again until it exits 0. Do not commit or open the pull request
 while it is failing.
 
-- **podverse** and **metaboost:** `npm run lint:build:fix`
+- **podverse** and **metaboost:** `make sandbox_exec CMD="npm run lint:build:fix"` (or
+  `../org-shared/sandbox/bin/org-sandbox exec --worktree . -- npm run lint:build:fix`).
 - When the change touches `AGENTS.md`, skills, rules, `opencode.json` instructions, or other
-  always-on guidance, also run the guidance check:
+  always-on guidance, also run the guidance check inside the same container (or with the
+  worktree's Node inside `org-sandbox`):
   `node org-shared/agent-tools/guidance-inventory/check.mjs --name <repo>` in a consumer
   after submodule init, or `node agent-tools/guidance-inventory/check.mjs --name org-shared`
   in org-shared. Fix failures in the same change and update docs/reference splits as needed.
