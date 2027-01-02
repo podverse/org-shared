@@ -69,6 +69,33 @@ other pull-request workflows. It then uses the `podverse-automation` installatio
 only for the merge, whose bypass merges the pointer-only PR without waiting for checks or
 review.
 
+## Workflow-file changes (host-only)
+
+Adding or updating `.github/workflows/sync-org-shared-submodule.yml` in a consumer, changing
+the reusable workflow, or adding the event-driven dispatcher workflow in `podverse/org-shared`
+touches `.github/workflows/*`, which `podverse-agent-<handle>` cannot push. Agents prepare the
+commit and PR text and stop; an operator pushes the branch on the host with the dedicated
+host-only `podverse-workflow-push` App:
+
+```bash
+python3 ~/repos/pv/org-shared/llm/scripts/github-app-command.py --openbao-path secret/infra/github/workflow-push --repo podverse/org-shared -- git -C ~/repos/pv/worktrees/org-shared_feature_example push origin feature/example
+```
+
+Use `--repo podverse/podverse` or `--repo podverse/metaboost` for a consumer workflow branch.
+Then open or update the PR with the normal per-operator helper (`AGENT_GITHUB_APP_PATH`) or the
+operator's human UI, and follow normal review and merge. The workflow-push App has no Pull
+requests write and must not be injected into a container, set as `AGENT_GITHUB_APP_PATH`, added
+as a Ruleset bypass actor, or used to widen `podverse-agent-*`; never use `gh auth login`, SSH,
+or a classic PAT workaround. Daily `workstation-<handle>` logins cannot read the canonical
+OpenBao path `secret/infra/github/workflow-push` without a policy grant; host use starts with
+`operator` (or an `openbao-operator` admin). See
+[GITHUB-TOKEN-POLICY.md](GITHUB-TOKEN-POLICY.md) for permissions, metadata, and the
+`k.podcastdj.com` least-privilege policy follow-up.
+
+When enabling the event-driven dispatcher workflow in `podverse/org-shared`, confirm the
+`podverse/org-shared` repository secrets `APP_ID` and `APP_PRIVATE_KEY` exist for the
+`podverse-automation` App (in addition to each consumer repo). Never print secret values.
+
 ## Verification and failure behavior
 
 - Use the caller's `workflow_dispatch` with `dry_run: true` to inspect the planned branch

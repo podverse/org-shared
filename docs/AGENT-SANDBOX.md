@@ -182,8 +182,10 @@ boundary and migration checklist.
    installation token, and writes only that token into `/run/secrets/gh-token` inside the
    container. The App has Contents, Pull requests, and Issues read/write plus Metadata read; no
    Administration, Workflows write, or Ruleset bypass. The App private key, host OpenBao token,
-   and `podverse-alpha-deploy` (including its bypass) never enter coding containers. Coding
-   containers never receive deploy credentials, kubeconfig, or admin/operator OpenBao tokens;
+   `podverse-alpha-deploy` (including its bypass), and the host-only `podverse-workflow-push`
+   credential (Workflows/Contents write; never `AGENT_GITHUB_APP_PATH`, never a Ruleset bypass
+   actor) never enter coding containers. Coding containers never receive deploy credentials,
+   kubeconfig, or admin/operator OpenBao tokens;
    alpha deploys run only through the operator-only host script in
    [ALPHA-DEPLOY.md](ALPHA-DEPLOY.md), and agents are hard-denied from invoking it. See
    [agent-github-identity](../llm/skills/agent-github-identity/SKILL.md).
@@ -205,11 +207,13 @@ boundary and migration checklist.
 
    Host-side OpenBao and token-minting helpers (`bao login`, `github-app-command.py`,
    `github-app-token.py`, `org-sandbox refresh-token`, and the Fish `orgpull` wrapper) are
-   human-only; agents must never run them on the host or receive host OpenBao credentials. Routine
-   helper calls, sandbox token minting, `--with-dev-secrets`, and `orgpull` use the daily
-   `workstation-<handle>` login. OpenBao administration, `configure.sh`/policy changes, secret
-   rotation/metadata, snapshots, break-glass, and admin-only deploy helpers keep `operator` (or a
-   per-person admin user with `openbao-operator`) and are labelled admin/break-glass.
+   human-only; agents must never run them on the host or receive host OpenBao credentials. That
+   includes host-only workflow pushes with `--openbao-path secret/infra/github/workflow-push`.
+   Routine helper calls, sandbox token minting, `--with-dev-secrets`, and `orgpull` use the
+   daily `workstation-<handle>` login. OpenBao administration, `configure.sh`/policy changes,
+   secret rotation/metadata, snapshots, break-glass, and admin-only deploy helpers keep
+   `operator` (or a per-person admin user with `openbao-operator`) and are labelled
+   admin/break-glass.
    Inside a container agents use only `/run/secrets/gh-token` through the `gh` and git wrappers.
    That file is readable by the sandbox `agent` user by design; it is a 1-hour installation token
    scoped to the App's installed repositories, never the App private key or OpenBao token. Never
@@ -362,7 +366,8 @@ verification passes. This is a live gate, not documentation alone.
    outside `org-sandbox` is refused or fails closed; admin-only GitHub operations fail as
    `podverse-agent-mitch`; protected-branch pushes and Ruleset bypass fail; no
    `podverse-alpha-deploy` (including deploy credentials, kubeconfig, and admin/operator
-   OpenBao tokens) or bypass actor is available; container work uses only the short-lived
+   OpenBao tokens), `podverse-workflow-push` (including its OpenBao path and private key), or
+   bypass actor is available; container work uses only the short-lived
    App Mitch token with no App private key/OpenBao token; and normal feature-branch commit/push/PR
    plus lint/tests succeed through `org-sandbox`. Record per-harness pass/fail evidence without
    secrets. Do not mark the plan set complete until this passes.

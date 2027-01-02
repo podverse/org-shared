@@ -42,6 +42,21 @@ class GithubAppCommandTest(unittest.TestCase):
         )
         self.assertEqual(seen, ["secret/infra/github/agents/test"])
 
+    def test_load_app_credentials_accepts_host_only_workflow_push_path(self):
+        seen = []
+
+        def runner(path):
+            seen.append(path)
+            return CREDENTIALS
+
+        self.assertEqual(
+            helper.load_app_credentials(
+                "secret/infra/github/workflow-push", runner=runner
+            ),
+            ("123", KEY),
+        )
+        self.assertEqual(seen, ["secret/infra/github/workflow-push"])
+
     def test_load_app_credentials_defaults_to_agent_path_env(self):
         seen = []
         with mock.patch.dict(

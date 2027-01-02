@@ -30,7 +30,8 @@ Author a shared rule, skill, or prompt here. Repo-only guidance stays in that re
   `scripts/check-submodule.sh` fails when a consumer's `org-shared` checkout disagrees with
   the commit that repo records.
 - `scripts/github-app-command.py` runs one command with a per-operator workstation-agent
-  GitHub App token. `scripts/alpha-deploy/` holds the deterministic Podverse+MetaBoost alpha
+  GitHub App token, or with an explicit `--openbao-path` for a host-only App such as
+  `podverse-workflow-push`. `scripts/alpha-deploy/` holds the deterministic Podverse+MetaBoost alpha
   deploy engine and its operator-only host wrapper `run-alpha-deploy.sh`. The wrapper checks
   host prerequisites and runs `preflight`, `prepare-notes`, `stitch-notes`, or `ship`; it
   mints the dedicated `podverse-alpha-deploy` App token in process from
@@ -43,8 +44,8 @@ Author a shared rule, skill, or prompt here. Repo-only guidance stays in that re
 Each operator has a `podverse-agent-<github-handle>` GitHub App for ordinary coding-agent
 work: clone/read, feature-branch commits and pushes, and pull request or issue commands. Its
 permissions are Contents, Pull requests, and Issues read/write plus Metadata read. It has no
-Administration or Ruleset bypass and is not installed with Workflows write. Workflow file
-edits stay an operator handoff.
+Administration or Ruleset bypass and is not installed with Workflows write. Workflow-file
+edits stay a host-only operator handoff using `podverse-workflow-push` (below).
 
 Store the App's `app_id` and `github_app_pem` in OpenBao at
 `secret/infra/github/agents/<handle>`. Set the OpenBao path in the local shell (for example
@@ -85,6 +86,29 @@ python3 ~/repos/pv/org-shared/llm/scripts/github-app-command.py --repo podverse/
 Then run local commands such as `git worktree add` from the fetched ref without the helper. The
 Fish `orgpull` helper is a convenience for current-branch `git pull --ff-only` only; it does not
 cover `fetch`, `clone`, `ls-remote`, or `push`.
+
+## Workflow-file pushes (`podverse-workflow-push`, host-only)
+
+`.github/workflows/*` changes use the dedicated host-only `podverse-workflow-push` GitHub App,
+never a per-operator App. Public GitHub App metadata (verified 2027-01-02) records app id
+`6475711` and permissions Workflows write, Contents write, and Metadata read (no Pull requests
+write). Agents prepare commits and PR text and stop; an operator pushes the branch on the host
+with:
+
+```bash
+python3 ~/repos/pv/org-shared/llm/scripts/github-app-command.py --openbao-path secret/infra/github/workflow-push --repo podverse/org-shared -- git -C ~/repos/pv/worktrees/org-shared_feature_example push origin feature/example
+```
+
+The canonical OpenBao credential path is `secret/infra/github/workflow-push` with keys
+`app_id` and `github_app_pem` and rotation/review metadata per `secret-expiry-tracking`. Daily
+`workstation-<handle>` logins cannot read that path by default; host use logs in with
+`operator` (or an `openbao-operator` admin) until a host-only least-privilege policy is added in
+`k.podcastdj.com`. After the push, open the PR with the normal per-operator helper or the
+operator's human UI (the App has no Pull requests write) and use normal review/merge. Never
+inject `podverse-workflow-push` into a container, set it as `AGENT_GITHUB_APP_PATH` in
+`org-sandbox`, add it as a Ruleset bypass actor, or widen `podverse-agent-<handle>`. See
+[docs/GITHUB-TOKEN-POLICY.md](../docs/GITHUB-TOKEN-POLICY.md) for the full policy, metadata,
+and remaining operator setup.
 
 ## First checkout of Podverse or MetaBoost
 

@@ -54,10 +54,18 @@ and localhost ingress proxy).
 
 ## GitHub Pages publishing
 
-`podverse-agent-<handle>` has no Workflows write permission, so the workflow file is kept here for
-the operator to commit and enable.
+`podverse-agent-<handle>` has no Workflows write permission. Workflow-file edits use the
+host-only `podverse-workflow-push` App: agents prepare the commit and stop; the operator pushes
+the branch on the host with `--openbao-path secret/infra/github/workflow-push` as documented in
+[GITHUB-TOKEN-POLICY.md](../GITHUB-TOKEN-POLICY.md), then normal PR/review/merge applies. Never
+widen the per-operator App, inject `podverse-workflow-push` into a coding container, or use
+`gh auth login`/SSH/classic PAT workarounds.
 
-1. The operator adds `.github/workflows/publish-architecture.yml` with the exact YAML below.
+The workflow file is committed at `.github/workflows/publish-architecture.yml` and reproduced
+below. To enable Pages:
+
+1. Confirm `.github/workflows/publish-architecture.yml` is on `main`; later workflow edits use
+   the host-only workflow-push procedure above.
 2. In repository **Settings → Pages**, set **Source** to **GitHub Actions**.
 3. Push to `main` (changes under `docs/architecture/`) or run the workflow manually. The site is
    published at `https://podverse.github.io/org-shared/`.
