@@ -22,8 +22,9 @@ The reusable workflow lives at
 
 Consumer callers are event-driven. A push to `podverse/org-shared` `main` runs the dispatcher
 in this repository, which sends each consumer a `repository_dispatch` event named
-`org-shared-updated`. Each consumer keeps a low-frequency daily reconciliation schedule for
-missed dispatches and a manual `workflow_dispatch` for dry runs or backfill:
+`org-shared-updated`. Each consumer also keeps a manual `workflow_dispatch` for dry runs or
+backfill. There is no cron schedule; if a dispatch is missed, run the dispatcher or the
+consumer workflow manually.
 
 ```yaml
 name: Sync org-shared submodule
@@ -31,8 +32,6 @@ name: Sync org-shared submodule
 on:
   repository_dispatch:
     types: [org-shared-updated]
-  schedule:
-    - cron: "43 6 * * *"
   workflow_dispatch:
     inputs:
       dry_run:
@@ -63,8 +62,7 @@ jobs:
       app_private_key: ${{ secrets.PODVERSE_SUBMODULE_SYNC_APP_PRIVATE_KEY }}
 ```
 
-The daily schedule is only a reconciliation safety net; normal updates run immediately after
-an `org-shared` `main` change. Consumer repositories pin the reusable workflow to a full commit
+Consumer repositories pin the reusable workflow to a full commit
 SHA, so update that pin when adopting a newer version of the reusable workflow.
 
 ## Dispatcher
@@ -155,7 +153,7 @@ repository. No per-repository duplicate is needed after migration. Never print s
    `.github/workflows/dispatch-org-shared-submodule-sync.yml` with `repository`,
    `base_branch`, and `dispatch`, and merge it into `podverse/org-shared` `main`.
 5. Run the consumer's `workflow_dispatch` with `dry_run: true` to verify the planned update,
-   then let the next `org-shared` `main` push or the daily reconciliation run the real sync.
+   then let the next `org-shared` `main` push or a manual dispatcher run perform the real sync.
 
 ## Verification and failure behavior
 
@@ -164,8 +162,9 @@ repository. No per-repository duplicate is needed after migration. Never print s
 - If a dispatcher matrix entry fails, the other consumers still run (`fail-fast: false`); the
   failed job is visible in the org-shared Actions run. Re-run the failed job or dispatch the
   org-shared workflow manually from `main` to retry.
-- If a `repository_dispatch` event is missed or a consumer sync fails transiently, the daily
-  reconciliation schedule retries it within a day. Consumer syncs remain visible in the
+- If a `repository_dispatch` event is missed or a consumer sync fails transiently, manually
+  dispatch the org-shared dispatcher from `main` or run the consumer workflow; there is no
+  scheduled reconciliation. Consumer syncs remain visible in the
   consumer repository's Actions tab and fail visibly if secrets or permissions are missing.
 - The dispatcher's debounce can cancel an older run when a newer push to `main` arrives.
   That is intentional: the newest run resolves the latest `main` and notifies every
