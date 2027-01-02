@@ -11,7 +11,7 @@ Consumer repositories can bump their `org-shared` submodule pointer to the lates
 4. Commits and pushes a deterministic branch `chore/sync-org-shared-<target12>`, opens a
    pointer-only pull request, and reuses an existing open automation PR for that branch if
    one is already present.
-5. Merges the pointer-only PR with a merge commit using the `podverse-automation` GitHub App
+5. Merges the pointer-only PR with a merge commit using the `podverse-submodule-sync` GitHub App
    token and its branch-ruleset bypass. No product tests run and no review approval is
    required.
 
@@ -48,14 +48,14 @@ jobs:
       base_branch: develop
       dry_run: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run == true }}
     secrets:
-      app_id: ${{ secrets.PODVERSE_AUTOMATION_APP_ID }}
-      app_private_key: ${{ secrets.PODVERSE_AUTOMATION_APP_PRIVATE_KEY }}
+      app_id: ${{ secrets.PODVERSE_SUBMODULE_SYNC_APP_ID }}
+      app_private_key: ${{ secrets.PODVERSE_SUBMODULE_SYNC_APP_PRIVATE_KEY }}
 ```
 
 ## Consumer prerequisites
 
-- Organization secrets `PODVERSE_AUTOMATION_APP_ID` and
-  `PODVERSE_AUTOMATION_APP_PRIVATE_KEY` for the `podverse-automation` GitHub App (app id
+- Organization secrets `PODVERSE_SUBMODULE_SYNC_APP_ID` and
+  `PODVERSE_SUBMODULE_SYNC_APP_PRIVATE_KEY` for the `podverse-submodule-sync` GitHub App (app id
   `2729578`), scoped to selected repositories that include `podverse/org-shared` and each
   consumer repository (never all repositories). The App is installed on the consumer
   repository with `Contents: write`.
@@ -63,7 +63,7 @@ jobs:
   them after the organization secrets and workflow references are verified (tracked in
   [#367](https://github.com/podverse/org-shared/issues/367)).
 - The consumer branch ruleset (for example `develop-protection`) includes the
-  `podverse-automation` integration actor (`2729578`) as a bypass actor with
+  `podverse-submodule-sync` integration actor (`2729578`) as a bypass actor with
   `bypass_mode: always`. The app only needs `Contents: write` to merge a pull request.
 - GitHub Actions is allowed to create pull requests in the repository (`Settings ->
 Actions -> General -> Allow GitHub Actions to create and approve pull requests`, or the
@@ -71,7 +71,7 @@ Actions -> General -> Allow GitHub Actions to create and approve pull requests`,
 
 The workflow uses the repository `GITHUB_TOKEN` (`contents: write`, `pull-requests:
 write`) to push the branch and open the PR; PRs created by `GITHUB_TOKEN` do not start
-other pull-request workflows. It then uses the `podverse-automation` installation token
+other pull-request workflows. It then uses the `podverse-submodule-sync` installation token
 only for the merge, whose bypass merges the pointer-only PR without waiting for checks or
 review.
 
@@ -99,8 +99,8 @@ OpenBao path `secret/infra/github/workflow-push` without a policy grant; host us
 `k.podcastdj.com` least-privilege policy follow-up.
 
 When enabling the event-driven dispatcher workflow in `podverse/org-shared`, confirm the
-organization secrets `PODVERSE_AUTOMATION_APP_ID` and
-`PODVERSE_AUTOMATION_APP_PRIVATE_KEY` are available to `podverse/org-shared` and each consumer
+organization secrets `PODVERSE_SUBMODULE_SYNC_APP_ID` and
+`PODVERSE_SUBMODULE_SYNC_APP_PRIVATE_KEY` are available to `podverse/org-shared` and each consumer
 repository. No per-repository duplicate is needed after migration. Never print secret values.
 
 ## Verification and failure behavior
@@ -114,6 +114,6 @@ repository. No per-repository duplicate is needed after migration. Never print s
 - A stale remote automation branch with no open PR is deleted before the new branch is
   pushed. The PR title and body record the old and new pointer SHAs and upstream commit
   summaries.
-- If the `podverse-automation` secrets or bypass are missing, the sync job fails visibly;
+- If the `podverse-submodule-sync` secrets or bypass are missing, the sync job fails visibly;
   the existing manual `abcagentmanager` stale-submodule prompt remains a fallback until
   the automation is verified in each consumer.

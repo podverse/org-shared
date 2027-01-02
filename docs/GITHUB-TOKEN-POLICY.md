@@ -95,8 +95,8 @@ bypass rulesets; workflow-push is a branch-push identity only.
 3. Verify no coding container, `org-sandbox` launcher, or `AGENT_GITHUB_APP_PATH` configuration
    exposes `secret/infra/github/workflow-push`, and verify the App is not a Ruleset bypass actor.
 4. Before enabling the event-driven submodule-sync dispatcher in `podverse/org-shared`, confirm
-   organization secrets `PODVERSE_AUTOMATION_APP_ID` and
-   `PODVERSE_AUTOMATION_APP_PRIVATE_KEY` exist for the `podverse-automation` App (app id
+   organization secrets `PODVERSE_SUBMODULE_SYNC_APP_ID` and
+   `PODVERSE_SUBMODULE_SYNC_APP_PRIVATE_KEY` exist for the `podverse-submodule-sync` App (app id
    `2729578`), scoped to selected repositories including `podverse/org-shared` and each
    consumer repository. Remove legacy per-repository `APP_ID`/`APP_PRIVATE_KEY` secrets after
    the organization secrets and workflow references are verified

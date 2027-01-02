@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Sync a consumer repository's submodule pointer to its upstream branch.
 // The reusable workflow opens a pointer-only pull request and merges it with the
-// podverse-automation GitHub App token. This script verifies the staged diff contains
+// podverse-submodule-sync GitHub App token. This script verifies the staged diff contains
 // only the expected gitlink update before committing or reusing a pull request.
 
 import { spawnSync } from 'node:child_process';
