@@ -579,7 +579,8 @@ export async function runScheduler({
     }));
   }
 
-  const nowSeconds = Math.floor(nowDate.getTime() / 1000);
+  // --now controls only the schedule gate; App JWTs must use the real clock.
+  const nowSeconds = Math.floor(Date.now() / 1000);
   const results = [];
   for (const repo of repos) {
     try {
