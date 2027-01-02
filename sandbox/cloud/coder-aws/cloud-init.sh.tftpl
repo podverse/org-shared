@@ -36,4 +36,5 @@ docker compose -f /etc/org-sandbox/docker-compose.yml pull
 docker compose -f /etc/org-sandbox/docker-compose.yml up -d
 
 # Start the Coder agent so `coder ssh`/`coder stop`/`coder delete` manage this ephemeral VM.
+export CODER_AGENT_TOKEN='${coder_agent_token}'
 ${coder_agent_init}

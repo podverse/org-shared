@@ -228,6 +228,7 @@ resource "aws_instance" "workspace" {
   user_data = templatefile("${path.module}/cloud-init.sh.tftpl", {
     workspace_name     = data.coder_workspace.me.name
     coder_agent_init   = coder_agent.main.init_script
+    coder_agent_token  = coder_agent.main.token
     tailscale_auth_key = tailscale_tailnet_key.workspace[0].key
     compose_b64        = base64encode(local.compose_file)
     sandbox_uid        = var.sandbox_uid
