@@ -92,33 +92,40 @@ infrastructure stack** and isolates each worktree **logically** via a managed **
 Defaults are tuned for a **32 GB RAM / 10-core Apple Silicon** workstation:
 
 - `WORKTREE_MAX_SLOTS=4` — maximum provisioned linked worktree slots per repo
-- `WORKTREE_MAX_CONCURRENT_E2E=2` — maximum concurrent Playwright E2E runs machine-wide
-- `SANDBOX_MAX_LOCAL_SANDBOXES=4` — maximum concurrently running local `org-sandbox`
-  containers across all repos, excluding the overseer
+- `SANDBOX_MAX_HEAVY_JOBS=2` (alias `WORKTREE_MAX_CONCURRENT_E2E=2`) — machine-wide heavy-work
+  semaphore for Playwright/Chromium E2E, full builds/type-check/lint, dev stacks, and API
+  integration
+- `SANDBOX_MAX_LOCAL_SANDBOXES=8` — maximum concurrently running local `org-sandbox` containers
+  across all repos, excluding the overseer
+- `SANDBOX_MIN_FREE_RAM_GB=4` — minimum host free RAM required before starting a new local sandbox
+  container
 
 Override per workstation by creating `~/.config/podverse-org/workstation.env`:
 
 ```bash
 # Example for a 16 GB laptop:
 WORKTREE_MAX_SLOTS=2
-WORKTREE_MAX_CONCURRENT_E2E=1
+SANDBOX_MAX_HEAVY_JOBS=1
+SANDBOX_MIN_FREE_RAM_GB=4
 
 # Example for a 64 GB workstation:
 WORKTREE_MAX_SLOTS=6
-WORKTREE_MAX_CONCURRENT_E2E=3
+SANDBOX_MAX_HEAVY_JOBS=3
 ```
 
 You can also override for a single shell invocation via environment variables (`WORKTREE_MAX_SLOTS`,
-`WORKTREE_MAX_CONCURRENT_E2E`, `SANDBOX_MAX_LOCAL_SANDBOXES`, `WORKTREE_STATE_DIR`).
+`SANDBOX_MAX_HEAVY_JOBS`, `WORKTREE_MAX_CONCURRENT_E2E`, `SANDBOX_MAX_LOCAL_SANDBOXES`,
+`SANDBOX_MIN_FREE_RAM_GB`, `WORKTREE_STATE_DIR`).
 
 These values are ceilings, not targets. Every sandbox, backing stack, browser, dev server, and
 build shares the host Docker VM and macOS memory, CPU, and disk. Before a parallel batch, check
-aggregate host load, start small, watch it, and add work only after earlier sessions complete. Run
-heavy E2E/Playwright/browser, dev-stack, and build/lint-heavy sessions in small batches (one or two
-at a time) instead of filling every slot, and clean up finished sandboxes and worktrees promptly.
-If the host is under pressure or freezes, stop or reduce idle sandboxes and prioritize the critical
-path instead of restarting every interrupted session. Cloud burst is not enabled for agents; see
-[AGENT-SANDBOX.md](AGENT-SANDBOX.md#local-concurrency-and-host-stability).
+aggregate host load, start small, watch it, and add work only after earlier sessions complete. Wrap
+heavy container commands with `worktree-slot exec-heavy -- <command...>` or
+`org-sandbox exec --heavy --worktree <path> -- <command...>` (one wrapper, not both); lightweight
+sandboxes stay unthrottled by the heavy semaphore. Clean up finished sandboxes and worktrees
+promptly. If the host is under pressure or freezes, stop or reduce idle sandboxes and prioritize
+the critical path instead of restarting every interrupted session. Cloud burst is not enabled for
+agents; see [AGENT-SANDBOX.md](AGENT-SANDBOX.md#local-concurrency-and-host-stability).
 
 ## Containerized worktrees (`org-sandbox`)
 
@@ -209,4 +216,5 @@ from day one:
    in tests or scripts.
 4. Provide `scripts/local-env/cleanup-slot.sh` so `remove-worktree.sh` automatically drops slot DBs
    and flushes slot Valkey DBs on removal.
-5. Wrap Playwright E2E make targets with `worktree-slot exec-e2e`.
+5. Wrap Playwright E2E and other heavy make targets with `worktree-slot exec-e2e` or
+   `worktree-slot exec-heavy` (shared machine-wide heavy-work semaphore).

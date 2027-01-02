@@ -114,10 +114,13 @@ This writes `~/.config/podverse-org/sandbox/opencode-auth.json` (`0600`) without
 
 Start with a small batch and add sessions as earlier work completes. Heavy E2E/Playwright/browser,
 dev-stack, build-heavy, or lint-heavy sessions share the host's aggregate memory, CPU, disk, and
-Docker VM; run one or two at a time and watch host load rather than filling every slot. If the
-host is under pressure or freezes, stop or reduce idle sandboxes, prioritize the critical path,
-and do not restart every interrupted session at once. Cloud burst is not enabled yet (operator
-rollout pending), so do not start AWS/Coder workspaces or assume burst capacity. See
+Docker VM; wrap them with `worktree-slot exec-heavy -- <command...>` or
+`org-sandbox exec --heavy --worktree <path> -- <command...>` (default limit 2 machine-wide) and
+watch host load rather than filling every slot. New local sandbox starts also require
+`SANDBOX_MIN_FREE_RAM_GB` (default 4 GB) host free RAM. If the host is under pressure or freezes,
+stop or reduce idle sandboxes, prioritize the critical path, and do not restart every interrupted
+session at once. Cloud burst is not enabled yet (operator rollout pending), so do not start
+AWS/Coder workspaces or assume burst capacity. See
 [AGENT-SANDBOX.md](AGENT-SANDBOX.md#local-concurrency-and-host-stability).
 
 Below is a full walkthrough with two isolated worktrees running side by side:

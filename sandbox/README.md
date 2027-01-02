@@ -62,15 +62,29 @@ Docker VM and macOS memory, CPU, and disk; follow
 batching, cleanup, and host-pressure rules.
 
 A hard host-wide cap limits concurrently running local sandbox containers across all repos,
-excluding the overseer. `SANDBOX_MAX_LOCAL_SANDBOXES` defaults to `4` and is read from
+excluding the overseer. `SANDBOX_MAX_LOCAL_SANDBOXES` defaults to `8` and is read from
 `~/.config/podverse-org/workstation.env` or the process environment; invalid values fall back to
-`4` so the cap is never disabled. `org-sandbox up`/`spawn` and broker `POST /sandboxes/spawn`
+`8` so the cap is never disabled. `org-sandbox up`/`spawn` and broker `POST /sandboxes/spawn`
 reject new starts at the cap with the current count, cap, and cleanup/raise guidance; restarting or
 reusing an already-counted container and starting the operator/overseer sandbox stay allowed.
 Broker `GET /sandboxes` exposes `capacity.localSandboxes` (`maxCount`, `usedCount`,
-`availableCount`) alongside the existing per-repo `capacity.repos` and `capacity.guiPortRange`
-fields. Agents must not bypass the cap or raise the setting; stop idle sandboxes or hand that
-decision to the operator.
+`availableCount`, `freeRamGb`, `minFreeRamGb`) alongside the existing per-repo `capacity.repos` and
+`capacity.guiPortRange` fields; `freeRamGb` is `null` when host memory cannot be read safely. Agents
+must not bypass the cap or raise the setting; stop idle sandboxes or hand that decision to the
+operator.
+
+Before starting a new local container, `org-sandbox` checks host free memory against
+`SANDBOX_MIN_FREE_RAM_GB` (default `4` GB, env or `workstation.env`; invalid values fall back to
+`4`). On macOS/Linux it reads available host memory and rejects a new start with free/min RAM and
+cleanup guidance when below the floor. Reusing an already-running container and the operator
+overseer stay allowed.
+
+Heavy container commands (Playwright/Chromium E2E, full build/type-check/lint, dev stacks, API
+integration) share a machine-wide semaphore with default limit `2`, configured by
+`SANDBOX_MAX_HEAVY_JOBS` or the `WORKTREE_MAX_CONCURRENT_E2E` alias in `workstation.env`/env, with
+dead-PID lock reclamation. Use `worktree-slot exec-heavy -- <command...>` on the host or
+`org-sandbox exec --heavy --worktree <path> -- <command...>` for a container command (use one, not
+both); `worktree-slot exec-e2e` shares the same budget. Lightweight sandboxes remain unthrottled.
 
 Cloud burst (Plan 04: Coder OSS + AWS EC2 Spot) is not enabled for agents yet: the
 `podverse/k.podcastdj.com` control plane is deployed, but operator prerequisites, template
@@ -245,9 +259,9 @@ OpenBao dev-tier secret injection), `--purpose <text>` (optional intent note sto
 sanitized and truncated to 200 characters), and `--keep` (mark a long-lived ad-hoc sandbox as
 manual cleanup). `status` reports each session's container status, repo, slot, mode
 (`local`/`cloud`), token expiry/refresh error, and worktree. Starting a non-overseer local sandbox
-above `SANDBOX_MAX_LOCAL_SANDBOXES` (default `4`, also in
-`~/.config/podverse-org/workstation.env`) fails with the current count/cap and `org-sandbox down`
-or setting guidance.
+above `SANDBOX_MAX_LOCAL_SANDBOXES` (default `8`, also in
+`~/.config/podverse-org/workstation.env`) or below `SANDBOX_MIN_FREE_RAM_GB` (default `4` GB) fails
+with the current count/cap or free/min RAM and `org-sandbox down` or setting guidance.
 
 ### Sandbox lifecycle metadata and cleanup log
 
