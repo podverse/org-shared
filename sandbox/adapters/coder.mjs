@@ -27,6 +27,8 @@ const GENERATE_ENV_SCRIPT = fs.readFileSync(
 const CONTAINER_NAME = 'org-sandbox'
 const RUNTIME_WRAPPER_PATH = '/tmp/org-sandbox-bin/org-sandbox-run'
 const DEFAULT_CODER_TEMPLATE = 'agent-sandbox-aws-spot'
+const DEFAULT_CLOUD_SANDBOX_IMAGE = 'ghcr.io/podverse/org-sandbox:latest'
+const DEFAULT_CLOUD_EGRESS_PROXY_IMAGE = 'ghcr.io/podverse/org-sandbox-egress-proxy:latest'
 
 const RUNTIME_WRAPPER = `#!/bin/sh
 set -eu
@@ -236,18 +238,18 @@ export function createCoderAdapter({
       const repo = normalizeRepoName(rawRepo)
       const profile = context.profile || getSandboxProfile(repo)
       const settings = loadCoderSettings(env)
-      const explicitCloudImage =
+      const image =
         context.image ||
         String(env.SANDBOX_CLOUD_IMAGE || '').trim() ||
         (env.ORG_SANDBOX_IMAGE && !String(env.ORG_SANDBOX_IMAGE).endsWith(':local')
           ? String(env.ORG_SANDBOX_IMAGE).trim()
-          : '')
-      const explicitCloudProxyImage =
+          : DEFAULT_CLOUD_SANDBOX_IMAGE)
+      const proxyImage =
         context.proxyImage ||
         String(env.SANDBOX_CLOUD_EGRESS_PROXY_IMAGE || '').trim() ||
         (env.EGRESS_PROXY_IMAGE && !String(env.EGRESS_PROXY_IMAGE).endsWith(':local')
           ? String(env.EGRESS_PROXY_IMAGE).trim()
-          : '')
+          : DEFAULT_CLOUD_EGRESS_PROXY_IMAGE)
       const gitIdentity = context.gitIdentity || getHostGitIdentity(worktreePath)
 
       let devSecrets = {}
@@ -312,8 +314,8 @@ export function createCoderAdapter({
         repo: profile.repo,
         github_repo: profile.githubRepo,
         branch: gitInfo.branch || '',
-        ...(explicitCloudImage ? { sandbox_image: explicitCloudImage } : {}),
-        ...(explicitCloudProxyImage ? { egress_proxy_image: explicitCloudProxyImage } : {}),
+        sandbox_image: image,
+        egress_proxy_image: proxyImage,
         git_author_name: gitIdentity.name,
         git_author_email: gitIdentity.email,
         idle_timeout_minutes: String(settings.idleTimeoutMinutes),
