@@ -14,7 +14,7 @@ A script that exists for one product stays in that repo.
 - `type-check`
 - `test`, `test:unit`, `test:e2e:api`, `test:e2e:web`, `test:e2e:web:reports`, `test:reports`
 - `prettier:check`, `prettier:write`
-- `prepare`, `start-feature`
+- `prepare`
 - `deps:init`, `deps:init:ci`
 - `clean`, `clean:packages`, `clean:apps`, `clean:all`, `clean:cache`, `clean:node_modules`
 
