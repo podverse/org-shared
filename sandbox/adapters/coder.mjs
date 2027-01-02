@@ -118,6 +118,12 @@ function shellQuote(value) {
   return `'${String(value).replace(/'/g, `'\\''`)}'`
 }
 
+function shellArg(value) {
+  const text = String(value)
+  if (/^[A-Za-z0-9_./:@%+=,-]+$/.test(text)) return text
+  return shellQuote(text)
+}
+
 export function formatDevEnvFile(secrets) {
   return (
     Object.keys(secrets)
@@ -216,7 +222,7 @@ export function createCoderAdapter({
       ...(inherit && interactive ? ['-it'] : ['-i']),
       state.containerName || CONTAINER_NAME,
       ...(useWrapper ? [RUNTIME_WRAPPER_PATH] : []),
-      ...commandArgs,
+      ...commandArgs.map(shellArg),
     ]
     return runCoder(args, { inherit, input, timeout })
   }
