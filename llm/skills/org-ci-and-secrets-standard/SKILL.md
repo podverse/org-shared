@@ -61,8 +61,10 @@ ship (for example, MetaBoost skips mobile jobs until it adds a mobile app).
      `scripts/ci/run-smoke.sh`) in `/test` (`ci.yml`) and before staging/main
      publish, emitting normalized `test-run-summary.json` / `.md` via
      `org-shared/scripts/testing/test-report/`.
-  2. Change-gated `nightly-e2e.yml` at 04:00 `America/Chicago` (dual-UTC cron)
-     with `mode=setup` for fast OpenBao/provider readiness probes when applicable.
+  2. Dispatch-only, change-gated `nightly-e2e.yml` at 04:00 `America/Chicago`,
+     scheduled by the Air host scheduler in
+     `org-shared/scripts/testing/nightly-e2e-scheduler.mjs` with `mode=setup`
+     for fast OpenBao/provider readiness probes when applicable.
   3. Manual `workflow_dispatch`-only `on-demand-e2e.yml` using
      `org-shared/scripts/testing/e2e-select.mjs` and a repo
      `scripts/testing/e2e-manifest.json` (same-repo refs only, no `/e2e` comment

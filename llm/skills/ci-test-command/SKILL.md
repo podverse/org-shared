@@ -29,11 +29,13 @@ An unauthorized `/test` fails the gate job and does not set the required status.
     product failure.
   - MetaBoost remains `/test` static/smoke as adopted; do not claim nightly or
     mobile suites exist until they do.
-- **Nightly and cloud runs.** Scheduled nightly full suites and cloud mobile runs
-  are change-gated: unchanged SHA (`no-changes`), docs-only changes (`docs-only`),
-  and irrelevant-suite path changes skip; manual `workflow_dispatch` is the
-  explicit override. Scheduled nightly stays on `develop`; manual dispatch accepts
-  any ref. Skipped runs write only a short summary and no test-summary artifact.
+- **Nightly and cloud runs.** `nightly-e2e.yml` is `workflow_dispatch`-only. The
+  Air host scheduler (`scripts/testing/nightly-e2e-scheduler.mjs`) at 04:00
+  `America/Chicago` change-gates scheduled dispatch: unchanged SHA (`no-changes`),
+  docs-only changes (`docs-only`), outside-window, and irrelevant-suite path
+  changes skip without creating an Actions run or test-summary artifact; manual
+  `workflow_dispatch` is the explicit override and stays on `develop` for
+  scheduled runs while accepting any ref manually.
 - **On-demand E2E.** On-demand E2E is manual `workflow_dispatch` only:
   never `/e2e` PR comments, never automatic on open/push, and no fork refs. Repo
   `admin`/`maintain`/`write` permission is required; use same-repo refs only, an

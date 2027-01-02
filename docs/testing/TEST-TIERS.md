@@ -47,17 +47,18 @@ supported phone platforms. It runs nightly on the default development branch at 
 `America/Chicago`** and is manually dispatchable on any ref. A full-suite failure does not block
 deploy by itself.
 
-Scheduled full runs are **change-gated**. Compare the target SHA with the last commit that
-actually ran tests (success or failure; ignore cancelled, out-of-window, and change-gate-skipped
-runs). If the SHAs match, skip as `no-changes`. If every changed path is documentation/non-code
-(`docs/**`, `**/*.md`, `.llm/**`, `.agents/**`, `.cursor/**`, `release-notes/**`, `LICENSE`),
-skip as `docs-only`. Any code, config, workflow, script, lockfile, or unknown path runs; fail
-closed when uncertain. Manual `workflow_dispatch` always runs as the explicit override.
+Scheduled full runs are **change-gated outside GitHub Actions** by the external nightly
+scheduler. Compare the target SHA with the last commit that actually ran tests (success or
+failure; ignore cancelled, guard-only, and change-gate-skipped runs). If the SHAs match, skip as
+`no-changes`. If every changed path is documentation/non-code (`docs/**`, `**/*.md`, `.llm/**`,
+`.agents/**`, `.cursor/**`, `release-notes/**`, `LICENSE`), skip as `docs-only`. Any code,
+config, workflow, script, lockfile, or unknown path runs; fail closed when uncertain. Manual
+`workflow_dispatch` always runs as the explicit override.
 
 Where cheap and safe, use suite-specific path gates too: for example, skip mobile cloud jobs
-when no mobile-relevant paths changed since the last mobile run. A skipped run writes only a
-short job summary with its reason and last tested SHA, uploads no test-summary artifact, and
-does not mark prior failures recovered.
+when no mobile-relevant paths changed since the last mobile run. A skipped evaluation dispatches
+no workflow run, so Actions history contains only actual executions. It uploads no test-summary
+artifact and does not mark prior failures recovered.
 
 ### Quarantine
 
@@ -95,13 +96,12 @@ Nightly runs on `develop`, or the repo's default development branch, at 04:00
 Scheduled runs skip unchanged (`no-changes`) and docs-only (`docs-only`) changes as described
 under [Full](#full); manual dispatch is the explicit override.
 
-GitHub Actions cron is UTC and `America/Chicago` observes daylight saving time. Schedule the
-nightly workflow at 09:00 and 10:00 UTC, then guard the job so it continues only when the local
-hour is 4:
-
-```bash
-[[ "$(TZ=America/Chicago date +%H)" == "04" ]]
-```
+The nightly workflow is `workflow_dispatch`-only. A deterministic external scheduler on the bot
+host computes 04:00 `America/Chicago`, reads the last-tested SHA from Actions history, applies
+the time and change gates, and dispatches only when needed with a least-privilege GitHub App
+credential loaded from OpenBao. GitHub Actions history shows only actual executions; the
+scheduler logs skipped decisions outside Actions. See
+[NIGHTLY-E2E-SCHEDULER.md](NIGHTLY-E2E-SCHEDULER.md).
 
 ## Deploy-gate contract
 
@@ -168,8 +168,8 @@ the first adapter, not a policy dependency.
 - Keep smoke in a single Linux job where possible, and reuse the existing build instead of
   reinstalling everything in a second job.
 - Store reports as Actions artifacts with bounded retention (30 days nightly, 14 days
-  smoke/PR/cloud demo), not committed files or paid storage. Change-gated skipped runs must not
-  consume runner or device-cloud minutes.
+  smoke/PR/cloud demo), not committed files or paid storage. Change-gated skipped evaluations
+  dispatch no Actions run and must not consume runner or device-cloud minutes.
 
 ## Escalation for full-suite failures
 
