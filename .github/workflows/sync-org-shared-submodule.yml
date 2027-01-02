@@ -1,6 +1,6 @@
 # Reusable workflow: update a consumer repository's org-shared submodule pointer
 # to a fast-forward commit on org-shared main, open a pointer-only PR, and merge it
-# with the podverse-automation GitHub App token (which must bypass the consumer
+# with the podverse-submodule-sync GitHub App token (which must bypass the consumer
 # branch ruleset's review and required-check rules).
 
 name: Sync org-shared submodule
