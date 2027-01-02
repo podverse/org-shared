@@ -9,11 +9,13 @@ Graviton (`c7g.xlarge` default, typically ~$0.04–$0.08/hr Spot) with the **exa
 Coder OSS Community Edition is free and self-hosted with $0 seat fees. The control plane is
 deployed Tailscale-only through Kubernetes + Argo CD in `podverse/k.podcastdj.com`
 (`apps/coder/manifests/`, `argocd/apps/coder.yaml`, merged in
-`podverse/k.podcastdj.com#18`): Coder `v2.39.9` plus a dedicated `postgres:17.12` StatefulSet,
-exposed at `https://coder.<tailnet>.ts.net` via `Ingress/coder-tailscale` (`ingressClassName:
-tailscale`, tags `tag:k8s,tag:coder`) on tailnet TCP `:443`. There is no public Cloudflare Tunnel,
-Traefik Ingress, or public DNS record. Do not use Coder's paid cloud offering or run a standalone
-Compose stack on `al` for this hobby budget setup.
+`podverse/k.podcastdj.com#18`; custom-domain TLS/Tailscale Service in
+`podverse/k.podcastdj.com#21`): Coder `v2.39.9` plus a dedicated `postgres:17.12` StatefulSet,
+served at `https://coder.podcastdj.com` via `Service/coder-tailscale` (Tailscale LoadBalancer,
+tags `tag:k8s,tag:coder`) on tailnet TCP `:443` -> Coder TLS `:8443`, with `Certificate/coder-tls`
+issued by cert-manager and a DNS-only `A` record to the Service's `100.x` Tailscale VIP. There is
+no public Cloudflare Tunnel, Traefik Ingress, or public route. Do not use Coder's paid cloud
+offering or run a standalone Compose stack on `al` for this hobby budget setup.
 
 ## What is in this directory
 
@@ -23,7 +25,7 @@ Compose stack on `al` for this hobby budget setup.
 | `docker-compose.yml.tftpl` | Ephemeral workspace Compose stack: Plan 01 sandbox image + egress proxy + Postgres/Valkey/RabbitMQ/Meilisearch/Mailpit, all backing services on an `internal: true` Docker network |
 | `cloud-init.sh.tftpl` | Boots Docker Compose, joins Tailscale with the single-use tagged key, and starts the Coder agent |
 | `bootstrap/` | Run **once** per AWS account for account-level guardrails: AWS Budgets alerts ($25/$50/$100 for a $100 budget) and the EC2 Spot service-linked role |
-| `tailscale-acl.example.hujson` | Tailnet ACL fragment allowing `tag:agent-sandbox` to reach only OpenBao on 8200 and the Coder control plane on 443 |
+| `tailscale-acl.example.hujson` | Tailnet ACL fragment allowing `tag:agent-sandbox` to reach only OpenBao and the Coder control plane on `tcp:443` |
 | `terraform.tfvars.example` | Example operator variables (never commit real values or secrets) |
 | `validate.sh` | Runs `tofu`/`terraform` `fmt -check`, `init -backend=false`, and `validate` for the template and bootstrap directories |
 
@@ -50,23 +52,22 @@ Compose stack on `al` for this hobby budget setup.
 - **Tailscale + OpenBao + Coder control plane:** the VM joins the tailnet with a single-use,
   ephemeral, pre-authorized key tagged `tag:agent-sandbox` (expiry 3600s). Apply
   `tailscale-acl.example.hujson` alongside the existing tailnet policy so `tag:agent-sandbox`
-  can reach **only** OpenBao on `:8200` (`dev-sandbox` policy) and the Tailscale-only Coder OSS
-  control plane on `tag:coder:443` (needed for the Coder agent to register/connect); every other
-  tailnet destination is denied. `Ingress/coder-tailscale` carries `tag:k8s,tag:coder` and
-  serves `https://coder.<tailnet>.ts.net:443`; keep `tag:coder` owned by the Kubernetes operator
-  tag/operator group. OpenBao keeps the canonical read-only `dev-sandbox` policy from
-  `podverse/k.podcastdj.com` (`scripts/openbao/policies/dev-sandbox.hcl`) on
+  can reach **only** OpenBao on `tag:openbao:443` (`dev-sandbox` policy through
+  `Service/openbao-tailscale`) and the Tailscale-only Coder OSS control plane on
+  `tag:coder:443` (needed for the Coder agent to register/connect); every other tailnet
+  destination is denied. `Service/coder-tailscale` carries `tag:k8s,tag:coder` and serves
+  `https://coder.podcastdj.com:443` via its Tailscale VIP; keep `tag:coder` owned by the
+  Kubernetes operator tag/operator group. OpenBao keeps the canonical read-only `dev-sandbox`
+  policy from `podverse/k.podcastdj.com` (`scripts/openbao/policies/dev-sandbox.hcl`) on
   `secret/data/dev/sandbox/*`; org-shared does not carry a copy. Never give a cloud workspace an
   operator/root token or access to `secret/data/infra/github/alpha-deploy`. Set `openbao_host`
-  (and `openbao_port` when needed) to the reachable OpenBao endpoint so that exact hostname is
-  allowed through the egress proxy and populates `BAO_ADDR`.
-- **OpenBao endpoint port nuance:** the deployed Kubernetes `Service/openbao-tailscale` maps
-  tailnet TCP `:443` to OpenBao's `:8200` listener, while this template defaults to
-  `https://<openbao_host>:8200` and the egress proxy allows only HTTP `80`/HTTPS `443`. Confirm
-  the reachable OpenBao host/port before smoke: either use the `:443` Tailscale service endpoint
-  with `openbao_port=443` and align the ACL destination to `tag:openbao:443`, or use a reachable
-  `:8200` listener with `openbao_port=8200` and `tag:openbao:8200`; do not widen the ACL beyond
-  the selected OpenBao port and `tag:coder:443`.
+  to the reachable OpenBao hostname (`openbao.podcastdj.com`) so that exact hostname is allowed
+  through the egress proxy and populates `BAO_ADDR`.
+- **OpenBao endpoint port:** the deployed Kubernetes `Service/openbao-tailscale` maps tailnet
+  TCP `:443` to OpenBao's `:8200` listener. This template defaults to `openbao_port=443` and uses
+  `https://openbao.podcastdj.com:443`; the egress proxy allows HTTPS `443`. Keep the
+  `tag:agent-sandbox` ACL destination as `tag:openbao:443` and do not add a direct `:8200`
+  listener or widen the ACL beyond `tag:openbao:443` and `tag:coder:443`.
 - **GitHub App token:** the host launcher reads `secret/infra/github/agents/<handle>` with
   the host's daily per-person `workstation-<handle>` OpenBao login (or the
   `org-sandbox-broker-<handle>` AppRole for unattended token refreshes), mints the same
@@ -96,16 +97,19 @@ Complete these operator prerequisites once before using `--target cloud` or enab
    manual `docker push` is needed.
 2. **Verify the Coder OSS control plane (k.podcastdj.com).** `podverse/k.podcastdj.com#18`
    deploys Coder OSS CE (`v2.39.9`) with a dedicated Postgres (`17.12`) through Kubernetes +
-   Argo CD, Tailscale-only at `https://coder.<tailnet>.ts.net` (`tag:coder` on `:443`). Complete
-   the k.podcastdj.com rollout prerequisites on the operator host: populate SOPS Secrets
-   `coder-secrets` and `coder-provisioner-secrets` from OpenBao
-   `secret/infra/coder/runtime` and `secret/infra/coder/provisioner`, sync
-   `argocd/apps/coder.yaml`, confirm `kubectl -n coder get pods,svc,pvc,ingress` and
-   `https://coder.<tailnet>.ts.net/healthz`, and create the first Owner user interactively
+   Argo CD; `podverse/k.podcastdj.com#21` serves it Tailscale-only at
+   `https://coder.podcastdj.com` via `Service/coder-tailscale` (`tag:coder` on tailnet `:443` ->
+   Coder TLS `:8443`) with `Certificate/coder-tls` and a DNS-only A record to the Tailscale VIP.
+   Complete the k.podcastdj.com rollout prerequisites on the operator host: populate SOPS Secrets
+   `coder-secrets` (with `CODER_ACCESS_URL=https://coder.podcastdj.com`) and
+   `coder-provisioner-secrets` from OpenBao `secret/infra/coder/runtime` and
+   `secret/infra/coder/provisioner`, sync `argocd/apps/coder.yaml`, confirm
+   `kubectl -n coder get pods,svc,pvc,deploy,certificate` and
+   `https://coder.podcastdj.com/healthz`, and create the first Owner user interactively
    (keep the admin password/session token host-side only; never commit or paste them). Then log
    in from the operator workstation and create the template from this directory:
    ```bash
-   export CODER_URL="https://coder.<tailnet>.ts.net"
+   export CODER_URL="https://coder.podcastdj.com"
    export CODER_SESSION_TOKEN="<operator Coder session token>"
    coder templates create agent-sandbox-aws-spot --directory sandbox/cloud/coder-aws
    ```
@@ -119,10 +123,11 @@ Complete these operator prerequisites once before using `--target cloud` or enab
    `PodverseCoderAgentSandbox` with `auth_keys` write scoped to `tag:agent-sandbox`, store it
    in OpenBao/provisioner secret rather than the repo, set `tailscale_tailnet`, and apply the
    ACL fragment in `tailscale-acl.example.hujson` (adding `tag:coder` ownership and permitting
-   `tag:agent-sandbox` to reach only OpenBao and `tag:coder:443`). Keep MagicDNS and HTTPS
-   certificates enabled for `https://coder.<tailnet>.ts.net`. The cloud workspace must reach
-   only OpenBao (`dev-sandbox` policy, with the port nuance above) and the Coder control plane;
-   no other tailnet host or admin/Kubernetes/SSH surface is allowed.
+   `tag:agent-sandbox` to reach only OpenBao (`tag:openbao:443`) and `tag:coder:443`). Coder's
+   TLS certificate is issued by cert-manager (`Certificate/coder-tls`) for `coder.podcastdj.com`;
+   keep the DNS-only A record pointed at `Service/coder-tailscale`'s Tailscale VIP. The cloud
+   workspace must reach only OpenBao (`dev-sandbox` policy on port `443`) and the Coder control
+   plane; no other tailnet host or admin/Kubernetes/SSH surface is allowed.
 4. **OpenBao policy.** Confirm the canonical read-only `dev-sandbox` policy from
    `podverse/k.podcastdj.com` (`scripts/openbao/policies/dev-sandbox.hcl`) is attached to
    your per-person `workstation-<handle>` user (and the `org-sandbox-broker-<handle>` AppRole
@@ -138,33 +143,34 @@ Complete these operator prerequisites once before using `--target cloud` or enab
      -var monthly_budget_usd=100 -var create_spot_service_linked_role=true
    ```
    This creates AWS Budgets alerts at 25%, 50%, and 100% of the monthly limit (by default
-   $25, $50, and $100) and the EC2 Spot service-linked role if requested. The operator may
-   also create the role with:
-   ```bash
-   aws iam create-service-linked-role --aws-service-name spot.amazonaws.com
-   ```
+   $25, $50, and $100) and the EC2 Spot service-linked role if requested. Before live smoke,
+   also add/verify a hard AWS Budget action (deny new provisioner `RunInstances` and/or stop
+   tagged sandbox instances at your threshold); Budgets email alerts alone are notification-only.
    Use a dedicated AWS account or adjust the budget limit if the account has other spend;
    cost allocation tags on workspace instances (`org.podverse.sandbox=cloud`) are available
    for tighter scoping.
-6. **AWS Spot capacity / IAM.** The Terraform provider credentials used to push/run the
-   template need EC2, EBS, IAM (optional service-linked role), Budgets (bootstrap), and
-   CloudWatch permissions. The workspace instance itself has no AWS IAM instance profile,
-   so compromising the sandbox container does not grant AWS API credentials. Pick a subnet
-   with outbound internet or NAT (`subnet_id` optional; defaults to the default VPC), and
-   request `c7g.xlarge` or `m7g.xlarge` Spot capacity. If capacity is unavailable, override
-   `instance_type` and keep `ami_id` on ARM64 (or supply an x86 AMI and instance type).
+6. **AWS Spot capacity / IAM.** Use a scoped provisioner IAM user/key stored in OpenBao
+   `secret/infra/coder/provisioner` (and SOPS `coder-provisioner-secrets`) with EC2 describe,
+   `RunInstances` limited to `c7g.xlarge`/`m7g.xlarge` in `us-east-1`, security-group/tag
+   management, and cleanup only for resources tagged `org.podverse.sandbox=cloud`; no S3, IAM
+   write, or Budgets/CloudWatch write permissions. The workspace instance itself has no AWS IAM
+   instance profile, so compromising the sandbox container does not grant AWS API credentials.
+   Pick a subnet with outbound internet or NAT (`subnet_id` optional; defaults to the default
+   VPC), and request `c7g.xlarge` or `m7g.xlarge` ARM64 Spot capacity. If capacity is unavailable,
+   update the IAM allowlist and template `instance_type` together and keep `ami_id` on ARM64 (or
+   supply an x86 AMI and instance type).
 7. **Host launcher configuration.** In `~/.config/podverse-org/workstation.env` (or env):
    ```bash
    SANDBOX_CLOUD_BURST=0
    SANDBOX_CLOUD_ADAPTER=coder
-   SANDBOX_CODER_URL=https://coder.<tailnet>.ts.net
+   SANDBOX_CODER_URL=https://coder.podcastdj.com
    SANDBOX_CODER_TEMPLATE=agent-sandbox-aws-spot
    SANDBOX_MAX_CLOUD_WORKSPACES=3
    SANDBOX_MIN_FREE_RAM_GB=4
    SANDBOX_IDLE_TIMEOUT_MINUTES=20
    SANDBOX_IDLE_TEARDOWN_DAYS=7
    # Optional, for tailnet OpenBao reachability from the workspace:
-   SANDBOX_OPENBAO_HOST=openbao.example.ts.net
+   SANDBOX_OPENBAO_HOST=openbao.podcastdj.com
    # Keep SANDBOX_CLOUD_BURST=0 unless auto-burst is desired; explicit --target cloud
    # still works for smoke. Use the deployed Coder URL and a host/port aligned with the ACL.
    ```
@@ -192,7 +198,9 @@ Complete these operator prerequisites once before using `--target cloud` or enab
   template also relies on Coder's workspace stop/destroy lifecycle and sets
   `delete_on_termination = true`.
 - **Cloud workspace cap and cost visibility:** status shows `mode cloud` and workspace name;
-  AWS Budgets alerts cover the hobby-project <$100/mo target.
+  AWS Budgets alerts cover the hobby-project <$100/mo target, with a hard Budget action gate
+  before live smoke. Create cloud workspaces through `org-sandbox` (not directly in the Coder
+  UI) so the cap, idle watchdog, and branch teardown apply.
 
 ## Workspace behavior and caveats
 

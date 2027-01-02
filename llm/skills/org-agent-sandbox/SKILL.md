@@ -73,7 +73,8 @@ standard: [docs/AGENT-SANDBOX.md](../../docs/AGENT-SANDBOX.md). Implementation a
 7. **Local-first, explicit cloud burst.** `--target auto` (default) uses local slots/RAM first;
    cloud burst only with `SANDBOX_CLOUD_BURST=1` in `workstation.env` or explicit `--target cloud`.
    Cloud workspaces use the same OCI image, Tailscale `tag:agent-sandbox` restricted to OpenBao
-   `dev-sandbox` and the Tailscale-only Coder OSS control plane (`tag:coder:443`), RAM-only 1-hour
+   `dev-sandbox` (`:443`) and the Tailscale-only Coder OSS control plane `https://coder.podcastdj.com`
+   (`tag:coder:443`), RAM-only 1-hour
    App token injection, 20-minute idle auto-stop, 7-day/merged-PR
    teardown, and AWS Budgets alerts. Follow `sandbox/cloud/coder-aws/README.md` for the operator
    rollout; live cloud rollout is an operator step, not an agent step.

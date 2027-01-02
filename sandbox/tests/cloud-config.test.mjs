@@ -11,9 +11,10 @@ test('coder cloud template documents the k8s Tailscale-only control plane and le
     'utf8'
   )
   assert.match(readme, /podverse\/k\.podcastdj\.com#18/)
-  assert.match(readme, /https:\/\/coder\.<tailnet>\.ts\.net/)
+  assert.match(readme, /podverse\/k\.podcastdj\.com#21/)
+  assert.match(readme, /https:\/\/coder\.podcastdj\.com/)
   assert.match(readme, /tag:coder:443/)
-  assert.match(readme, /OpenBao endpoint port nuance/)
+  assert.match(readme, /OpenBao endpoint port/)
   assert.match(readme, /SANDBOX_CLOUD_BURST=0/)
 
   const variables = fs.readFileSync(
@@ -33,7 +34,7 @@ test('coder cloud template documents the k8s Tailscale-only control plane and le
     path.join(root, 'sandbox/cloud/coder-aws/terraform.tfvars.example'),
     'utf8'
   )
-  assert.match(tfvars, /openbao_port\s*=\s*8200/)
+  assert.match(tfvars, /openbao_port\s*=\s*443/)
 })
 
 test('tailscale ACL example allows only OpenBao and the Coder control plane for cloud workspaces', () => {
@@ -52,9 +53,9 @@ test('tailscale ACL example allows only OpenBao and the Coder control plane for 
     {
       action: 'accept',
       src: ['tag:agent-sandbox'],
-      dst: ['tag:openbao:8200', 'tag:coder:443'],
+      dst: ['tag:openbao:443', 'tag:coder:443'],
     },
   ])
   assert.deepEqual(policy.ssh, [])
-  assert.match(raw, /OpenBao endpoint port nuance/)
+  assert.match(raw, /OpenBao endpoint port/)
 })

@@ -65,7 +65,7 @@ variable "sandbox_gid" {
 }
 
 variable "coder_url" {
-  description = "Coder OSS control-plane URL (Tailscale-only k8s control plane, for example https://coder.<tailnet>.ts.net). Can also be supplied with CODER_URL."
+  description = "Coder OSS control-plane URL (Tailscale-only k8s control plane at https://coder.podcastdj.com). Can also be supplied with CODER_URL."
   type        = string
   default     = ""
 }
@@ -96,15 +96,15 @@ variable "tailscale_auth_key_expiry_seconds" {
 }
 
 variable "openbao_host" {
-  description = "OpenBao Tailscale MagicDNS/tailnet host (for example openbao.example.ts.net) allowed through the egress proxy and matched by the tag:agent-sandbox ACL. Empty leaves OpenBao unreachable from the cloud sandbox."
+  description = "OpenBao Tailscale-only host (openbao.podcastdj.com) allowed through the egress proxy and matched by the tag:agent-sandbox ACL. Empty leaves OpenBao unreachable from the cloud sandbox."
   type        = string
   default     = ""
 }
 
 variable "openbao_port" {
-  description = "OpenBao HTTPS port reachable from cloud workspaces. Use 443 with the Kubernetes Service/openbao-tailscale endpoint (tailnet :443 -> OpenBao :8200), or 8200 for a direct :8200 listener; keep the tag:agent-sandbox ACL destination port aligned. The egress proxy allows HTTP 80/HTTPS 443."
+  description = "OpenBao HTTPS port reachable from cloud workspaces. Use 443 with the Kubernetes Service/openbao-tailscale endpoint (tailnet :443 -> OpenBao :8200); keep the tag:agent-sandbox ACL destination on tcp:443. The egress proxy allows HTTP 80/HTTPS 443."
   type        = number
-  default     = 8200
+  default     = 443
 }
 
 variable "default_repo" {
