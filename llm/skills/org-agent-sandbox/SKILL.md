@@ -8,7 +8,8 @@ description: Use when running coding agents or local dev checks in Podverse org 
 All interactive coding agents in Podverse org next-gen repositories run inside the hardened
 `org-sandbox` OCI container by default. Do not run coding agents directly on the host. Full
 standard: [docs/AGENT-SANDBOX.md](../../docs/AGENT-SANDBOX.md). Implementation and flags:
-[sandbox/README.md](../../sandbox/README.md).
+[sandbox/README.md](../../sandbox/README.md). Operational details (consumer wiring, mobile test
+lanes, identity/email, RSS fixtures): [reference.md](reference.md).
 
 ## Non-negotiables
 
@@ -70,14 +71,6 @@ standard: [docs/AGENT-SANDBOX.md](../../docs/AGENT-SANDBOX.md). Implementation a
    when search is needed, and follow `web-docs-allowlist` for external docs: use existing knowledge
    first, then ask the operator which docs would help and whether to allowlist their exact URLs or
    domains instead of broadly searching the web.
-7. **Local-first, explicit cloud burst.** `--target auto` (default) uses local slots/RAM first;
-   cloud burst only with `SANDBOX_CLOUD_BURST=1` in `workstation.env` or explicit `--target cloud`.
-   Cloud workspaces use the same OCI image, Tailscale `tag:agent-sandbox` restricted to OpenBao
-   `dev-sandbox` (`:443`) and the Tailscale-only Coder OSS control plane `https://coder.podcastdj.com`
-   (`tag:coder:443`), RAM-only 1-hour
-   App token injection, 20-minute idle auto-stop, 7-day/merged-PR
-   teardown, and AWS Budgets alerts. Follow `sandbox/cloud/coder-aws/README.md` for the operator
-   rollout; live cloud rollout is an operator step, not an agent step.
 8. **Final local harness lockdown.** Follow the inventory, force-through-sandbox,
    host-credential removal, human-only break-glass, and live-verification gate in
    [docs/AGENT-SANDBOX.md](../../docs/AGENT-SANDBOX.md#local-coding-harness-lockdown). Do not
@@ -91,15 +84,22 @@ standard: [docs/AGENT-SANDBOX.md](../../docs/AGENT-SANDBOX.md). Implementation a
    an environment gap outside the agent's control) and report the exact missing capability instead
    of claiming operator-only. If the sandbox lacks support for a narrow check, treat it as a
    setup gap to fix/report, not an automatic operator handoff.
-10. **Local host concurrency and cloud burst.** `SANDBOX_MAX_LOCAL_SANDBOXES` caps local
+10. **Local host concurrency and opt-in cloud burst.** `SANDBOX_MAX_LOCAL_SANDBOXES` caps local
    sandboxes host-wide (default 8, all repos, excluding overseer); `SANDBOX_MIN_FREE_RAM_GB`
-   (default 4 GB) gates new starts. If rejected, stop an idle sandbox or ask the operator; never
-   bypass/raise. Heavy work (Chromium/Playwright E2E, full builds/lint/type-check, dev stacks, API
-   integration) uses a machine-wide semaphore (default 2,
+   (default 4 GB) gates new local starts and auto-mode cloud routing. If rejected, stop an idle
+   sandbox or ask the operator; never bypass/raise. Heavy work (Chromium/Playwright E2E, full
+   builds/lint/type-check, dev stacks, API integration) uses a machine-wide semaphore (default 2,
    `SANDBOX_MAX_HEAVY_JOBS`/`WORKTREE_MAX_CONCURRENT_E2E`): wrap with
    `worktree-slot exec-heavy -- <cmd...>` or `org-sandbox exec --heavy` (not both); prefer narrow
    checks. Clean up finished sandboxes, start small, watch host resources, and stop idle ones
-   under pressure. Cloud burst stays off: never start AWS/Coder resources. Policy:
+   under pressure. Cloud burst is live but opt-in only: keep `SANDBOX_CLOUD_BURST=0` unless the
+   operator enables it; explicit `--target cloud` works for smoke/manual runs. Use the launcher
+   only (never create workspaces in the Coder UI); expect `SANDBOX_MAX_CLOUD_WORKSPACES=3`,
+   20-minute idle auto-stop, 7-day/merged-PR teardown, pinned GHCR images, Tailscale
+   `tag:agent-sandbox` limited to `tag:openbao:443` and `tag:coder:443`, and the account-wide AWS
+   Budget `podverse-org-monthly-guardrail` ($100/mo, forecast-100% hard stop). Never put
+   AWS/Tailscale credentials in template variables or repo files. See
+   [sandbox/cloud/coder-aws/README.md](../../sandbox/cloud/coder-aws/README.md) and
    [docs/AGENT-SANDBOX.md](../../docs/AGENT-SANDBOX.md#local-concurrency-and-host-stability).
 11. **Bot host stays human-only.** Hermes bots run on the dedicated bot host (Air), not on the
    operator workstation. Coding agents never SSH to the bot host or hold its credentials. Interact
@@ -110,59 +110,6 @@ standard: [docs/AGENT-SANDBOX.md](../../docs/AGENT-SANDBOX.md). Implementation a
    data volume, `--internal` network, and egress allowlist proxy; memory/CPU limits and a
    `launchd`/Compose restart wrapper; and model containers separated from deterministic publisher
    credentials. Follow `hermes-one-job` and `org-pr-bots`.
-
-## Consumer repo wiring
-
-Podverse and MetaBoost expose repo-root sandbox targets backed by `sandbox.config.json` and a
-thin `.devcontainer/devcontainer.json` wrapper that references the shared org image:
-
-```bash
-make sandbox_up           # org-sandbox up for this worktree (+ materialized env)
-make sandbox_exec CMD="npm run lint"
-make sandbox_refresh_env  # re-materialize host overrides
-make sandbox_down
-```
-
-The manifest records the repo profile, Docker backing network, backing-service hostnames,
-materialized `.env` directory, and dev-secret OpenBao path. Keep scripts in `scripts/local-env/`
-working in sandbox mode without requiring symlinks into `~/.config/<repo>/`.
-
-## Three-lane mobile testing policy
-
-BrowserStack is CI / explicit `--local-opt-in` only, never the workstation or repo default.
-
-- **Lane A — Linux `org-sandbox` containers (all agents and non-native dev):** editing
-  `apps/mobile`, lint, type-check, Jest unit/repository tests, and Maestro YAML edits. Zero
-  simulator or BrowserStack contention.
-- **Lane B — macOS host simulators/emulators/devices (default for interactive mobile dev):**
-  running/debugging the mobile app interactively, Apple Watch, CarPlay, Android Auto, and all
-  native work, plus fast native inner-loop debugging. Host mobile concurrency is **1**, enforced
-  by the single-flight host mobile lock around Podverse local mobile dev/Maestro scripts.
-- **Lane C — BrowserStack (CI + explicit `--local-opt-in` real-device checks only):**
-  `nightly-e2e.yml` uses 4 sessions (2 iOS + 2 Android shards); `on-demand-e2e.yml` stays on
-  BrowserStack CI. BrowserStack Open Source provides 5 parallel sessions, leaving 1 reserved for
-  explicit `--local-opt-in` runs. BrowserStack does not cover Apple Watch, CarPlay, Android
-  Auto, or fast native inner-loop debugging.
-
-## GitHub identity and email privacy
-
-- Commits keep the operator's configured host Git `user.name`/`user.email`; the launcher passes
-  them as `GIT_AUTHOR_*`/`GIT_COMMITTER_*` without mounting host `.gitconfig`.
-- Recommend contributors enable GitHub **"Keep my email addresses private"** and set host git
-  email to `<id>+<username>@users.noreply.github.com` so commits do not expose a personal email.
-- Use the per-operator App helper/container wrappers for `gh`/git writes. Agents never merge pull
-  requests; merge attempts are denied. Protected-branch pushes, `--admin`, force pushes, and
-  bypass attempts stay refused or handed to the operator.
-  Remove or disable personal `gh`/SSH/git/OpenBao admin paths from harness reach per the lockdown
-  standard.
-
-## Third-party RSS feeds
-
-Fetch a quirky external feed once on the host, sanitize private tokens/auth query strings/personal
-data, and save it as a local fixture in the worktree with an offline regression test. For rare
-live endpoint debugging, the operator may approve
-`org-sandbox up --allow-domain <host>` for one session: exact FQDN only, no wildcards or IPs,
-never persisted. See `sandbox/README.md` for the full workflow.
 
 ## Verification
 
