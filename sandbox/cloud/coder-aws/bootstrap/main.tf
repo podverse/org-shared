@@ -2,8 +2,10 @@ provider "aws" {
   region = var.aws_region
 }
 
+# Account-wide monthly guardrail: intentionally unfiltered so it covers all
+# Podverse AWS spend, not only cloud-burst workspaces.
 resource "aws_budgets_budget" "monthly_cloud_burst" {
-  name         = "org-sandbox-cloud-burst"
+  name         = var.budget_name
   budget_type  = "COST"
   limit_amount = tostring(var.monthly_budget_usd)
   limit_unit   = "USD"
@@ -21,9 +23,9 @@ resource "aws_budgets_budget" "monthly_cloud_burst" {
   }
 }
 
-# Hard spending guardrail: when the forecasted monthly spend reaches the
-# budget limit, attach an explicit Deny for new EC2 instances to the Coder
-# provisioner user. Existing workspaces can still be stopped/destroyed.
+# Hard spending guardrail: when the forecasted account-wide monthly spend
+# reaches the budget limit, attach an explicit Deny for new EC2 instances to
+# the Coder provisioner user. Existing workspaces can still be stopped/destroyed.
 resource "aws_iam_policy" "cloud_burst_budget_deny" {
   name        = "PodverseCloudBurstBudgetDeny"
   description = "Deny new cloud-burst EC2 instances when the monthly budget threshold is reached"
@@ -56,7 +58,7 @@ data "aws_iam_policy_document" "budget_action_assume" {
 
 resource "aws_iam_role" "budget_action" {
   name               = "PodverseBudgetsActionExecution"
-  description        = "Execution role for the org-sandbox-cloud-burst AWS Budget action"
+  description        = "Execution role for the Podverse org-wide monthly AWS Budget action"
   assume_role_policy = data.aws_iam_policy_document.budget_action_assume.json
 }
 

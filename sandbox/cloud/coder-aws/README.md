@@ -24,7 +24,7 @@ offering or run a standalone Compose stack on `al` for this hobby budget setup.
 | `main.tf` / `variables.tf` / `versions.tf` | Coder OSS workspace template: ephemeral EC2 Spot instance, security group, Tailscale ephemeral `tag:agent-sandbox` key, strict IMDSv2, Coder agent |
 | `docker-compose.yml.tftpl` | Ephemeral workspace Compose stack: Plan 01 sandbox image + egress proxy + Postgres/Valkey/RabbitMQ/Meilisearch/Mailpit, all backing services on an `internal: true` Docker network |
 | `cloud-init.sh.tftpl` | Boots Docker Compose, joins Tailscale with the single-use tagged key, and starts the Coder agent |
-| `bootstrap/` | Run **once** per AWS account for account-level guardrails: AWS Budgets alerts ($25/$50/$100 for a $100 budget) and the EC2 Spot service-linked role |
+| `bootstrap/` | Run **once** per AWS account for account-wide guardrails: AWS Budgets alerts ($25/$50/$100 for a $100 budget), the forecast-100% hard-stop action, and the EC2 Spot service-linked role |
 | `tailscale-acl.example.hujson` | Tailnet ACL fragment allowing `tag:agent-sandbox` to reach only OpenBao and the Coder control plane on `tcp:443` |
 | `terraform.tfvars.example` | Example operator variables (never commit real values or secrets) |
 | `validate.sh` | Runs `tofu`/`terraform` `fmt -check`, `init -backend=false`, and `validate` for the template and bootstrap directories |
@@ -142,16 +142,17 @@ Complete these operator prerequisites once before using `--target cloud` or enab
    tofu apply -var budget_alert_email=you@example.com \
      -var monthly_budget_usd=100 -var create_spot_service_linked_role=true
    ```
-   This creates AWS Budgets alerts at 25%, 50%, and 100% of the monthly limit (by default
-   $25, $50, and $100), the EC2 Spot service-linked role if requested, and a hard-stop
-   `aws_budgets_budget_action` (`FORECASTED` 100%) that attaches the
-   `PodverseCloudBurstBudgetDeny` IAM policy to `podverse-coder-provisioner`. That policy
-   denies new `ec2:RunInstances` calls once forecast monthly spend reaches the budget; existing
-   workspaces can still be stopped/destroyed. Budgets email alerts are notification-only apart
-   from that action. Verify the action is present after apply (`tofu output budget_action_arn`).
-   Use a dedicated AWS account or adjust the budget limit if the account has other spend;
-   cost allocation tags on workspace instances (`org.podverse.sandbox=cloud`) are available
-   for tighter scoping.
+   This creates the **account-wide** `podverse-org-monthly-guardrail` AWS Budget (all AWS spend
+   in the account, including existing S3/legacy services — not only cloud-burst workspaces)
+   with alerts at 25%, 50%, and 100% of the monthly limit (by default $25, $50, and $100), the
+   EC2 Spot service-linked role if requested, and a hard-stop `aws_budgets_budget_action`
+   (`FORECASTED` 100%) that attaches the `PodverseCloudBurstBudgetDeny` IAM policy to
+   `podverse-coder-provisioner`. That policy denies new `ec2:RunInstances` calls once forecast
+   account-wide monthly spend reaches the budget; existing workspaces can still be
+   stopped/destroyed. Budgets email alerts are notification-only apart from that action. Verify
+   the action is present after apply (`tofu output budget_name budget_action_arn`). The existing
+   `Podverse budget` is left untouched. Cost allocation tags on workspace instances
+   (`org.podverse.sandbox=cloud`) remain available for reporting.
 6. **AWS Spot capacity / IAM.** Use a scoped provisioner IAM user/key stored in OpenBao
    `secret/infra/coder/provisioner` (and SOPS `coder-provisioner-secrets`) with EC2 describe,
    `RunInstances` limited to `c7g.xlarge`/`m7g.xlarge` in `us-east-1`, security-group/tag
@@ -201,10 +202,10 @@ Complete these operator prerequisites once before using `--target cloud` or enab
   template also relies on Coder's workspace stop/destroy lifecycle and sets
   `delete_on_termination = true`.
 - **Cloud workspace cap and cost visibility:** status shows `mode cloud` and workspace name;
-  AWS Budgets alerts cover the hobby-project <$100/mo target and the hard Budget action denies
-  new provisioner `RunInstances` when forecast spend reaches the limit. Create cloud workspaces
-  through `org-sandbox` (not directly in the Coder UI) so the cap, idle watchdog, and branch
-  teardown apply.
+  the account-wide `podverse-org-monthly-guardrail` budget alerts cover the hobby-project
+  <$100/mo target and its hard Budget action denies new provisioner `RunInstances` when forecast
+  account-wide spend reaches the limit. Create cloud workspaces through `org-sandbox` (not
+  directly in the Coder UI) so the cap, idle watchdog, and branch teardown apply.
 
 ## Workspace behavior and caveats
 

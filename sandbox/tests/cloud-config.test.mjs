@@ -41,7 +41,9 @@ test('coder cloud template documents the k8s Tailscale-only control plane and le
     'utf8'
   )
   assert.match(bootstrap, /aws_budgets_budget_action/)
+  assert.match(bootstrap, /podverse-org-monthly-guardrail|var\.budget_name/)
   assert.match(bootstrap, /PodverseCloudBurstBudgetDeny/)
+  assert.match(bootstrap, /account-wide/)
   assert.match(bootstrap, /FORECASTED/)
   assert.match(bootstrap, /provisioner_user_name/)
 })

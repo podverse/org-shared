@@ -4,8 +4,14 @@ variable "aws_region" {
   default     = "us-east-1"
 }
 
+variable "budget_name" {
+  description = "Account-wide AWS monthly budget name (covers all AWS spend, not only cloud burst)."
+  type        = string
+  default     = "podverse-org-monthly-guardrail"
+}
+
 variable "monthly_budget_usd" {
-  description = "Monthly AWS Budget limit in USD for cloud sandbox guardrails."
+  description = "Monthly account-wide AWS Budget limit in USD for the Podverse org guardrail (all AWS spend, not only cloud burst)."
   type        = number
   default     = 100
 }
