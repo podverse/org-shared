@@ -371,7 +371,7 @@ test('CLI dispatches Podverse and skips MetaBoost docs-only without leaking cred
   const server = await mockGitHubServer();
   t.after(() => server.close());
   const privateKeyPem = testPrivateKey();
-  const result = await runCli(['--now', '2027-01-02T10:00:00Z', '--json'], {
+  const result = await runCli(['--now', '2030-01-02T10:00:00Z', '--json'], {
     ...process.env,
     NIGHTLY_SCHEDULER_APP_ID: '12345',
     NIGHTLY_SCHEDULER_APP_PRIVATE_KEY: privateKeyPem,
@@ -416,5 +416,14 @@ test('CLI dispatches Podverse and skips MetaBoost docs-only without leaking cred
   assert.equal(
     server.requests.some((request) => request.authorization.startsWith('Bearer ghs_')),
     true
+  );
+  const appRequest = server.requests.find((request) =>
+    request.path.endsWith('/repos/podverse/podverse/installation')
+  );
+  const appJwt = appRequest.authorization.replace(/^Bearer /, '');
+  const appJwtPayload = JSON.parse(Buffer.from(appJwt.split('.')[1], 'base64url').toString('utf8'));
+  assert.ok(
+    Math.abs(appJwtPayload.iat + 60 - Date.now() / 1000) < 120,
+    'App JWT must use the real clock, not the --now dry-run gate time'
   );
 });
