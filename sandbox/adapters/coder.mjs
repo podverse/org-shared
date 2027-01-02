@@ -212,14 +212,15 @@ export function createCoderAdapter({
     commandArgs,
     { inherit = false, input, timeout, useWrapper = true } = {}
   ) {
-    const interactive = Boolean(process.stdin.isTTY && process.stdout.isTTY)
+    const allocateTty = Boolean(inherit && process.stdin.isTTY && process.stdout.isTTY)
     const args = [
       'ssh',
+      ...(allocateTty ? ['-t'] : []),
       state.workspaceName,
       '--',
       'docker',
       'exec',
-      ...(inherit && interactive ? ['-it'] : ['-i']),
+      ...(allocateTty ? ['-it'] : ['-i']),
       state.containerName || CONTAINER_NAME,
       ...(useWrapper ? [RUNTIME_WRAPPER_PATH] : []),
       ...commandArgs.map(shellArg),
