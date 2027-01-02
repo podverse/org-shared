@@ -59,9 +59,6 @@ jobs:
   `2729578`), scoped to selected repositories that include `podverse/org-shared` and each
   consumer repository (never all repositories). The App is installed on the consumer
   repository with `Contents: write`.
-  The legacy per-repository `APP_ID` and `APP_PRIVATE_KEY` secrets are migration-only; remove
-  them after the organization secrets and workflow references are verified (tracked in
-  [#367](https://github.com/podverse/org-shared/issues/367)).
 - The consumer branch ruleset (for example `develop-protection`) includes the
   `podverse-submodule-sync` integration actor (`2729578`) as a bypass actor with
   `bypass_mode: always`. The app only needs `Contents: write` to merge a pull request.

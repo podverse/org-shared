@@ -98,9 +98,7 @@ bypass rulesets; workflow-push is a branch-push identity only.
    organization secrets `PODVERSE_SUBMODULE_SYNC_APP_ID` and
    `PODVERSE_SUBMODULE_SYNC_APP_PRIVATE_KEY` exist for the `podverse-submodule-sync` App (app id
    `2729578`), scoped to selected repositories including `podverse/org-shared` and each
-   consumer repository. Remove legacy per-repository `APP_ID`/`APP_PRIVATE_KEY` secrets after
-   the organization secrets and workflow references are verified
-   ([#367](https://github.com/podverse/org-shared/issues/367)). Never print secret values.
+   consumer repository. Never print secret values.
 
 ## Rare exception: private GitHub Packages / GHCR pulls
 
