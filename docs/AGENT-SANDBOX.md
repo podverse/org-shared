@@ -130,18 +130,23 @@ per-repo slot counts.
 - If the host is under pressure or freezes, stop or reduce idle sandboxes and prioritize the
   critical path. Do not blindly restart every interrupted session at once.
 
-### Cloud burst is not enabled yet
+### Cloud burst (live, opt-in)
 
-Cloud burst (Plan 04: Coder OSS control plane + AWS EC2 Spot workspaces) is a future,
-operator-controlled fallback, not an agent capability. The `podverse/k.podcastdj.com` Coder
-control-plane deployment exists (PR #18 merged), but operator prerequisites and template/cloud
-rollout remain incomplete: Tailscale ACL, SOPS/OpenBao secrets, first admin login,
-`coder templates create agent-sandbox-aws-spot`, AWS bootstrap, and live smoke. Do not create AWS
-or Coder workspaces, start cloud resources, or assume burst capacity. The Plan 04 local-first
-guardrails (`SANDBOX_CLOUD_BURST` default off, `SANDBOX_MAX_CLOUD_WORKSPACES`,
-`SANDBOX_IDLE_TIMEOUT_MINUTES`, and idle/merged-PR teardown) only become usable after the
-operator completes setup and live verification. Cloud burst is never a reason to over-provision
-local containers.
+Cloud burst (Plan 04: Coder OSS control plane + AWS EC2 Spot workspaces) is live and
+operator-controlled. The control plane is Tailscale-only at `https://coder.podcastdj.com`
+(`Service/coder-tailscale`, `Certificate/coder-tls`, DNS-only A record to the tailnet VIP), with
+`tag:agent-sandbox` limited to `tag:openbao:443` and `tag:coder:443`. `SANDBOX_CLOUD_BURST`
+remains `0` by default: `--target auto` uses local capacity first, and cloud workspaces start
+only with explicit `--target cloud` or operator-enabled `SANDBOX_CLOUD_BURST=1`. Guardrails:
+`SANDBOX_MAX_CLOUD_WORKSPACES=3`, 20-minute idle auto-stop, 7-day/merged-PR teardown,
+launcher-only workspace creation (never create Coder UI workspaces), pinned GHCR images only
+(no `:local` overrides), and the account-wide AWS Budget `podverse-org-monthly-guardrail`
+(`$100/mo` alerts at 25/50/100% plus a forecast-100% hard-stop denying new provisioner
+`RunInstances`). Cloud workspaces clone a pushed branch from GitHub, inject a RAM-only 1-hour
+GitHub App token, and regenerate local-dev `.env` files from repo templates; they never receive
+host `~/.config/*`, AWS credentials, the App private key, or OpenBao admin/operator tokens.
+Cloud burst is never a reason to over-provision local containers. Follow
+`sandbox/cloud/coder-aws/README.md` for operator setup/troubleshooting.
 
 ## Bot-host boundary (Hermes on Air)
 

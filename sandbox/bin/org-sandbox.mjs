@@ -2,13 +2,12 @@
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import { spawn, spawnSync } from 'node:child_process'
+import { spawnSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import {
-  EGRESS_PROXY_NETWORK,
+  INGRESS_PROXY_NETWORK,
   GUI_SERVE_PORT_RANGE_END,
   GUI_SERVE_PORT_RANGE_START,
-  INGRESS_PROXY_NETWORK,
   INTERNAL_SANDBOX_NETWORK,
   acquireWorktreeSlot,
   getSandboxProfile,
@@ -20,23 +19,18 @@ import { worktreePath as worktreePathForBranch } from '../../worktree-env/src/la
 import { materializeWorktreeEnv } from '../src/env-materializer.mjs'
 import {
   SecretsError,
-  assertSafeDevSecretKeys,
-  loadDevSecrets,
   validateAgentAppPath,
 } from '../src/secrets.mjs'
 import {
-  TOKEN_REFRESH_AFTER_MS,
+  TARGETS,
+  loadSandboxConfig,
+  resolveExecutionTarget,
+} from '../src/capacity-router.mjs'
+import {
   buildGithubGitEnv,
   mintGithubToken,
-  withoutOpenBaoTokenEnv,
 } from '../src/github-token.mjs'
 import {
-  SANDBOX_CONTAINER_PLAN_REVISION,
-  SANDBOX_GIT_COMMON_OVERLAY,
-  SANDBOX_GIT_COMMON_OVERLAY_INIT_SCRIPT,
-  brokerBridgeNameForSession,
-  buildBrokerBridgeArgs,
-  buildContainerRunPlan,
   buildIngressProxyArgs,
   buildMultiIngressProxyArgs,
   containerNameForSession,
@@ -45,28 +39,19 @@ import {
   getSandboxImageName,
   ingressProxyNameForSession,
   makeSessionId,
-  proxyNameForSession,
   validateServePort,
 } from '../src/container-plan.mjs'
 import { computeSlotEnv } from '../../worktree-env/src/ports.mjs'
 import {
-  DEFAULT_DEV_ENV_BRIDGE_SCRIPT_PATH,
   buildDepsInstallShellCommand,
-  buildDevEnvBridgeCleanupCommand,
-  buildDevEnvBridgeProbeCommand,
-  buildDevEnvBridgeScript,
   buildDevLogPath,
   buildDevPidPath,
   buildDevStartShellCommand,
   buildDevStopShellCommand,
-  buildNodeModulesMounts,
-  buildNodeModulesSpecs,
   containerDepsInstallCommand,
   formatPublishedPorts,
   nodeModulesInstalledShellCheck,
   normalizeDevProfile,
-  resolveDevEnvHost,
-  resolveDevEnvPort,
   resolveDevProfileCommand,
   selectPublishedPorts,
 } from '../src/dev-flow.mjs'
@@ -84,24 +69,19 @@ import {
   computeLocalSandboxCapacity,
   getAvailableHostMemoryGb,
   loadLocalSandboxConfig,
-  reserveLocalSandboxSlot,
 } from '../src/local-concurrency.mjs'
 import {
-  dockerConnectNetwork,
   dockerContainerPort,
   dockerContainerRunning,
   dockerContainerStatus,
-  dockerCreateNetworkIfMissing,
+  dockerEnsureVolumeOwnership,
   dockerExecDetached,
   dockerExecInteractive,
   dockerImageExists,
   dockerListVolumesByLabels,
-  dockerNetworkExists,
   dockerReadFile,
   dockerRemoveForce,
   dockerRemoveVolume,
-  dockerEnsureVolumeOwnership,
-  dockerVolumeCreate,
   dockerWriteFile,
   getImageUserIds,
   runDocker,
@@ -139,14 +119,37 @@ import {
   saveStoppedSessionState,
   touchSessionState,
 } from '../src/session-store.mjs'
-import { getHostGitIdentity, inspectWorktree, removeSafeMergedWorktree, syncWorktreeSubmodules } from '../src/git-worktree.mjs'
+import { inspectWorktree, removeSafeMergedWorktree, syncWorktreeSubmodules } from '../src/git-worktree.mjs'
 import {
   readOpenCodeAuthFile,
   getOpenCodeAuthPath,
   writeOpenCodeAuthFile,
 } from '../src/opencode-auth.mjs'
+import { getAdapter } from '../adapters/index.mjs'
+import {
+  containerDevRuntimeReady,
+  ensureDevEnvBridge,
+} from '../adapters/local-docker.mjs'
+import {
+  MAX_REFRESH_ERROR_LENGTH,
+  applyRefreshFailure,
+  applyRefreshSuccess,
+  runTokenRefresherLoop,
+  sanitizeRefreshError,
+  sessionObservabilityFields,
+} from '../src/token-refresher.mjs'
+import { reapIdleSessions, runIdleWatcherLoop } from '../src/idle-watcher.mjs'
+
+export {
+  MAX_REFRESH_ERROR_LENGTH,
+  applyRefreshFailure,
+  applyRefreshSuccess,
+  sanitizeRefreshError,
+  sessionObservabilityFields,
+}
 
 const SANDBOX_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
+const logger = (message) => process.stderr.write(`org-sandbox: ${message}\n`)
 const EGRESS_PROXY_SCRIPT = path.join(SANDBOX_DIR, 'egress-proxy', 'egress-proxy.sh')
 const INGRESS_PROXY_SCRIPT = path.join(SANDBOX_DIR, 'ingress-proxy', 'ingress-proxy.sh')
 const VALIDATE_DOMAIN_SCRIPT = path.join(
@@ -154,48 +157,17 @@ const VALIDATE_DOMAIN_SCRIPT = path.join(
   'egress-proxy',
   'validate-domain.sh'
 )
-const CLI_SCRIPT = fileURLToPath(import.meta.url)
-
-const GH_WRAPPER = `#!/bin/sh
-set -eu
-token_file=/run/secrets/gh-token
-if [ -s "$token_file" ]; then
-  GH_TOKEN="$(cat "$token_file")"
-  export GH_TOKEN
-  unset GITHUB_TOKEN || true
-else
-  unset GH_TOKEN || true
-  unset GITHUB_TOKEN || true
-fi
-exec /usr/bin/gh "$@"
-`
-
-const GIT_CREDENTIAL_HELPER = `#!/bin/sh
-set -eu
-action="\${1:-}"
-token_file=/run/secrets/gh-token
-case "$action" in
-  get)
-    if [ ! -s "$token_file" ]; then
-      exit 1
-    fi
-    token="$(cat "$token_file")"
-    printf 'username=x-access-token\\npassword=%s\\n' "$token"
-    ;;
-  store|erase) ;;
-  *) exit 1 ;;
-esac
-`
-
 export function usage() {
   return `Usage: org-sandbox <command> [options]
 
 Commands:
-  up --repo <name> --worktree <path> [--serve-port <port>] [--broker-port <port>] [--purpose <text>] [--keep] [--allow-domain <host>]... [--with-dev-secrets]
-      Materialize host .env overrides, acquire the worktree slot, start the
-      per-session egress proxy and hardened container, and inject secrets.
-      Plain up records ephemeral cleanup metadata; --keep marks it manual and
-      --purpose records intent (truncated to 200 chars).
+  up --repo <name> --worktree <path> [--target auto|local|cloud]
+      [--serve-port <port>] [--broker-port <port>] [--purpose <text>] [--keep]
+      [--allow-domain <host>]... [--with-dev-secrets]
+      Route local-first ($0/mo), materialize host .env overrides for local
+      sessions, start the hardened container or cloud workspace, and inject
+      secrets. Plain up records ephemeral cleanup metadata; --keep marks it
+      manual and --purpose records intent (truncated to 200 chars).
 
   serve --worktree <path> [--port <port>]
       Start opencode serve inside the running sandbox and print a GUI pairing link.
@@ -209,10 +181,10 @@ Commands:
       abcagentmanager overseer can list sandboxes and request new worktree sandboxes.
 
   exec [--heavy] --worktree <path> -- <command> [args...]
-      Run a command inside the running worktree sandbox container. Pass
-      --heavy to serialize Playwright/Chromium E2E, full builds, type-check/lint,
-      dev stacks, or API integration through the machine-wide heavy-work
-      semaphore without blocking lightweight sandboxes.
+      Run a command inside the running worktree sandbox container/cloud
+      workspace. Pass --heavy to serialize local Playwright/Chromium E2E, full
+      builds, type-check/lint, dev stacks, or API integration through the
+      machine-wide heavy-work semaphore without blocking lightweight sandboxes.
 
   refresh-env --worktree <path> [--repo <name>]
       Re-materialize host override .env files into the worktree.
@@ -225,7 +197,7 @@ Commands:
       sandbox to ~/.config/podverse-org/sandbox/opencode-auth.json (0600).
 
   down --worktree <path>
-      Stop/remove the sandbox container, per-session egress proxy, and any GUI ingress proxy.
+      Destroy the sandbox container/cloud workspace and remove session state.
 
   dev up --repo <name> --worktree <path> [--profile <all|main|management|workers|web|storybook|mcp>] [--detach] [--command <cmd>]
       Provision/reuse the worktree container with container-owned Linux node_modules
@@ -240,8 +212,8 @@ Commands:
       touching any host node_modules tree.
 
   status [--json]
-      List org-sandbox sessions with container status, slot, mode, published dev URLs,
-      and node_modules volume ownership.
+      List org-sandbox sessions with container/cloud status, slot, mode, published dev
+      URLs, and node_modules volume ownership.
 
 Environment:
   AGENT_GITHUB_APP_PATH      Host OpenBao path secret/infra/github/agents/<handle>
@@ -258,15 +230,25 @@ Environment:
                              overseer (default: 8; also read from
                              ~/.config/podverse-org/workstation.env).
   SANDBOX_MIN_FREE_RAM_GB    Minimum host free RAM (GB) required before starting
-                             a new local sandbox container (default: 4; also
-                             read from ~/.config/podverse-org/workstation.env).
+                             a new local sandbox container and before auto-mode
+                             routes to cloud (default: 4; also read from
+                             ~/.config/podverse-org/workstation.env).
   SANDBOX_MAX_HEAVY_JOBS     Machine-wide heavy-work semaphore limit (default: 2;
                              WORKTREE_MAX_CONCURRENT_E2E is an alias; also read
                              from ~/.config/podverse-org/workstation.env).
   WORKTREE_STATE_DIR         worktree-env state/config directory.
+  SANDBOX_CLOUD_BURST        Set to 1 in env or workstation.env to allow auto
+                             mode to route to cloud when local capacity is full.
+  SANDBOX_MAX_CLOUD_WORKSPACES
+                             Concurrent cloud workspace cap (default: 3).
+  SANDBOX_CLOUD_ADAPTER      Cloud adapter name (default: coder).
+  SANDBOX_CODER_TEMPLATE     Coder template name (default:
+                             agent-sandbox-aws-spot).
+  SANDBOX_IDLE_TIMEOUT_MINUTES
+                             Cloud idle auto-stop threshold (default: 20).
+  SANDBOX_IDLE_TEARDOWN_DAYS Cloud idle/instance teardown threshold (default: 7).
 `
 }
-
 function takeValue(argv, index, flag) {
   const value = argv[index + 1]
   if (value === undefined || value === '') {
@@ -286,6 +268,7 @@ export function parseCliArgs(argv) {
     allowDomains: [],
     withDevSecrets: false,
     json: false,
+    target: 'auto',
   }
 
   if (command === 'up') {
@@ -306,6 +289,9 @@ export function parseCliArgs(argv) {
       } else if (arg === '--broker-port') {
         opts.brokerPort = validateServePort(takeValue(rest, i, arg))
         i += 1
+      } else if (arg === '--target') {
+        opts.target = takeValue(rest, i, arg)
+        i += 1
       } else if (arg === '--purpose') {
         opts.purpose = normalizeLifecyclePurpose(takeValue(rest, i, arg))
         i += 1
@@ -321,6 +307,11 @@ export function parseCliArgs(argv) {
     }
     if (!opts.repo) throw new Error('up requires --repo <name>')
     if (!opts.worktree) throw new Error('up requires --worktree <path>')
+    if (!TARGETS.includes(opts.target)) {
+      throw new Error(
+        `Invalid --target value: ${opts.target} (expected auto, local, or cloud)`
+      )
+    }
     return opts
   }
 
@@ -570,6 +561,7 @@ export function parseCliArgs(argv) {
       }
     }
     if (!opts.worktree) throw new Error(`${command} requires --worktree <path>`)
+    if (command === 'export-opencode-auth') delete opts.target
     return opts
   }
 
@@ -608,9 +600,23 @@ export function parseCliArgs(argv) {
         throw new Error(`Unknown option for __refresh-token: ${arg}`)
       }
     }
-    if (!opts.repo || !opts.openbaoPath || !opts.container || !opts.sessionId) {
-      throw new Error('__refresh-token requires --repo, --openbao-path, --container, --session-id')
+    if (!opts.repo || !opts.openbaoPath || !opts.sessionId) {
+      throw new Error('__refresh-token requires --repo, --openbao-path, and --session-id')
     }
+    return opts
+  }
+
+  if (command === '__idle-watch') {
+    for (let i = 0; i < rest.length; i += 1) {
+      const arg = rest[i]
+      if (arg === '--session-id') {
+        opts.sessionId = takeValue(rest, i, arg)
+        i += 1
+      } else {
+        throw new Error(`Unknown option for __idle-watch: ${arg}`)
+      }
+    }
+    if (!opts.sessionId) throw new Error('__idle-watch requires --session-id')
     return opts
   }
 
@@ -641,60 +647,13 @@ function sleep(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms))
 }
 
-function waitForContainerRunning(container, timeoutMs = 5000) {
-  const started = Date.now()
-  while (Date.now() - started <= timeoutMs) {
-    if (dockerContainerRunning(container)) return
-    Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 100)
-  }
-  throw new Error(`Sandbox container ${container} did not start`)
-}
-
-export const MAX_REFRESH_ERROR_LENGTH = 300
-
-export function sanitizeRefreshError(error, maxLength = MAX_REFRESH_ERROR_LENGTH) {
-  const raw =
-    typeof error === 'string'
-      ? error
-      : error && error.message
-        ? String(error.message)
-        : 'Token refresh failed'
-  const singleLine = raw.replace(/[\r\n\t]+/g, ' ').replace(/\s+/g, ' ').trim()
-  const redacted = singleLine
-    .replace(/ghs_[A-Za-z0-9._-]+/g, '[redacted]')
-    .replace(/hvs\.[A-Za-z0-9._-]+/g, '[redacted]')
-    .replace(/\bs\.[A-Za-z0-9._-]{8,}/g, '[redacted]')
-    .replace(/Bearer\s+\S+/gi, 'Bearer [redacted]')
-  return (redacted || 'Token refresh failed').slice(0, Math.max(1, maxLength))
-}
-
-export function applyRefreshSuccess(state, minted) {
-  return {
-    ...state,
-    githubTokenInjected: true,
-    githubTokenExpiresAt: new Date(minted.expiresAtMs).toISOString(),
-    githubTokenRefreshedAt: new Date(minted.mintedAtMs).toISOString(),
-    lastRefreshError: null,
-    lastRefreshErrorAt: null,
-  }
-}
-
-export function applyRefreshFailure(state, error, now = new Date()) {
-  const at = now instanceof Date ? now : new Date(now)
-  return {
-    ...state,
-    lastRefreshError: sanitizeRefreshError(error),
-    lastRefreshErrorAt: at.toISOString(),
-  }
-}
-
-export function sessionObservabilityFields(state) {
-  return {
-    githubTokenInjected: Boolean(state.githubTokenInjected),
-    githubTokenExpiresAt: state.githubTokenExpiresAt || null,
-    githubTokenRefreshedAt: state.githubTokenRefreshedAt || null,
-    lastRefreshError: state.lastRefreshError || null,
-    lastRefreshErrorAt: state.lastRefreshErrorAt || null,
+function terminatePid(pid) {
+  if (Number.isInteger(pid) && pid > 0) {
+    try {
+      process.kill(pid, 'SIGTERM')
+    } catch {
+      // Process may already have exited.
+    }
   }
 }
 
@@ -752,152 +711,10 @@ function applyServeLifecycle(state, now = new Date().toISOString()) {
   return { ...state, lastActivityAt: now }
 }
 
-function appendRefreshLog(sessionId, message) {
-  try {
-    const dir = getSandboxStateDir(process.env)
-    fs.mkdirSync(dir, { recursive: true })
-    fs.appendFileSync(
-      path.join(dir, `${sessionId}.refresh.log`),
-      `${new Date().toISOString()} ${String(message).slice(0, 500)}\n`,
-      { mode: 0o600 }
-    )
-  } catch {
-    // Best-effort host log; never fail the refresher on logging.
-  }
-}
-
-async function runTokenRefresherLoop(opts) {
-  let nextAt = Date.now() + TOKEN_REFRESH_AFTER_MS
-  while (true) {
-    await sleep(Math.max(1000, nextAt - Date.now()))
-    if (!dockerContainerRunning(opts.container)) return 0
-    try {
-      const minted = mintGithubToken({
-        repo: opts.repo,
-        openbaoPath: opts.openbaoPath,
-        apiUrl: opts.apiUrl || undefined,
-      })
-      dockerWriteFile(opts.container, '/run/secrets/gh-token', minted.token, '0600')
-      const state = loadSessionState(opts.sessionId, process.env)
-      if (state) saveSessionState(applyRefreshSuccess(state, minted), process.env)
-      nextAt = minted.mintedAtMs + TOKEN_REFRESH_AFTER_MS
-    } catch (error) {
-      const message = sanitizeRefreshError(error)
-      appendRefreshLog(opts.sessionId, `token refresh failed: ${message}`)
-      const state = loadSessionState(opts.sessionId, process.env)
-      if (state) saveSessionState(applyRefreshFailure(state, error), process.env)
-      nextAt = Date.now() + 60 * 1000
-    }
-  }
-}
-
-function startTokenRefresher({ sessionId, container, repo, openbaoPath, apiUrl }) {
-  const args = [
-    CLI_SCRIPT,
-    '__refresh-token',
-    '--repo',
-    repo,
-    '--openbao-path',
-    openbaoPath,
-    '--container',
-    container,
-    '--session-id',
-    sessionId,
-  ]
-  if (apiUrl) args.push('--api-url', apiUrl)
-  const child = spawn(process.execPath, args, {
-    detached: true,
-    stdio: 'ignore',
-    env: withoutOpenBaoTokenEnv(process.env),
-  })
-  child.unref()
-  return child.pid
-}
-
-function initializeGitCommonOverlay(containerName, gitInfo) {
-  if (!gitInfo) return
-  const sourceDir = gitInfo.isPrimary ? '/workspace/.git' : '/run/git/common'
-  runDocker([
-    'exec',
-    containerName,
-    'bash',
-    '--noprofile',
-    '--norc',
-    '-eu',
-    '-c',
-    SANDBOX_GIT_COMMON_OVERLAY_INIT_SCRIPT,
-    'sh',
-    sourceDir,
-    SANDBOX_GIT_COMMON_OVERLAY,
-  ])
-}
-
-function containerDevRuntimeReady(containerName, gitInfo) {
-  if (!gitInfo) return true
-  const sourceDir = gitInfo.isPrimary ? '/workspace/.git' : '/run/git/common'
-  const result = runDocker(
-    [
-      'exec',
-      containerName,
-      'sh',
-      '-eu',
-      '-c',
-      [
-        'test "$GIT_COMMON_DIR" = "$1"',
-        'test "$ORG_SANDBOX_GIT_COMMON_SOURCE" = "$2"',
-        'test -d "$1"',
-        'test "$ORG_SANDBOX_PLAN_REVISION" = "$3"',
-      ].join(' && '),
-      'sh',
-      SANDBOX_GIT_COMMON_OVERLAY,
-      sourceDir,
-      SANDBOX_CONTAINER_PLAN_REVISION,
-    ],
-    { allowFailure: true }
+function adapterForState(state) {
+  return getAdapter(
+    state.adapter || (state.mode === 'cloud' ? 'coder' : 'local-docker')
   )
-  return result.status === 0
-}
-
-async function initializeContainer({
-  containerName,
-  gitInfo,
-  slot,
-  repo,
-  githubToken,
-}) {
-  initializeGitCommonOverlay(containerName, gitInfo)
-  await dockerWriteFile(containerName, '/tmp/org-sandbox-bin/gh', GH_WRAPPER, '0700')
-  await dockerWriteFile(
-    containerName,
-    '/tmp/org-sandbox-bin/git-credential-helper',
-    GIT_CREDENTIAL_HELPER,
-    '0700'
-  )
-
-  if (slot > 0) {
-    const now = new Date().toISOString()
-    const registry = {
-      version: 1,
-      slots: {
-        [String(slot)]: {
-          worktreePath: '/workspace',
-          branch: gitInfo.branch || '',
-          acquiredAt: now,
-          updatedAt: now,
-        },
-      },
-    }
-    await dockerWriteFile(
-      containerName,
-      `/run/secrets/worktree-env/slots/${repo.replace(/[^a-zA-Z0-9._-]/g, '_')}.json`,
-      `${JSON.stringify(registry, null, 2)}\n`,
-      '0600'
-    )
-  }
-
-  if (githubToken) {
-    await dockerWriteFile(containerName, '/run/secrets/gh-token', githubToken.token, '0600')
-  }
 }
 
 function stopIngressProxy(name, { quiet = false } = {}) {
@@ -907,58 +724,6 @@ function stopIngressProxy(name, { quiet = false } = {}) {
   } catch (error) {
     dockerRemoveForce(name)
     if (!quiet) process.stderr.write(`org-sandbox: ${error.message}\n`)
-  }
-}
-
-async function ensureDevEnvBridge(containerName, { repo }) {
-  if (!['podverse', 'metaboost'].includes(repo)) return null
-  const port = resolveDevEnvPort(process.env)
-  const host = resolveDevEnvHost(process.env)
-  const scriptPath = DEFAULT_DEV_ENV_BRIDGE_SCRIPT_PATH
-  await dockerWriteFile(containerName, scriptPath, buildDevEnvBridgeScript(), '0700')
-  const probe = runDocker(
-    [
-      'exec',
-      containerName,
-      'sh',
-      '-eu',
-      '-c',
-      buildDevEnvBridgeProbeCommand({ port }),
-    ],
-    { allowFailure: true }
-  )
-  if (probe.status === 0) return { port, host }
-  runDocker(
-    [
-      'exec',
-      containerName,
-      'sh',
-      '-eu',
-      '-c',
-      buildDevEnvBridgeCleanupCommand(),
-    ],
-    { allowFailure: true }
-  )
-  dockerExecDetached(containerName, [
-    'node',
-    scriptPath,
-    String(port),
-    host,
-    String(port),
-  ])
-  return { port, host }
-}
-
-function cleanupEmptyNodeModulesDirs(entries) {
-  if (!Array.isArray(entries)) return
-  for (const entry of entries) {
-    const hostPath = entry?.hostPath
-    if (!hostPath) continue
-    try {
-      if (fs.statSync(hostPath).isDirectory()) fs.rmdirSync(hostPath)
-    } catch {
-      // Keep non-empty directories (for example macOS-native mobile deps).
-    }
   }
 }
 
@@ -982,6 +747,7 @@ function stopDevIngressRelays(state, { quiet = true } = {}) {
   if (state.id) names.add(devIngressProxyNameForSession(state.id))
   for (const name of names) stopIngressProxy(name, { quiet })
 }
+
 
 function assertNoSessionPortConflict(port, excludeSessionIds = []) {
   const excluded = new Set(excludeSessionIds.filter(Boolean))
@@ -1030,34 +796,22 @@ async function ensureIngressProxy({
 
 async function stopSession(state, { quiet = false, env = process.env } = {}) {
   if (!state) return
-  if (Number.isInteger(state.refresherPid) && state.refresherPid > 0) {
-    try {
-      process.kill(state.refresherPid, 'SIGTERM')
-    } catch {
-      // Refresher may already have exited.
+  terminatePid(state.idleWatcherPid)
+  terminatePid(state.refresherPid)
+  const adapter = adapterForState(state)
+  if (state.mode === 'cloud') {
+    await adapter.destroy(state, { quiet })
+    if (state.id) {
+      appendLifecycleLog('stopped', state, { env })
+      deleteSessionState(state.id, env)
+      deleteStoppedSessionState(state.id, env)
     }
-  }
-  const relayNames = new Set()
-  if (state.ingressProxyName) relayNames.add(state.ingressProxyName)
-  if (state.brokerBridgeName) relayNames.add(state.brokerBridgeName)
-  if (state.devIngressProxyName) relayNames.add(state.devIngressProxyName)
-  if (state.id) {
-    relayNames.add(ingressProxyNameForSession(state.id))
-    relayNames.add(brokerBridgeNameForSession(state.id))
-    relayNames.add(devIngressProxyNameForSession(state.id))
-  }
-  for (const relayName of relayNames) {
-    stopIngressProxy(relayName, { quiet })
-  }
-  if (state.containerName) dockerRemoveForce(state.containerName)
-  cleanupEmptyNodeModulesDirs(state.nodeModules)
-  if (state.proxyName) {
-    try {
-      runSandboxScript(EGRESS_PROXY_SCRIPT, ['down', '--name', state.proxyName])
-    } catch (error) {
-      if (!quiet) process.stderr.write(`org-sandbox: ${error.message}\n`)
+    if (!quiet) {
+      process.stdout.write(`Stopped org-sandbox session ${state.id} (${state.worktreePath})\n`)
     }
+    return
   }
+  await adapter.stop(state, { quiet })
   if (state.id) {
     deleteSessionState(state.id, env)
     saveStoppedSessionState(state, env)
@@ -1078,325 +832,77 @@ async function cmdUp(opts, internal = {}) {
   const rawGithubAppPath = String(process.env.AGENT_GITHUB_APP_PATH || '').trim()
   const githubAppPath = rawGithubAppPath ? validateAgentAppPath(rawGithubAppPath) : ''
 
-  const image = getSandboxImageName(process.env)
-  if (!dockerImageExists(image)) {
-    throw new Error(
-      `Sandbox image ${image} is missing; build it first with ./sandbox/image/build.sh`
-    )
-  }
-  const proxyImage = process.env.EGRESS_PROXY_IMAGE || 'org-sandbox-egress-proxy:local'
-  if (!dockerImageExists(proxyImage)) {
-    throw new Error(
-      `Egress proxy image ${proxyImage} is missing; build it first with ./sandbox/egress-proxy/egress-proxy.sh build`
-    )
-  }
-  const ingressImage = getIngressProxyImageName(process.env)
-  if ((opts.servePort || opts.brokerPort) && !dockerImageExists(ingressImage)) {
-    throw new Error(
-      `Ingress proxy image ${ingressImage} is missing; build it first with ./sandbox/ingress-proxy/ingress-proxy.sh build`
-    )
-  }
-  if (profile.backingNetwork && !dockerNetworkExists(profile.backingNetwork)) {
-    if (internal.ensureBackingNetwork) {
-      dockerCreateNetworkIfMissing(profile.backingNetwork)
-    } else {
-      throw new Error(
-        `Shared backing Docker network ${profile.backingNetwork} is missing; start the ${repo} local infra stack first`
-      )
-    }
-  }
-
-  const gitIdentity = getHostGitIdentity(worktreePath)
-  const acquired = acquireWorktreeSlot({ worktreePath, repo: profile.repo, env: process.env })
-  const slot = acquired.slot
-  const slotEnv = acquired.env
-  const envResult = materializeWorktreeEnv({
-    worktreePath,
+  await reapIdleSessions({ env: process.env, logger })
+  const existing = findSessionByWorktree(worktreePath, process.env)
+  const config = loadSandboxConfig(process.env)
+  const activeCloudWorkspaces = listSessionStates(process.env).filter(
+    (state) =>
+      state.mode === 'cloud' &&
+      !state.destroyedAt &&
+      !state.stoppedAt &&
+      state.id !== existing?.id
+  ).length
+  const route = resolveExecutionTarget({
+    target: opts.target || 'auto',
     repo: profile.repo,
-    profile,
-    homeDir: hostHomeDir(),
-    slotEnv,
-    logger: (message) => process.stderr.write(`org-sandbox: ${message}\n`),
+    worktreePath,
+    isPrimary: gitInfo.isPrimary,
+    env: process.env,
+    config,
+    freeMemBytes: os.freemem(),
+    activeCloudWorkspaces,
   })
-  const { uid, gid } = getImageUserIds(image)
-  const devEnvPort = internal.devEnvPort ?? resolveDevEnvPort(process.env)
-  const nodeModuleSpecs = internal.devVolumes
-    ? buildNodeModulesSpecs({ repo: profile.repo, worktreePath })
-    : []
-  for (const spec of nodeModuleSpecs) {
-    dockerVolumeCreate(spec.volumeName, spec.labels)
-  }
-  if (nodeModuleSpecs.length > 0) {
-    dockerEnsureVolumeOwnership({
-      image,
-      uid,
-      gid,
-      volumes: nodeModuleSpecs.map((spec) => spec.volumeName),
-    })
-  }
-  const nodeModulesMounts = buildNodeModulesMounts(nodeModuleSpecs)
-
-  let devSecrets = {}
-  let devSecretKeys = []
-  if (opts.withDevSecrets) {
-    devSecrets = loadDevSecrets({ repo: profile.repo, profile, env: process.env })
-    devSecretKeys = Object.keys(devSecrets).sort()
-    assertSafeDevSecretKeys(devSecretKeys)
-  }
-
-  const githubToken = githubAppPath
-    ? mintGithubToken({
-        repo: profile.githubRepo,
-        openbaoPath: githubAppPath,
-        env: process.env,
-      })
-    : null
-  if (!githubAppPath) {
-    process.stderr.write(
-      'org-sandbox: AGENT_GITHUB_APP_PATH is not set; GitHub App token injection disabled\n'
-    )
-  }
-
-  const sessionId = makeSessionId({ repo: profile.repo, slot, worktreePath })
-  const containerName = containerNameForSession(sessionId)
-  const proxyName = proxyNameForSession(sessionId)
-  const ingressProxyName = opts.servePort ? ingressProxyNameForSession(sessionId) : null
-  const brokerBridgeName = opts.brokerPort ? brokerBridgeNameForSession(sessionId) : null
-
-  const existing =
-    loadSessionState(sessionId, process.env) ||
-    findSessionByWorktree(worktreePath, process.env)
 
   if (opts.servePort) {
-    assertNoSessionPortConflict(opts.servePort, [sessionId, existing?.id])
+    assertNoSessionPortConflict(
+      opts.servePort,
+      [existing?.id]
+    )
   }
-
+  const isLocalRoute = route.mode === 'local'
   const reuseExistingRunning = Boolean(
-    existing && existing.containerName && dockerContainerRunning(existing.containerName)
+    isLocalRoute && existing?.containerName && dockerContainerRunning(existing.containerName)
   )
-  if (!opts.brokerPort && !reuseExistingRunning) {
+  if (isLocalRoute && !opts.brokerPort && !reuseExistingRunning) {
     assertHostMemoryAvailable({ env: process.env })
   }
 
   if (existing) await stopSession(existing, { quiet: true })
 
-  if (opts.servePort) {
+  if (isLocalRoute && opts.servePort) {
     await assertLocalPortAvailable(opts.servePort)
   }
 
-  let capacityLease = null
-  if (!opts.brokerPort) {
-    capacityLease = reserveLocalSandboxSlot({
-      env: process.env,
-      sessionId,
-      containerName,
-      worktreePath,
-      skipMemoryCheck: true,
-    })
-  }
-
-  let proxyStarted = false
-  let containerStarted = false
-  let ingressProxyStarted = false
-  let brokerBridgeStarted = false
-  try {
-    const proxyArgs = [
-      'up',
-      '--name',
-      proxyName,
-      '--internal-network',
-      INTERNAL_SANDBOX_NETWORK,
-      '--egress-network',
-      EGRESS_PROXY_NETWORK,
-      '--image',
-      proxyImage,
-    ]
-    for (const domain of allowDomains) proxyArgs.push('--allow-domain', domain)
-    runSandboxScript(EGRESS_PROXY_SCRIPT, proxyArgs)
-    proxyStarted = true
-
-    if (opts.brokerPort && brokerBridgeName) {
-      const bridgeArgs = buildBrokerBridgeArgs({
-        brokerBridgeName,
-        brokerPort: opts.brokerPort,
-        sessionId,
-        image: ingressImage,
-        internalNetwork: INTERNAL_SANDBOX_NETWORK,
-        ingressNetwork: INGRESS_PROXY_NETWORK,
-      })
-      runSandboxScript(INGRESS_PROXY_SCRIPT, bridgeArgs)
-      brokerBridgeStarted = true
-    }
-
-    const plan = buildContainerRunPlan({
-      containerName,
-      image,
-      worktreePath,
-      gitInfo,
-      profile,
-      slot,
-      slotEnv,
-      gitIdentity,
-      containerUid: uid,
-      containerGid: gid,
-      proxyName,
-      devSecretKeys,
-      servePort: opts.servePort ?? null,
-      brokerPort: opts.brokerPort ?? null,
-      brokerBridgeName,
-      nodeModulesMounts,
-      devEnvPort,
-      homeDir: hostHomeDir(),
-    })
-
-    runDocker(plan.args, { extraEnv: devSecrets })
-    containerStarted = true
-    waitForContainerRunning(containerName)
-
-    if (profile.backingNetwork) {
-      dockerConnectNetwork(containerName, profile.backingNetwork)
-    }
-
-    await initializeContainer({
-      containerName,
-      gitInfo,
-      slot,
-      repo: profile.repo,
-      githubToken,
-    })
-    await ensureDevEnvBridge(containerName, { repo: profile.repo })
-
-    if (!(await importOpenCodeAuthToContainer(containerName))) {
-      process.stderr.write(
-        `org-sandbox: OpenCode provider auth file not found at ${getOpenCodeAuthPath(process.env)}; run org-sandbox export-opencode-auth --worktree <path> from an authenticated sandbox to seed it\n`
-      )
-    }
-
-    if (opts.brokerPort) {
-      const brokerTokenPath = path.join(getSandboxStateDir(process.env), 'broker.token')
-      if (fs.existsSync(brokerTokenPath)) {
-        const brokerToken = fs.readFileSync(brokerTokenPath, 'utf8').trim()
-        if (brokerToken) {
-          await dockerWriteFile(containerName, '/run/secrets/broker-token', brokerToken, '0600')
-        }
-      }
-    }
-
-    if (opts.servePort && ingressProxyName) {
-      const ingressArgs = buildIngressProxyArgs({
-        ingressProxyName,
-        targetContainerName: containerName,
-        port: opts.servePort,
-        sessionId,
-        image: ingressImage,
-        internalNetwork: INTERNAL_SANDBOX_NETWORK,
-        ingressNetwork: INGRESS_PROXY_NETWORK,
-      })
-      runSandboxScript(INGRESS_PROXY_SCRIPT, ingressArgs)
-      ingressProxyStarted = true
-    }
-
-    const now = new Date().toISOString()
-    const lifecycle = resolveUpLifecycleMetadata(opts, internal)
-    const state = {
-      version: 1,
-      id: sessionId,
-      containerName,
-      proxyName,
-      ingressProxyName,
-      brokerBridgeName,
-      repo: profile.repo,
-      slot,
-      mode: 'local',
-      worktreePath,
-      branch: gitInfo.branch,
-      servePort: opts.servePort ?? null,
-      brokerPort: opts.brokerPort ?? null,
-      ...lifecycle,
-      allowDomains,
-      materializedEnvFiles: envResult.written.length,
-      devSecretsInjected: devSecretKeys.length,
-      nodeModules:
-        nodeModuleSpecs.length > 0
-          ? nodeModuleSpecs.map((spec) => ({
-              relativePath: spec.relativePath,
-              volumeName: spec.volumeName,
-              targetPath: spec.targetPath,
-              hostPath: spec.hostPath,
-              ownedBy: 'container',
-            }))
-          : null,
-      dev: null,
-      devIngressProxyName: null,
-      ...sessionObservabilityFields({
-        githubTokenInjected: Boolean(githubToken),
-        githubTokenExpiresAt: githubToken
-          ? new Date(githubToken.expiresAtMs).toISOString()
-          : null,
-        githubTokenRefreshedAt: githubToken
-          ? new Date(githubToken.mintedAtMs).toISOString()
-          : null,
-      }),
-      refresherPid: githubToken
-        ? startTokenRefresher({
-            sessionId,
-            container: containerName,
-            repo: profile.githubRepo,
-            openbaoPath: githubAppPath,
-          })
-        : null,
-      createdAt: now,
-      updatedAt: now,
-      lastActivityAt: now,
-    }
-    const savedState = saveSessionState(state, process.env)
-    deleteStoppedSessionState(sessionId, process.env)
-    deleteStoppedSessionStatesForWorktree(worktreePath, process.env)
-    appendLifecycleLog('created', savedState, { env: process.env })
-
-    const outputLines = [
-      `Started org-sandbox session ${sessionId}`,
-      `  container: ${containerName}`,
-      `  repo: ${profile.repo} (slot ${slot}, mode local)`,
-      `  worktree: ${worktreePath}`,
-      `  materialized env files: ${envResult.written.length}`,
-      `  dev secrets injected: ${devSecretKeys.length}`,
-      `  GitHub App token: ${githubToken ? 'injected (1h, refresh hook active)' : 'disabled'}`,
-    ]
-    if (nodeModuleSpecs.length > 0) {
-      outputLines.push(
-        `  node_modules: ${nodeModuleSpecs.length} container-owned Linux volume(s)`
-      )
-    }
-    if (opts.servePort && ingressProxyName) {
-      outputLines.push(`  GUI ingress: http://127.0.0.1:${opts.servePort} (via ${ingressProxyName})`)
-    }
-    if (opts.brokerPort && brokerBridgeName) {
-      outputLines.push(`  broker bridge: http://${brokerBridgeName}:${opts.brokerPort}`)
-    }
-    process.stdout.write(`${outputLines.join('\n')}\n`)
-  } catch (error) {
-    if (ingressProxyStarted && ingressProxyName) {
-      stopIngressProxy(ingressProxyName, { quiet: true })
-    }
-    if (brokerBridgeStarted && brokerBridgeName) {
-      stopIngressProxy(brokerBridgeName, { quiet: true })
-    }
-    if (containerStarted) dockerRemoveForce(containerName)
-    if (proxyStarted) {
-      try {
-        runSandboxScript(EGRESS_PROXY_SCRIPT, ['down', '--name', proxyName])
-      } catch {
-        // Preserve the original failure.
-      }
-    }
-    deleteSessionState(sessionId, process.env)
-    throw error
-  } finally {
-    capacityLease?.release()
+  const lifecycle = resolveUpLifecycleMetadata(opts, internal)
+  const adapter = getAdapter(route.adapter)
+  const result = await adapter.provision({
+    repo: profile.repo,
+    profile,
+    worktreePath,
+    gitInfo,
+    allowDomains,
+    withDevSecrets: opts.withDevSecrets,
+    githubAppPath,
+    route,
+    lifecycle,
+    servePort: opts.servePort ?? null,
+    brokerPort: opts.brokerPort ?? null,
+    devVolumes: Boolean(internal.devVolumes),
+    ensureBackingNetwork: Boolean(internal.ensureBackingNetwork),
+    devEnvPort: internal.devEnvPort,
+    homeDir: hostHomeDir(),
+    localCapacitySkipMemoryCheck: reuseExistingRunning,
+  })
+  process.stderr.write(
+    `org-sandbox: routed to ${route.mode} via ${route.adapter} (${route.reason})\n`
+  )
+  process.stdout.write(`${result.summary.join('\n')}\n`)
+  if (result.state.idleWatcherPid) {
+    process.stdout.write(
+      `  idle auto-stop watchdog: pid ${result.state.idleWatcherPid}\n`
+    )
   }
 }
-
 
 async function ensureDevContainer({ repo, worktreePath, opts = {} }) {
   const gitInfo = inspectWorktree(worktreePath)
@@ -1428,6 +934,7 @@ async function ensureDevContainer({ repo, worktreePath, opts = {} }) {
       worktree: gitInfo.worktreePath,
       allowDomains: opts.allowDomains || [],
       withDevSecrets: Boolean(opts.withDevSecrets),
+      target: 'local',
     },
     { devVolumes: true, ensureBackingNetwork: true }
   )
@@ -1805,39 +1312,69 @@ async function cmdCleanupWorktree(opts) {
 }
 async function cmdExec(opts) {
   const gitInfo = inspectWorktree(opts.worktree)
-  const state = findSessionByWorktree(gitInfo.worktreePath, process.env)
+  await reapIdleSessions({ env: process.env, logger })
+  let state = findSessionByWorktree(gitInfo.worktreePath, process.env)
   if (!state) {
     throw new Error(
       `No org-sandbox session found for ${gitInfo.worktreePath}; run org-sandbox up first`
     )
   }
-  if (!dockerContainerRunning(state.containerName)) {
-    throw new Error(`Sandbox container ${state.containerName} is not running`)
+  const adapter = adapterForState(state)
+  const status = await adapter.status(state)
+  if (status !== 'running') {
+    throw new Error(
+      `Sandbox ${state.workspaceName || state.containerName} is not running (status: ${status})`
+    )
   }
-  touchSessionState(state, process.env)
+  state = saveSessionState(
+    {
+      ...state,
+      activeExecPid: process.pid,
+      lastActivityAt: new Date().toISOString(),
+    },
+    process.env
+  )
   let heavyLease = null
-  if (opts.heavy) {
-    heavyLease = await acquireHeavyToken({
-      env: process.env,
-      label: `org-sandbox exec ${gitInfo.worktreePath}`,
-      onWait(limit) {
-        process.stderr.write(
-          `[org-sandbox] Waiting for a heavy-work concurrency slot (limit: ${limit}; configure SANDBOX_MAX_HEAVY_JOBS or WORKTREE_MAX_CONCURRENT_E2E in ~/.config/podverse-org/workstation.env)...\n`
-        )
-      },
-    })
-  }
+  let code = 1
   try {
-    const code = dockerExecInteractive(state.containerName, opts.commandArgs)
-    if (code !== 0) process.exitCode = code
+    if (opts.heavy) {
+      heavyLease = await acquireHeavyToken({
+        env: process.env,
+        label: `org-sandbox exec ${gitInfo.worktreePath}`,
+        onWait(limit) {
+          process.stderr.write(
+            `[org-sandbox] Waiting for a heavy-work concurrency slot (limit: ${limit}; configure SANDBOX_MAX_HEAVY_JOBS or WORKTREE_MAX_CONCURRENT_E2E in ~/.config/podverse-org/workstation.env)...\n`
+          )
+        },
+      })
+    }
+    code = await adapter.exec(state, opts.commandArgs)
   } finally {
     heavyLease?.release()
+    const latest = loadSessionState(state.id, process.env)
+    if (latest) {
+      saveSessionState(
+        {
+          ...latest,
+          activeExecPid: null,
+          lastActivityAt: new Date().toISOString(),
+        },
+        process.env
+      )
+    }
   }
+  touchSessionState(state, process.env)
+  if (code !== 0) process.exitCode = code
 }
 
 async function cmdRefreshEnv(opts) {
   const gitInfo = inspectWorktree(opts.worktree)
   const state = findSessionByWorktree(gitInfo.worktreePath, process.env)
+  if (state?.mode === 'cloud') {
+    throw new Error(
+      'refresh-env applies to local sessions only; cloud workspaces generate local-dev .env files from repo templates on boot'
+    )
+  }
   const repo = normalizeRepoName(opts.repo || state?.repo || gitInfo.repoName)
   const profile = getSandboxProfile(repo)
   let slotEnv
@@ -1883,6 +1420,7 @@ async function cmdRefreshEnv(opts) {
     `Materialized ${result.written.length} .env file(s) into ${result.overridesTargetDir}\n`
   )
 }
+
 async function importOpenCodeAuthToContainer(containerName) {
   const auth = readOpenCodeAuthFile(process.env)
   if (!auth) return false
@@ -1935,9 +1473,11 @@ async function cmdRefreshToken(opts) {
       `No org-sandbox session found for ${gitInfo.worktreePath}; run org-sandbox up first`
     )
   }
-  if (!dockerContainerRunning(state.containerName)) {
+  const adapter = adapterForState(state)
+  const status = await adapter.status(state)
+  if (status !== 'running') {
     throw new Error(
-      `Sandbox container ${state.containerName} is not running; run org-sandbox up first`
+      `Sandbox ${state.workspaceName || state.containerName} is not running (status: ${status}); run org-sandbox up first`
     )
   }
   const repo = opts.repo || state.repo || gitInfo.repoName
@@ -1949,7 +1489,12 @@ async function cmdRefreshToken(opts) {
     minted = mintGithubToken({
       repo: profile.githubRepo,
       openbaoPath: githubAppPath,
+      env: process.env,
     })
+    if (typeof adapter.writeFile !== 'function') {
+      throw new Error(`Adapter ${adapter.name} does not support RAM-only file writes`)
+    }
+    await adapter.writeFile(state, '/run/secrets/gh-token', minted.token, '0600')
   } catch (error) {
     saveSessionState(
       {
@@ -1960,7 +1505,6 @@ async function cmdRefreshToken(opts) {
     )
     throw error
   }
-  dockerWriteFile(state.containerName, '/run/secrets/gh-token', minted.token, '0600')
   saveSessionState(
     {
       ...applyRefreshSuccess(state, minted),
@@ -1969,7 +1513,7 @@ async function cmdRefreshToken(opts) {
     process.env
   )
   process.stdout.write(
-    `Refreshed GitHub App token in ${state.containerName} (expires ${new Date(minted.expiresAtMs).toISOString()})\n`
+    `Refreshed GitHub App token in ${state.workspaceName || state.containerName} (expires ${new Date(minted.expiresAtMs).toISOString()})\n`
   )
 }
 
@@ -1989,39 +1533,54 @@ async function cmdDown(opts) {
 }
 
 async function cmdStatus(opts) {
+  await reapIdleSessions({ env: process.env, logger })
   const states = listSessionStates(process.env)
-  const sessions = states.map((state) => ({
-    id: state.id,
-    containerName: state.containerName,
-    proxyName: state.proxyName,
-    ingressProxyName: state.ingressProxyName || null,
-    ingressStatus: state.ingressProxyName ? dockerContainerStatus(state.ingressProxyName) : null,
-    repo: state.repo,
-    slot: state.slot,
-    mode: state.mode || 'local',
-    worktreePath: state.worktreePath,
-    branch: state.branch || '',
-    serveUrl: state.servePort ? `http://127.0.0.1:${state.servePort}` : null,
-    status: dockerContainerStatus(state.containerName),
-    devProfile: state.dev?.profile || null,
-    devCommand: state.dev?.command || null,
-    devRunning: Boolean(state.dev?.running),
-    publishedPorts: (state.dev?.ports || []).map((port) => ({
-      key: port.key,
-      label: port.label,
-      port: port.port,
-      url: port.url,
-    })),
-    publishedUrls: (state.dev?.ports || []).map((port) => port.url),
-    nodeModules: state.nodeModules
-      ? {
-          ownedBy: 'container',
-          volumeCount: state.nodeModules.length,
-          volumes: state.nodeModules,
-        }
-      : null,
-    ...sessionObservabilityFields(state),
-  }))
+  const sessions = await Promise.all(
+    states.map(async (state) => {
+      const adapter = adapterForState(state)
+      let status = 'unknown'
+      try {
+        status = await adapter.status(state)
+      } catch (error) {
+        status = `error: ${error.message}`
+      }
+      return {
+        id: state.id,
+        adapter: state.adapter || (state.mode === 'cloud' ? 'coder' : 'local-docker'),
+        containerName: state.containerName,
+        cloudWorkspaceName: state.workspaceName || state.cloudWorkspaceName || null,
+        proxyName: state.proxyName,
+        ingressProxyName: state.ingressProxyName || null,
+        ingressStatus: state.ingressProxyName ? dockerContainerStatus(state.ingressProxyName) : null,
+        repo: state.repo,
+        slot: state.slot,
+        mode: state.mode || 'local',
+        worktreePath: state.worktreePath,
+        branch: state.branch || '',
+        serveUrl: state.servePort ? `http://127.0.0.1:${state.servePort}` : null,
+        status,
+        devProfile: state.dev?.profile || null,
+        devCommand: state.dev?.command || null,
+        devRunning: Boolean(state.dev?.running),
+        publishedPorts: (state.dev?.ports || []).map((port) => ({
+          key: port.key,
+          label: port.label,
+          port: port.port,
+          url: port.url,
+        })),
+        publishedUrls: (state.dev?.ports || []).map((port) => port.url),
+        nodeModules: state.nodeModules
+          ? {
+              ownedBy: 'container',
+              volumeCount: state.nodeModules.length,
+              volumes: state.nodeModules,
+            }
+          : null,
+        ...sessionObservabilityFields(state),
+        lastActivityAt: state.lastActivityAt || null,
+      }
+    })
+  )
   if (opts.json) {
     process.stdout.write(`${JSON.stringify({ sessions }, null, 2)}\n`)
     return
@@ -2044,7 +1603,7 @@ async function cmdStatus(opts) {
     'WORKTREE',
   ]
   const rows = sessions.map((session) => [
-    session.containerName,
+    session.cloudWorkspaceName || session.containerName || '',
     session.repo,
     String(session.slot),
     session.mode,
@@ -2283,6 +1842,7 @@ async function cmdSpawn(opts, { autoAllocateServePort = false } = {}) {
       withDevSecrets: Boolean(opts.withDevSecrets),
       servePort,
       brokerPort: null,
+      target: 'local',
     },
     { origin: 'spawn' }
   )
@@ -2963,7 +2523,21 @@ export async function runCli(argv) {
       return 0
     }
     if (opts.command === '__refresh-token') {
-      await runTokenRefresherLoop(opts)
+      await runTokenRefresherLoop({
+        sessionId: opts.sessionId,
+        repo: opts.repo,
+        openbaoPath: opts.openbaoPath,
+        apiUrl: opts.apiUrl,
+        env: process.env,
+      })
+      return 0
+    }
+    if (opts.command === '__idle-watch') {
+      await runIdleWatcherLoop({
+        sessionId: opts.sessionId,
+        env: process.env,
+        logger,
+      })
       return 0
     }
     throw new Error(`Unknown command: ${opts.command}`)

@@ -1,0 +1,31 @@
+{
+  // Example tailnet policy fragment for Plan 04 cloud sandboxes.
+  // Combine with the existing tailnet policy. The Coder OSS CE control plane is
+  // deployed Tailscale-only via Kubernetes Service/coder-tailscale
+  // (tag:k8s,tag:coder) at https://coder.podcastdj.com:443 (DNS-only A record to
+  // the Service's Tailscale VIP; TLS terminated by Coder with Certificate/coder-tls).
+  // The cloud workspace can reach ONLY tag:openbao on tcp:443 (Service/openbao-tailscale
+  // maps tailnet :443 to OpenBao :8200) and tag:coder on tcp:443; every other
+  // tailnet destination is denied. Apply the canonical read-only
+  // dev-sandbox policy (k.podcastdj.com/scripts/openbao/policies/dev-sandbox.hcl)
+  // to the host-side per-person workstation-<handle> user or
+  // org-sandbox-broker-<handle> AppRole; never grant operator/admin or the retired
+  // shared dev-sandbox userpass user.
+  //
+  // OpenBao endpoint port: the k8s Service/openbao-tailscale maps tailnet :443 to
+  // OpenBao :8200. The template defaults to openbao_port=443; keep the ACL
+  // destination tag:openbao:443 and do not add a direct :8200 listener.
+  "tagOwners": {
+    "tag:agent-sandbox": ["autogroup:admin"],
+    "tag:openbao": ["tag:k8s-operator", "autogroup:admin"],
+    "tag:coder": ["tag:k8s-operator", "autogroup:admin"]
+  },
+  "acls": [
+    {
+      "action": "accept",
+      "src": ["tag:agent-sandbox"],
+      "dst": ["tag:openbao:443", "tag:coder:443"]
+    }
+  ],
+  "ssh": []
+}
