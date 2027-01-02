@@ -83,12 +83,13 @@ standard: [docs/AGENT-SANDBOX.md](../../docs/AGENT-SANDBOX.md). Implementation a
    an environment gap outside the agent's control) and report the exact missing capability instead
    of claiming operator-only. If the sandbox lacks support for a narrow check, treat it as a
    setup gap to fix/report, not an automatic operator handoff.
-10. **Local host concurrency and cloud burst.** Treat E2E/Playwright/browser, dev-stack, and
-   build/lint-heavy sessions as resource-heavy: prefer narrow checks, run heavy jobs one or two at
-   a time, and do not fill every slot at once. Start small, watch aggregate host memory/CPU/disk
-   and Docker VM load, add work as earlier sessions finish, and clean up finished sandboxes.
-   Under pressure or after a freeze, reduce/stop idle sandboxes and prioritize the critical path
-   instead of restarting every session. Cloud burst is not enabled for agents: never start
+10. **Local host concurrency and cloud burst.** `SANDBOX_MAX_LOCAL_SANDBOXES` caps running local
+   sandboxes host-wide (default 4, all repos, excluding the overseer); if rejected at the cap,
+   stop an idle sandbox or ask the operator, never bypass or raise it. Treat
+   E2E/Playwright/browser, dev-stack, and build/lint-heavy sessions as resource-heavy: prefer
+   narrow checks, run heavy jobs one or two at a time, start small, watch host memory/CPU/disk and
+   clean up finished sandboxes. Under pressure, stop idle sandboxes and prioritize the critical
+   path instead of restarting every session. Cloud burst is not enabled for agents: never start
    AWS/Coder resources or assume burst capacity, and never use it to justify over-provisioning
    local containers. Full policy:
    [docs/AGENT-SANDBOX.md](../../docs/AGENT-SANDBOX.md#local-concurrency-and-host-stability).
