@@ -12,7 +12,6 @@ provider "tailscale" {
   oauth_client_secret = var.tailscale_oauth_client_secret != "" ? var.tailscale_oauth_client_secret : null
 }
 
-data "coder_provisioner" "me" {}
 data "coder_workspace" "me" {}
 data "coder_workspace_owner" "me" {}
 
@@ -270,8 +269,8 @@ resource "aws_instance" "workspace" {
 }
 
 resource "coder_agent" "main" {
-  arch = data.coder_provisioner.me.arch
-  os   = data.coder_provisioner.me.os
+  arch = var.sandbox_arch
+  os   = "linux"
   auth = "token"
 
   startup_script = <<-EOT

@@ -160,9 +160,10 @@ Complete these operator prerequisites once before using `--target cloud` or enab
    write, or Budgets/CloudWatch write permissions. The workspace instance itself has no AWS IAM
    instance profile, so compromising the sandbox container does not grant AWS API credentials.
    Pick a subnet with outbound internet or NAT (`subnet_id` optional; defaults to the default
-   VPC), and request `c7g.xlarge` or `m7g.xlarge` ARM64 Spot capacity. If capacity is unavailable,
-   update the IAM allowlist and template `instance_type` together and keep `ami_id` on ARM64 (or
-   supply an x86 AMI and instance type).
+   VPC), and request `c7g.xlarge` or `m7g.xlarge` ARM64 Spot capacity. Keep
+   `sandbox_arch=arm64` with the ARM64 AMI/instances. If capacity is unavailable, update the IAM
+   allowlist and template `instance_type` together; only use an x86 AMI/instance override with
+   `sandbox_arch=amd64`.
 7. **Host launcher configuration.** In `~/.config/podverse-org/workstation.env` (or env):
    ```bash
    SANDBOX_CLOUD_BURST=0

@@ -29,6 +29,8 @@ test('coder cloud template documents the k8s Tailscale-only control plane and le
     'utf8'
   )
   assert.match(main, /https:\/\/\$\{var\.openbao_host\}:\$\{var\.openbao_port\}/)
+  assert.match(main, /arch = var\.sandbox_arch/)
+  assert.match(variables, /variable "sandbox_arch"/)
 
   const tfvars = fs.readFileSync(
     path.join(root, 'sandbox/cloud/coder-aws/terraform.tfvars.example'),

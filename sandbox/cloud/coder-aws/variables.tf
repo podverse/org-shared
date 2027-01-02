@@ -52,6 +52,17 @@ variable "egress_proxy_image" {
   default     = "ghcr.io/podverse/org-sandbox-egress-proxy:latest"
 }
 
+variable "sandbox_arch" {
+  description = "Workspace instance and Coder agent architecture. Use arm64 for the default Graviton AMI/instance types; amd64 only with an x86 AMI and instance type override."
+  type        = string
+  default     = "arm64"
+
+  validation {
+    condition     = contains(["arm64", "amd64"], var.sandbox_arch)
+    error_message = "sandbox_arch must be arm64 or amd64."
+  }
+}
+
 variable "sandbox_uid" {
   description = "UID compiled into the org-sandbox OCI image (AGENT_UID build arg)."
   type        = number
