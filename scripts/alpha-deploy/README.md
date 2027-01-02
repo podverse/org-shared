@@ -37,14 +37,41 @@ or prints secrets.
 - `ship` keeps its temporary release-note, ship, and GitOps pin worktrees under
   `worktrees/`. It reruns preflight, then for each clear product: automatically stitches
   structured scratchpad fragments when present (or validates/pushes a manual
-  `--notes-worktree` override), runs `npm run lint:build:fix`, the audit gate (with at most
-  one lockfile-only fix), the develop push, `sync-develop-to-staging.sh`, waits for
-  `Publish (staging)`, resolves
-  the staging tag, rechecks env, creates/merges the GitOps pin PR, runs Argo CD waits,
-  bootstrap verification, pending migrations once each, public-app waits, smoke checks,
-  CronJob checks, and logs each phase. It mints the `podverse-alpha-deploy` App token in
-  process from OpenBao `secret/infra/github/alpha-deploy` and rewrites SSH GitHub remotes to
-  HTTPS so pushes never use operator credentials.
+  `--notes-worktree` override), runs read-only workspace validation (package build, lint,
+  audit gate), the develop push, `sync-develop-to-staging.sh`, waits for
+  `Publish (staging)`, resolves the staging tag, rechecks env, creates/merges the GitOps pin
+  PR, runs Argo CD waits, bootstrap verification, pending migrations once each, public-app
+  waits, smoke checks, CronJob checks, and logs each phase. It mints the
+  `podverse-alpha-deploy` App token in process from OpenBao
+  `secret/infra/github/alpha-deploy` and uses that App environment for every remote Git
+  operation: product worktree fetches/tags/pushes and submodule updates use the product repo
+  token, and GitOps worktree fetch/push/main fetch use the GitOps repo token (including
+  `prepare-notes` and ship's temporary worktrees; `stitch-notes` is local-only). SSH GitHub
+  remotes are rewritten to HTTPS with the App token so no operator Git credentials are used.
+  Deploy child processes also run with `GIT_TERMINAL_PROMPT=0` and `GH_PROMPT_DISABLED=1`;
+  a missing App installation or permission fails fast with a clear non-zero error instead of
+  prompting for a username/password.
+- Workspace validation commands (`npm run build:packages`, `npm run lint`,
+  `scripts/lib/check-audit-gate.sh`) are read-only and run inside an ephemeral Linux
+  `org-sandbox` container for the product ship worktree, never on the macOS host.
+  `build:packages` runs first because `npm run lint` skips type-check and exits 1 when
+  package builds are stale; `Publish (staging)` runs the app build, type-check, and smoke
+  gate for the shipped commit, so deploy does not duplicate those expensive steps. Deploy
+  never runs lint/audit autofixes, commits, pushes, or opens fix PRs; validation failures
+  stop before sync/pin with logged output tails. Each run provisions the sandbox with
+  `sandbox/bin/org-sandbox up --repo <product> --worktree <worktree>`, ensures
+  container-owned Linux dependencies with `sandbox/bin/org-sandbox deps --worktree <worktree>`,
+  executes commands with `sandbox/bin/org-sandbox exec --worktree <worktree> -- ...`, and
+  always tears it down with `sandbox/bin/org-sandbox down --worktree <worktree>` in a
+  `finally` block without stopping an existing unrelated sandbox. Host root `node_modules`
+  is never created and host `npm ci`/`npm install` is never run. Git commits/pushes for
+  release notes and the GitOps pin stay on the host against the worktree; host
+  prerequisites, OpenBao/kubectl/GitHub checks, and operator-only guards remain in the host
+  wrapper.
+- If workspace validation fails, fix the lint/type-check/prettier or package-build failure
+  in a separate change/PR, or run the audit fix in a separate review PR/operator step (for
+  example `npm audit fix --package-lock-only` or a reviewed dependency bump), then rerun
+  `preflight` and `ship`.
 - `ship` streams phase headings to stderr and prints the live log path on start. Argo CD
   waits poll status and fail fast when a pod is stuck in a container waiting state such as
   `ErrImagePull`, `ImagePullBackOff`, `InvalidImageName`, `CrashLoopBackOff`, or

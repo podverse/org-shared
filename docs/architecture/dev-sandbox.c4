@@ -33,7 +33,7 @@ model {
         #host-boundary
         #secret-boundary
         technology "Host GitHub App helper"
-        description "Human-only host helper that reads the per-operator `podverse-agent-<handle>` App credential through OpenBao, mints 1-hour installation tokens, and wraps host `git`/`gh` operations. The App has no Administration, Workflows write, or Ruleset bypass."
+        description "Human-only host helper that reads the per-operator `podverse-agent-<handle>` App credential through OpenBao, or a dedicated host-only path such as `podverse-workflow-push`, mints 1-hour installation tokens, and wraps host `git`/`gh` operations. The per-operator App has no Administration, Workflows write, or Ruleset bypass; `podverse-workflow-push` is host-only, never enters containers, and is not a bypass actor."
       }
 
       token-refresher = component "Host token refresher" {

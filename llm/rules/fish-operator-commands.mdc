@@ -43,6 +43,12 @@ Use `direnv exec <repo>` or explicit environment assignments only for non-intera
 fresh machines, or commands that must target a different repo. On a remote machine that has not
 inherited the shell environment, set those variables explicitly in that remote command.
 
+## Never page Git output
+
+For `git diff`, `git log`, `git show`, and similar paging Git commands, pass `--no-pager`
+(for example `git --no-pager diff --stat`) in both agent commands and commands given to the
+operator. Do not use `diff-so-fancy` or pipe Git output to a pager.
+
 ## Host GitHub network commands
 
 Host checkouts use HTTPS GitHub remotes with no stored Git credential. Never put plain `git clone`,

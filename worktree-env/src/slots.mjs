@@ -321,6 +321,7 @@ export function listSlotStatus({ repoName, env = process.env } = {}) {
     workstationEnvPath: config.workstationEnvPath,
     maxSlots: config.maxSlots,
     maxConcurrentE2e: config.maxConcurrentE2e,
+    maxHeavyJobs: config.maxHeavyJobs,
     repos: {},
   }
 

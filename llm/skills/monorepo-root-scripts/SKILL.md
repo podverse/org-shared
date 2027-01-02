@@ -14,13 +14,15 @@ A script that exists for one product stays in that repo.
 - `type-check`
 - `test`, `test:unit`, `test:e2e:api`, `test:e2e:web`, `test:e2e:web:reports`, `test:reports`
 - `prettier:check`, `prettier:write`
-- `prepare`, `start-feature`
+- `prepare`
 - `deps:init`, `deps:init:ci`
 - `clean`, `clean:packages`, `clean:apps`, `clean:all`, `clean:cache`, `clean:node_modules`
 
 `lint:build:fix` runs `scripts/dev/deps-ensure.sh root`, then `build:packages`, then `lint:fix`. Podverse also runs `scripts/dev/deps-ensure.sh mobile` after the package build, because `apps/mobile` sits outside npm workspaces.
 
 `deps:init` reinstalls workspace dependencies and builds packages. `deps:init:ci` uses `npm ci`. Podverse's `deps:init` also installs the standalone mobile app.
+
+Root workspace installs run inside the Linux `org-sandbox` container, normally via `make sandbox_deps` (which invokes `scripts/dev/deps-init.sh --ci --skip-clean` in container-owned Linux volumes). Never run root workspace `npm install`/`npm ci` on the macOS host. On macOS, `deps:init` manages only standalone `apps/mobile` dependencies for Podverse's native mobile exception.
 
 ## Product scripts
 

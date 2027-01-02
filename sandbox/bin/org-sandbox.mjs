@@ -14,6 +14,7 @@ import {
   normalizeRepoName,
 } from '../src/profiles.mjs'
 import { listSlotStatus, pruneSlots } from '../../worktree-env/src/slots.mjs'
+import { acquireHeavyToken } from '../../worktree-env/src/semaphore.mjs'
 import { worktreePath as worktreePathForBranch } from '../../worktree-env/src/layout.mjs'
 import { materializeWorktreeEnv } from '../src/env-materializer.mjs'
 import {
@@ -60,6 +61,15 @@ import {
   createBrokerServer,
   loadOrCreateBrokerToken,
 } from '../src/broker.mjs'
+import {
+  LocalSandboxCapacityError,
+  LocalSandboxMemoryError,
+  assertHostMemoryAvailable,
+  assertLocalSandboxCapacity,
+  computeLocalSandboxCapacity,
+  getAvailableHostMemoryGb,
+  loadLocalSandboxConfig,
+} from '../src/local-concurrency.mjs'
 import {
   dockerContainerPort,
   dockerContainerRunning,
@@ -170,8 +180,11 @@ Commands:
       Run the loopback-only host sandbox broker (default port 48210) so the
       abcagentmanager overseer can list sandboxes and request new worktree sandboxes.
 
-  exec --worktree <path> -- <command> [args...]
-      Run a command inside the running worktree sandbox container/workspace.
+  exec [--heavy] --worktree <path> -- <command> [args...]
+      Run a command inside the running worktree sandbox container/cloud
+      workspace. Pass --heavy to serialize local Playwright/Chromium E2E, full
+      builds, type-check/lint, dev stacks, or API integration through the
+      machine-wide heavy-work semaphore without blocking lightweight sandboxes.
 
   refresh-env --worktree <path> [--repo <name>]
       Re-materialize host override .env files into the worktree.
@@ -212,10 +225,20 @@ Environment:
   ORG_SANDBOX_IMAGE          Sandbox image tag (default: org-sandbox:local).
   ORG_SANDBOX_STATE_DIR      Session state directory (default:
                              ~/.config/podverse-org/sandbox).
+  SANDBOX_MAX_LOCAL_SANDBOXES Host-wide cap on concurrently running local
+                             sandbox containers across all repos, excluding the
+                             overseer (default: 8; also read from
+                             ~/.config/podverse-org/workstation.env).
+  SANDBOX_MIN_FREE_RAM_GB    Minimum host free RAM (GB) required before starting
+                             a new local sandbox container and before auto-mode
+                             routes to cloud (default: 4; also read from
+                             ~/.config/podverse-org/workstation.env).
+  SANDBOX_MAX_HEAVY_JOBS     Machine-wide heavy-work semaphore limit (default: 2;
+                             WORKTREE_MAX_CONCURRENT_E2E is an alias; also read
+                             from ~/.config/podverse-org/workstation.env).
   WORKTREE_STATE_DIR         worktree-env state/config directory.
   SANDBOX_CLOUD_BURST        Set to 1 in env or workstation.env to allow auto
                              mode to route to cloud when local capacity is full.
-  SANDBOX_MIN_FREE_RAM_GB    Auto-mode free RAM threshold (default: 4).
   SANDBOX_MAX_CLOUD_WORKSPACES
                              Concurrent cloud workspace cap (default: 3).
   SANDBOX_CLOUD_ADAPTER      Cloud adapter name (default: coder).
@@ -501,6 +524,8 @@ export function parseCliArgs(argv) {
       } else if (arg === '--worktree') {
         opts.worktree = takeValue(rest, i, arg)
         i += 1
+      } else if (arg === '--heavy') {
+        opts.heavy = true
       } else if (arg === '-h' || arg === '--help') {
         return { command: 'help' }
       } else {
@@ -834,7 +859,19 @@ async function cmdUp(opts, internal = {}) {
       [existing?.id]
     )
   }
+  const isLocalRoute = route.mode === 'local'
+  const reuseExistingRunning = Boolean(
+    isLocalRoute && existing?.containerName && dockerContainerRunning(existing.containerName)
+  )
+  if (isLocalRoute && !opts.brokerPort && !reuseExistingRunning) {
+    assertHostMemoryAvailable({ env: process.env })
+  }
+
   if (existing) await stopSession(existing, { quiet: true })
+
+  if (isLocalRoute && opts.servePort) {
+    await assertLocalPortAvailable(opts.servePort)
+  }
 
   const lifecycle = resolveUpLifecycleMetadata(opts, internal)
   const adapter = getAdapter(route.adapter)
@@ -854,6 +891,7 @@ async function cmdUp(opts, internal = {}) {
     ensureBackingNetwork: Boolean(internal.ensureBackingNetwork),
     devEnvPort: internal.devEnvPort,
     homeDir: hostHomeDir(),
+    localCapacitySkipMemoryCheck: reuseExistingRunning,
   })
   process.stderr.write(
     `org-sandbox: routed to ${route.mode} via ${route.adapter} (${route.reason})\n`
@@ -1296,10 +1334,23 @@ async function cmdExec(opts) {
     },
     process.env
   )
+  let heavyLease = null
   let code = 1
   try {
+    if (opts.heavy) {
+      heavyLease = await acquireHeavyToken({
+        env: process.env,
+        label: `org-sandbox exec ${gitInfo.worktreePath}`,
+        onWait(limit) {
+          process.stderr.write(
+            `[org-sandbox] Waiting for a heavy-work concurrency slot (limit: ${limit}; configure SANDBOX_MAX_HEAVY_JOBS or WORKTREE_MAX_CONCURRENT_E2E in ~/.config/podverse-org/workstation.env)...\n`
+          )
+        },
+      })
+    }
     code = await adapter.exec(state, opts.commandArgs)
   } finally {
+    heavyLease?.release()
     const latest = loadSessionState(state.id, process.env)
     if (latest) {
       saveSessionState(
@@ -1312,6 +1363,7 @@ async function cmdExec(opts) {
       )
     }
   }
+  touchSessionState(state, process.env)
   if (code !== 0) process.exitCode = code
 }
 
@@ -1876,7 +1928,8 @@ async function readSandboxRuntimeSummary(state, { includeMessages = false } = {}
 function computeBrokerCapacity(
   states,
   env = process.env,
-  isContainerRunning = dockerContainerRunning
+  isContainerRunning = dockerContainerRunning,
+  availableRamGb
 ) {
   const slotStatus = listSlotStatus({ env })
   const maxSlots = slotStatus.maxSlots
@@ -1900,6 +1953,13 @@ function computeBrokerCapacity(
         Boolean(s.ingressProxyName && isContainerRunning(s.ingressProxyName)))
   ).length
 
+  const localSandboxes = computeLocalSandboxCapacity({
+    env,
+    states,
+    isContainerRunning,
+    availableRamGb,
+  })
+
   return {
     maxSlotsPerRepo: maxSlots,
     repos,
@@ -1908,6 +1968,13 @@ function computeBrokerCapacity(
       end: GUI_SERVE_PORT_RANGE_END,
       usedCount: usedGuiPorts,
       availableCount: Math.max(0, totalGuiPorts - usedGuiPorts),
+    },
+    localSandboxes: {
+      maxCount: localSandboxes.maxCount,
+      usedCount: localSandboxes.usedCount,
+      availableCount: localSandboxes.availableCount,
+      freeRamGb: localSandboxes.freeRamGb,
+      minFreeRamGb: localSandboxes.minFreeRamGb,
     },
   }
 }
@@ -2114,6 +2181,7 @@ export function createBrokerHandlers({
   stopSessionImpl = stopSession,
   isContainerRunning = dockerContainerRunning,
   removeWorktree = removeSafeMergedWorktree,
+  getAvailableRamGb = getAvailableHostMemoryGb,
 } = {}) {
   return {
     listSandboxes: async () => {
@@ -2151,7 +2219,12 @@ export function createBrokerHandlers({
           env,
           isContainerRunning,
         }),
-        capacity: computeBrokerCapacity(states, env, isContainerRunning),
+        capacity: computeBrokerCapacity(
+          states,
+          env,
+          isContainerRunning,
+          getAvailableRamGb()
+        ),
       }
     },
     getSandboxSummary: async (sessionId) => {
@@ -2174,7 +2247,40 @@ export function createBrokerHandlers({
     spawnSandbox: async (req) => {
       const repo = normalizeRepoName(req.repo)
       const states = listSessionStates(env)
-      const cap = computeBrokerCapacity(states, env, isContainerRunning)
+      const matchingStates = states.filter(
+        (state) => state && state.repo === repo && (state.branch || '') === req.branch
+      )
+      const availableRamGb = getAvailableRamGb()
+      const hasRunningMatch = matchingStates.some(
+        (state) => state.containerName && isContainerRunning(state.containerName)
+      )
+      try {
+        assertLocalSandboxCapacity({
+          env,
+          states,
+          isContainerRunning,
+          excludeSessionIds: matchingStates.map((state) => state.id).filter(Boolean),
+          excludeContainerNames: matchingStates
+            .map((state) => state.containerName)
+            .filter(Boolean),
+          availableRamGb,
+          skipMemoryCheck: hasRunningMatch,
+        })
+      } catch (error) {
+        if (
+          error instanceof LocalSandboxCapacityError ||
+          error instanceof LocalSandboxMemoryError
+        ) {
+          throw new BrokerHttpError(409, error.message)
+        }
+        throw error
+      }
+      const cap = computeBrokerCapacity(
+        states,
+        env,
+        isContainerRunning,
+        availableRamGb
+      )
       const repoCap = cap.repos[repo]
       if (repoCap && repoCap.availableSlots === 0) {
         reclaimMergedWorktreesForRepo({
@@ -2185,7 +2291,17 @@ export function createBrokerHandlers({
           removeWorktree,
         })
       }
-      return spawnImpl(req, { autoAllocateServePort: true })
+      try {
+        return await spawnImpl(req, { autoAllocateServePort: true })
+      } catch (error) {
+        if (
+          error instanceof LocalSandboxCapacityError ||
+          error instanceof LocalSandboxMemoryError
+        ) {
+          throw new BrokerHttpError(409, error.message)
+        }
+        throw error
+      }
     },
     pairSandbox: async (sessionId) => {
       const state = loadSessionState(sessionId, env)
@@ -2324,6 +2440,7 @@ async function cmdBroker(opts) {
         [
           `org-sandbox broker listening on http://127.0.0.1:${port}`,
           `  token file: ${tokenPath} (0600)`,
+          `  local sandbox cap: ${loadLocalSandboxConfig(process.env).maxLocalSandboxes} (min free RAM: ${loadLocalSandboxConfig(process.env).minFreeRamGb} GB)`,
           `  GUI port pool: ${GUI_SERVE_PORT_RANGE_START}-${GUI_SERVE_PORT_RANGE_END}`,
           `  endpoints: GET /health, GET /sandboxes, GET /sandboxes/:id/summary, POST /sandboxes/spawn, POST /sandboxes/:id/pair, POST /sandboxes/:id/down, POST /sandboxes/:id/cleanup`,
         ].join('\n') + '\n'

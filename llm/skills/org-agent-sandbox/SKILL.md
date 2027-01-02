@@ -91,7 +91,17 @@ standard: [docs/AGENT-SANDBOX.md](../../docs/AGENT-SANDBOX.md). Implementation a
    an environment gap outside the agent's control) and report the exact missing capability instead
    of claiming operator-only. If the sandbox lacks support for a narrow check, treat it as a
    setup gap to fix/report, not an automatic operator handoff.
-10. **Bot host stays human-only.** Hermes bots run on the dedicated bot host (Air), not on the
+10. **Local host concurrency and cloud burst.** `SANDBOX_MAX_LOCAL_SANDBOXES` caps local
+   sandboxes host-wide (default 8, all repos, excluding overseer); `SANDBOX_MIN_FREE_RAM_GB`
+   (default 4 GB) gates new starts. If rejected, stop an idle sandbox or ask the operator; never
+   bypass/raise. Heavy work (Chromium/Playwright E2E, full builds/lint/type-check, dev stacks, API
+   integration) uses a machine-wide semaphore (default 2,
+   `SANDBOX_MAX_HEAVY_JOBS`/`WORKTREE_MAX_CONCURRENT_E2E`): wrap with
+   `worktree-slot exec-heavy -- <cmd...>` or `org-sandbox exec --heavy` (not both); prefer narrow
+   checks. Clean up finished sandboxes, start small, watch host resources, and stop idle ones
+   under pressure. Cloud burst stays off: never start AWS/Coder resources. Policy:
+   [docs/AGENT-SANDBOX.md](../../docs/AGENT-SANDBOX.md#local-concurrency-and-host-stability).
+11. **Bot host stays human-only.** Hermes bots run on the dedicated bot host (Air), not on the
    operator workstation. Coding agents never SSH to the bot host or hold its credentials. Interact
    with Hermes through Matrix/Element, change bot files through reviewed PRs, and hand maintenance
    steps to the operator as copy-pasteable commands or narrow reviewed scripts. The operator uses

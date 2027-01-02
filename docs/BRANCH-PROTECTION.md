@@ -13,8 +13,9 @@ are the `admins` and `reviewers` teams, with repository-admin bypass on
 `v4v-io/metaboost-registry`. The dedicated `podverse-alpha-deploy` App is a bypass actor only
 on `podverse/podverse` and `podverse/metaboost`, solely as the operator/CI script mechanism
 described in **Operator alpha deploy exception**.
-Passive PR-bot Apps and per-operator workstation-agent Apps are never bypass actors. Do not
-duplicate a ruleset with classic Settings -> Branches protection.
+Passive PR-bot Apps, per-operator workstation-agent Apps, and the host-only
+`podverse-workflow-push` App are never bypass actors. Do not duplicate a ruleset with classic
+Settings -> Branches protection.
 
 The local pre-push hooks refuse direct pushes of `main`, `master`, `develop`, and `staging`.
 The GitHub ruleset is the server-side backstop for those names and for each repo's default
@@ -44,10 +45,12 @@ Passive PR bots and automation Apps never merge and must never be Ruleset bypass
 coding agents never merge pull requests: do not use `gh pr merge`, `gh pr merge --admin`, or push
 directly to a protected branch. Per-operator workstation-agent Apps
 (`podverse-agent-<handle>`, used through `llm/scripts/github-app-command.py`) have no bypass,
-and their helper commands follow the normal shell rules: ordinary branch pushes and PR/issue
-operations are allowed; pull request merges are denied; protected-branch pushes, `--admin`,
-force pushes, deletes, and destructive commands still ask. The generic helper does not inherit
-the alpha deploy exception.
+and neither does the host-only `podverse-workflow-push` App used for workflow-file pushes; their
+helper commands follow the normal shell rules: ordinary branch pushes and PR/issue operations are
+allowed; pull request merges are denied; protected-branch pushes, `--admin`, force pushes,
+deletes, and destructive commands still ask. The generic helper does not inherit the alpha
+deploy exception. `podverse-workflow-push` only pushes feature branches that then go through
+normal PR, review, and merge.
 
 The sole explicit operator/CI exception is the operator-only host script
 `scripts/alpha-deploy/run-alpha-deploy.sh` for the alpha deployment flow, documented in

@@ -1,22 +1,26 @@
 #!/usr/bin/env python3
-"""Run one command with a per-operator workstation-agent GitHub App token.
+"""Run one command with a GitHub App installation token from OpenBao.
 
-The App credentials stay in OpenBao. The default path comes from
+App credentials stay in OpenBao. The default path comes from
 AGENT_GITHUB_APP_PATH (for example secret/infra/github/agents/<handle>) and can
-be overridden with --openbao-path. The helper discovers the App installation
-for --repo, mints a short-lived installation token, and injects it through the
-environment (GH_TOKEN and git's http.extraHeader), never argv.
+be overridden with --openbao-path. A host-only call may name a dedicated App
+path such as secret/infra/github/workflow-push for workflow-file pushes. The
+helper discovers the App installation for --repo, mints a short-lived
+installation token, and injects it through the environment (GH_TOKEN and git's
+http.extraHeader), never argv.
 
-The workstation-agent App has Contents, Pull requests, and Issues read/write
-plus Metadata read. It must not have Workflows write, Administration, or
-Ruleset bypass.
+The per-operator workstation-agent App has Contents, Pull requests, and Issues
+read/write plus Metadata read. It must not have Workflows write, Administration,
+or Ruleset bypass. The host-only podverse-workflow-push App (Workflows write,
+Contents write, Metadata read) is for explicit --openbao-path pushes on the host
+and must never be injected into org-sandbox containers.
 
-Requires a logged-in OpenBao session for the daily workstation user (`workstation-<handle>`) that
-can read the configured App path:
+Requires a logged-in OpenBao session that can read the configured path. Routine
+per-operator work uses the daily workstation user (`workstation-<handle>`):
   bao login -no-print -method=userpass username=workstation-<handle>
 
-Admin and break-glass actions use the `operator` login (or a per-person admin with the
-`openbao-operator` policy) instead.
+Admin and break-glass actions, including the host-only workflow-push path, use
+the `operator` login (or a per-person admin with the `openbao-operator` policy) instead.
 """
 
 from __future__ import annotations
@@ -83,11 +87,11 @@ def load_app_credentials(path=None, runner=None):
             stderr = (out.stderr or "").lower()
             if "no value found" in stderr:
                 raise HelperError(
-                    f"OpenBao path not found ({path}); run bao kv list secret/infra/github/agents to verify your handle"
+                    f"OpenBao path not found ({path}); verify the path and that the current OpenBao identity can read it"
                 )
             raise HelperError(
-                "OpenBao credential is unavailable; log in with your workstation user "
-                "(workstation-<handle>) that can read this path, then run bao login -no-print first"
+                "OpenBao credential is unavailable; log in with an OpenBao identity that can read "
+                "this path, then run bao login -no-print first"
             )
         raw = out.stdout
     else:

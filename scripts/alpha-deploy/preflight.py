@@ -123,7 +123,7 @@ def _npm_latest(runner, package: str) -> Optional[str]:
     return value[-1].strip() if value else None
 
 
-def _worktree_state(runner, product: Product) -> List[str]:
+def _worktree_state(runner, product: Product, env=None) -> List[str]:
     blockers: List[str] = []
     repo = product.repo_path
     result = runner.run(["git", "-C", str(repo), "status", "--porcelain"], check=False)
@@ -151,17 +151,19 @@ def _worktree_state(runner, product: Product) -> List[str]:
                 and recorded.stdout.strip() != sub_head.stdout.strip()
                 and _is_ancestor(runner, repo, sub_head.stdout.strip(), recorded.stdout.strip())
             ):
-                update = runner.run(
-                    ["git", "-C", str(repo), "submodule", "update", "--init", "--recursive"],
-                    check=False,
-                )
-                if update.ok:
-                    recheck = runner.run(
-                        ["git", "-C", str(repo), "status", "--porcelain"], check=False
+                if env is not None:
+                    update = runner.run(
+                        ["git", "-C", str(repo), "submodule", "update", "--init", "--recursive"],
+                        check=False,
+                        env=env,
                     )
-                    lines = [line for line in recheck.stdout.splitlines() if line.strip()]
-                    if not lines:
-                        return []
+                    if update.ok:
+                        recheck = runner.run(
+                            ["git", "-C", str(repo), "status", "--porcelain"], check=False
+                        )
+                        lines = [line for line in recheck.stdout.splitlines() if line.strip()]
+                        if not lines:
+                            return []
             blockers.append(
                 "Dirty org-shared submodule in %s. Resolve it per docs/ALPHA-DEPLOY.md before deploying."
                 % product.display
@@ -291,7 +293,7 @@ def _diff_paths(runner, repo, old: str, new: str) -> List[str]:
     return [line for line in result.stdout.splitlines() if line.strip()]
 
 
-def _partytime_blockers(runner, product: Product) -> Tuple[List[str], List[str]]:
+def _partytime_blockers(runner, product: Product, env=None) -> Tuple[List[str], List[str]]:
     blockers: List[str] = []
     warnings: List[str] = []
     if not product.partytime_dependency:
@@ -304,11 +306,14 @@ def _partytime_blockers(runner, product: Product) -> Tuple[List[str], List[str]]
         blockers.append("Cannot read partytime worktree status.")
     elif status.stdout.strip():
         blockers.append("Partytime worktree is dirty: %s" % status.stdout.strip().replace("\n", ", "))
-    fetch = runner.run(
-        ["git", "-C", str(partytime), "fetch", "origin", "--tags"], check=False
-    )
-    if not fetch.ok:
-        warnings.append("Could not fetch partytime tags from origin; using local refs.")
+    if env is not None:
+        fetch = runner.run(
+            ["git", "-C", str(partytime), "fetch", "origin", "--tags"],
+            check=False,
+            env=env,
+        )
+        if not fetch.ok:
+            warnings.append("Could not fetch partytime tags from origin; using local refs.")
     diverged = runner.run(
         ["git", "-C", str(partytime), "rev-list", "--left-right", "--count", "HEAD...origin/develop"],
         check=False,
@@ -751,6 +756,10 @@ def run_preflight(
         warnings: List[str] = list(entry["warnings"])
         repo = product.repo_path
         gitops = product.gitops_path
+        try:
+            product_env = app_client.env(product.repo)
+        except HelperError:
+            product_env = None
 
         if not repo.is_dir():
             blockers.append("%s checkout is missing at %s." % (product.display, repo))
@@ -762,7 +771,7 @@ def run_preflight(
                 blockers.append(
                     "%s origin does not match %s." % (product.display, product.repo)
                 )
-            blockers.extend(_worktree_state(runner, product))
+            blockers.extend(_worktree_state(runner, product, env=product_env))
             if runner.run(
                 ["git", "-C", str(repo), "rev-parse", "--verify", "refs/heads/develop"],
                 check=False,
@@ -786,9 +795,19 @@ def run_preflight(
                     "origin/staging is not a fast-forward ancestor of origin/develop in %s."
                     % product.display
                 )
-            fetch = runner.run(["git", "-C", str(repo), "fetch", "origin", "--tags"], check=False)
-            if not fetch.ok:
-                blockers.append("Cannot fetch %s." % product.display)
+            if product_env is None:
+                blockers.append(
+                    "Cannot fetch %s: GitHub App authentication is unavailable."
+                    % product.display
+                )
+            else:
+                fetch = runner.run(
+                    ["git", "-C", str(repo), "fetch", "origin", "--tags"],
+                    check=False,
+                    env=product_env,
+                )
+                if not fetch.ok:
+                    blockers.append("Cannot fetch %s." % product.display)
 
         if not gitops.is_dir():
             blockers.append(
@@ -866,7 +885,9 @@ def run_preflight(
                 )
 
         if check_external and repo.is_dir():
-            pt_blockers, pt_warnings = _partytime_blockers(runner, product)
+            pt_blockers, pt_warnings = _partytime_blockers(
+                runner, product, env=product_env
+            )
             blockers.extend(pt_blockers)
             warnings.extend(pt_warnings)
             os_blockers, os_warnings = _org_shared_blockers(runner, product)

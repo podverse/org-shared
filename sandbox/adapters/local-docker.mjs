@@ -15,6 +15,7 @@ import {
   loadDevSecrets,
 } from '../src/secrets.mjs'
 import { mintGithubToken } from '../src/github-token.mjs'
+import { reserveLocalSandboxSlot } from '../src/local-concurrency.mjs'
 import {
   SANDBOX_CONTAINER_PLAN_REVISION,
   SANDBOX_GIT_COMMON_OVERLAY,
@@ -468,6 +469,17 @@ export function createLocalDockerAdapter({
         await assertLocalPortAvailable(servePort)
       }
 
+      let capacityLease = null
+      if (!brokerPort) {
+        capacityLease = reserveLocalSandboxSlot({
+          env: effectiveEnv,
+          sessionId,
+          containerName,
+          worktreePath,
+          skipMemoryCheck: Boolean(context.localCapacitySkipMemoryCheck),
+        })
+      }
+
       let proxyStarted = false
       let containerStarted = false
       let ingressProxyStarted = false
@@ -681,6 +693,8 @@ export function createLocalDockerAdapter({
         }
         deleteSessionState(sessionId, effectiveEnv)
         throw error
+      } finally {
+        capacityLease?.release()
       }
     },
 

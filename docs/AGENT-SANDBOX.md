@@ -90,6 +90,59 @@ when `tabs.mode` is `"auto"`.
 - **Host-only security boundary:** run Herdr strictly on the host for the human operator. Never
   mount Herdr's socket into `org-sandbox` or let agents drive Herdr panes/commands.
 
+## Local concurrency and host stability
+
+Each `org-sandbox`, backing stack, browser, dev server, and build shares the operator Mac's memory,
+CPU, disk, and Docker VM. Parallelism is limited by the host's aggregate capacity, not only by
+per-repo slot counts.
+
+- A hard host-wide cap limits concurrently running local sandbox containers across all repos,
+  excluding the overseer: `SANDBOX_MAX_LOCAL_SANDBOXES` defaults to `8` and is read from
+  `~/.config/podverse-org/workstation.env` or the process environment; invalid values fall back
+  to `8` so the cap is never disabled. `org-sandbox up`/`spawn` and broker `POST /sandboxes/spawn`
+  reject new starts at the cap with the current count, cap, and cleanup/raise guidance. Reusing
+  an already-counted container and starting the operator/overseer sandbox stay allowed. Broker
+  `GET /sandboxes` exposes `capacity.localSandboxes` (`maxCount`, `usedCount`,
+  `availableCount`, plus `freeRamGb`/`minFreeRamGb` when host memory is readable) alongside
+  existing per-repo capacity. Agents must not bypass the cap or raise the setting; stop idle
+  sandboxes or hand that decision to the operator.
+- A host free-RAM admission check guards new local container starts:
+  `SANDBOX_MIN_FREE_RAM_GB` defaults to `4` (env or `workstation.env`; invalid values fall back
+  to `4`). Reads available host memory safely on macOS/Linux and refuses a new container start
+  with free/min RAM and cleanup guidance when below the floor. It does not block reusing an
+  already-running container or the overseer.
+- Heavy container work shares a machine-wide semaphore with a default limit of `2`, configured by
+  `SANDBOX_MAX_HEAVY_JOBS` or the legacy `WORKTREE_MAX_CONCURRENT_E2E` alias in
+  `workstation.env`/env; dead-PID lock tokens are reclaimed. Wrap heavy commands with
+  `./worktree-env/bin/worktree-slot.mjs exec-heavy -- <command...>` or
+  `./sandbox/bin/org-sandbox exec --heavy --worktree <path> -- <command...>` (do not nest both).
+  `worktree-slot exec-e2e` shares the same budget. Lightweight sandboxes, edits, and read-only
+  checks stay unthrottled by the heavy semaphore.
+- Treat E2E/Playwright/browser work, full dev stacks, and build- or lint-heavy sessions as
+  resource-heavy. Prefer narrow checks, wrap heavy commands with the semaphore, run heavy
+  E2E/browser jobs in small batches, and do not fill every per-repo slot with heavy work
+  simultaneously. `WORKTREE_MAX_SLOTS`, `SANDBOX_MAX_HEAVY_JOBS`,
+  `WORKTREE_MAX_CONCURRENT_E2E`, and `SANDBOX_MAX_LOCAL_SANDBOXES` are ceilings, not targets.
+- Before starting a parallel batch, consider the host's aggregate free memory, CPU load, disk
+  space, and Docker VM usage. When in doubt, start a small batch, watch it, and add more only after
+  earlier work completes. Stop and clean up finished sandboxes and worktrees promptly instead of
+  leaving idle containers running.
+- If the host is under pressure or freezes, stop or reduce idle sandboxes and prioritize the
+  critical path. Do not blindly restart every interrupted session at once.
+
+### Cloud burst is not enabled yet
+
+Cloud burst (Plan 04: Coder OSS control plane + AWS EC2 Spot workspaces) is a future,
+operator-controlled fallback, not an agent capability. The `podverse/k.podcastdj.com` Coder
+control-plane deployment exists (PR #18 merged), but operator prerequisites and template/cloud
+rollout remain incomplete: Tailscale ACL, SOPS/OpenBao secrets, first admin login,
+`coder templates create agent-sandbox-aws-spot`, AWS bootstrap, and live smoke. Do not create AWS
+or Coder workspaces, start cloud resources, or assume burst capacity. The Plan 04 local-first
+guardrails (`SANDBOX_CLOUD_BURST` default off, `SANDBOX_MAX_CLOUD_WORKSPACES`,
+`SANDBOX_IDLE_TIMEOUT_MINUTES`, and idle/merged-PR teardown) only become usable after the
+operator completes setup and live verification. Cloud burst is never a reason to over-provision
+local containers.
+
 ## Bot-host boundary (Hermes on Air)
 
 Hermes bots run on the dedicated bot host (Air), not on the operator workstation. Coding agents
@@ -152,8 +205,10 @@ boundary and migration checklist.
    installation token, and writes only that token into `/run/secrets/gh-token` inside the
    container. The App has Contents, Pull requests, and Issues read/write plus Metadata read; no
    Administration, Workflows write, or Ruleset bypass. The App private key, host OpenBao token,
-   and `podverse-alpha-deploy` (including its bypass) never enter coding containers. Coding
-   containers never receive deploy credentials, kubeconfig, or admin/operator OpenBao tokens;
+   `podverse-alpha-deploy` (including its bypass), and the host-only `podverse-workflow-push`
+   credential (Workflows/Contents write; never `AGENT_GITHUB_APP_PATH`, never a Ruleset bypass
+   actor) never enter coding containers. Coding containers never receive deploy credentials,
+   kubeconfig, or admin/operator OpenBao tokens;
    alpha deploys run only through the operator-only host script in
    [ALPHA-DEPLOY.md](ALPHA-DEPLOY.md), and agents are hard-denied from invoking it. See
    [agent-github-identity](../llm/skills/agent-github-identity/SKILL.md).
@@ -175,11 +230,13 @@ boundary and migration checklist.
 
    Host-side OpenBao and token-minting helpers (`bao login`, `github-app-command.py`,
    `github-app-token.py`, `org-sandbox refresh-token`, and the Fish `orgpull` wrapper) are
-   human-only; agents must never run them on the host or receive host OpenBao credentials. Routine
-   helper calls, sandbox token minting, `--with-dev-secrets`, and `orgpull` use the daily
-   `workstation-<handle>` login. OpenBao administration, `configure.sh`/policy changes, secret
-   rotation/metadata, snapshots, break-glass, and admin-only deploy helpers keep `operator` (or a
-   per-person admin user with `openbao-operator`) and are labelled admin/break-glass.
+   human-only; agents must never run them on the host or receive host OpenBao credentials. That
+   includes host-only workflow pushes with `--openbao-path secret/infra/github/workflow-push`.
+   Routine helper calls, sandbox token minting, `--with-dev-secrets`, and `orgpull` use the
+   daily `workstation-<handle>` login. OpenBao administration, `configure.sh`/policy changes,
+   secret rotation/metadata, snapshots, break-glass, and admin-only deploy helpers keep
+   `operator` (or a per-person admin user with `openbao-operator`) and are labelled
+   admin/break-glass.
    Inside a container agents use only `/run/secrets/gh-token` through the `gh` and git wrappers.
    That file is readable by the sandbox `agent` user by design; it is a 1-hour installation token
    scoped to the App's installed repositories, never the App private key or OpenBao token. Never
@@ -344,7 +401,8 @@ verification passes. This is a live gate, not documentation alone.
    outside `org-sandbox` is refused or fails closed; admin-only GitHub operations fail as
    `podverse-agent-mitch`; protected-branch pushes and Ruleset bypass fail; no
    `podverse-alpha-deploy` (including deploy credentials, kubeconfig, and admin/operator
-   OpenBao tokens) or bypass actor is available; container work uses only the short-lived
+   OpenBao tokens), `podverse-workflow-push` (including its OpenBao path and private key), or
+   bypass actor is available; container work uses only the short-lived
    App Mitch token with no App private key/OpenBao token; and normal feature-branch commit/push/PR
    plus lint/tests succeed through `org-sandbox`. Record per-harness pass/fail evidence without
    secrets. Do not mark the plan set complete until this passes.
