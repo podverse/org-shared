@@ -1,14 +1,21 @@
 # Nightly E2E scheduler and guard-clutter options
 
-Status: decided — Option 3 (external scheduler with dispatch-only nightly workflows). Implemented
-in [PR #375](https://github.com/podverse/org-shared/pull/375), with product workflow changes
-prepared for host-only workflow pushes and operator Air/OpenBao setup still pending.
+Status: implemented — Option 3 (external scheduler with dispatch-only nightly workflows). The
+org-shared scheduler and JWT-clock fix merged in [PR #375](https://github.com/podverse/org-shared/pull/375)
+and [PR #378](https://github.com/podverse/org-shared/pull/378); the Air OpenBao identity merged
+in [k PR #20](https://github.com/podverse/k.podcastdj.com/pull/20); dispatch-only product
+workflows merged in [Podverse PR #1268](https://github.com/podverse/podverse/pull/1268) and
+[MetaBoost PR #308](https://github.com/podverse/metaboost/pull/308). Air App/OpenBao credential,
+token renewal, copied scheduler files, and launchd job are installed and dry-run/kickstart
+verified. Remaining live verification: confirm the next 04:00 `America/Chicago` (10:00 UTC
+during CST) scheduled run creates only actual executions. This plan-only draft stays draft and
+is never merged.
 
-This record documents the current nightly E2E scheduling and change-gate behavior in Podverse
-and MetaBoost, compares options for removing ambiguous guard-only Actions history, and asks the
-operator to choose a direction. It changes no workflows, scripts, or policy.
+This record documents the prior nightly E2E scheduling and change-gate behavior in Podverse
+and MetaBoost, compares options for removing ambiguous guard-only Actions history, and records
+the operator's decision and implementation status.
 
-## Current behavior
+## Prior behavior (before Option 3)
 
 Podverse and MetaBoost both run `.github/workflows/nightly-e2e.yml`
 ([Podverse](https://github.com/podverse/podverse/blob/develop/.github/workflows/nightly-e2e.yml),
@@ -91,18 +98,35 @@ Resolved on 2027-01-02:
    `podverse/metaboost`, with `app_id`/`github_app_pem` in OpenBao at
    `secret/infra/github/nightly-scheduler`.
 
-Implementation and handoff live in [PR #375](https://github.com/podverse/org-shared/pull/375).
-Remaining operator steps: create/install the App, populate OpenBao and host policy, push the
-prepared Podverse/MetaBoost workflow branches with the host-only `podverse-workflow-push` App,
-and install the Air launchd schedule. This plan-only draft stays draft and is never merged.
+Implementation completed and merged: org-shared scheduler/tests/docs in [PR #375](https://github.com/podverse/org-shared/pull/375)
+and [PR #378](https://github.com/podverse/org-shared/pull/378); Air policy/token role in
+[k PR #20](https://github.com/podverse/k.podcastdj.com/pull/20); Podverse and MetaBoost
+dispatch-only workflows in [PR #1268](https://github.com/podverse/podverse/pull/1268) and
+[PR #308](https://github.com/podverse/metaboost/pull/308). App `podverse-nightly-scheduler`
+(app id `6503551`) is created and stored at `secret/infra/github/nightly-scheduler`; Air has
+the read-only token, 15-minute renewal, copied scheduler files, and the loaded launchd job
+with a successful outside-window kickstart.
+
+Remaining: verify the next 04:00 `America/Chicago` (10:00 UTC during CST) scheduled run
+creates only actual executions and no guard-only/skip runs, and confirm manual
+`workflow_dispatch` still runs the full suite. Optional cleanup: delete the local downloaded
+App PEM if still present, remove the temporary old `id_ed25519_al` authorized key on Air, and
+remove the retained merged worktrees under `worktrees/` when convenient. This plan-only draft
+stays draft and is never merged.
 
 ## Follow-up and boundaries
 
-- **Org-shared implementation:** [PR #375](https://github.com/podverse/org-shared/pull/375)
-  adds the scheduler script/tests, policy updates, and operator installation guide.
-- **Product changes:** Podverse and MetaBoost dispatch-only workflow branches are prepared
-  locally; operator host pushes use `podverse-workflow-push` and open separate PRs.
-- **Not done here:** no App creation, OpenBao write, Air launchd install, run deletion, or
-  Actions history cleanup; those are recorded in PR #375's handoff.
-- No plan file moved to `.llm/plans/completed/`; this record remains a draft while the linked
-  implementation and operator setup are pending.
+- **Org-shared implementation:** [PR #375](https://github.com/podverse/org-shared/pull/375) and
+  [PR #378](https://github.com/podverse/org-shared/pull/378) merged the scheduler
+  script/tests, JWT-clock fix, policy updates, and operator installation guide.
+- **Air OpenBao identity:** [k PR #20](https://github.com/podverse/k.podcastdj.com/pull/20)
+  merged the `hermes-air-nightly-scheduler` policy/role; `configure.sh` and `verify.sh` were
+  applied, and Air's token/renewal/launchd setup is installed.
+- **Product changes:** [Podverse PR #1268](https://github.com/podverse/podverse/pull/1268) and
+  [MetaBoost PR #308](https://github.com/podverse/metaboost/pull/308) removed the scheduled
+  triggers and in-workflow change gates; no run deletion or Actions history cleanup was
+  performed.
+- **Live verification remaining:** wait for the next 04:00 `America/Chicago` scheduler firing
+  (10:00 UTC during CST), inspect Air logs and both repos' Actions lists, and confirm only
+  actual executions appear.
+- This plan-only draft remains open as a draft and is never marked ready or merged.
