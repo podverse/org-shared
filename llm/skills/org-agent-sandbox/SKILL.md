@@ -52,7 +52,9 @@ standard: [docs/AGENT-SANDBOX.md](../../docs/AGENT-SANDBOX.md). Implementation a
    per-person admin user with `openbao-operator`) and are labelled admin/break-glass. Inside the
    container `/run/secrets/gh-token` is readable by the sandbox `agent` user by design; never
    print or copy it. `podverse-alpha-deploy` and its bypass stay host/CI-only and outside coding
-   containers.
+   containers. Coding containers never receive deploy credentials, kubeconfig, or admin/operator
+   OpenBao tokens; alpha deploys run only through the operator-only host script documented in
+   [docs/ALPHA-DEPLOY.md](/docs/ALPHA-DEPLOY.md), and agents are hard-denied from invoking it.
 6. **Backing services use slot DNS names.** Containers join the repo's shared backing network
    (`podverse_local_network` or `metaboost_local_network`) on the worktree's managed slot. Use
    container-side service hostnames (`podverse_local_db`, `podverse_local_keyvaldb`,
@@ -81,7 +83,17 @@ standard: [docs/AGENT-SANDBOX.md](../../docs/AGENT-SANDBOX.md). Implementation a
    an environment gap outside the agent's control) and report the exact missing capability instead
    of claiming operator-only. If the sandbox lacks support for a narrow check, treat it as a
    setup gap to fix/report, not an automatic operator handoff.
-10. **Bot host stays human-only.** Hermes bots run on the dedicated bot host (Air), not on the
+10. **Local host concurrency and cloud burst.** `SANDBOX_MAX_LOCAL_SANDBOXES` caps running local
+   sandboxes host-wide (default 4, all repos, excluding the overseer); if rejected at the cap,
+   stop an idle sandbox or ask the operator, never bypass or raise it. Treat
+   E2E/Playwright/browser, dev-stack, and build/lint-heavy sessions as resource-heavy: prefer
+   narrow checks, run heavy jobs one or two at a time, start small, watch host memory/CPU/disk and
+   clean up finished sandboxes. Under pressure, stop idle sandboxes and prioritize the critical
+   path instead of restarting every session. Cloud burst is not enabled for agents: never start
+   AWS/Coder resources or assume burst capacity, and never use it to justify over-provisioning
+   local containers. Full policy:
+   [docs/AGENT-SANDBOX.md](../../docs/AGENT-SANDBOX.md#local-concurrency-and-host-stability).
+11. **Bot host stays human-only.** Hermes bots run on the dedicated bot host (Air), not on the
    operator workstation. Coding agents never SSH to the bot host or hold its credentials. Interact
    with Hermes through Matrix/Element, change bot files through reviewed PRs, and hand maintenance
    steps to the operator as copy-pasteable commands or narrow reviewed scripts. The operator uses

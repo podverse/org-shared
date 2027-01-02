@@ -20,8 +20,20 @@ const SCRIPT = fileURLToPath(new URL('./sync-submodule.mjs', import.meta.url));
 const OLD_SHA = '1111111111111111111111111111111111111111';
 const NEW_SHA = '2222222222222222222222222222222222222222';
 
+function cleanGitEnv(extra = {}) {
+  const env = { ...process.env, ...extra };
+  delete env.GIT_DIR;
+  delete env.GIT_COMMON_DIR;
+  delete env.GIT_WORK_TREE;
+  delete env.GIT_INDEX_FILE;
+  delete env.GIT_OBJECT_DIRECTORY;
+  delete env.GIT_ALTERNATE_OBJECT_DIRECTORIES;
+  delete env.GIT_PREFIX;
+  return env;
+}
+
 function git(args, cwd) {
-  const result = spawnSync('git', args, { cwd, encoding: 'utf8' });
+  const result = spawnSync('git', args, { cwd, encoding: 'utf8', env: cleanGitEnv() });
   assert.equal(result.status, 0, result.stderr);
   return result.stdout.trim();
 }
@@ -170,7 +182,7 @@ test('dry run updates nothing and reports the fast-forward pointer change', () =
         out,
         '--dry-run',
       ],
-      { cwd: consumer, encoding: 'utf8' }
+      { cwd: consumer, encoding: 'utf8', env: cleanGitEnv() }
     );
     assert.equal(result.status, 0, result.stderr);
     assert.match(result.stdout, new RegExp(`would update org-shared ${oldSha} -> ${newSha}`));
@@ -251,7 +263,7 @@ test('non-dry sync validates a real staged gitlink diff and opens the pointer PR
       {
         cwd: consumer,
         encoding: 'utf8',
-        env: { ...process.env, PATH: `${bin}:${process.env.PATH}` },
+        env: cleanGitEnv({ PATH: `${bin}:${process.env.PATH}` }),
       }
     );
     assert.equal(result.status, 0, result.stderr);

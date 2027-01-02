@@ -6,12 +6,12 @@ Cursor runs this on beforeShellExecution. Stdin is a JSON object with
 or {"permission":"allow"}. A command that does not match is allowed. A payload
 that is not JSON is allowed, so a harness change does not stop every command.
 
-The alpha deploy CLI (`scripts/alpha-deploy/cli.py`) is the one approval
-boundary: read-only `preflight` and local `prepare-notes` are allowed; `ship`
-asks once and then runs its deterministic writes internally with the
-podverse-alpha-deploy App token, never the operator's GitHub credentials.
-Merging a pull request is denied. There is no transcript or skill exception for
-`gh pr merge`; agents do not merge pull requests.
+Alpha deploys are operator-only on the host. Agent commands that invoke
+`scripts/alpha-deploy/cli.py` or `scripts/alpha-deploy/run-alpha-deploy.sh`
+are hard-denied with an operator-only reason and no approval prompt; there is
+no agent deploy approval boundary. Merging a pull request is denied. There is
+no transcript or skill exception for `gh pr merge`; agents do not merge pull
+requests.
 
 The generic workstation-agent helper (github-app-command.py) is unwrapped and
 its inner command is classified with the normal rules: ordinary branch pushes
@@ -39,6 +39,11 @@ VERSION_REF = re.compile(r"^v?\d+\.\d+\.\d+")
 SYNC_SCRIPT = re.compile(r"^sync-.+-to-.+\.sh$")
 
 ALPHA_DEPLOY_CLI_SUFFIX = "alpha-deploy/cli.py"
+ALPHA_DEPLOY_RUN_SCRIPT = "run-alpha-deploy.sh"
+ALPHA_DEPLOY_OPERATOR_ONLY_REASON = (
+    "Alpha deploys are operator-only. Agents must not invoke the alpha deploy script or CLI; "
+    "hand off to the operator with docs/ALPHA-DEPLOY.md."
+)
 AGENT_HELPER_SCRIPT = "github-app-command.py"
 STAGING_SYNC_SCRIPT = "sync-develop-to-staging.sh"
 
@@ -245,7 +250,39 @@ BASE_ASK_PATTERNS = (
 AGENT_HELPER_ASK_PATTERNS = tuple(
     "*%s* %s" % (AGENT_HELPER_SCRIPT, pattern) for pattern in BASE_ASK_PATTERNS
 )
+ALPHA_DEPLOY_DENY_PATTERNS = (
+    "python *alpha-deploy/cli.py*",
+    "python3 *alpha-deploy/cli.py*",
+    "python* *alpha-deploy/cli.py*",
+    "env *python* *alpha-deploy/cli.py*",
+    "sudo *python* *alpha-deploy/cli.py*",
+    "*/*python* *alpha-deploy/cli.py*",
+    "scripts/alpha-deploy/cli.py*",
+    "./*alpha-deploy/cli.py*",
+    "../*alpha-deploy/cli.py*",
+    "/*/scripts/alpha-deploy/cli.py*",
+    "run-alpha-deploy.sh*",
+    "./*alpha-deploy/run-alpha-deploy.sh*",
+    "../*alpha-deploy/run-alpha-deploy.sh*",
+    "scripts/alpha-deploy/run-alpha-deploy.sh*",
+    "/*/scripts/alpha-deploy/run-alpha-deploy.sh*",
+    "bash *run-alpha-deploy.sh*",
+    "sh *run-alpha-deploy.sh*",
+    "zsh *run-alpha-deploy.sh*",
+    "dash *run-alpha-deploy.sh*",
+    "/bin/*sh *run-alpha-deploy.sh*",
+    "/usr/bin/*sh *run-alpha-deploy.sh*",
+    "/usr/local/bin/*sh *run-alpha-deploy.sh*",
+    "/opt/homebrew/bin/*sh *run-alpha-deploy.sh*",
+    "env *run-alpha-deploy.sh*",
+    "sudo *run-alpha-deploy.sh*",
+    "command *run-alpha-deploy.sh*",
+    "time *run-alpha-deploy.sh*",
+    "nice *run-alpha-deploy.sh*",
+    "nohup *run-alpha-deploy.sh*",
+)
 DENY_PATTERNS = (
+    *ALPHA_DEPLOY_DENY_PATTERNS,
     "gh pr merge *",
     "gh -R * pr merge *",
     "gh --repo * pr merge *",
@@ -271,16 +308,9 @@ DENY_PATTERNS = (
     "%s gh --repo * api *mergePullRequest*" % ("*" + AGENT_HELPER_SCRIPT + "*"),
     "%s gh --repo=* api *mergePullRequest*" % ("*" + AGENT_HELPER_SCRIPT + "*"),
 )
-ALPHA_CLI_ASK_PATTERNS = ("*%s ship*" % ALPHA_DEPLOY_CLI_SUFFIX,)
-ALPHA_CLI_ALLOW_PATTERNS = (
-    "*%s preflight*" % ALPHA_DEPLOY_CLI_SUFFIX,
-    "*%s prepare-notes*" % ALPHA_DEPLOY_CLI_SUFFIX,
-    "*%s ship --dry-run*" % ALPHA_DEPLOY_CLI_SUFFIX,
-)
 ASK_PATTERNS = (
     *BASE_ASK_PATTERNS,
     *AGENT_HELPER_ASK_PATTERNS,
-    *ALPHA_CLI_ASK_PATTERNS,
 )
 
 # OpenCode web tools ask by default. The sandbox egress proxy still enforces
@@ -450,7 +480,6 @@ ALLOW_PATTERNS = (
     "gh pr comment *",
     "gh pr edit *",
     *READONLY_ALLOW_PATTERNS,
-    *ALPHA_CLI_ALLOW_PATTERNS,
     "git push *--dry-run*",
     "npm publish --dry-run *",
     "npm *--dry-run* publish *",
@@ -598,6 +627,9 @@ def _opencode_rules():
         yield pattern, "deny"
 
 
+DENY_REASONS = frozenset({MERGE_REASON, ALPHA_DEPLOY_OPERATOR_ONLY_REASON})
+
+
 def decide(command, branch, cwd=None):
     """Return (permission, reason). branch is the checkout name, or None."""
     permission = "allow"
@@ -606,7 +638,7 @@ def decide(command, branch, cwd=None):
         segment_reason = classify_segment(segment, branch, is_primary_segment(segment, cwd))
         if segment_reason is None:
             continue
-        if segment_reason == MERGE_REASON:
+        if segment_reason in DENY_REASONS:
             return "deny", segment_reason
         if permission == "allow":
             permission = "ask"
@@ -712,7 +744,7 @@ def classify_segment(segment, branch, primary=False):
 def classify_argv(argv, branch, primary=False):
     if not argv:
         return None
-    alpha_reason = alpha_cli_ask_reason(argv)
+    alpha_reason = alpha_deploy_reason(argv)
     if alpha_reason is not None:
         return alpha_reason
     helper = agent_helper_parts(argv)
@@ -731,25 +763,30 @@ def classify_argv(argv, branch, primary=False):
     return None
 
 
-def alpha_cli_args(argv):
-    for index, token in enumerate(argv):
-        normalized = token.replace("\\", "/")
-        if not normalized.endswith(ALPHA_DEPLOY_CLI_SUFFIX):
-            continue
-        return [token for token in argv[index + 1 :] if not token.startswith("-")]
+def alpha_deploy_reason(argv):
+    normalized = [token.replace("\\", "/") for token in argv]
+    if not normalized:
+        return None
+    base = os.path.basename(normalized[0])
+    if base in ("python", "python3") or base.startswith(("python2.", "python3.")):
+        if any(ALPHA_DEPLOY_CLI_SUFFIX in token for token in normalized[1:]):
+            return ALPHA_DEPLOY_OPERATOR_ONLY_REASON
+        return None
+    if ALPHA_DEPLOY_CLI_SUFFIX in normalized[0]:
+        return ALPHA_DEPLOY_OPERATOR_ONLY_REASON
+    if base == ALPHA_DEPLOY_RUN_SCRIPT or normalized[0].endswith("/" + ALPHA_DEPLOY_RUN_SCRIPT):
+        return ALPHA_DEPLOY_OPERATOR_ONLY_REASON
+    if base in ("bash", "sh", "zsh", "dash"):
+        for token in normalized[1:]:
+            if token.startswith("-"):
+                continue
+            if (
+                os.path.basename(token) == ALPHA_DEPLOY_RUN_SCRIPT
+                or ALPHA_DEPLOY_CLI_SUFFIX in token
+                or ALPHA_DEPLOY_RUN_SCRIPT in token
+            ):
+                return ALPHA_DEPLOY_OPERATOR_ONLY_REASON
     return None
-
-
-def alpha_cli_ask_reason(argv):
-    args = alpha_cli_args(argv)
-    if args is None:
-        return None
-    subcommand = args[0] if args else ""
-    if subcommand in ("preflight", "prepare-notes"):
-        return None
-    if subcommand == "ship" and "--dry-run" in argv:
-        return None
-    return "This runs the alpha deploy CLI (%s)." % (subcommand or "no subcommand")
 
 
 def sync_script(argv):

@@ -68,20 +68,28 @@ the reply when it is clear that the prompt is the next action the operator wants
 not stop at copy-paste text. Ask the operator first when it is not clear whether that
 prompt should run.
 
-**Maximize parallel dispatch.** After classification, create a separate OpenCode session for
-every independent, ready, unblocked agent-work item in the same reply — do not create them one
-at a time. This includes ready plan slices, actionable non-plan draft PR work, stale handoff
-updates, review/fix/conflict work, and any other clear actionable item. Use a separate
-worktree/session for each item. Do not serialize ready work unless the items are blocked on
-another unmerged PR, decision, or operator action; touch conflicting files or branches; are
-already in progress; or need operator confirmation (external PR, close-out, or creative
-discovery). Respect broker repo slot capacity and the per-reply prompt limit (5) in § Reply:
-when capacity is full, rank the ready work and clean/tear down stale or finished sandboxes per
-§ Stale sandbox cleanup pass, or ask which idle sandbox to remove, rather than silently
-deferring all but one ready item. Create sessions for every independent clear prompt in the
-batch up to the limits and keep the operator-visible prompt text for every created session.
-`next`/`more` continues to surface the next parallel batch after the in-progress ones; never
-hold back multiple independent prompts just because one session was already created.
+**Maximize useful parallel dispatch within safe resource limits.** After classification, create a
+separate OpenCode session for every independent, ready, unblocked agent-work item in the same
+reply — do not create them one at a time. This includes ready plan slices, actionable non-plan
+draft PR work, stale handoff updates, review/fix/conflict work, and any other clear actionable
+item. Use a separate worktree/session for each item. Do not serialize ready work unless the items
+are blocked on another unmerged PR, decision, or operator action; touch conflicting files or
+branches; are already in progress; or need operator confirmation (external PR, close-out, or
+creative discovery). Respect broker repo slot capacity, the per-reply prompt limit (5) in § Reply,
+and the operator host's aggregate local resources: treat E2E/Playwright/browser, dev-stack, and
+build/lint-heavy sessions as resource-heavy, prefer narrow work, run heavy jobs in small batches
+(one or two at a time), and do not fill every per-repo slot with heavy work at once. When in
+doubt, start a small batch and watch aggregate host memory/CPU/disk/Docker VM load before adding
+more. If the host is under pressure or freezes, stop/reduce idle sandboxes and prioritize the
+critical path instead of restarting every interrupted session at once. Cloud burst is not
+available by default: never start AWS/Coder workspaces or assume burst capacity, and never treat
+it as an excuse to over-provision local containers. When capacity is full, rank the ready work and
+clean/tear down stale or finished sandboxes per § Stale sandbox cleanup pass, or ask which idle
+sandbox to remove, rather than silently deferring all but one ready item. Create sessions for
+every independent clear prompt in the batch up to the limits and keep the operator-visible prompt
+text for every created session. `next`/`more` continues to surface the next parallel batch after
+the in-progress ones; never hold back multiple independent prompts just because one session was
+already created.
 
 Auto-create a session when the prompt is unambiguous and non-destructive:
 
@@ -137,10 +145,11 @@ Creation rules:
     `origin`, `purpose`, `cleanupPolicy`, `devRunning`, `createdAt`, and `lastActivityAt`, plus
     `capacity.repos.<repo>.availableSlots`. A sandbox with no non-archived sessions
     (`sessionCount: 0`) is inactive even when it has no archive, summary, or serve port. Check
-    `capacity` before spawning; if a repo has `0` available slots, rank the ready work and
-    clean/tear down stale or finished sandboxes per § Stale sandbox cleanup pass, or ask the
-    operator which idle/finished sandbox to remove, rather than silently deferring all but one
-    ready item.
+    `capacity` before spawning; slots are ceilings, not targets: also consider aggregate host
+    memory/CPU/disk/Docker VM load and keep heavy sessions in a small batch. If a repo has `0`
+    available slots, rank the ready work and clean/tear down stale or finished sandboxes per
+    § Stale sandbox cleanup pass, or ask the operator which idle/finished sandbox to remove,
+    rather than silently deferring all but one ready item.
   - **Inspect progress (read-only):** `GET $ORG_SANDBOX_BROKER_URL/sandboxes/<id>/summary` returns
     sanitized, truncated recent user/assistant message tails for the latest non-archived and
     archived sessions, plus `archivedCount` and `latestArchivedSession` evidence and the same
@@ -153,8 +162,8 @@ Creation rules:
     ingress proxy + `opencode serve`, seeds the prompt into a new session on that server, and
     returns `pairUrl`
     (5-minute one-time link) and `opencodeSessionId`. Always display the clickable `pairUrl` in
-    your reply below a normal-sized summary line and as the H1 session-entry heading per
-    § Reply.
+    your reply below a normal-sized summary line and as the numbered H1 session-entry
+    heading per § Reply.
   - **Refresh an expired pairing link:** `POST $ORG_SANDBOX_BROKER_URL/sandboxes/<id>/pair` mints a
     fresh 5-minute `pairUrl` without restarting the sandbox.
   - **Tear down and clean up a sandbox:** `POST $ORG_SANDBOX_BROKER_URL/sandboxes/<id>/down`
@@ -903,25 +912,30 @@ sections:
    Start each session entry with a **normal-sized one-line summary/label** (plain or bold
    body text, not a heading; bold is recommended for scannability) that plainly says what
    the session is doing or what comes next, then put its open-session link (`pairUrl` or GUI
-   pairing link) on the next line formatted as a **top-level Markdown heading using H1**, for
-   example:
+   pairing link) on the next line formatted as a **top-level Markdown heading using H1**,
+   with a per-reply session number in the link text (for example, `# [Open session 1 →](...)`,
+   `# [Open session 2 →](...)`). For example:
 
    ```markdown
    **Summary:** <one-line summary of what this session is doing or what comes next>
 
-   # [Open session →](http://127.0.0.1:48000/auth/connect/<token>)
+   # [Open session 1 →](http://127.0.0.1:48000/auth/connect/<token>)
 
    **<session title>** — session `<session-id>`, directory `<checkout-dir>`,
    model `opencode-go/deepseek-v4.1-flash`, resume: `<CLI resume command>`
    ```
 
-   Use the H1 heading link so OpenCode renders it one size larger/more prominent than H2; do
-   not use a plain bullet or inline prose link for the main session-opening link. Keep the
-   summary line above it and the session title, ID, directory, model, and resume command
-   below it in normal-sized body text—not another heading—so the H1 open-session link is the
-   only font-size outlier. OpenCode Markdown does not support arbitrary CSS/font-size inline
-   styles; heading levels are the supported way to make open-session links prominent. For a
-   prompt you did not create
+   The numbers are arbitrary labels for operator navigation: assign them sequentially (1, 2,
+   3…) within each reply in the order the session entries appear, so the operator can
+   remember which tabs they already clicked. Start again at 1 in each reply; do not use
+   numbering that conflicts across multiple replies. Use the numbered H1 heading link so
+   OpenCode renders it one size larger/more prominent than H2; do not use a plain bullet or
+   inline prose link for the main session-opening link. Keep the summary line above it and
+   the session title, ID, directory, model, and resume command below it in normal-sized body
+   text—not another heading—so the H1 open-session link is the only font-size outlier.
+   OpenCode Markdown does not support arbitrary CSS/font-size inline styles; heading levels
+   are the supported way to make open-session links prominent. For a prompt you did not
+   create
    because it needs confirmation, say what needs confirming and ask the operator. When a
    discovery prompt is needed, include the
    bold header `**Creative unblocking — open questions to move draft work forward:**`,
@@ -973,9 +987,10 @@ Content rules for every reply:
   options and a recommendation until the next prompt or decision is clear. Offer at least
   one concrete next action or discovery prompt in every reply.
 - Show at most 5 prompts per reply across available, discovery, decision,
-  operator-walkthrough, and close-out sections. Create sessions for all independent ready
-  prompts in the same reply up to that limit rather than one at a time; when capacity is full,
-  rank the ready work and clean/tear down stale or finished sandboxes per § Stale sandbox
+  operator-walkthrough, and close-out sections. Create sessions for the independent ready
+  prompts in the same reply up to that limit and the safe resource batch rather than one at a
+  time; when capacity or host resources are constrained, rank the ready work, keep heavy work
+  in a small batch, and clean/tear down stale or finished sandboxes per § Stale sandbox
   cleanup pass, or ask which idle sandbox to remove, rather than silently deferring all but
   one. Say how many remain so the operator can say `more`. List operator actions and close-out
   items without prompts beyond that limit rather than hiding them.

@@ -20,6 +20,7 @@
     "--tmpfs=/home/agent/.cache:rw,nosuid,nodev,size=512m,uid=1000,gid=1000",
     "--tmpfs=/home/agent/.config:rw,nosuid,nodev,size=64m,uid=1000,gid=1000",
     "--tmpfs=/home/agent/.local:rw,nosuid,nodev,size=256m,uid=1000,gid=1000",
+    "--tmpfs=/home/agent/.agents:rw,nosuid,nodev,size=4m,uid=1000,gid=1000",
     "--tmpfs=/home/agent/.npm:rw,nosuid,nodev,size=512m,uid=1000,gid=1000"
   ],
   "remoteEnv": {

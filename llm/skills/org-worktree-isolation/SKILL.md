@@ -35,6 +35,8 @@ checkouts at the top level.
      `~/.config/podverse-org/workstation.env`).
    - Playwright E2E make targets run through `worktree-slot exec-e2e` to enforce
      `WORKTREE_MAX_CONCURRENT_E2E` (default `2` machine-wide).
+   - Local `org-sandbox` containers share a hard host-wide cap, `SANDBOX_MAX_LOCAL_SANDBOXES`
+     (default `4` across all repos, excluding the overseer; set in `workstation.env`).
 4. **Clean up slots when removing worktrees.**
    - Always remove worktrees with `../org-shared/llm/scripts/remove-worktree.sh`. It invokes
      `scripts/local-env/cleanup-slot.sh` (dropping slot DBs and flushing slot Valkey DBs) and

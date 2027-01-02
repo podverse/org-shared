@@ -11,9 +11,11 @@ non-fast-forward pushes, and direct pushes without a pull request with one appro
 Repos with a pull request check also require that check (`validate` or `check`). Bypass actors
 are the `admins` and `reviewers` teams, with repository-admin bypass on
 `v4v-io/metaboost-registry`. The dedicated `podverse-alpha-deploy` App is a bypass actor only
-on `podverse/podverse` and `podverse/metaboost`, as described in **Agent merge exception**.
-Passive PR-bot Apps and per-operator workstation-agent Apps are never bypass actors. Do not
-duplicate a ruleset with classic Settings -> Branches protection.
+on `podverse/podverse` and `podverse/metaboost`, solely as the operator/CI script mechanism
+described in **Operator alpha deploy exception**.
+Passive PR-bot Apps, per-operator workstation-agent Apps, and the host-only
+`podverse-workflow-push` App are never bypass actors. Do not duplicate a ruleset with classic
+Settings -> Branches protection.
 
 The local pre-push hooks refuse direct pushes of `main`, `master`, `develop`, and `staging`.
 The GitHub ruleset is the server-side backstop for those names and for each repo's default
@@ -37,27 +39,33 @@ rulesets pass verification; if protection cannot be added now, remove the PR-bot
 until it is. This applies to `podverse/k.podcastdj.com` and `podverse/pv-nixos-flake`, which
 stay protected by process only until the plan or visibility changes.
 
-## Agent merge exception
+## Operator alpha deploy exception
 
 Passive PR bots and automation Apps never merge and must never be Ruleset bypass actors. Local
 coding agents never merge pull requests: do not use `gh pr merge`, `gh pr merge --admin`, or push
 directly to a protected branch. Per-operator workstation-agent Apps
 (`podverse-agent-<handle>`, used through `llm/scripts/github-app-command.py`) have no bypass,
-and their helper commands follow the normal shell rules: ordinary branch pushes and PR/issue
-operations are allowed; pull request merges are denied; protected-branch pushes, `--admin`,
-force pushes, deletes, and destructive commands still ask. The generic helper does not inherit
-the alpha deploy exception.
+and neither does the host-only `podverse-workflow-push` App used for workflow-file pushes; their
+helper commands follow the normal shell rules: ordinary branch pushes and PR/issue operations are
+allowed; pull request merges are denied; protected-branch pushes, `--admin`, force pushes,
+deletes, and destructive commands still ask. The generic helper does not inherit the alpha
+deploy exception. `podverse-workflow-push` only pushes feature branches that then go through
+normal PR, review, and merge.
 
-The sole explicit operator-invoked exception is `abcpodversemetaboostalphadeploy` for the alpha
-deployment flow. It runs `scripts/alpha-deploy/cli.py ship` (after a read-only `preflight` and
-local `prepare-notes` worktree). The CLI mints the dedicated `podverse-alpha-deploy` GitHub App
-token in process from OpenBao `secret/infra/github/alpha-deploy` for every write and merge,
-never the operator's `gh` or git credentials, and rewrites SSH GitHub remotes to HTTPS for its
-git pushes. It may push product `develop`, run the staging sync, and merge the GitOps pin pull
-request with `--merge` only after required checks pass, never with `--admin`, and must stop when
-a required review or check blocks it. `ship` is the only approval prompt; preflight and
-prepare-notes are allowlisted. Other agent commands must treat branch protection as a stop,
-not something to override.
+The sole explicit operator/CI exception is the operator-only host script
+`scripts/alpha-deploy/run-alpha-deploy.sh` for the alpha deployment flow, documented in
+[ALPHA-DEPLOY.md](ALPHA-DEPLOY.md). The operator runs it on the host; it checks prerequisites and
+hands off to the deterministic engine `scripts/alpha-deploy/cli.py ship` (after a read-only
+`preflight` and local `prepare-notes` worktree). The engine mints the dedicated
+`podverse-alpha-deploy` GitHub App token in process from OpenBao
+`secret/infra/github/alpha-deploy` for every write and merge, never the operator's `gh` or git
+credentials, and rewrites SSH GitHub remotes to HTTPS for its git pushes. It may push product
+`develop`, run the staging sync, and merge the GitOps pin pull request with `--merge` only
+after required checks pass, never with `--admin`, and must stop when a required review or check
+blocks it. The `podverse-alpha-deploy` App bypass is solely this operator/CI script mechanism;
+it is never an agent skill, never an agent permission or deploy approval path, and agents are
+hard-denied from invoking the wrapper or engine. Other agent commands must treat branch
+protection as a stop, not something to override.
 
 The `podverse-alpha-deploy` App is installed only on `podverse/podverse`,
 `podverse/metaboost`, `podverse/k.podcastdj.com`, and `podverse/metaboost.cc`. It is a Ruleset
@@ -68,9 +76,9 @@ on the App's limited Contents/Pull requests write permission for their branches.
 
 When an alpha deploy needs `org-shared` or `partytime` package work (an unpublished
 `@podverse/org-*` package, a partytime stable publish, or a partytime Podverse lock bump), the
-alpha deploy stops and notifies the operator. The operator runs `org-packages-release` or
+script stops and reports it to the operator. The operator runs `org-packages-release` or
 `standalone-package-release` (the package-release process) before the alpha deploy resumes. The
-alpha deploy agent does not merge or push `podverse/org-shared` or `podverse/partytime`, does
+alpha deploy script does not merge or push `podverse/org-shared` or `podverse/partytime`, does
 not publish either package, and does not change their consumer lockfiles.
 
 The `admins` and `reviewers` teams remain human break-glass bypass actors for manual UI/CLI

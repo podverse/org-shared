@@ -1,0 +1,103 @@
+# Publish the hardened org-sandbox image to GHCR when image inputs change on main.
+# Images build on native amd64 and arm64 runners, then the manifest job publishes
+# immutable version+sha and sha refs plus :latest for both architectures.
+
+name: Publish sandbox image
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - ".github/workflows/publish-sandbox-image.yml"
+      - "llm/build-global-core-rules.sh"
+      - "llm/rules/agent-github-identity.mdc"
+      - "llm/rules/branch-naming.mdc"
+      - "llm/rules/fish-operator-commands.mdc"
+      - "llm/rules/operator-only-git-operations.mdc"
+      - "llm/rules/public-repo-no-secrets.mdc"
+      - "sandbox/image/**"
+  workflow_dispatch:
+
+concurrency:
+  group: publish-sandbox-image
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-latest
+            platform: linux/amd64
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+            platform: linux/arm64
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - name: Log in to GitHub Container Registry
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build and publish ${{ matrix.arch }} image
+        env:
+          PLATFORM: ${{ matrix.platform }}
+          PUSH: "1"
+        run: |
+          set -euo pipefail
+          short_sha="${GITHUB_SHA::12}"
+          EXTRA_TAGS="sha-${short_sha}-${{ matrix.arch }}" ./sandbox/image/build.sh
+
+  manifest:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - name: Log in to GitHub Container Registry
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Publish multi-arch manifest tags
+        run: |
+          set -euo pipefail
+          version="$(tr -d '[:space:]' < sandbox/image/VERSION)"
+          short_sha="${GITHUB_SHA::12}"
+          for tag in "${version}-${short_sha}" "sha-${short_sha}" "latest"; do
+            docker buildx imagetools create -t "ghcr.io/podverse/org-sandbox:${tag}" \
+              "ghcr.io/podverse/org-sandbox:sha-${short_sha}-amd64" \
+              "ghcr.io/podverse/org-sandbox:sha-${short_sha}-arm64"
+          done

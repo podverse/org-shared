@@ -22,7 +22,21 @@ credentials. See [docs/AGENT-SANDBOX.md](../../docs/AGENT-SANDBOX.md) and the
 The workstation-agent App and helper are documented in `llm/README.md`
 (`llm/scripts/github-app-command.py`). Each operator has a `podverse-agent-<handle>` GitHub App
 with Contents, Pull requests, and Issues read/write plus Metadata read: no Administration,
-Workflows write, or Ruleset bypass. Workflow-file edits remain an operator handoff.
+Workflows write, or Ruleset bypass. Workflow-file edits are a host-only operator handoff:
+agents prepare the commits and PR text and stop. The operator pushes them on the host with the
+dedicated `podverse-workflow-push` App (app id `6475711`; Workflows write, Contents write,
+Metadata read; no Pull requests write) from OpenBao `secret/infra/github/workflow-push`:
+
+```bash
+python3 ~/repos/pv/org-shared/llm/scripts/github-app-command.py --openbao-path secret/infra/github/workflow-push --repo podverse/org-shared -- git -C ~/repos/pv/worktrees/org-shared_feature_example push origin feature/example
+```
+
+Then open the PR with the normal per-operator helper or human UI and use normal review/merge.
+Daily `workstation-<handle>` cannot read that path by default; host use requires `operator`
+(admin/break-glass) or the host-only least-privilege policy follow-up in `k.podcastdj.com`.
+Never inject `podverse-workflow-push` into a container, set it as `AGENT_GITHUB_APP_PATH` in
+`org-sandbox`, add it as a Ruleset bypass actor, widen `podverse-agent-*`, or use `gh auth
+login`, SSH, or a classic PAT. See [docs/GITHUB-TOKEN-POLICY.md](../../docs/GITHUB-TOKEN-POLICY.md).
 
 ## Operator setup: org-sandbox container
 
@@ -186,8 +200,8 @@ unprivileged container `agent` user, not the host user.
      `gh pr merge` and GitHub API merge calls. Do not attempt a merge to test branch
      protection; never pass `--admin`, use human credentials, or merge a pull request. Hand
      off to the operator.
-   - Confirm no app private key, OpenBao token, `podverse-alpha-deploy` credential, or host admin
-     credential is present in the container environment or mounts.
+   - Confirm no app private key, OpenBao token, `podverse-alpha-deploy` credential, kubeconfig,
+     or host admin credential is present in the container environment or mounts.
 
 ## Human bypass stays with the operator
 

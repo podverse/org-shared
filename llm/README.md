@@ -30,19 +30,22 @@ Author a shared rule, skill, or prompt here. Repo-only guidance stays in that re
   `scripts/check-submodule.sh` fails when a consumer's `org-shared` checkout disagrees with
   the commit that repo records.
 - `scripts/github-app-command.py` runs one command with a per-operator workstation-agent
-  GitHub App token. `scripts/alpha-deploy/` is the deterministic Podverse+MetaBoost alpha
-  deploy CLI used by `abcpodversemetaboostalphadeploy`. It mints the dedicated
-  `podverse-alpha-deploy` App token in process from `secret/infra/github/alpha-deploy`;
-  there is no generic alpha wrapper. `preflight` is read-only, `prepare-notes` creates a
-  worktree under `worktrees/`, and `ship` is the single approval boundary that runs the deploy.
+  GitHub App token, or with an explicit `--openbao-path` for a host-only App such as
+  `podverse-workflow-push`. `scripts/alpha-deploy/` holds the deterministic Podverse+MetaBoost alpha
+  deploy engine and its operator-only host wrapper `run-alpha-deploy.sh`. The wrapper checks
+  host prerequisites and runs `preflight`, `prepare-notes`, `stitch-notes`, or `ship`; it
+  mints the dedicated `podverse-alpha-deploy` App token in process from
+  `secret/infra/github/alpha-deploy`.
+  Agents are hard-denied from invoking the wrapper or CLI; see
+  [docs/ALPHA-DEPLOY.md](../docs/ALPHA-DEPLOY.md).
 
 ## Workstation-agent GitHub App helper
 
 Each operator has a `podverse-agent-<github-handle>` GitHub App for ordinary coding-agent
 work: clone/read, feature-branch commits and pushes, and pull request or issue commands. Its
 permissions are Contents, Pull requests, and Issues read/write plus Metadata read. It has no
-Administration or Ruleset bypass and is not installed with Workflows write. Workflow file
-edits stay an operator handoff.
+Administration or Ruleset bypass and is not installed with Workflows write. Workflow-file
+edits stay a host-only operator handoff using `podverse-workflow-push` (below).
 
 Store the App's `app_id` and `github_app_pem` in OpenBao at
 `secret/infra/github/agents/<handle>`. Set the OpenBao path in the local shell (for example
@@ -84,6 +87,29 @@ Then run local commands such as `git worktree add` from the fetched ref without 
 Fish `orgpull` helper is a convenience for current-branch `git pull --ff-only` only; it does not
 cover `fetch`, `clone`, `ls-remote`, or `push`.
 
+## Workflow-file pushes (`podverse-workflow-push`, host-only)
+
+`.github/workflows/*` changes use the dedicated host-only `podverse-workflow-push` GitHub App,
+never a per-operator App. Public GitHub App metadata (verified 2027-01-02) records app id
+`6475711` and permissions Workflows write, Contents write, and Metadata read (no Pull requests
+write). Agents prepare commits and PR text and stop; an operator pushes the branch on the host
+with:
+
+```bash
+python3 ~/repos/pv/org-shared/llm/scripts/github-app-command.py --openbao-path secret/infra/github/workflow-push --repo podverse/org-shared -- git -C ~/repos/pv/worktrees/org-shared_feature_example push origin feature/example
+```
+
+The canonical OpenBao credential path is `secret/infra/github/workflow-push` with keys
+`app_id` and `github_app_pem` and rotation/review metadata per `secret-expiry-tracking`. Daily
+`workstation-<handle>` logins cannot read that path by default; host use logs in with
+`operator` (or an `openbao-operator` admin) until a host-only least-privilege policy is added in
+`k.podcastdj.com`. After the push, open the PR with the normal per-operator helper or the
+operator's human UI (the App has no Pull requests write) and use normal review/merge. Never
+inject `podverse-workflow-push` into a container, set it as `AGENT_GITHUB_APP_PATH` in
+`org-sandbox`, add it as a Ruleset bypass actor, or widen `podverse-agent-<handle>`. See
+[docs/GITHUB-TOKEN-POLICY.md](../docs/GITHUB-TOKEN-POLICY.md) for the full policy, metadata,
+and remaining operator setup.
+
 ## First checkout of Podverse or MetaBoost
 
 The consumer repos commit the symlinks. After a clone, and in each new worktree,
@@ -122,10 +148,20 @@ skills. Link them once per computer from this checkout:
 ./llm/link-global-abc-skills.sh
 ```
 
-The script links every `llm/skills/abc*` directory into `~/.agents/skills`, which OpenCode
-loads in every directory. A consumer repository's own `.agents/skills` link takes precedence
-over the global link with the same ID. Run the script again after moving the checkout. Do not
-copy the `abc*` skills into each repo.
+The script links every `llm/skills/abc*` directory that contains `SKILL.md` into
+`~/.agents/skills`, which OpenCode loads in every directory. A consumer repository's own
+`.agents/skills` link takes precedence over the global link with the same ID. Run the script
+again after moving the checkout. Do not copy the `abc*` skills into each repo.
+
+Inside `org-sandbox`, the host home is not mounted. The launcher instead mounts only the
+org-shared checkout's `llm/skills` directory read-only at `/run/org-shared/llm/skills`, and
+`entrypoint.sh` links the same `abc*` directories (only those with `SKILL.md`) into
+`/home/agent/.agents/skills` at container start. Repo-local `.agents/skills/<name>` still wins
+over the global link with the same ID, explicit-only frontmatter is unchanged, and non-`abc`
+skills are not linked globally. Non-consumer repositories such as `podverse/k.podcastdj.com`
+get `@abcarchive` and the other ABC skills this way; existing containers need
+`org-sandbox down` + `org-sandbox up` (or an image rebuild where entrypoint changed) to pick up
+the new mount and links.
 
 ## Non-consumer repositories
 
