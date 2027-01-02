@@ -76,6 +76,13 @@ import {
   loadOrCreateBrokerToken,
 } from '../src/broker.mjs'
 import {
+  LocalSandboxCapacityError,
+  assertLocalSandboxCapacity,
+  computeLocalSandboxCapacity,
+  loadMaxLocalSandboxes,
+  reserveLocalSandboxSlot,
+} from '../src/local-concurrency.mjs'
+import {
   dockerConnectNetwork,
   dockerContainerPort,
   dockerContainerRunning,
@@ -239,6 +246,10 @@ Environment:
   ORG_SANDBOX_IMAGE          Sandbox image tag (default: org-sandbox:local).
   ORG_SANDBOX_STATE_DIR      Session state directory (default:
                              ~/.config/podverse-org/sandbox).
+  SANDBOX_MAX_LOCAL_SANDBOXES Host-wide cap on concurrently running local
+                             sandbox containers across all repos, excluding the
+                             overseer (default: 4; also read from
+                             ~/.config/podverse-org/workstation.env).
   WORKTREE_STATE_DIR         worktree-env state/config directory.
 `
 }
@@ -1151,6 +1162,16 @@ async function cmdUp(opts, internal = {}) {
     await assertLocalPortAvailable(opts.servePort)
   }
 
+  let capacityLease = null
+  if (!opts.brokerPort) {
+    capacityLease = reserveLocalSandboxSlot({
+      env: process.env,
+      sessionId,
+      containerName,
+      worktreePath,
+    })
+  }
+
   let proxyStarted = false
   let containerStarted = false
   let ingressProxyStarted = false
@@ -1348,6 +1369,8 @@ async function cmdUp(opts, internal = {}) {
     }
     deleteSessionState(sessionId, process.env)
     throw error
+  } finally {
+    capacityLease?.release()
   }
 }
 
@@ -2330,6 +2353,12 @@ function computeBrokerCapacity(
         Boolean(s.ingressProxyName && isContainerRunning(s.ingressProxyName)))
   ).length
 
+  const localSandboxes = computeLocalSandboxCapacity({
+    env,
+    states,
+    isContainerRunning,
+  })
+
   return {
     maxSlotsPerRepo: maxSlots,
     repos,
@@ -2338,6 +2367,11 @@ function computeBrokerCapacity(
       end: GUI_SERVE_PORT_RANGE_END,
       usedCount: usedGuiPorts,
       availableCount: Math.max(0, totalGuiPorts - usedGuiPorts),
+    },
+    localSandboxes: {
+      maxCount: localSandboxes.maxCount,
+      usedCount: localSandboxes.usedCount,
+      availableCount: localSandboxes.availableCount,
     },
   }
 }
@@ -2604,6 +2638,25 @@ export function createBrokerHandlers({
     spawnSandbox: async (req) => {
       const repo = normalizeRepoName(req.repo)
       const states = listSessionStates(env)
+      const matchingStates = states.filter(
+        (state) => state && state.repo === repo && (state.branch || '') === req.branch
+      )
+      try {
+        assertLocalSandboxCapacity({
+          env,
+          states,
+          isContainerRunning,
+          excludeSessionIds: matchingStates.map((state) => state.id).filter(Boolean),
+          excludeContainerNames: matchingStates
+            .map((state) => state.containerName)
+            .filter(Boolean),
+        })
+      } catch (error) {
+        if (error instanceof LocalSandboxCapacityError) {
+          throw new BrokerHttpError(409, error.message)
+        }
+        throw error
+      }
       const cap = computeBrokerCapacity(states, env, isContainerRunning)
       const repoCap = cap.repos[repo]
       if (repoCap && repoCap.availableSlots === 0) {
@@ -2615,7 +2668,14 @@ export function createBrokerHandlers({
           removeWorktree,
         })
       }
-      return spawnImpl(req, { autoAllocateServePort: true })
+      try {
+        return await spawnImpl(req, { autoAllocateServePort: true })
+      } catch (error) {
+        if (error instanceof LocalSandboxCapacityError) {
+          throw new BrokerHttpError(409, error.message)
+        }
+        throw error
+      }
     },
     pairSandbox: async (sessionId) => {
       const state = loadSessionState(sessionId, env)
@@ -2754,6 +2814,7 @@ async function cmdBroker(opts) {
         [
           `org-sandbox broker listening on http://127.0.0.1:${port}`,
           `  token file: ${tokenPath} (0600)`,
+          `  local sandbox cap: ${loadMaxLocalSandboxes(process.env)}`,
           `  GUI port pool: ${GUI_SERVE_PORT_RANGE_START}-${GUI_SERVE_PORT_RANGE_END}`,
           `  endpoints: GET /health, GET /sandboxes, GET /sandboxes/:id/summary, POST /sandboxes/spawn, POST /sandboxes/:id/pair, POST /sandboxes/:id/down, POST /sandboxes/:id/cleanup`,
         ].join('\n') + '\n'

@@ -96,10 +96,20 @@ Each `org-sandbox`, backing stack, browser, dev server, and build shares the ope
 CPU, disk, and Docker VM. Parallelism is limited by the host's aggregate capacity, not only by
 per-repo slot counts.
 
+- A hard host-wide cap limits concurrently running local sandbox containers across all repos,
+  excluding the overseer: `SANDBOX_MAX_LOCAL_SANDBOXES` defaults to `4` and is read from
+  `~/.config/podverse-org/workstation.env` or the process environment; invalid values fall back
+  to `4` so the cap is never disabled. `org-sandbox up`/`spawn` and broker `POST /sandboxes/spawn`
+  reject new starts at the cap with the current count, cap, and cleanup/raise guidance. Reusing
+  an already-counted container and starting the operator/overseer sandbox stay allowed. Broker
+  `GET /sandboxes` exposes `capacity.localSandboxes` (`maxCount`, `usedCount`,
+  `availableCount`) alongside existing per-repo capacity. Agents must not bypass the cap or raise
+  the setting; stop idle sandboxes or hand that decision to the operator.
 - Treat E2E/Playwright/browser work, full dev stacks, and build- or lint-heavy sessions as
   resource-heavy. Prefer narrow checks, run heavy E2E/browser jobs in small batches (for example
   one or two at a time), and do not fill every per-repo slot with heavy work simultaneously.
-  `WORKTREE_MAX_SLOTS` and `WORKTREE_MAX_CONCURRENT_E2E` are ceilings, not targets.
+  `WORKTREE_MAX_SLOTS`, `WORKTREE_MAX_CONCURRENT_E2E`, and `SANDBOX_MAX_LOCAL_SANDBOXES` are
+  ceilings, not targets.
 - Before starting a parallel batch, consider the host's aggregate free memory, CPU load, disk
   space, and Docker VM usage. When in doubt, start a small batch, watch it, and add more only after
   earlier work completes. Stop and clean up finished sandboxes and worktrees promptly instead of

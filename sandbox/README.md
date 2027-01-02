@@ -61,6 +61,17 @@ Docker VM and macOS memory, CPU, and disk; follow
 [docs/AGENT-SANDBOX.md](../docs/AGENT-SANDBOX.md#local-concurrency-and-host-stability) for
 batching, cleanup, and host-pressure rules.
 
+A hard host-wide cap limits concurrently running local sandbox containers across all repos,
+excluding the overseer. `SANDBOX_MAX_LOCAL_SANDBOXES` defaults to `4` and is read from
+`~/.config/podverse-org/workstation.env` or the process environment; invalid values fall back to
+`4` so the cap is never disabled. `org-sandbox up`/`spawn` and broker `POST /sandboxes/spawn`
+reject new starts at the cap with the current count, cap, and cleanup/raise guidance; restarting or
+reusing an already-counted container and starting the operator/overseer sandbox stay allowed.
+Broker `GET /sandboxes` exposes `capacity.localSandboxes` (`maxCount`, `usedCount`,
+`availableCount`) alongside the existing per-repo `capacity.repos` and `capacity.guiPortRange`
+fields. Agents must not bypass the cap or raise the setting; stop idle sandboxes or hand that
+decision to the operator.
+
 Cloud burst (Plan 04: Coder OSS + AWS EC2 Spot) is not enabled for agents yet: the
 `podverse/k.podcastdj.com` control plane is deployed, but operator prerequisites, template
 creation, AWS bootstrap, and live smoke remain. The Plan 04 local-first guardrails
@@ -233,7 +244,10 @@ applied only to that session's ephemeral proxy container), `--with-dev-secrets` 
 OpenBao dev-tier secret injection), `--purpose <text>` (optional intent note stored in host state,
 sanitized and truncated to 200 characters), and `--keep` (mark a long-lived ad-hoc sandbox as
 manual cleanup). `status` reports each session's container status, repo, slot, mode
-(`local`/`cloud`), token expiry/refresh error, and worktree.
+(`local`/`cloud`), token expiry/refresh error, and worktree. Starting a non-overseer local sandbox
+above `SANDBOX_MAX_LOCAL_SANDBOXES` (default `4`, also in
+`~/.config/podverse-org/workstation.env`) fails with the current count/cap and `org-sandbox down`
+or setting guidance.
 
 ### Sandbox lifecycle metadata and cleanup log
 

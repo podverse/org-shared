@@ -87,6 +87,8 @@ Defaults are tuned for a **32 GB RAM / 10-core Apple Silicon** workstation:
 
 - `WORKTREE_MAX_SLOTS=4` — maximum provisioned linked worktree slots per repo
 - `WORKTREE_MAX_CONCURRENT_E2E=2` — maximum concurrent Playwright E2E runs machine-wide
+- `SANDBOX_MAX_LOCAL_SANDBOXES=4` — maximum concurrently running local `org-sandbox`
+  containers across all repos, excluding the overseer
 
 Override per workstation by creating `~/.config/podverse-org/workstation.env`:
 
@@ -101,7 +103,7 @@ WORKTREE_MAX_CONCURRENT_E2E=3
 ```
 
 You can also override for a single shell invocation via environment variables (`WORKTREE_MAX_SLOTS`,
-`WORKTREE_MAX_CONCURRENT_E2E`, `WORKTREE_STATE_DIR`).
+`WORKTREE_MAX_CONCURRENT_E2E`, `SANDBOX_MAX_LOCAL_SANDBOXES`, `WORKTREE_STATE_DIR`).
 
 These values are ceilings, not targets. Every sandbox, backing stack, browser, dev server, and
 build shares the host Docker VM and macOS memory, CPU, and disk. Before a parallel batch, check
