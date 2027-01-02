@@ -79,6 +79,13 @@ environments and credentials exist.
   Ruleset bypass actor only on `podverse/podverse` and `podverse/metaboost`, solely as the
   operator/CI script mechanism. Do not install it on `podverse/org-shared` or
   `podverse/partytime`.
+- All remote Git operations in the alpha deploy engine (fetches, tag resolution, pushes, and
+  submodule updates) use the `podverse-alpha-deploy` App environment: product worktree
+  operations use the product repository token, and GitOps worktree fetch/push/main fetch use
+  the GitOps repository token. Deploy child processes set `GIT_TERMINAL_PROMPT=0` and
+  `GH_PROMPT_DISABLED=1`. No operator Git credentials are used, and a missing App installation
+  or permission fails fast with a clear non-zero error instead of prompting for a
+  username/password.
 
 Implement the alpha policy, AppRole, and path metadata in `podverse/k.podcastdj.com`, then
 verify on the host without printing secret values:
@@ -237,8 +244,13 @@ rechecks env, creates and merges the GitOps pin pull request, runs Argo CD waits
 bootstrap verification, applies pending migrations once each, waits for public apps, runs
 smoke checks and CronJob checks, and logs each phase. It mints the
 `podverse-alpha-deploy` App token in process from OpenBao
-`secret/infra/github/alpha-deploy` and rewrites SSH GitHub remotes to HTTPS for its pushes;
-it never uses operator `gh` or git credentials.
+`secret/infra/github/alpha-deploy` and uses the App environment for every remote Git
+operation (product worktree fetches/tags/pushes and submodule updates with the product repo
+token; GitOps fetch/push/main fetch with the GitOps repo token), rewriting SSH GitHub remotes
+to HTTPS. `prepare-notes` worktrees use the same product App environment and `stitch-notes`
+is local-only. Git/gh child processes run with `GIT_TERMINAL_PROMPT=0` and
+`GH_PROMPT_DISABLED=1`, so a missing App installation or permission fails fast with a clear
+non-zero error rather than prompting; the engine never uses operator `gh` or git credentials.
 
 - Workspace validation commands (`npm run build:packages`, `npm run lint`,
   `scripts/lib/check-audit-gate.sh`) are read-only and run inside an ephemeral Linux

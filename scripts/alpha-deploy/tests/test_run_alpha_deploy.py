@@ -45,6 +45,9 @@ if [[ -n "${FAKE_PYTHON_LOG:-}" ]]; then
     case "${arg}" in
       *"scripts/alpha-deploy/cli.py")
         printf '%s\\n' "$@" > "${FAKE_PYTHON_LOG}"
+        if [[ -n "${FAKE_PYTHON_ENV_LOG:-}" ]]; then
+          printf 'GIT_TERMINAL_PROMPT=%s\\nGH_PROMPT_DISABLED=%s\\n' "${GIT_TERMINAL_PROMPT:-}" "${GH_PROMPT_DISABLED:-}" > "${FAKE_PYTHON_ENV_LOG}"
+        fi
         exit 0
         ;;
     esac
@@ -302,6 +305,26 @@ main "$@"
         self.assertTrue(lines[0].endswith("scripts/alpha-deploy/cli.py"), lines)
         self.assertEqual(lines[1:], args)
         self.assertNotIn(SECRET_SENTINEL, result.stdout + result.stderr)
+
+    def test_handoff_env_disables_git_and_gh_prompts(self):
+        repos = make_repos(self.root)
+        log = self.root / "python-args.log"
+        env_log = self.root / "python-env.log"
+        result = self.run_sourced(
+            ["preflight"],
+            repos,
+            env=self.base_env(
+                FAKE_PYTHON_LOG=str(log),
+                FAKE_PYTHON_ENV_LOG=str(env_log),
+                GIT_TERMINAL_PROMPT="1",
+                GH_PROMPT_DISABLED="0",
+            ),
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(
+            env_log.read_text(encoding="utf-8").splitlines(),
+            ["GIT_TERMINAL_PROMPT=0", "GH_PROMPT_DISABLED=1"],
+        )
 
     def test_stitch_notes_hands_off_to_engine(self):
         repos = make_repos(self.root)

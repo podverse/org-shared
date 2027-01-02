@@ -4,6 +4,10 @@
 # Runbook: docs/ALPHA-DEPLOY.md
 set -euo pipefail
 
+# Never let git/gh child processes wait for an interactive credential prompt.
+export GIT_TERMINAL_PROMPT=0
+export GH_PROMPT_DISABLED=1
+
 if [[ "${BASH_SOURCE[0]}" == "${0}" ]]; then
   SCRIPT_PATH="${BASH_SOURCE[0]}"
 else
