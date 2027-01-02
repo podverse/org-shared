@@ -94,19 +94,27 @@ test('coder adapter provisions an ephemeral cloud workspace, injects files, and 
   const env = tempEnv(t)
   const calls = []
   let shownStatus = 'running'
+  let createdWorkspaceName = ''
   const adapter = createCoderAdapter({
     env,
     spawnSyncImpl: (bin, args, options) => {
       calls.push({ bin, args, options })
-      if (args[0] === 'show') {
+      if (args[0] === 'list') {
         return {
           status: 0,
-          stdout: JSON.stringify({
-            latest_build: { status: shownStatus, job: { status: 'succeeded' } },
-          }),
+          stdout: JSON.stringify([
+            {
+              name: createdWorkspaceName,
+              latest_build: { status: shownStatus, job: { status: 'succeeded' } },
+            },
+          ]),
         }
       }
-      if (args[0] === 'create' || args[0] === 'stop' || args[0] === 'delete') {
+      if (args[0] === 'create') {
+        createdWorkspaceName = args[1] || ''
+        return { status: 0, stdout: '', stderr: '' }
+      }
+      if (args[0] === 'stop' || args[0] === 'delete') {
         return { status: 0, stdout: '', stderr: '' }
       }
       if (args[0] === 'ssh') return { status: 0, stdout: '', stderr: '' }

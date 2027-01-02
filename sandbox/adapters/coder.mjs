@@ -166,9 +166,22 @@ export function createCoderAdapter({
   }
 
   async function showStatus(workspaceName) {
-    const result = runCoder(['show', workspaceName, '--json'], { allowFailure: true })
+    const result = runCoder(['list', '--all', '--output', 'json'], { allowFailure: true })
     if (result.status !== 0) return 'missing'
-    return parseCoderWorkspaceStatus(result.stdout)
+    let parsed
+    try {
+      parsed = JSON.parse(result.stdout || '[]')
+    } catch {
+      return 'unknown'
+    }
+    const workspaces = Array.isArray(parsed) ? parsed : parsed?.workspaces || []
+    const match = workspaces.find(
+      (workspace) =>
+        workspace?.name === workspaceName ||
+        workspace?.latest_build?.workspace_name === workspaceName
+    )
+    if (!match) return 'missing'
+    return parseCoderWorkspaceStatus(match)
   }
 
   async function waitForRunning(workspaceName, settings) {
