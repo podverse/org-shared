@@ -556,6 +556,11 @@ class FakeResultRunner:
         return Result(0, "", "")
 
 
+class FakeApp:
+    def env(self, repo):
+        return {"PATH": "/usr/bin:/bin", "GIT_TERMINAL_PROMPT": "0", "GH_PROMPT_DISABLED": "1"}
+
+
 class ShipIntegrationTest(unittest.TestCase):
     def _clear_entry(self, **release_overrides):
         release = {
@@ -577,7 +582,7 @@ class ShipIntegrationTest(unittest.TestCase):
 
     def test_ship_stops_on_legacy_fragment_before_creating_worktree(self):
         log = mock.Mock()
-        deployer = ship.Deployer(FakeResultRunner(), None, log)
+        deployer = ship.Deployer(FakeResultRunner(), FakeApp(), log)
         with mock.patch.object(deployer, "add_worktree") as add_worktree:
             with self.assertRaises(ship.ShipStop) as raised:
                 deployer.ship_product(
@@ -604,7 +609,7 @@ class ShipIntegrationTest(unittest.TestCase):
                     "feature-x.md": "---\norder: 10\naudiences: github\n---\n\n- New stitched bullet.\n"
                 },
             )
-            deployer = ship.Deployer(FakeResultRunner(), None, mock.Mock())
+            deployer = ship.Deployer(FakeResultRunner(), FakeApp(), mock.Mock())
             deployer.git = mock.Mock(
                 side_effect=lambda *args, **kwargs: Result(0, "abc123\n" if "rev-parse" in " ".join(map(str, args)) else "", "")
             )
@@ -649,7 +654,7 @@ class ShipIntegrationTest(unittest.TestCase):
                     "feature-x.md": "---\naudiences: github\n---\n\n- Structured bullet.\n"
                 },
             )
-            deployer = ship.Deployer(FakeResultRunner(), None, mock.Mock())
+            deployer = ship.Deployer(FakeResultRunner(), FakeApp(), mock.Mock())
             deployer.git = mock.Mock(
                 side_effect=lambda *args, **kwargs: Result(0, "abc123\n" if "rev-parse" in " ".join(map(str, args)) else "", "")
             )

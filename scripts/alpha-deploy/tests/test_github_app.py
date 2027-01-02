@@ -77,6 +77,7 @@ class GithubAppTest(unittest.TestCase):
         self.assertEqual(env["GH_TOKEN"], TOKEN)
         self.assertEqual(env["GITHUB_TOKEN"], TOKEN)
         self.assertEqual(env["GIT_TERMINAL_PROMPT"], "0")
+        self.assertEqual(env["GH_PROMPT_DISABLED"], "1")
         self.assertEqual(env["GIT_CONFIG_COUNT"], "3")
         self.assertEqual(env["GIT_CONFIG_KEY_0"], "http.extraHeader")
         expected = base64.b64encode(

@@ -16,6 +16,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 import cli  # noqa: E402
 import env_analysis  # noqa: E402
+import github_app  # noqa: E402
 import preflight  # noqa: E402
 import ship  # noqa: E402
 from command import CommandError, Result, Runner  # noqa: E402
@@ -59,9 +60,13 @@ def run_git(cwd, *args, check=True):
 class FakeRunner:
     def __init__(self):
         self.base_env = {"PATH": "/usr/bin:/bin"}
+        self.calls = []
 
     def run(self, argv, cwd=None, env=None, check=True, input_text=None, timeout=None, shell=False):
         command = [str(part) for part in argv]
+        self.calls.append(
+            {"argv": command, "env": dict(env) if env is not None else None}
+        )
         joined = " ".join(command)
         if command[0] == "bao":
             return Result(0, json.dumps({"data": {"ttl": 3600}}), "")
@@ -158,8 +163,18 @@ class FakeRunner:
 
 
 class FakeApp:
+    TOKENS = {
+        "podverse/podverse": "ghs_" + "p" * 30,
+        "podverse/metaboost": "ghs_" + "m" * 30,
+        "podverse/k.podcastdj.com": "ghs_" + "k" * 30,
+        "podverse/metaboost.cc": "ghs_" + "b" * 30,
+    }
+
     def token(self, repo):
-        return "ghs_" + "a" * 30
+        return self.TOKENS.get(repo, "ghs_" + "a" * 30)
+
+    def env(self, repo):
+        return github_app.command_env(self.token(repo), base_env={"PATH": "/usr/bin:/bin"})
 
 
 class PreflightTest(unittest.TestCase):
@@ -208,7 +223,7 @@ class PreflightTest(unittest.TestCase):
 
             original = pf._partytime_blockers
 
-            def fake_partytime(runner, product):
+            def fake_partytime(runner, product, env=None):
                 if product.name == "podverse":
                     return (["Podverse needs a podverse-partytime lock bump"], [])
                 return ([], [])
@@ -226,6 +241,17 @@ class PreflightTest(unittest.TestCase):
             " ".join(report["products"]["podverse"]["blockers"]),
         )
         self.assertEqual(report["products"]["metaboost"]["status"], "clear")
+        remote_git = [
+            call
+            for call in runner.calls
+            if call["argv"][0] == "git"
+            and ("fetch" in call["argv"] or "submodule" in call["argv"])
+        ]
+        self.assertTrue(remote_git)
+        for call in remote_git:
+            self.assertIsNotNone(call["env"], call["argv"])
+            self.assertTrue(call["env"].get("GH_TOKEN", "").startswith("ghs_"))
+            self.assertEqual(call["env"].get("GIT_TERMINAL_PROMPT"), "0")
 
     def test_format_preflight_mentions_blockers(self):
         report = {
@@ -391,7 +417,8 @@ class ShipHelpersTest(unittest.TestCase):
 
     def test_prepare_notes_formats_next_step_with_product_and_path(self):
         product = PRODUCTS["metaboost"]
-        deployer = ship.Deployer(FakeRunner(), None, None)
+        app = FakeApp()
+        deployer = ship.Deployer(FakeRunner(), app, None)
         with tempfile.TemporaryDirectory() as tmp:
             worktrees_root = Path(tmp) / "worktrees"
             with mock.patch.object(
@@ -401,7 +428,12 @@ class ShipHelpersTest(unittest.TestCase):
             ), mock.patch.object(deployer, "add_worktree") as add_worktree:
                 result = deployer.prepare_notes(product)
         path = result["worktree"]
-        add_worktree.assert_called_once_with(product.repo_path, Path(path), "origin/develop")
+        add_worktree.assert_called_once_with(
+            product.repo_path,
+            Path(path),
+            "origin/develop",
+            env=app.env(product.repo),
+        )
         self.assertTrue(Path(path).is_relative_to(worktrees_root))
         self.assertIn("Write release notes for metaboost", result["next"])
         self.assertIn("--notes-worktree metaboost=%s" % path, result["next"])

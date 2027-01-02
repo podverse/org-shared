@@ -125,8 +125,19 @@ class Deployer:
         self.temp_worktrees = []
         self.temp_branches = []
 
-    def add_worktree(self, repo: Path, path: Path, ref: str, branch: Optional[str] = None):
-        self.git(repo, "fetch", "origin", "--tags")
+    def add_worktree(
+        self,
+        repo: Path,
+        path: Path,
+        ref: str,
+        branch: Optional[str] = None,
+        env: Optional[Dict[str, str]] = None,
+    ):
+        if env is None:
+            raise ShipStop(
+                "add_worktree requires GitHub App auth env for %s." % repo
+            )
+        self.git(repo, "fetch", "origin", "--tags", env=env, label="Fetch origin tags")
         if path.exists():
             raise ShipStop("Temporary worktree path already exists: %s" % path)
         path.parent.mkdir(parents=True, exist_ok=True)
@@ -139,7 +150,15 @@ class Deployer:
         self.temp_worktrees.append((repo, path))
         if branch:
             self.temp_branches.append((repo, branch))
-        self.git(path, "submodule", "update", "--init", "--recursive")
+        self.git(
+            path,
+            "submodule",
+            "update",
+            "--init",
+            "--recursive",
+            env=env,
+            label="Update submodules",
+        )
         return path
 
     def push_develop(self, product: Product, worktree: Path):
@@ -169,7 +188,12 @@ class Deployer:
                 "release": release,
                 "dry_run": True,
             }
-        self.add_worktree(product.repo_path, path, "origin/develop")
+        self.add_worktree(
+            product.repo_path,
+            path,
+            "origin/develop",
+            env=self.app.env(product.repo),
+        )
         return {
             "product": product.name,
             "worktree": str(path),
@@ -599,7 +623,10 @@ class Deployer:
                 "Timed out waiting for publish-staging.yml on %s in %s."
                 % (sha, product.repo)
             )
-        self.git(worktree, "fetch", "origin", "--tags")
+        product_env = self.app.env(product.repo)
+        self.git(
+            worktree, "fetch", "origin", "--tags", env=product_env, label="Fetch product tags"
+        )
         tags = self.git(worktree, "tag", "--points-at", sha).stdout.splitlines()
         tag = choose_staging_tag(tags, base_version)
         if not tag or is_placeholder_tag(tag):
@@ -607,7 +634,9 @@ class Deployer:
                 "Publish (staging) finished for %s but no unique %s-staging.N tag was found (tags: %s)."
                 % (sha, base_version, ", ".join(tags) or "none")
             )
-        self.git(worktree, "fetch", "origin", "tag", tag)
+        self.git(
+            worktree, "fetch", "origin", "tag", tag, env=product_env, label="Fetch resolved tag"
+        )
         verify = self.git(
             worktree, "rev-parse", "--verify", "%s^{commit}" % tag, check=False
         )
@@ -616,7 +645,10 @@ class Deployer:
         return tag
 
     def _sync_staging(self, product: Product, worktree: Path) -> Tuple[str, str]:
-        self.git(worktree, "fetch", "origin", "--tags")
+        product_env = self.app.env(product.repo)
+        self.git(
+            worktree, "fetch", "origin", "--tags", env=product_env, label="Fetch product tags"
+        )
         origin_develop = self.git(worktree, "rev-parse", "origin/develop").stdout.strip()
         head = self.git(worktree, "rev-parse", "HEAD").stdout.strip()
         if head != origin_develop:
@@ -662,7 +694,14 @@ class Deployer:
                     % _tail(result.stderr or result.stdout)
                 )
             # The script may already have waited and printed tags; still resolve uniformly.
-            self.git(worktree, "fetch", "origin", "--tags")
+            self.git(
+                worktree,
+                "fetch",
+                "origin",
+                "--tags",
+                env=product_env,
+                label="Fetch product tags",
+            )
             tags_here = self.git(worktree, "tag", "--points-at", head).stdout.splitlines()
             existing = choose_staging_tag(tags_here, base_version)
             if existing and self._workflow_run_for_sha(product.repo, head) is None:
@@ -711,7 +750,13 @@ class Deployer:
                 "Local branch %s already exists; clean it up or choose a resumed run."
                 % branch
             )
-        self.add_worktree(product.gitops_path, path, "origin/main", branch=branch)
+        self.add_worktree(
+            product.gitops_path,
+            path,
+            "origin/main",
+            branch=branch,
+            env=self.app.env(product.gitops_repo),
+        )
         touched = self._replace_pin(path, product, old_pin, new_tag)
         self.log.append(
             "Updated pin sites",
@@ -793,6 +838,7 @@ class Deployer:
             "origin",
             "main",
             env=self.app.env(product.gitops_repo),
+            label="Fetch GitOps main",
         )
         main_sha = self.git(
             product.gitops_path, "rev-parse", "origin/main"
@@ -1193,6 +1239,7 @@ class Deployer:
                 product.repo_path,
                 WORKTREES_ROOT / ("%s_alpha_ship_%s" % (product.repo_dir, stamp)),
                 "origin/develop",
+                env=self.app.env(product.repo),
             )
             try:
                 result = stitch_release_notes(worktree, product.name)
@@ -1208,15 +1255,25 @@ class Deployer:
                 product.repo_path,
                 WORKTREES_ROOT / ("%s_alpha_ship_%s" % (product.repo_dir, stamp)),
                 "origin/develop",
+                env=self.app.env(product.repo),
             )
 
-        self.git(worktree, "fetch", "origin", "--tags")
+        product_env = self.app.env(product.repo)
+        self.git(
+            worktree, "fetch", "origin", "--tags", env=product_env, label="Fetch product tags"
+        )
         origin_develop = self.git(worktree, "rev-parse", "origin/develop").stdout.strip()
         head = self.git(worktree, "rev-parse", "HEAD").stdout.strip()
         # If notes were prepared but not pushed, push them now; if already pushed, sync to origin/develop.
         if notes_worktree is not None and head != origin_develop:
             self._validate_notes_worktree(product, worktree)
-            self.git(worktree, "fetch", "origin")
+            self.git(
+                worktree,
+                "fetch",
+                "origin",
+                env=product_env,
+                label="Fetch product origin",
+            )
             origin_develop = self.git(worktree, "rev-parse", "origin/develop").stdout.strip()
         if self.git(worktree, "rev-parse", "HEAD").stdout.strip() != origin_develop:
             # Our notes commit may be ahead of old remote but origin/develop is current if pushed.
@@ -1237,7 +1294,15 @@ class Deployer:
                     "Worktree HEAD is not current origin/develop before ship."
                 )
             self.git(worktree, "checkout", "--detach", origin_develop)
-            self.git(worktree, "submodule", "update", "--init", "--recursive")
+            self.git(
+                worktree,
+                "submodule",
+                "update",
+                "--init",
+                "--recursive",
+                env=product_env,
+                label="Update submodules",
+            )
 
         self._lint_and_audit(product, worktree)
         sha, new_tag = self._sync_staging(product, worktree)

@@ -97,11 +97,18 @@ def _direnv_environment():
     return None
 
 
+PROMPT_DISABLED_ENV = {
+    "GIT_TERMINAL_PROMPT": "0",
+    "GH_PROMPT_DISABLED": "1",
+}
+
+
 def default_env(base: Optional[Mapping[str, str]] = None):
     env = dict(os.environ if base is None else base)
     extra = _direnv_environment()
     if extra:
         env.update(extra)
+    env.update(PROMPT_DISABLED_ENV)
     return env
 
 
@@ -116,7 +123,7 @@ class Runner:
         self.base_env = default_env(base_env)
 
     def env(self, extra: Optional[Mapping[str, str]] = None, replace: bool = False):
-        env = dict(self.base_env) if not replace else {}
+        env = dict(self.base_env) if not replace else dict(PROMPT_DISABLED_ENV)
         if extra:
             env.update(extra)
         return env

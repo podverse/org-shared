@@ -43,8 +43,14 @@ or prints secrets.
   PR, runs Argo CD waits, bootstrap verification, pending migrations once each, public-app
   waits, smoke checks, CronJob checks, and logs each phase. It mints the
   `podverse-alpha-deploy` App token in process from OpenBao
-  `secret/infra/github/alpha-deploy` and rewrites SSH GitHub remotes to HTTPS so pushes never
-  use operator credentials.
+  `secret/infra/github/alpha-deploy` and uses that App environment for every remote Git
+  operation: product worktree fetches/tags/pushes and submodule updates use the product repo
+  token, and GitOps worktree fetch/push/main fetch use the GitOps repo token (including
+  `prepare-notes` and ship's temporary worktrees; `stitch-notes` is local-only). SSH GitHub
+  remotes are rewritten to HTTPS with the App token so no operator Git credentials are used.
+  Deploy child processes also run with `GIT_TERMINAL_PROMPT=0` and `GH_PROMPT_DISABLED=1`;
+  a missing App installation or permission fails fast with a clear non-zero error instead of
+  prompting for a username/password.
 - Workspace validation commands (`npm run build:packages`, `npm run lint`,
   `scripts/lib/check-audit-gate.sh`) are read-only and run inside an ephemeral Linux
   `org-sandbox` container for the product ship worktree, never on the macOS host.
