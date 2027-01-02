@@ -10,7 +10,7 @@
     },
     {
       "name": "Org Shared Dev Env",
-      "description": "One-shots from dev-env/: make check, make install, make up, make seed, make status, make down, make test. Leave make serve in Org Shared Dev Env Serve.",
+      "description": "One-shots from dev-env/: make check, make up, make seed, make status, make down, make test. Product deps, builds, and app/dev processes run in each worktree's org-sandbox container. Leave make serve in Org Shared Dev Env Serve.",
       "cwd": "dev-env",
       "open": true,
       "command": "clear"
@@ -31,14 +31,14 @@
     },
     {
       "name": "Podverse Dev",
-      "description": "Leave running: npm run dev:all:watch (main + management + MCP). Focused: npm run dev:main:all (no admin, includes MCP). Stuck :3000: npm run dev:api:stop from Podverse Root.",
+      "description": "Run inside the Podverse worktree's org-sandbox container; leave running: ../org-shared/sandbox/bin/org-sandbox exec --worktree . -- npm run dev:all:watch (main + management + MCP). Focused inside the container: npm run dev:main:all (no admin, includes MCP). Stuck :3000: npm run dev:api:stop in the container.",
       "cwd": "../podverse",
       "open": true,
       "command": "clear"
     },
     {
       "name": "Podverse MCP",
-      "description": "Leave running: npm run dev:mcp. Host HTTP listens on 3010. make local_test_mcp publishes the container on 127.0.0.1:3040. Stop that container with make local_mcp_down before using 3040.",
+      "description": "Run inside the Podverse worktree's org-sandbox container; leave running: ../org-shared/sandbox/bin/org-sandbox exec --worktree . -- npm run dev:mcp. Published slot port 3010 on the host. make local_test_mcp publishes the container on 127.0.0.1:3040. Stop that container with make local_mcp_down before using 3040.",
       "cwd": "../podverse",
       "open": true,
       "command": "clear"
@@ -52,7 +52,7 @@
     },
     {
       "name": "Podverse Workers",
-      "description": "Leave-running consumers: npm run dev:workers:parsers (rss-on-demand, rss-normal, rss-live, add-by-rss-on-demand, add-by-rss-background, opml-import, live-item listener). Bulk catalog parses (v4 rehearsal, go-live seeding): add npm run dev:workers:parsers:catalog in a second Podverse Workers tab for five more rss-normal consumers. Not npm run dev:workers — that only recompiles. Not crons. Image shrink / DLQ are separate. Optional one-shots: trending/P20/music seed, scheduled_jobs_run_due.",
+      "description": "Run inside the Podverse worktree's org-sandbox container; leave-running consumers: ../org-shared/sandbox/bin/org-sandbox exec --worktree . -- npm run dev:workers:parsers (rss-on-demand, rss-normal, rss-live, add-by-rss-on-demand, add-by-rss-background, opml-import, live-item listener). Bulk catalog parses (v4 rehearsal, go-live seeding): add npm run dev:workers:parsers:catalog in a second Podverse Workers tab for five more rss-normal consumers. Not npm run dev:workers — that only recompiles. Not crons. Image shrink / DLQ are separate. Optional one-shots: trending/P20/music seed, scheduled_jobs_run_due.",
       "cwd": "../podverse",
       "open": true,
       "command": "clear"
@@ -167,7 +167,7 @@
     },
     {
       "name": "Metaboost Dev",
-      "description": "Leave running: npm run dev:all:watch (api, management-api, web, management-web, sidecars, package watchers, storybook). Narrower leave-running: npm run dev:all (api, web, both sidecars, storybook). Not for tests.",
+      "description": "Run inside the Metaboost worktree's org-sandbox container; leave running: ../org-shared/sandbox/bin/org-sandbox exec --worktree . -- npm run dev:all:watch (api, management-api, web, management-web, sidecars, package watchers, storybook). Narrower leave-running inside the container: npm run dev:all (api, web, both sidecars, storybook). Not for tests.",
       "cwd": "../metaboost",
       "open": true,
       "command": "clear"
@@ -181,7 +181,7 @@
     },
     {
       "name": "Metaboost Tools",
-      "description": "Leave running when Metaboost Dev is not already serving it: npm run storybook. One-shots: npm run build -w @metaboost/generate-data, then npm run generate:both -w @metaboost/generate-data (or another generate:* script on that package).",
+      "description": "Run inside the Metaboost worktree's org-sandbox container. Leave running when Metaboost Dev is not already serving it: npm run storybook. One-shots: npm run build -w @metaboost/generate-data, then npm run generate:both -w @metaboost/generate-data (or another generate:* script on that package).",
       "cwd": "../metaboost",
       "open": true,
       "command": "clear"

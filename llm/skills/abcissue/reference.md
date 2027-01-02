@@ -12,8 +12,11 @@ Read the issue. Do not post it, close it, or create a second issue.
 Plan it with **abcplan**'s metaboost section. Planning also uses a linked worktree under
 `worktrees/` on a `llm/<slug>` branch and a PR; never write plans in the primary checkout.
 Implementation uses a linked worktree under `worktrees/`. The worktree is
-`../worktrees/metaboost_<branch_slug>` from the primary checkout and uses
-`make local_env_setup` and `npm run deps:init`. Podverse's worktree path and
+`../worktrees/metaboost_<branch_slug>` from the primary checkout. Materialize env on the host
+with `make local_env_setup`, then provision container-owned Linux `node_modules` inside the
+worktree's `org-sandbox` container (`make sandbox_deps` or
+`../org-shared/sandbox/bin/org-sandbox deps --repo metaboost --worktree .`). Never install root
+workspace `node_modules` on the macOS host. Podverse's worktree path and
 `make local_env_worktree_setup` stay in the podverse section.
 
 ## podverse
@@ -148,9 +151,12 @@ When the operator asks to implement, give a separate feature/fix linked worktree
 this issue already exists (`git worktree list` and `git branch -a`), say so and do not open a
 second one.
 
-Block 2 of a **small** set stops after `make local_env_worktree_setup` and `npm run deps:init`.
-Tell the operator to open a chat in that window and paste the first `COPY-PASTA.md` prompt. One
-agent per prompt. Paste the next after any prompt it shares files with has finished.
+Block 2 of a **small** set stops after host `make local_env_worktree_setup` and provisioning
+container-owned Linux `node_modules` inside the worktree's `org-sandbox` container
+(`make sandbox_deps` or `../org-shared/sandbox/bin/org-sandbox deps --repo <repo> --worktree .`),
+never a host root workspace `npm install`/`npm ci`. Tell the operator to open a chat in that
+window and paste the first `COPY-PASTA.md` prompt. One agent per prompt. Paste the next after any
+prompt it shares files with has finished.
 
 Block 2 of a **large** set ends with the plan command above.
 
